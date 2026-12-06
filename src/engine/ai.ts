@@ -10,6 +10,7 @@ import { availableInitiatives, initiativeTargets, orderCost, playInitiative, pon
 import { reachableHexes } from './movement';
 import { suppliedHexes } from './supply';
 import type { CombatResult, GameState, Side, Unit } from './types';
+import { canPrepare, canStandFast, hasFirePlan, hasTrait, markPreparing, preparedBy, traitsKnown, tr } from './tactics';
 import { type World, enemyOf, hasEffect, liveUnits, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
@@ -25,13 +26,14 @@ const AI_STYLE: Record<Side, Style> = {
   allied: { aggression: 0.7, caution: 1.2, minSuccess: 3 },
 };
 
-const DIFFICULTY: Record<Difficulty, { attackBonus: number; noise: number; ordersPerTurn: number }> = {
-  easy: { attackBonus: 1, noise: 6, ordersPerTurn: 1 },
-  normal: { attackBonus: 0, noise: 2, ordersPerTurn: 3 },
-  hard: { attackBonus: 0, noise: 0.5, ordersPerTurn: 6 }, // a little noise so Hard isn't the same every reload
+// firePlanAir: how much the computer values a Stuka strike that cancels a fire plan.
+const DIFFICULTY: Record<Difficulty, { attackBonus: number; noise: number; ordersPerTurn: number; firePlanAir: number }> = {
+  easy: { attackBonus: 1, noise: 6, ordersPerTurn: 1, firePlanAir: 0 },
+  normal: { attackBonus: 0, noise: 2, ordersPerTurn: 3, firePlanAir: 1.5 },
+  hard: { attackBonus: 0, noise: 0.5, ordersPerTurn: 6, firePlanAir: 2.5 }, // a little noise so Hard isn't the same every reload
 };
 
-const RESULT_VALUE: Record<CombatResult, number> = { AL: -1.2, NE: 0, DR: 0.6, DL: 1, DLR: 1.5, DB: 2.4 };
+const RESULT_VALUE: Record<CombatResult, number> = { AL: -1.2, NE: 0, DR: 0.6, DL: 1, DLR: 1.5, DL2: 2, DB: 2.4 };
 
 export interface AiMove { unitId: string; from: Hex; to: Hex }
 export interface AiReport { moves: AiMove[]; logFrom: number }
@@ -47,15 +49,20 @@ export function runAiTurn(world: World, state: GameState, difficulty: Difficulty
 
   if (side === 'german') choosePlan(world, state);
   if (state.phase === 'command') {
-    playOrders(world, state, d.ordersPerTurn);
+    setDefenceOrders(world, state, rand);
+    playOrders(world, state, d.ordersPerTurn, d.firePlanAir);
     nextPhase(world, state);
   }
   if (state.phase === 'move') {
+    // Units that prepared an attack last turn wait for it, as long as the target is still there.
+    for (const u of liveUnits(state, side)) if (u.preparing && unitAt(state, u.preparing.hex)?.side === enemyOf(side) && preparedBy(state, [u], unitAt(state, u.preparing.hex)!)) u.movesLeft = 0;
     moveAll(world, state, report, d.noise, rand, false, undefined, undefined, difficulty === 'hard');
     nextPhase(world, state);
   }
   if (state.phase === 'combat') {
     fight(world, state, report, AI_STYLE[side].minSuccess + d.attackBonus);
+    probeOnce(world, state);
+    prepareAttacks(world, state);
     nextPhase(world, state);
   }
   if (state.phase === 'exploit') {
@@ -115,7 +122,7 @@ export function isExposed(world: World, state: GameState, u: Unit): boolean {
 }
 
 // ---------- orders ----------
-function playOrders(world: World, state: GameState, limit: number): void {
+function playOrders(world: World, state: GameState, limit: number, firePlanAir = 1.5): void {
   const side = state.side;
   const seen = seenEnemyUnits(world, state);
   const mine = liveUnits(state, side);
@@ -133,7 +140,11 @@ function playOrders(world: World, state: GameState, limit: number): void {
           for (const h of targets) {
             const e = unitAt(state, h)!;
             const near = adjacentPairs.filter((p) => p.e.id === e.id).length;
-            consider(ini.id, (near ? 3 : 1) + defenseStrength(world, e) / 4 + (world.rules.unitTypes[e.type].armour ? 1.5 : 0), h);
+            // Round 10: German air strikes also cancel fire plans and shake Brittle reservists.
+            const ger = side === 'german';
+            const fp = ger && near && hasFirePlan(world, state, e) ? firePlanAir : 0;
+            const panic = ger ? seen.filter((x) => distance(x.hex, e.hex) <= 1 && hasTrait(x, 'brittle') && traitsKnown(state, side, x)).length * 0.8 : 0;
+            consider(ini.id, (near ? 3 : 1) + defenseStrength(world, e) / 4 + (world.rules.unitTypes[e.type].armour ? 1.5 : 0) + fp + panic, h);
           }
           break;
         case 'focus': {
@@ -144,7 +155,7 @@ function playOrders(world: World, state: GameState, limit: number): void {
             for (const e of victims) {
               const g = eligibleAttackers(world, state, e);
               if (!g.length) continue;
-              const p = previewCombat(world, g, e, state);
+              const p = previewCombat(world, g, e, state, { viewer: state.side });
               const good = p.outcomes.filter((o) => o.result !== 'AL' && o.result !== 'NE').reduce((s, o) => s + o.chance, 0);
               if (good >= 2 && good <= 5) best += 1; // the shift turns a doubtful attack into a good one
             }
@@ -536,7 +547,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
       if (fresh.length && fresh.length < all.length) groups.push(fresh);
       if (all.length > 1) groups.push([...all].sort((a, b) => attackStrength(world, b, state) - attackStrength(world, a, state)).slice(0, -1));
       for (const g of groups) {
-        const p = previewCombat(world, g, e, state);
+        const p = previewCombat(world, g, e, state, { viewer: state.side });
         const good = p.outcomes.filter((o) => o.result !== 'AL' && o.result !== 'NE').reduce((s, o) => s + o.chance, 0);
         const exposed = !e.inSupply || isExposed(world, state, e) || state.effects.some((x) => x.kind === 'disrupt' && x.unitId === e.id);
         // Panzers are precious: an all-armour attack at 3:2 or worse needs better luck to be worth it.
@@ -568,6 +579,51 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         if (advanceAfterCombat(world, state, mover.id, out.hexVacated)) report.moves.push({ unitId: mover.id, from, to: out.hexVacated });
       }
     }
+  }
+}
+
+// ---------- round 10: defence orders, preparation and probes ----------
+// Stand fast in victory-point cities that still have a supply line, and on about a quarter of other
+// front-line regulars at random, so players can't read it.
+function setDefenceOrders(world: World, state: GameState, rand: () => number): void {
+  const side = state.side;
+  const foes = liveUnits(state, enemyOf(side));
+  for (const u of liveUnits(state, side)) {
+    const t = world.rules.unitTypes[u.type];
+    if (t.hq || t.movement === 0 || !canStandFast(u)) { u.defenceOrder = 'normal'; continue; }
+    const place = placeAt(world, u.hex);
+    const front = foes.some((e) => distance(e.hex, u.hex) <= 2);
+    u.defenceOrder = (place && place.vp > 0 && u.inSupply && front) || (front && rand() < 0.25) ? 'standFast' : 'normal';
+  }
+}
+
+// Prepare when a target that stays put has thick armour or a fire plan, and preparing gains 2 steps or more.
+function prepareAttacks(world: World, state: GameState): void {
+  const T = tr(world);
+  let done = 0;
+  for (const e of seenEnemyUnits(world, state)) {
+    if (done >= 2) break;
+    const gain = T.preparedShift + (hasTrait(e, 'thickArmour') && traitsKnown(state, state.side, e) ? T.thickArmourShift : 0) + (hasFirePlan(world, state, e) ? T.firePlanShift : 0);
+    if (gain < 2) continue;
+    const u = liveUnits(state, state.side).filter((a) => canPrepare(world, state, a, e) && !world.rules.unitTypes[a.type].hq && a.steps >= 2)
+      .sort((a, b) => attackStrength(world, b, state) - attackStrength(world, a, state))[0];
+    if (u && markPreparing(world, state, u, e)) {
+      state.log.push({ turn: state.turn, side: state.side, text: `${u.name} prepares an attack on ${e.name}.` });
+      done++;
+    }
+  }
+}
+
+// At most one probe a turn, at an unknown unit near what the computer is aiming for.
+function probeOnce(world: World, state: GameState): void {
+  const aim = state.side === 'german' && state.aiPlan ? world.scenario.places.find((p) => p.name === state.aiPlan!.target)?.hex : undefined;
+  for (const e of seenEnemyUnits(world, state)) {
+    if (traitsKnown(state, state.side, e)) continue;
+    if (aim ? distance(e.hex, aim) > 3 : !placeAt(world, e.hex)) continue;
+    const prober = eligibleAttackers(world, state, e).filter((a) => a.steps >= 3 && !world.rules.unitTypes[a.type].hq)[0];
+    if (!prober) continue;
+    attack(world, state, [prober.id], e.id, 'probe');
+    return;
   }
 }
 

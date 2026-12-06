@@ -12,6 +12,7 @@ import {
   type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
 } from '../engine/world';
 import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
+import { TRAIT_TEXT, canStandFast, orderKnown, traitsKnown } from '../engine/tactics';
 import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
@@ -345,6 +346,9 @@ export const BADGES = {
   rail: { color: '#14b8a6', text: 'Teal dot: can move by rail this turn.' },
   danger: { color: '#6a1b9a', text: 'Purple dot: in danger. Enemy units close by could attack it at bad odds next turn' },
   exposed: { color: '#f08a24', text: 'Orange dot: out on a limb. No friendly unit within 2 hexes, so it is easy to surround and cut off. Bring infantry up or pull it back.' },
+  shaken: { color: '#e83e8c', text: 'Pink dot: shaken. Panic has spread through these reservists: attacks on it are 1 step better until its next turn.' },
+  standFast: { color: '#374151', text: 'Dark dot: ordered to stand fast. Retreats become step losses, and attackers can\'t advance into its hex. Full combined arms (tanks, infantry and support) ignores it.' },
+  preparing: { color: '#7c3aed', text: 'Violet dot: preparing an attack. Next turn its attack on the marked hex is 1 step better and ignores thick armour, but it can\'t advance afterwards.' },
   reserve: { color: '#5bc0eb', text: 'Light blue dot: in reserve. A tank or motorised unit that held back last turn, so friendly units next to it defend at odds one step better until it is used.' },
 };
 
@@ -390,6 +394,9 @@ export function unitBadges(world: World, game: GameState, u: Unit) {
   if (hasEffect(game, 'digIn', u.id)) out.push(BADGES.digIn);
   if (hasEffect(game, 'rail', u.id)) out.push(BADGES.rail);
   if (u.reserve) out.push(BADGES.reserve);
+  if (hasEffect(game, 'shaken', u.id)) out.push(BADGES.shaken);
+  if (u.defenceOrder === 'standFast' && canStandFast(u) && orderKnown(game, viewer(game), u)) out.push(BADGES.standFast);
+  if (u.preparing && u.preparing.turn >= game.turn - 1) out.push(BADGES.preparing);
   return out;
 }
 
@@ -410,8 +417,15 @@ export function unitSummary(world: World, game: GameState, u: Unit): string {
   return [`${u.name} (${type.name.toLowerCase()}, ${u.quality})`,
     `Attack ${n.a} · Defence ${n.d} · Moves ${n.m} (${movesNote(world, game, u, n.m)})`,
     `Strength ${u.steps} of ${type.maxSteps}`,
+    traitsKnown(game, viewer(game), u) ? (u.traits ?? []).map((t) => TRAIT_TEXT[t].text).join('\n') : 'Traits unknown until you probe it, attack it, or stay next to it for a whole turn.',
     hqNote(world, u),
     ...unitBadges(world, game, u).map((b) => b.text)].join('\n');
+}
+
+// Training: no chevron for green, one for regular, two for veteran.
+function chevrons(q: string, x: number, y: number): string {
+  const n = q === 'veteran' ? 2 : q === 'regular' ? 1 : 0;
+  return Array.from({ length: n }, (_, i) => `<polyline points="${x},${y + 1 + i * 0.9} ${x + 0.7},${y + 0.4 + i * 0.9} ${x + 1.4},${y + 1 + i * 0.9}" fill="none" stroke="#fff" stroke-width=".35"><title>${q} training</title></polyline>`).join('');
 }
 
 export function renderUnit(ui: UI, u: Unit, highlighted: boolean, attackable: boolean): string {
@@ -443,6 +457,7 @@ export function renderUnit(ui: UI, u: Unit, highlighted: boolean, attackable: bo
     ${pips}
     ${spent ? `<g class="done-tick"><circle cx="${x + s / 2 - 0.2}" cy="${y - s / 2 + 0.2}" r="1.15"/><path d="M${x + s / 2 - 0.75} ${y - s / 2 + 0.2}l.4 .45l.75 -.9"/><title>Done for this step</title></g>` : ''}
     ${badges.filter((b) => b !== BADGES.disrupt).map((b, i) => `<circle cx="${x + s / 2 - 0.1}" cy="${y - s / 2 + 2 + i * 1.6}" r=".75" fill="${b.color}" stroke="#fff" stroke-width=".3"><title>${b.text}</title></circle>`).join('')}
+    ${chevrons(u.quality, x - s / 2 + 0.5, y - s / 2 + 1.2)}
     <title>${unitSummary(world, game, u)}</title>
   </g>`;
 }

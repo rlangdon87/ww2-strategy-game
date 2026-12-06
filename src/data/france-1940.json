@@ -720,6 +720,14 @@
     50.95
    ],
    "steps": 2,
+   "traits": [
+    "thickArmour",
+    "radio"
+   ],
+   "arms": [
+    "tanks",
+    "infantry"
+   ],
    "nation": "fr"
   },
   {
@@ -792,6 +800,14 @@
     3.62,
     50.38
    ],
+   "traits": [
+    "thickArmour",
+    "radio"
+   ],
+   "arms": [
+    "tanks",
+    "infantry"
+   ],
    "nation": "fr"
   },
   {
@@ -852,6 +868,9 @@
     4.52,
     50.05
    ],
+   "traits": [
+    "brittle"
+   ],
    "nation": "fr"
   },
   {
@@ -875,6 +894,9 @@
    "at": [
     4.95,
     49.63
+   ],
+   "traits": [
+    "brittle"
    ],
    "nation": "fr"
   },
@@ -1011,6 +1033,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 2,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -1025,6 +1051,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 2,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -1039,6 +1069,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 3,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -1066,6 +1100,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 3,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -1119,6 +1157,9 @@
    ],
    "steps": 2,
    "arrivesTurn": 6,
+   "traits": [
+    "radio"
+   ],
    "nation": "uk"
   },
   {

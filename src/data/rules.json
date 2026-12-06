@@ -255,6 +255,7 @@
     "reserveShift": 1,
     "reserveRange": 1,
     "maxPenaltyShift": 3,
+    "maxBonusShift": 4,
     "_modifiers": "combinedArmsShift: attacks with armour plus infantry or motorised units get this many columns right. reserveShift: a defender with a friendly reserve unit within reserveRange hexes gets this many columns left; the reserve is then committed."
   },
   "command": {
@@ -401,5 +402,34 @@
     "attackShift": 2,
     "bridgedAttackShift": 1,
     "mechanizedNeedBridge": true
+  },
+  "tactics": {
+    "_about": "Round 10. preparedShift: a Prepared attack (declared a turn ahead) is this many steps better and ignores Thick armour. probeTable: roll 1-6 for a Probe (AL prober loses a step, DR defender pulls back unless on Stand fast). thickArmourShift: Hasty attacks on Thick armour this many steps worse. fuelHungryMaxMove: Fuel-hungry units that moved more hexes can't attack. commandDelayShift: Hasty attack by a moved unit without Radio from these nations. firePlanShift: Hasty attacks on a regular/veteran unit of these nations that held still last turn. shakenShift: attacks on a Shaken unit. tanksAloneShift: tanks without infantry against close terrain.",
+    "preparedShift": 1,
+    "probeTable": [
+      "AL",
+      "NE",
+      "NE",
+      "NE",
+      "NE",
+      "DR"
+    ],
+    "probeMinSteps": 2,
+    "thickArmourShift": 1,
+    "fuelHungryMaxMove": 2,
+    "commandDelayShift": 1,
+    "firePlanShift": 1,
+    "shakenShift": 1,
+    "tanksAloneShift": 1,
+    "firePlanNations": [
+      "fr",
+      "uk"
+    ],
+    "commandDelayNations": [
+      "fr",
+      "uk",
+      "be",
+      "nl"
+    ]
   }
 }

@@ -3,6 +3,7 @@ import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
   controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, stepPoints, visibleEnemies,
 } from '../engine/game';
+import { markPreparing } from '../engine/tactics';
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
 import { unitMaxMoves } from '../engine/movement';
 import { cutByMove, cutOffReason, depotHexes, supplyPath, suppliedHexes } from '../engine/supply';
@@ -24,7 +25,7 @@ import { ScoreRow, townName, cardOpen, render, renderStatus, scoreDiff, scoreRow
 export function startApp(root: HTMLElement): void {
   const saved = load();
   const ui: UI = {
-    root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(),
+    root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(), attackStyle: null,
     lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
     key: false, targeting: null, notice: loadNotice, hoverHex: null, zoom: (saved && SCENARIOS.find((s) => s.id === saved.world.scenario.id)?.zoom) || 3.2, scroll: null, confirmNew: false,
     pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: saved?.aiReport ?? null, aiQueued: false, reviewing: false, tutorial: saved?.tutorial ?? null, confirmSkip: false, ghosts: new Map(), panels: localStorage.getItem('ww2-panels') !== 'off', scoreOpen: false, cards: {}, europe: false, group: new Set(), arrowMode: null,
@@ -495,13 +496,32 @@ export function handleAction(ui: UI, action: string, el: Element) {
       ui.confirmSkip = false;
       if (!ui.target) break;
       const ids = [...ui.attackers];
-      const out = attack(world, game, ids, ui.target);
+      const out = attack(world, game, ids, ui.target, ui.attackStyle ?? undefined);
+      ui.attackStyle = null;
       if (out) { ui.lastOutcome = { ...out, attackerIds: ids }; ui.undo = []; }
       ui.target = null;
       ui.attackers.clear();
       break;
     }
-    case 'cancel-attack': ui.target = null; ui.attackers.clear(); break;
+    case 'cancel-attack': ui.target = null; ui.attackers.clear(); ui.attackStyle = null; break;
+    case 'stand-fast': {
+      const u = game.units.find((x) => x.id === el.closest('[data-unit]')!.getAttribute('data-unit'));
+      if (u && u.side === game.side) u.defenceOrder = u.defenceOrder === 'standFast' ? 'normal' : 'standFast';
+      break;
+    }
+    case 'attack-style': ui.attackStyle = (el.closest('[data-style]')!.getAttribute('data-style') as UI['attackStyle']); break;
+    case 'prepare': {
+      if (!ui.target) break;
+      const t = game.units.find((u) => u.id === ui.target)!;
+      const done = game.units.filter((u) => ui.attackers.has(u.id) && markPreparing(world, game, u, t));
+      if (done.length) {
+        ui.notice = `${done.map((u) => u.name).join(' and ')} ${done.length > 1 ? 'are' : 'is'} preparing an attack on ${t.name}. Next turn, attack it with ${done.length > 1 ? 'one of them' : 'it'} for a Prepared attack: 1 step better and ignores thick armour. The enemy can see the marker.`;
+        game.log.push({ turn: game.turn, side: game.side, text: `${done.map((u) => u.name).join(' and ')} prepare an attack on ${t.name}.` });
+        ui.undo = [];
+      }
+      ui.target = null; ui.attackers.clear(); ui.attackStyle = null;
+      break;
+    }
     case 'advance': {
       const id = el.closest('[data-unit]')!.getAttribute('data-unit')!;
       if (ui.lastOutcome?.hexVacated) advanceAfterCombat(world, game, id, ui.lastOutcome.hexVacated);
@@ -566,6 +586,7 @@ export function clickHex(ui: UI, hex: Hex) {
       if (eligible.length) {
         ui.target = clicked.id;
         ui.attackers = new Set(eligible.map((u) => u.id));
+        ui.attackStyle = null;
         ui.lastOutcome = null;
       } else ui.notice = whyCantAttack(world, game, clicked);
     }

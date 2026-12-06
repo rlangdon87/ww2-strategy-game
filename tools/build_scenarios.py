@@ -14,10 +14,22 @@ def to_hex(lon, lat):
     col = max(0, min(MAP["cols"] - 1, round((x - MAP["hexKm"] / 2) / MAP["hexKm"] - 0.5 * (row & 1))))
     return col, row
 
+# Round 10 unit character: equipment traits and the combined-arms slots a unit lights by itself.
+TRAITS = {
+    "a-1dcr": ["thickArmour", "fuelHungry"], "a-2dcr": ["thickArmour", "fuelHungry"],
+    "a-3dcr": ["thickArmour", "fuelHungry"], "a-4dcr": ["thickArmour", "fuelHungry"],
+    "a-cc": ["thickArmour", "radio"], "a-1dlm": ["thickArmour", "radio"],
+    "a-bef-arm": ["radio"],
+    "a-2-x": ["brittle"], "a-9-xi": ["brittle"], "a-55di": ["brittle"],
+}
+ARMS = {"a-cc": ["tanks", "infantry"], "a-1dlm": ["tanks", "infantry"]}
+
 def U(id, name, side, type, at, quality="regular", steps=None, turn=None):
     u = {"id": id, "name": name, "side": side, "type": type, "quality": quality, "at": list(at)}
     if steps: u["steps"] = steps
     if turn: u["arrivesTurn"] = turn
+    if id in TRAITS: u["traits"] = TRAITS[id]
+    if id in ARMS: u["arms"] = ARMS[id]
     u["nation"] = "de" if side == "german" else "nl" if id.startswith("a-nl") else "be" if id.startswith("a-be-") or id[:5] in ("a-be1", "a-be2", "a-be3", "a-be4", "a-be5", "a-be6", "a-be7") else "uk" if id.startswith("a-bef") else "fr"
     return u
 

@@ -154,6 +154,9 @@
     4.52,
     50.05
    ],
+   "traits": [
+    "brittle"
+   ],
    "nation": "fr"
   },
   {
@@ -177,6 +180,9 @@
    "at": [
     4.95,
     49.63
+   ],
+   "traits": [
+    "brittle"
    ],
    "nation": "fr"
   },
@@ -229,6 +235,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 1,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -243,6 +253,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 1,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -257,6 +271,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 2,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -294,6 +312,9 @@
     49.7
    ],
    "steps": 2,
+   "traits": [
+    "brittle"
+   ],
    "nation": "fr"
   },
   {

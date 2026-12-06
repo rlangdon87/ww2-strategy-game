@@ -74,7 +74,9 @@ export interface UI {
   selected: string | null;
   target: string | null;
   attackers: Set<string>;
-  lastOutcome: (CombatOutcome & { attackerIds: string[] }) | null;
+  attackStyle: import('../engine/types').AttackStyle | null; // null: the default (Prepared if ready, else Hasty)
+  lastOutcome: (CombatOutcome & { attackerIds: string[]; tip?: string }) | null;
+  tipTurn?: number; // the turn a battle tip was last shown (one a turn)
   undo: GameState[];
   fog: boolean;
   showSupply: boolean;
