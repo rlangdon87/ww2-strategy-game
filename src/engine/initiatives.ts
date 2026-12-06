@@ -60,7 +60,9 @@ export function initiativeTargets(world: World, state: GameState, initiative: In
     case 'emptyHex': {
       const mine = liveUnits(state, state.side);
       const range = initiative.range ?? 3;
-      return all.filter((h) => !unitAt(state, h) && !terrainAt(world, h).impassable && mine.some((m) => distance(m.hex, h) <= range));
+      const enemies = liveUnits(state, enemyOf(state.side));
+      return all.filter((h) => !unitAt(state, h) && !terrainAt(world, h).impassable && mine.some((m) => distance(m.hex, h) <= range)
+        && !enemies.some((e) => distance(e.hex, h) <= 1));
     }
     case 'none':
       return [];

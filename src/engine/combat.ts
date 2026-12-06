@@ -134,22 +134,37 @@ function loseStep(state: GameState, u: Unit, n = 1): void {
   if (u.steps <= 0) u.onMap = false;
 }
 
-// Moves the defender one hex away from the attackers. Returns false if there is nowhere to go.
+// Moves the defender away from the attackers: one hex, or two if it has to pass through a friendly unit.
+// The new hex must be empty and not next to an attacker. Returns false if there is nowhere to go.
 function retreat(world: World, state: GameState, defender: Unit, attackers: Unit[]): boolean {
   if (world.rules.unitTypes[defender.type].movement === 0) return false;
   const zone = enemyZone(world, state, defender.side);
-  const options = neighbors(defender.hex, world.cols, world.rows).filter(
-    (h) =>
-      !unitAt(state, h) &&
-      !terrainAt(world, h).impassable &&
-      !zone.has(hexKey(h)) &&
-      !attackers.some((a) => areAdjacent(a.hex, h)) &&
-      !(world.rules.unitTypes[defender.type].exploits && unbridgedRiver(world, state, defender.hex, h)),
-  );
+  const mech = world.rules.unitTypes[defender.type].exploits;
+  const canStep = (from: Hex, h: Hex) => {
+    if (terrainAt(world, h).impassable) return false;
+    const o = unitAt(state, h);
+    if (o && o.side !== defender.side) return false;
+    return !(mech && unbridgedRiver(world, state, from, h));
+  };
+  const options: Hex[] = [];
+  const seen = new Set<string>([hexKey(defender.hex)]);
+  for (const h of neighbors(defender.hex, world.cols, world.rows)) {
+    if (!canStep(defender.hex, h) || attackers.some((a) => areAdjacent(a.hex, h))) continue;
+    seen.add(hexKey(h));
+    if (!unitAt(state, h)) { options.push(h); continue; }
+    // Pass through a friendly unit to the hex beyond.
+    for (const h2 of neighbors(h, world.cols, world.rows)) {
+      if (seen.has(hexKey(h2)) || unitAt(state, h2) || !canStep(h, h2) || attackers.some((a) => distance(a.hex, h2) <= 1)) continue;
+      seen.add(hexKey(h2));
+      options.push(h2);
+    }
+  }
   if (!options.length) return false;
   const score = (h: Hex) =>
-    (isSupplyEdge(world, defender.side, h) ? 10 : 0) +
-    (world.scenario.sides[defender.side].supplyEdge === 'west' ? -h[0] : h[0]) -
+    (zone.has(hexKey(h)) ? -3 : 0) +
+    (isSupplyEdge(world, defender.side, h) ? 2 : 0) +
+    attackers.reduce((s, a) => s + distance(a.hex, h), 0) * 0.5 -
+    distance(defender.hex, h) * 0.3 -
     terrainAt(world, h).moveCost * 0.1;
   options.sort((a, b) => score(b) - score(a));
   defender.hex = options[0];

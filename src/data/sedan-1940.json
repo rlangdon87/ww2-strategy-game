@@ -23,7 +23,7 @@
    "name": "Germany",
    "supplyEdge": "east",
    "color": "#3c6e47",
-   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +8 to win."
+   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +5 to win."
   },
   "allied": {
    "name": "Allies",
@@ -36,7 +36,7 @@
     "Charleville"
    ],
    "color": "#2b59c3",
-   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +5 or less."
+   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +3 or less."
   }
  },
  "commandPoints": {
@@ -274,6 +274,32 @@
     49.25
    ],
    "nation": "fr"
+  },
+  {
+   "id": "a-55di",
+   "name": "55e DI (Sedan)",
+   "side": "allied",
+   "type": "infantry",
+   "quality": "green",
+   "at": [
+    4.94,
+    49.7
+   ],
+   "steps": 2,
+   "nation": "fr"
+  },
+  {
+   "id": "a-102dif",
+   "name": "102e DIF (Charleville)",
+   "side": "allied",
+   "type": "infantry",
+   "quality": "green",
+   "at": [
+    4.72,
+    49.77
+   ],
+   "steps": 2,
+   "nation": "fr"
   }
  ],
  "disabledInitiatives": [
@@ -281,9 +307,10 @@
   "evacuate"
  ],
  "scoring": {
-  "germanVictoryAt": 8,
-  "germanDecisiveAt": 12,
-  "alliedVictoryAt": 5,
-  "alliedDecisiveAt": 2
+  "germanPointsPerAlliedStep": 0.5,
+  "germanVictoryAt": 5,
+  "germanDecisiveAt": 9,
+  "alliedVictoryAt": 3,
+  "alliedDecisiveAt": 0
  }
 }

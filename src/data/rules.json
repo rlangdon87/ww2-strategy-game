@@ -297,14 +297,14 @@
       "cost": 3,
       "effect": "paratroopers",
       "target": "emptyHex",
-      "range": 4,
+      "range": 3,
       "oncePerGame": true,
       "unit": {
         "name": "7th Air Division",
         "type": "airborne",
         "quality": "veteran"
       },
-      "description": "Drop an airborne unit on an empty hex within 4 hexes of your forces, to seize a crossing or city behind the lines. Once per game."
+      "description": "Drop an airborne unit on an empty hex within 3 hexes of your forces and not next to an enemy unit, to seize a crossing or city just behind the lines. Once per game."
     },
     {
       "id": "pontoon",

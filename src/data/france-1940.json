@@ -1194,6 +1194,7 @@
   }
  ],
  "scoring": {
+  "germanPointsPerAlliedStep": 0.5,
   "germanVictoryAt": 28,
   "germanDecisiveAt": 40,
   "alliedVictoryAt": 22,

@@ -160,7 +160,7 @@ campaign = {
         {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 2, "vp": 3},
         {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4},
     ],
-    "scoring": {"germanVictoryAt": 28, "germanDecisiveAt": 40, "alliedVictoryAt": 22, "alliedDecisiveAt": 12,
+    "scoring": {"germanPointsPerAlliedStep": 0.5, "germanVictoryAt": 28, "germanDecisiveAt": 40, "alliedVictoryAt": 22, "alliedDecisiveAt": 12,
                 "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15
@@ -169,6 +169,8 @@ quick_units = [u for u in GERMAN if u["id"] in {"g-xix", "g-xli", "g-xiv", "g-vi
 quick_units = [dict(u) for u in quick_units] + [
     U("g-hq-kleist", "Panzergruppe Kleist HQ", "german", "hq", (5.60, 49.95)),
     U("a-hq-2a", "2nd Army HQ (Huntziger)", "allied", "hq", (4.95, 49.25)),
+    U("a-55di", "55e DI (Sedan)", "allied", "infantry", (4.94, 49.70), "green", steps=2),
+    U("a-102dif", "102e DIF (Charleville)", "allied", "infantry", (4.72, 49.77), "green", steps=2),
 ]
 # On 12 May the panzers are already through the Ardennes and at the Meuse.
 moves = {"g-xix": (5.10, 49.74), "g-xli": (4.85, 49.92), "g-xiv": (5.45, 49.80), "g-vi": (5.40, 49.95), "g-xviii": (5.20, 50.05)}
@@ -183,16 +185,16 @@ quick = {
     "turns": 5, "dates": dates(12, 5, 5), "firstSide": "german", "supplyRange": 14, "focus": [4.9, 49.7],
     "sides": {
         "german": {"name": "Germany", "supplyEdge": "east", "color": "#3c6e47",
-                   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +8 to win."},
+                   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +5 to win."},
         "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Reims", "Charleville"], "color": "#2b59c3",
-                   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +5 or less."},
+                   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +3 or less."},
     },
     "commandPoints": {"german": 3, "allied": 2},
     "places": [{"name": "Sedan", "vp": 1, "owner": "allied"}, {"name": "Charleville", "vp": 1, "owner": "allied"}, {"name": "Stonne", "vp": 2, "owner": "allied"},
                {"name": "Montcornet", "vp": 3, "owner": "allied"}, {"name": "Laon", "vp": 3, "owner": "allied"}, {"name": "Reims", "vp": 3, "owner": "allied"}],
     "units": quick_units,
     "disabledInitiatives": ["paras", "evacuate"],
-    "scoring": {"germanVictoryAt": 8, "germanDecisiveAt": 12, "alliedVictoryAt": 5, "alliedDecisiveAt": 2},
+    "scoring": {"germanPointsPerAlliedStep": 0.5, "germanVictoryAt": 5, "germanDecisiveAt": 9, "alliedVictoryAt": 3, "alliedDecisiveAt": 0},
 }
 check(campaign["units"]); check(quick["units"])
 for name, data in (("france-1940", campaign), ("sedan-1940", quick)):

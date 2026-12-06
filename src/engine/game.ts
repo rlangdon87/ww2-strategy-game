@@ -96,6 +96,7 @@ function startSideTurn(world: World, state: GameState): void {
     u.hasAttacked = false;
     u.movesLeft = 0;
     u.moved = false;
+    u.advanced = false;
     u.reserve = false;
   }
 }
@@ -140,7 +141,7 @@ function updateOwnership(world: World, state: GameState, u: Unit): void {
   if (place && state.owners[hexKey(place.hex!)] !== u.side) {
     state.owners[hexKey(place.hex!)] = u.side;
     (state.captured ??= {})[hexKey(place.hex!)] = state.turn;
-    log(state, `${world.scenario.sides[u.side].name} captures ${place.name}.`);
+    log(state, `${world.scenario.sides[u.side].name} ${u.side === 'allied' ? 'retake' : 'captures'} ${place.name}.`);
   }
 }
 
@@ -202,6 +203,10 @@ export function controlAt(world: World, state: GameState, hex: Hex): Side | null
   return ch === 'g' ? 'german' : ch === 'a' ? 'allied' : null;
 }
 
+function enemyZoneHas(world: World, state: GameState, u: Unit): boolean {
+  return liveUnits(state, enemyOf(u.side)).some((e) => distance(e.hex, u.hex) === 1);
+}
+
 export function canMove(state: GameState, u: Unit): boolean {
   return !state.gameOver && u.side === state.side && u.onMap && u.movesLeft > 0 && (state.phase === 'move' || state.phase === 'exploit');
 }
@@ -213,6 +218,8 @@ export function moveUnit(world: World, state: GameState, unitId: string, to: Hex
   if (!target) return false;
   u.hex = [...to] as Hex;
   u.movesLeft = Math.max(0, u.movesLeft - target.cost);
+  // Entering an enemy zone of control ends the unit's movement.
+  if (enemyZoneHas(world, state, u)) u.movesLeft = 0;
   u.moved = true;
   updateOwnership(world, state, u);
   updateControl(world, state);
@@ -239,6 +246,7 @@ export function advanceAfterCombat(world: World, state: GameState, unitId: strin
   if (world.rules.unitTypes[u.type].movement === 0) return false;
   u.hex = [...hex] as Hex;
   u.moved = true;
+  u.advanced = true;
   updateOwnership(world, state, u);
   updateControl(world, state);
   log(state, `${u.name} advances into ${placeAt(world, hex)?.name ?? terrainAt(world, hex).name.toLowerCase()}.`);
@@ -256,7 +264,8 @@ export function nextPhase(world: World, state: GameState): void {
   } else if (state.phase === 'combat') {
     state.phase = 'exploit';
     updateSupply(world, state, state.side);
-    for (const u of liveUnits(state, state.side)) u.movesLeft = unitMaxMoves(world, u, state);
+    // Only units that did not attack, or that advanced into a gap they opened, can exploit.
+    for (const u of liveUnits(state, state.side)) u.movesLeft = u.hasAttacked && !u.advanced ? 0 : unitMaxMoves(world, u, state);
   } else {
     endTurn(world, state);
   }
@@ -319,7 +328,8 @@ export interface Score {
 }
 
 export function score(world: World, state: GameState): Score {
-  let german = state.stepsLost.allied;
+  // The Allies have about twice as many units, so each of their lost steps is worth less.
+  let german = Math.floor(state.stepsLost.allied * (world.scenario.scoring.germanPointsPerAlliedStep ?? 1));
   let allied = state.stepsLost.german;
   for (const p of world.scenario.places) {
     const owner = state.owners[hexKey(p.hex!)];

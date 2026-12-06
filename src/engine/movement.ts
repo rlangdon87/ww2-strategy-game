@@ -32,7 +32,8 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
     for (const next of neighbors(hex, world.cols, world.rows)) {
       const nextKey = hexKey(next);
       const occupant = unitAt(state, next);
-      if (occupant) continue; // one unit per hex, and enemy hexes are blocked
+      if (occupant && occupant.side !== unit.side) continue; // enemy hexes are blocked
+      // Friendly units can be passed through, but a move can't end on one (one unit per hex).
       const t = terrainAt(world, next);
       if (t.impassable) continue;
       let stepCost = t.moveCost;
@@ -48,7 +49,7 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
       if (!allowed) continue;
       if ((best.get(nextKey) ?? Infinity) <= total) continue;
       best.set(nextKey, total);
-      result.set(nextKey, { hex: next, cost: Math.min(total, budget) });
+      if (!occupant) result.set(nextKey, { hex: next, cost: Math.min(total, budget) });
       queue.push({ hex: next, cost: total });
     }
   }

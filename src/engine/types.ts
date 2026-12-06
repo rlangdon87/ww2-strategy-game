@@ -130,7 +130,7 @@ export interface Scenario {
   disabledInitiatives?: string[]; // orders not available in this scenario
   ports?: string[]; // places the Allies can evacuate from
   surrender?: Surrender[];
-  scoring: { germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
+  scoring: { germanPointsPerAlliedStep?: number; germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
 }
 
 export interface Surrender {
@@ -156,6 +156,7 @@ export interface Unit {
   inSupply: boolean;
   turnsCutOff: number;
   nation?: string;
+  advanced?: boolean; // advanced after combat this turn (may still exploit)
   moved?: boolean; // moved or attacked during its side's current turn
   reserve?: boolean; // held back last turn: supports nearby defenders
   evacuated?: boolean;
@@ -189,5 +190,6 @@ export interface GameState {
   evacuatedSteps?: number;
   surrendered?: string[]; // nations out of the war
   armistice?: boolean; // France has asked for terms
+  aiMemory?: Record<string, { hex: Hex; turn: number }>; // computer's last sightings of enemy units
   ai?: { side: Side; difficulty: 'easy' | 'normal' | 'hard' }; // the computer plays this side // one char per hex (row * cols + col): g german, a allied, - none
 }

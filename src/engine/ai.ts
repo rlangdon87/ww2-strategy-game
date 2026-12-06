@@ -172,24 +172,44 @@ function seenEnemyUnits(world: World, state: GameState): Unit[] {
   return liveUnits(state, enemyOf(state.side)).filter((u) => ids.has(u.id));
 }
 
+// Enemies seen now plus where others were last seen in the past two turns.
+// Used for planning moves; attacks still need a unit that is really there and visible.
+function knownEnemyUnits(world: World, state: GameState, remember: boolean): Unit[] {
+  const seen = seenEnemyUnits(world, state);
+  if (!remember) return seen;
+  const mem = (state.aiMemory ??= {});
+  for (const e of seen) mem[e.id] = { hex: [...e.hex] as Hex, turn: state.turn };
+  const ghosts: Unit[] = [];
+  for (const [id, m] of Object.entries(mem)) {
+    if (seen.some((e) => e.id === id)) continue;
+    const real = state.units.find((u) => u.id === id);
+    if (!real || real.side === state.side || state.turn - m.turn > 2) { delete mem[id]; continue; }
+    // A sighting is dropped once our units are close enough to see that the hex is empty.
+    if (liveUnits(state, state.side).some((u) => distance(u.hex, m.hex) <= 1) && !unitAt(state, m.hex)) { delete mem[id]; continue; }
+    ghosts.push({ ...real, hex: m.hex });
+  }
+  return [...seen, ...ghosts];
+}
+
 // For a person's side: move the units that are nowhere near the fighting, the way the computer would.
 export function autoMoveQuiet(world: World, state: GameState, quietRange = 4): AiMove[] {
   if (state.phase !== 'move' && state.phase !== 'exploit') return [];
   const seen = seenEnemyUnits(world, state);
   const report: AiReport = { moves: [], logFrom: state.log.length };
-  moveAll(world, state, report, 0, () => 0.5, state.phase === 'exploit', (u) => nearest(u.hex, seen) > quietRange);
+  moveAll(world, state, report, 0, () => 0.5, state.phase === 'exploit',
+    (u) => nearest(u.hex, seen) > quietRange && !world.rules.unitTypes[u.type].hq, { aggression: 0.5, caution: 1.3, minSuccess: 4 });
   return report.moves;
 }
 
 export function quietUnits(world: World, state: GameState, quietRange = 4): Unit[] {
   const seen = seenEnemyUnits(world, state);
-  return liveUnits(state, state.side).filter((u) => u.movesLeft > 0 && nearest(u.hex, seen) > quietRange);
+  return liveUnits(state, state.side).filter((u) => u.movesLeft > 0 && nearest(u.hex, seen) > quietRange && !world.rules.unitTypes[u.type].hq);
 }
 
-function moveAll(world: World, state: GameState, report: AiReport, noise: number, rand: () => number, exploit: boolean, only?: (u: Unit) => boolean): void {
+function moveAll(world: World, state: GameState, report: AiReport, noise: number, rand: () => number, exploit: boolean, only?: (u: Unit) => boolean, styleOverride?: Style): void {
   const side = state.side;
-  const style = AI_STYLE[side];
-  const seen = seenEnemyUnits(world, state);
+  const style = styleOverride ?? AI_STYLE[side];
+  const seen = knownEnemyUnits(world, state, !only);
   const supplied = suppliedHexes(world, state, side);
   const goals = world.scenario.places.map((p) => ({ hex: p.hex!, vp: p.vp, ours: state.owners[hexKey(p.hex!)] === side }));
   // Units nearest the enemy or the goals move first, so the front is set before the rear fills in.
@@ -220,7 +240,8 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         // Headquarters stay a few hexes behind the front, inside supply.
         const dn = nearest(hex, seen);
         v -= Math.abs(dn - 4) * 0.8;
-        v -= nearestFriendlyDistance(hex) * 0.3;
+        v -= nearestFriendlyDistance(hex, u.id) * 0.3;
+        if (seen.some((e) => distance(e.hex, hex) <= 2)) v -= 5;
         return v;
       }
       // Objectives: take enemy ones, guard our own when the enemy is close.
@@ -228,7 +249,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         const dist = distance(hex, g.hex);
         if (!g.ours) v += (g.vp * 3 * style.aggression) / (1 + dist) + (dist === 0 ? g.vp * 4 : 0);
         else {
-          const near = seen.filter((e) => distance(e.hex, g.hex) <= 4);
+          const near = seen.filter((e) => distance(e.hex, g.hex) <= (type.exploits ? 7 : 4));
           if (near.length) {
             v += (g.vp * 2 * style.caution * Math.min(near.length, 3)) / (1 + dist) + (dist === 0 ? g.vp * 3 : 0);
             // Stand between the enemy and the objective.
@@ -245,6 +266,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       if (!exploit && type.attackPerStep > 0) {
         for (const e of adj) v += style.aggression * (attackStrength(world, u, state) / Math.max(1, defenseStrength(world, e))) * 0.8;
       }
+      // Don't run far ahead of the rest of the army, where it can be cut off.
+      const buddy = nearestFriendlyDistance(hex, u.id);
+      if (buddy > 2) v -= (buddy - 2) * 0.9 * style.caution;
       // Without a seen enemy, drift toward the front line so the side keeps a line.
       if (!adj.length) v -= nearest(hex, seen) * 0.08 * style.aggression;
       // Defenders like friends beside them (a continuous line); everyone dislikes standing alone far ahead.
@@ -259,9 +283,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
     }
   }
 
-  function nearestFriendlyDistance(hex: Hex): number {
+  function nearestFriendlyDistance(hex: Hex, self: string): number {
     let best = 99;
-    for (const f of liveUnits(state, side)) if (!world.rules.unitTypes[f.type].hq) best = Math.min(best, distance(f.hex, hex));
+    for (const f of liveUnits(state, side)) if (f.id !== self && !world.rules.unitTypes[f.type].hq) best = Math.min(best, distance(f.hex, hex));
     return best;
   }
 }
