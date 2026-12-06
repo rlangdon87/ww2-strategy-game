@@ -9,7 +9,7 @@ export const ZOOM_SWITCH = 2.6; // below it: tiles
 export const CROWD_PX = 26; // hex radius on screen from which one figure per strength step is drawn
 export const FADE_MS = 180; // crossfade between the looks when the zoom crosses a switch
 const DETAIL_PX = 20; // small marks on figures only from this on-screen hex radius
-const PLATE_MIN_PX = 8.5; // nameplate text never smaller than this on screen
+const PLATE_MIN_PX = 9.5; // nameplate text never smaller than this on screen
 
 export type Look = 'tile' | 'single' | 'crowd';
 type Box = { x0: number; x1: number; y0: number; y1: number };

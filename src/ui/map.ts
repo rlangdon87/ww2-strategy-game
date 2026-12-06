@@ -89,6 +89,12 @@ export function renderEurope(ui: UI): string {
     const [x, y] = g.center([c, r]);
     held.push(`M${(x - g.R).toFixed(0)} ${(y - g.R).toFixed(0)}h${(2 * g.R).toFixed(0)}v${(2 * g.R).toFixed(0)}h-${(2 * g.R).toFixed(0)}z`);
   }
+  // Big places inside the battle box, most valuable first, skipping any whose name would overlap one already shown.
+  const inBox: [number, number, Place][] = [];
+  for (const p of [...world.scenario.places].filter((q) => q.vp >= 4 && q.hex).sort((a, b) => b.vp - a.vp)) {
+    const [x, y] = g.center(p.hex!);
+    if (!inBox.some(([x2, y2, q]) => Math.abs(y2 - y) < 50 && Math.abs(x2 - x) < (p.name.length + q.name.length) * 13)) inBox.push([x, y, p]);
+  }
   const big = ['London', 'Berlin', 'Rome', 'Madrid', 'Warsaw', 'Moscow', 'Vienna', 'Oslo', 'Copenhagen', 'Bern', 'Munich', 'Lyon'];
   return `<div class="overlay" data-action="europe"><div class="dialog europe" data-action="noop">
     <div class="card-h">Europe, ${dateOf(world, game.turn)} <button class="link" data-action="europe">close</button></div>
@@ -106,11 +112,11 @@ export function renderEurope(ui: UI): string {
       ${world.map ? `<path d="${world.map.art.land}" fill="#f4eedc" fill-rule="evenodd" clip-path="url(#eubox)"/>` : ''}
       <path d="${held.join('')}" fill="${sideColor(world, 'german')}" fill-opacity=".45"/>
       ${e.labels.filter((l) => l.size >= 2).map((l) => `<text class="eu-label" x="${l.at[0]}" y="${l.at[1]}">${l.name}</text>`).join('')}
-      ${e.cities.filter((c) => big.includes(c.name)).map((c) => `<circle cx="${c.at[0]}" cy="${c.at[1]}" r="7" fill="#6e6252"/><text class="eu-city" x="${c.at[0]}" y="${c.at[1] + 30}">${c.name}</text>`).join('')}
-      ${world.scenario.places.filter((p) => p.vp >= 4).map((p) => { const [x, y] = g.center(p.hex!); return `<circle cx="${x}" cy="${y}" r="6" fill="#3b3125"/><text class="eu-city in" x="${x}" y="${y + 26}">${p.name}</text>`; }).join('')}
+      ${e.cities.filter((c) => big.includes(c.name)).map((c) => `<circle cx="${c.at[0]}" cy="${c.at[1]}" r="7" fill="#6e6252"/><text class="eu-city" x="${c.at[0]}" y="${c.at[1] + 52}">${c.name}</text>`).join('')}
+      ${inBox.map(([x, y, p]) => `<circle cx="${x}" cy="${y}" r="6" fill="#3b3125"/><text class="eu-city in" x="${x}" y="${y + 40}">${p.name}</text>`).join('')}
       <rect x="0" y="0" width="${g.width}" height="${g.height}" fill="none" stroke="#b3261e" stroke-width="7"/>
-      <text class="eu-here" x="${g.width / 2}" y="${g.height + 48}">${world.scenario.name}: playing now</text>
-      ${e.fronts.map((f) => `<g class="eu-front"><circle cx="${f.at[0]}" cy="${f.at[1]}" r="16"/><text x="${f.at[0]}" y="${f.at[1] + 56}">${f.name}</text><text class="when" x="${f.at[0]}" y="${f.at[1] + 96}">${f.when} · coming later</text></g>`).join('')}
+      <text class="eu-here" x="${g.width / 2}" y="${g.height + 70}">${world.scenario.name}: playing now</text>
+      ${e.fronts.map((f) => `<g class="eu-front"><circle cx="${f.at[0]}" cy="${f.at[1]}" r="16"/><text x="${f.at[0]}" y="${f.at[1] + 80}">${f.name}</text><text class="when" x="${f.at[0]}" y="${f.at[1] + 134}">${f.when} · coming later</text></g>`).join('')}
     </svg>
     <div class="eu-legend">
       <span><i class="eu-sw here"></i>In play: this battle (green tint is German-held ground)</span>
