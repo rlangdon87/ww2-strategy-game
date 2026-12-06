@@ -1,4 +1,5 @@
 import { type Hex, distance, hexKey, neighbors, sameHex } from './hex';
+import { bonusPoints, checkCards, checkObjectives, cpBaseBonus, pickPlan, placeVpDelta, runLater, setupPlans, surrenderBonus, surrenderNeedDelta } from './plans';
 import { type CombatOutcome, resolveCombat } from './combat';
 import { reachableHexes, unitMaxMoves } from './movement';
 import { suppliedHexes, updateSupply } from './supply';
@@ -6,7 +7,8 @@ import { coolOrders } from './initiatives';
 import type { GameState, Side, Unit } from './types';
 import { type World, enemyOf, liveUnits, placeAt, terrainAt, unitAt } from './world';
 
-export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameState['ai']): GameState {
+// plans: each side's opening plan id, or 'auto' for the computer's pick. Missing: the historical plan.
+export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameState['ai'], plans?: Partial<Record<Side, string>>): GameState {
   const { scenario, rules } = world;
   const state: GameState = {
     scenarioId: scenario.id,
@@ -42,6 +44,16 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
     bridgesBuilt: [],
     ai,
   };
+  if (scenario.plans) {
+    state.plans = {};
+    for (const side of ['german', 'allied'] as Side[]) {
+      const want = plans?.[side];
+      const list = scenario.plans[side] ?? [];
+      state.plans[side] = want === 'auto' ? pickPlan(world, side, seed, ai?.side === side && ai.difficulty === 'easy')
+        : list.find((p) => p.id === want)?.id ?? (list.find((p) => p.historical) ?? list[0])?.id;
+    }
+    setupPlans(world, state);
+  }
   state.control = initialControl(world, state);
   updateControl(world, state);
   updateSupply(world, state, 'german');
@@ -86,14 +98,16 @@ function startSideTurn(world: World, state: GameState): void {
     }
   }
   returnHqs(world, state);
-  // Effects a side created last turn end as its new turn starts.
-  state.effects = state.effects.filter((e) => e.owner !== state.side);
+  // Effects a side created last turn end as its new turn starts (timed ones from plans and cards run on).
+  state.effects = state.effects.filter((e) => e.owner !== state.side || (e.untilTurn !== undefined && e.untilTurn >= state.turn));
+  runLater(world, state);
   coolOrders(world, state);
   updateControl(world, state);
   state.playedThisTurn = [];
   updateSupply(world, state, state.side);
   const cp = commandIncome(world, state, state.side);
   state.commandPoints[state.side] = Math.min(world.rules.command.maxBanked, state.commandPoints[state.side] + cp.points);
+  if (cp.extra) log(state, `${cp.extraLabels.join(', ')}: ${cp.extra > 0 ? '+' : ''}${cp.extra} command point${Math.abs(cp.extra) === 1 ? '' : 's'} this turn.`);
   if (cp.lostHqs) log(state, `${cp.lostHqs} headquarters lost or cut off: ${cp.points} command point${cp.points === 1 ? '' : 's'} this turn instead of ${cp.base}.`);
   state.phase = 'command';
   for (const u of liveUnits(state, state.side)) {
@@ -103,6 +117,7 @@ function startSideTurn(world: World, state: GameState): void {
     u.advanced = false;
     u.reserve = false;
   }
+  checkCards(world, state);
 }
 
 // Command points each turn: the scenario's figure, minus one for each headquarters destroyed or out of supply.
@@ -134,7 +149,8 @@ export function commandIncome(world: World, state: GameState, side: Side) {
   const base = Math.max(1, (world.scenario.commandPoints?.[side] ?? 0) + bonus);
   const hqs = state.units.filter((u) => u.side === side && world.rules.unitTypes[u.type].hq && u.arrivesTurn <= state.turn);
   const lostHqs = hqs.filter((u) => !u.onMap || !u.inSupply).length;
-  return { base, lostHqs, points: Math.max(1, base - lostHqs) };
+  const extra = cpBaseBonus(state, side);
+  return { base, lostHqs, extra: extra.amount, extraLabels: extra.labels, points: Math.max(0, Math.max(1, base - lostHqs) + extra.amount) };
 }
 
 // Units that stood still last turn, in supply and away from the enemy, back up nearby defenders.
@@ -156,11 +172,14 @@ function checkSurrenders(world: World, state: GameState): void {
       const p = world.scenario.places.find((x) => x.name === name);
       return p && state.owners[hexKey(p.hex!)] === 'german';
     }).length;
-    if (held < s.need) continue;
+    const forced = state.forceSurrender?.includes(s.nation);
+    if (held < s.need + surrenderNeedDelta(state, s.nation) && !forced) continue;
     (state.surrendered ??= []).push(s.nation);
     const gone = state.units.filter((u) => u.nation === s.nation && u.onMap);
     for (const u of gone) u.onMap = false;
-    log(state, `${s.name} surrenders. ${gone.length ? `${gone.map((u) => u.name).join(', ')} lay down their arms. ` : ''}Germany gains ${s.vp} points.`);
+    const extra = surrenderBonus(state, s.nation);
+    if (extra) (state.bonus ??= []).push({ side: 'german', points: extra, label: `${s.name} fought on, then fell` });
+    log(state, `${s.name} surrenders. ${gone.length ? `${gone.map((u) => u.name).join(', ')} lay down their arms. ` : ''}Germany gains ${s.vp + extra} points.`);
   }
 }
 
@@ -319,6 +338,7 @@ export function endTurn(world: World, state: GameState): void {
       u.onMap = false;
       const pb = world.scenario.scoring.pocketBonus ?? 2;
       (state.pocketed ??= { german: 0, allied: 0 })[u.side]++;
+      (state.pocketedIds ??= []).push(u.id);
       log(state, `${u.name} has been encircled for ${u.turnsCutOff} turns and surrenders${pb ? ` (+${pb} bonus points to ${world.scenario.sides[enemyOf(u.side)].name})` : ''}.`);
       continue;
     }
@@ -349,10 +369,14 @@ export function endTurn(world: World, state: GameState): void {
     }
   }
   const nextSide = enemyOf(state.side);
-  if (nextSide === scenario.firstSide) state.turn++;
+  if (nextSide === scenario.firstSide) {
+    checkObjectives(world, state, state.turn >= scenario.turns);
+    state.turn++;
+  }
   if (state.turn > scenario.turns) {
     state.turn = scenario.turns;
     state.gameOver = true;
+    for (const side of ['german', 'allied'] as Side[]) if (state.plans?.[side]) (state.planRevealed ??= {})[side] = true;
     const s = score(world, state);
     log(state, `The battle is over. ${s.gradeText}`);
     return;
@@ -379,12 +403,13 @@ export function stepPoints(world: World, state: GameState): number {
 export function score(world: World, state: GameState): Score {
   // The Allies have about twice as many units, so each of their lost steps is worth less.
   let german = stepPoints(world, state);
-  let allied = state.stepsLost.german;
+  let allied = Math.min(state.stepsLost.german, world.scenario.scoring.maxStepPoints ?? 999);
   for (const p of world.scenario.places) {
     const owner = state.owners[hexKey(p.hex!)];
     if (owner !== p.owner) {
-      if (owner === 'german') german += p.vp;
-      else allied += p.vp;
+      const vp = p.vp + placeVpDelta(state, p.name);
+      if (owner === 'german') german += vp;
+      else allied += vp;
     }
   }
   allied += Math.floor((state.evacuatedSteps ?? 0) / 2);
@@ -394,6 +419,8 @@ export function score(world: World, state: GameState): Score {
   german += (state.pocketed?.allied ?? 0) * pb;
   allied += (state.pocketed?.german ?? 0) * pb;
   for (const s of world.scenario.surrender ?? []) if (state.surrendered?.includes(s.nation)) german += s.vp;
+  german += bonusPoints(state, 'german');
+  allied += bonusPoints(state, 'allied');
   const total = german - allied;
   const sc = world.scenario.scoring;
   let grade = 'Draw';

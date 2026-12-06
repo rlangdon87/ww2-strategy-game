@@ -1,4 +1,5 @@
 import { type Hex, areAdjacent, hexKey, neighbors } from './hex';
+import { cannotAttack, columnMods, focusBonus } from './plans';
 import { nextRandom } from './rng';
 import type { CombatResult, GameState, Unit } from './types';
 import { distance } from './hex';
@@ -46,6 +47,7 @@ export function eligibleAttackers(world: World, state: GameState, target: Unit):
     (u) =>
       !u.hasAttacked &&
       areAdjacent(u.hex, target.hex) &&
+      !cannotAttack(world, state, u) &&
       world.rules.unitTypes[u.type].attackPerStep > 0 &&
       // Tanks can't attack across a river with no bridge.
       !(world.rules.river.mechanizedNeedBridge && world.rules.unitTypes[u.type].exploits && unbridgedRiver(world, state, u.hex, target.hex)),
@@ -71,7 +73,9 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   if (state && attackers.length && attackers.every((a) => riverBetween(world, a.hex, defender.hex))) {
     const open = attackers.some((a) => unbridgedRiver(world, state, a.hex, defender.hex));
     // A pontoon laid by engineers is built for the assault: no penalty. An old road bridge is a bottleneck.
-    const pontoon = !open && attackers.some((a) => state.bridgesBuilt.includes(edgeKey(a.hex, defender.hex)));
+    // Engineers who bridged a river at a hex also clear its old bridges for the assault.
+    const pontoon = !open && attackers.some((a) => state.bridgesBuilt.includes(edgeKey(a.hex, defender.hex))
+      || state.bridgesBuilt.some((k) => k.split('|').includes(`${a.hex[0]},${a.hex[1]}`)));
     const s = open ? world.rules.river.attackShift : pontoon ? 0 : world.rules.river.bridgedAttackShift;
     if (s) {
       shift -= s; neg += s;
@@ -93,8 +97,15 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   const attackerSide = attackers[0]?.side;
   const focus = state?.effects.find((e) => e.kind === 'focus' && e.owner === attackerSide && e.hex && distance(e.hex, defender.hex) <= 1);
   if (focus) {
-    shift += 1;
-    modifiers.push({ text: `${focus.name}: odds 1 step better` });
+    const extra = state ? focusBonus(state, attackerSide) : 0;
+    shift += 1 + extra;
+    modifiers.push({ text: `${focus.name}: odds ${1 + extra} step${extra ? 's' : ''} better` });
+  }
+  // Opening plans and turning points.
+  if (state) for (const m of columnMods(world, state, attackers, defender)) {
+    shift += m.shift;
+    if (m.shift < 0) neg -= m.shift;
+    modifiers.push({ text: m.text });
   }
   const types = attackers.map((a) => world.rules.unitTypes[a.type]);
   const ca = world.rules.combat.combinedArmsShift ?? 0;

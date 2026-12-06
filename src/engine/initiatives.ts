@@ -1,4 +1,5 @@
 import { type Hex, distance, hexKey } from './hex';
+import { modOrderCost, orderBlocked } from './plans';
 import { nextRandom } from './rng';
 import { suppliedHexes } from './supply';
 import type { GameState, Initiative, Unit } from './types';
@@ -17,9 +18,9 @@ function seenEnemies(world: World, state: GameState): Unit[] {
 // Orders used turn after turn get dearer: each use adds 1 to the cost (up to +2), and each
 // turn an order is rested takes 1 off again. Keeps every order a fresh choice.
 const MAX_HEAT = 2;
-export function orderCost(state: GameState, ini: Initiative): number {
-  if (ini.oncePerGame) return ini.cost;
-  return ini.cost + (state.orderHeat?.[ini.id]?.level ?? 0);
+export function orderCost(state: GameState, ini: Initiative, target?: Hex): number {
+  const base = ini.oncePerGame ? ini.cost : ini.cost + (state.orderHeat?.[ini.id]?.level ?? 0);
+  return modOrderCost(state, ini, base, target);
 }
 
 // Called as a side's turn starts: orders it did not use last turn cool down.
@@ -47,6 +48,7 @@ export function availableInitiatives(world: World, state: GameState): Initiative
       if (state.phase !== 'command') reason = 'Only in the Orders phase';
       else if (initiative.oncePerGame && state.usedOnce.includes(initiative.id)) reason = 'Already used this game';
       else if (state.playedThisTurn.includes(initiative.id)) reason = 'Already played this turn';
+      else if (orderBlocked(state, initiative)) reason = `Not this turn (${orderBlocked(state, initiative)!.label})`;
       else if (state.commandPoints[state.side] < orderCost(state, initiative)) reason = 'Not enough command points';
       else if (initiative.target !== 'none' && initiativeTargets(world, state, initiative).length === 0) reason = 'No valid target';
       return { initiative, canPlay: !reason, reason };
@@ -110,6 +112,8 @@ export function playInitiative(world: World, state: GameState, id: string, targe
     }
   }
   const side = state.side;
+  const cost = orderCost(state, ini, target);
+  if (state.commandPoints[side] < cost) return { ok: false, text: `That costs ${cost} there: the cheaper price only applies inside its area.` };
   const targetUnit = target ? unitAt(state, target) : undefined;
   let text = '';
   switch (ini.effect) {
@@ -197,7 +201,7 @@ export function playInitiative(world: World, state: GameState, id: string, targe
       break;
     }
   }
-  state.commandPoints[side] -= orderCost(state, ini);
+  state.commandPoints[side] -= cost;
   state.playedThisTurn.push(ini.id);
   const heat = (state.orderHeat ??= {});
   heat[ini.id] = { level: Math.min(MAX_HEAT, (heat[ini.id]?.level ?? 0) + 1), turn: state.turn };

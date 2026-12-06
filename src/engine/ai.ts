@@ -3,6 +3,7 @@
 // The approach is simple scoring: each order, move and attack is given a value and
 // the best ones are taken. Personalities come from the weights in AI_STYLE.
 import { attackStrength, defenseStrength, eligibleAttackers, previewCombat } from './combat';
+import { aiCardChoice, planOf, resolveCard } from './plans';
 import { advanceAfterCombat, attack, controlAt, endTurn, moveUnit, nextPhase, visibleEnemies } from './game';
 import { type Hex, distance, hexKey, neighbors } from './hex';
 import { availableInitiatives, initiativeTargets, playInitiative, pontoonEdges, riverEdgesOf } from './initiatives';
@@ -38,6 +39,7 @@ export interface AiReport { moves: AiMove[]; logFrom: number }
 // Plays the side to move from its Orders phase to the end of its turn.
 export function runAiTurn(world: World, state: GameState, difficulty: Difficulty = 'normal'): AiReport {
   const side = state.side;
+  if (state.pendingCard) resolveCard(world, state, aiCardChoice(world, state));
   const report: AiReport = { moves: [], logFrom: state.log.length };
   const d = DIFFICULTY[difficulty];
   let rng = state.rngSeed ^ 0x5bd1e995;
@@ -85,10 +87,12 @@ function choosePlan(world: World, state: GameState): void {
   const centre: Hex = [Math.round(cx), Math.round(cy)];
   const forts = liveUnits(state, 'allied').filter((u) => world.rules.unitTypes[u.type].movement === 0);
   let best: { name: string; v: number } | null = null;
+  // The opening plan says where the panzers aim first.
+  const aim = planOf(world, state, 'german')?.aiTargets ?? [];
   for (const p of world.scenario.places) {
     if (state.owners[hexKey(p.hex!)] === 'german') continue;
     if (forts.some((f) => distance(f.hex, p.hex!) <= 3)) continue;
-    const v = p.vp / (1 + distance(centre, p.hex!) / 5) * (failed.includes(p.name) ? 0.3 : 1);
+    const v = p.vp / (1 + distance(centre, p.hex!) / 5) * (failed.includes(p.name) ? 0.3 : 1) * (aim.includes(p.name) && state.turn <= 6 ? 3 : 1);
     if (!best || v > best.v) best = { name: p.name, v };
   }
   const bp = best ? world.scenario.places.find((x) => x.name === best!.name) : undefined;
@@ -283,16 +287,19 @@ export function autoMoveQuiet(world: World, state: GameState, quietRange = 2, on
     const d = fd(hex);
     const crowd = liveUnits(state, state.side).filter((f) => f.id !== u.id && distance(f.hex, hex) <= 1).length;
     const r = riverSides(hex);
-    return -Math.abs(d - 1) * 1.2 + terrainAt(world, hex).defenseShift * 0.2 + (r.ahead ? 0.6 : 0) + (placeAt(world, hex) ? 0.5 : 0) - crowd * 0.35;
+    return -Math.abs(d - (r.ahead || placeAt(world, hex) ? 1 : 2)) * 1.2 + terrainAt(world, hex).defenseShift * 0.2 + (r.ahead ? 0.6 : 0) + (placeAt(world, hex) ? 0.5 : 0) - crowd * 0.35;
   };
   for (const u of units) {
     let best = { hex: u.hex as Hex, v: score(u, u.hex) };
-    const startBehind = riverSides(u.hex).behind;
+    const here = fd(u.hex);
     for (const { hex } of reachableHexes(world, state, u).values()) {
       if (!supplied.has(hexKey(hex))) continue;
       if (controlAt(world, state, hex) === enemyOf(state.side)) continue;
-      if (fd(hex) < 1 || seen.some((e) => distance(e.hex, hex) <= 1)) continue;
-      if (!startBehind && riverSides(hex).behind) continue;
+      if (fd(hex) < 1 || fd(hex) > here || seen.some((e) => distance(e.hex, hex) <= 1)) continue;
+      const r = riverSides(hex);
+      if (r.behind && !r.ahead) continue;
+      // Unseen enemies may be anywhere on their own ground: keep a hex of space unless a river or a city covers it.
+      if (fd(hex) < 2 && !r.ahead && !placeAt(world, hex)) continue;
       const v = score(u, hex);
       if (v > best.v + 0.01) best = { hex, v };
     }
@@ -309,7 +316,9 @@ export function moveGroup(world: World, state: GameState, ids: string[], dest: H
   if (state.phase !== 'move' && state.phase !== 'exploit') return [];
   const supplied = suppliedHexes(world, state, state.side);
   const seen = seenEnemyUnits(world, state);
-  const units = ids.map((id) => state.units.find((u) => u.id === id && u.onMap && u.side === state.side && u.movesLeft > 0)).filter((u): u is Unit => !!u)
+  // A unit holding a city stays unless it is the only unit ordered: group orders never empty a city by accident.
+  const cityHolders = (u: Unit) => ids.length > 1 && !!placeAt(world, u.hex) && state.owners[hexKey(u.hex)] === state.side;
+  const units = ids.map((id) => state.units.find((u) => u.id === id && u.onMap && u.side === state.side && u.movesLeft > 0)).filter((u): u is Unit => !!u && !cityHolders(u))
     .sort((a, b) => distance(a.hex, dest) - distance(b.hex, dest));
   const moves: AiMove[] = [];
   for (const u of units) {
@@ -358,7 +367,8 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
   const planPlace = side === 'german' && state.aiPlan ? world.scenario.places.find((p) => p.name === state.aiPlan!.target) : undefined;
   // Allied theatre plan: early on, the northern armies advance to the Dyle line (Plan D); after that,
   // units with no enemy close by head for the breach: Allied cities lost or threatened, wherever they are.
-  const adv = side === 'allied' ? world.scenario.aiHints?.alliedAdvance : undefined;
+  const planAdv = side === 'allied' ? planOf(world, state, 'allied')?.aiAdvance : undefined;
+  const adv = side === 'allied' ? (planAdv === null ? undefined : planAdv ?? world.scenario.aiHints?.alliedAdvance) : undefined;
   const advHexes = adv && state.turn <= adv.untilTurn ? adv.places.map((n) => world.scenario.places.find((p) => p.name === n)?.hex).filter((h): h is Hex => !!h) : [];
   const breach: { hex: Hex; w: number }[] = [];
   if (side === 'allied') {
@@ -371,7 +381,8 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
     }
   }
   // German spearheads the Allied tanks could pounce on.
-  const exposedFoes = seen.filter((e) => world.rules.unitTypes[e.type].movement > 0 && (isExposed(world, state, e) || !e.inSupply));
+  const exposedFoes = seen.filter((e) => world.rules.unitTypes[e.type].movement > 0
+    && (isExposed(world, state, e) || !e.inSupply || state.effects.some((x) => x.kind === 'disrupt' && x.unitId === e.id)));
   // Our side of the front line, and how thinly each stretch is held.
   const myFront: Hex[] = [];
   for (let r = 0; r < world.rows; r++) for (let c = 0; c < world.cols; c++) {
@@ -446,7 +457,10 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       if (planPlace && type.attackPerStep > 0 && !worn) v += (type.exploits ? 6 : 2.5) * style.aggression / (1 + distance(hex, planPlace.hex!) / 2);
       // Allied tanks are a mobile reserve: sit a few hexes behind the front, and pounce on exposed spearheads.
       if (side === 'allied' && type.exploits && type.attackPerStep > 0) {
-        if (exposedFoes.some((e) => distance(e.hex, hex) === 1)) v += 3.5 * (careful ? 1.3 : 1);
+        const mechBlock = (e: Unit) => world.rules.river.mechanizedNeedBridge && unbridgedRiver(world, state, hex, e.hex);
+        if (exposedFoes.some((e) => distance(e.hex, hex) === 1 && !mechBlock(e))) v += 3.5 * (careful ? 1.3 : 1);
+        // A weak enemy in reach is worth a counterattack too, not just a lone spearhead.
+        else if (adj.some((e) => !mechBlock(e) && attackStrength(world, u, state) >= 1.2 * defenseStrength(world, e))) v += 2;
         else if (adj.length) v -= 2; // don't feed the tank reserve into the static line
         else if (myFront.length) {
           const df = nearestHex(hex, myFront);
@@ -514,7 +528,10 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         const p = previewCombat(world, g, e, state);
         const good = p.outcomes.filter((o) => o.result !== 'AL' && o.result !== 'NE').reduce((s, o) => s + o.chance, 0);
         const exposed = !e.inSupply || isExposed(world, state, e) || state.effects.some((x) => x.kind === 'disrupt' && x.unitId === e.id);
-        if (good < minSuccess - (exposed ? 1 : 0)) continue;
+        // Panzers are precious: an all-armour attack at 3:2 or worse needs better luck to be worth it.
+        const allMech = g.every((a) => world.rules.unitTypes[a.type].exploits);
+        const pricey = allMech && state.side === 'german' && /^(1:3|1:2|1:1|3:2)$/.test(p.columnLabel) ? 1 : 0;
+        if (good < minSuccess - (exposed ? 1 : 0) + pricey) continue;
         const ev = p.outcomes.reduce((s, o) => s + o.chance * RESULT_VALUE[o.result], 0) / 6;
         const place = placeAt(world, e.hex);
         const wornIn = g.filter((a) => a.steps <= 1 && world.rules.unitTypes[a.type].maxSteps >= 3).length;

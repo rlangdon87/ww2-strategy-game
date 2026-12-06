@@ -297,3 +297,26 @@ svg.map { flex: none; margin: auto; }
 .rmark-riv path { stroke: #1f5f8b; stroke-width: .55; }
 .recap { margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: #26303b; border-left: 3px solid var(--accent); }
 .recap .small { margin-top: 3px; }
+/* Opening plans and turning-point cards */
+.dialog.plans { width: min(1100px, 96vw); }
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 14px; }
+.plan { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; padding: 16px; border-radius: 12px; background: #232d38; border: 1px solid var(--line); }
+.plan:hover { border-color: var(--accent); }
+.plan b { font-size: 17px; }
+.plan span { font-size: 13px; line-height: 1.4; }
+.plan .pl i { display: block; font-style: normal; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.plan .pl.goal { color: var(--accent); }
+.badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #3a4654; color: #e8d9a8; vertical-align: middle; }
+.plan-line { margin-top: 6px; }
+.dialog.tcard { width: min(680px, 96vw); }
+.tc-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0 8px; }
+.tc-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 14px; border-radius: 12px; background: #232d38; border: 1px solid var(--line); }
+.tc-opt:hover { border-color: var(--accent); }
+.tc-opt b { font-size: 16px; }
+.tc-opt span { font-size: 13px; line-height: 1.4; color: var(--muted); }
+@media (max-width: 640px) { .tc-opts { grid-template-columns: 1fr; } }
+.cost.down { background: #2f5d3a; color: #d8f5dc; }
+a.feedback { align-self: center; font-size: 13px; color: inherit; opacity: 0.75; margin-left: auto; }
+a.feedback:hover { opacity: 1; }
+.menu a.menu-link { display: block; padding: 6px 10px; color: inherit; text-decoration: none; font-size: 14px; }
+.menu a.menu-link:hover { background: rgba(0,0,0,0.06); }
