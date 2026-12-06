@@ -367,10 +367,14 @@ path.intent { pointer-events: none; }
 /* Round 9.6: one-line bottom bar plus a unit card beside the counter */
 .actionbar .ab-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .actionbar .ab-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ucard { position: absolute; z-index: 6; width: 230px; background: rgba(31, 41, 55, .96); color: #e5e7eb; border-radius: 10px; padding: 8px 10px; font-size: 12px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); pointer-events: none; }
-.ucard.docked { right: 12px; bottom: 120px; }
-.ucard-h { font-weight: 700; font-size: 13px; margin-bottom: 3px; }
-.ucard-n { display: flex; gap: 10px; margin-bottom: 3px; }
+.ucard { position: absolute; z-index: 6; width: 300px; max-height: 116px; overflow: hidden; background: rgba(31, 41, 55, .96); color: #e5e7eb; border-radius: 10px; padding: 8px 10px; font-size: 12px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); pointer-events: none; }
+.ucard .ok { color: #86efac; }
+.ucard .uc-hover { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; }
+@media (max-width: 1150px) { .ucard { width: 270px; font-size: 12px; } }
+.ucard-h { font-weight: 700; font-size: 13px; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ucard .uc-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ucard-n { display: flex; gap: 10px; margin-bottom: 3px; white-space: nowrap; }
+.ucard-n > span { display: inline; }
 .ucard-n b { font-size: 15px; color: #fff; }
 .ucard-n i { font-style: normal; color: #9ca3af; font-size: 11px; }
 .ucard .muted { color: #9ca3af; }
