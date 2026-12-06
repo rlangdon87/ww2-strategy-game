@@ -135,7 +135,11 @@
   },
   "movement": {
     "exploitMovementMultiplier": 0.5,
-    "leaveEnemyZoneExtraCost": 1
+    "leaveEnemyZoneExtraCost": 1,
+    "exploitZocBreakout": true,
+    "zocBreakoutCost": 1,
+    "_breakout": "exploitZocBreakout: in the Exploit phase, tanks may move on through a hex next to only one enemy unit, paying zocBreakoutCost extra; hexes next to two or more enemy units still stop them.",
+    "moveZocBreakout": true
   },
   "combat": {
     "_results": "AL attacker loses a step, NE no effect, DR defender retreats, DL defender loses a step, DLR loses a step and retreats, DB defender broken: loses two steps and retreats.",
@@ -415,7 +419,9 @@
     "crossCost": 2,
     "attackShift": 2,
     "bridgedAttackShift": 1,
-    "mechanizedNeedBridge": true
+    "mechanizedNeedBridge": true,
+    "pontoonReach": 2,
+    "_pontoon": "pontoonReach 2: a Pontoon bridge also bridges the rivers of the empty hexes around the chosen unit, so a corps one hex short of the river has its crossing ready."
   },
   "tactics": {
     "_about": "Round 10. preparedShift: a Prepared attack (declared a turn ahead) is this many steps better and ignores Thick armour. probeTable: roll 1-6 for a Probe (AL prober loses a step, DR defender pulls back unless on Stand fast). thickArmourShift: Hasty attacks on Thick armour this many steps worse. fuelHungryMaxMove: Fuel-hungry units that moved more hexes can't attack. commandDelayShift: Hasty attack by a moved unit without Radio from these nations. firePlanShift: Hasty attacks on a regular/veteran unit of these nations that held still last turn. shakenShift: attacks on a Shaken unit. tanksAloneShift: tanks without infantry against close terrain.",

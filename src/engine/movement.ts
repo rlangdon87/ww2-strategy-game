@@ -2,7 +2,7 @@ import { type Hex, distance, hexKey, neighbors } from './hex';
 import { moveMod } from './plans';
 import type { GameState, Unit } from './types';
 import { suppliedHexes } from './supply';
-import { type World, enemyZone, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
+import { type World, enemyOf, enemyZone, liveUnits, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
 // Every hex a unit can reach this phase, with the movement points it would cost.
 export function reachableHexes(world: World, state: GameState, unit: Unit): Map<string, { hex: Hex; cost: number }> {
@@ -20,6 +20,11 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
   }
   const startKey = hexKey(unit.hex);
   const startsInZone = zone.has(startKey);
+  // Breakout: in the Exploit phase, tanks may push on through a hex touched by only one enemy unit, at extra cost.
+  // Hexes next to two or more enemy units (a real line) still stop them.
+  const mv = world.rules.movement;
+  const breakout = ((state.phase === 'exploit' && !!mv.exploitZocBreakout) || (state.phase === 'move' && !!mv.moveZocBreakout)) && !!world.rules.unitTypes[unit.type].armour;
+  const zoneCount = breakout ? enemyZoneCount(world, state, unit.side) : undefined;
   const best = new Map<string, number>([[startKey, 0]]);
   const queue: { hex: Hex; cost: number }[] = [{ hex: unit.hex, cost: 0 }];
 
@@ -27,8 +32,8 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
     queue.sort((a, b) => a.cost - b.cost);
     const { hex, cost } = queue.shift()!;
     const key = hexKey(hex);
-    // A unit that enters an enemy zone must stop there.
-    if (key !== startKey && zone.has(key)) continue;
+    // A unit that enters an enemy zone must stop there (unless it is breaking out through a thin screen).
+    if (key !== startKey && zone.has(key) && !(zoneCount && (zoneCount.get(key) ?? 0) <= 1)) continue;
 
     for (const next of neighbors(hex, world.cols, world.rows)) {
       const nextKey = hexKey(next);
@@ -44,6 +49,7 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
         stepCost += world.rules.river.crossCost;
       }
       if (key === startKey && startsInZone) stepCost += world.rules.movement.leaveEnemyZoneExtraCost;
+      if (zoneCount && zone.has(nextKey)) stepCost += mv.zocBreakoutCost ?? 1;
       const total = cost + stepCost;
       // A unit can always move at least one hex if it has any movement left.
       const allowed = total <= budget || (key === startKey && budget > 0 && budget === unitMaxMoves(world, unit, state));
@@ -55,6 +61,12 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
     }
   }
   return result;
+}
+
+function enemyZoneCount(world: World, state: GameState, side: GameState['side']): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const e of liveUnits(state, enemyOf(side))) for (const n of neighbors(e.hex, world.cols, world.rows)) out.set(hexKey(n), (out.get(hexKey(n)) ?? 0) + 1);
+  return out;
 }
 
 export function unitMaxMoves(world: World, unit: Unit, state: GameState): number {
