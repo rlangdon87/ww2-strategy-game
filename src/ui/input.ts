@@ -68,6 +68,10 @@ export function startApp(root: HTMLElement): void {
     const hex = el ? (el.getAttribute('data-hex')!.split(',').map(Number) as Hex) : null;
     if ((hex && ui.hoverHex && sameHex(hex, ui.hoverHex)) || (!hex && !ui.hoverHex)) return;
     ui.hoverHex = hex;
+    // A unit's full nameplate shows while the pointer is on it, raised above the other plates.
+    root.querySelectorAll('.uplate.hov').forEach((p) => p.classList.remove('hov'));
+    const plate = hex ? root.querySelector(`.uplate[data-hex="${hex.join(',')}"]`) : null;
+    if (plate) { plate.classList.add('hov'); plate.parentNode!.appendChild(plate); }
     renderStatus(ui);
   });
   setupPan(ui);
