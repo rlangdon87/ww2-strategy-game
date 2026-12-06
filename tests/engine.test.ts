@@ -412,3 +412,25 @@ describe('war-game mechanics', () => {
     expect(u.onMap).toBe(false);
   });
 });
+
+import { playOut, runAiTurn } from '../src/engine/ai';
+
+describe('computer opponent', () => {
+  it('plays a whole German turn: orders, moves and attacks, then hands over', () => {
+    const s = newGame(quick, 3, { side: 'german', difficulty: 'normal' });
+    const rep = runAiTurn(quick, s);
+    expect(s.side).toBe('allied');
+    expect(s.phase).toBe('command');
+    expect(rep.moves.length).toBeGreaterThan(0);
+  });
+  it('can play a quick battle to the end against itself', () => {
+    const s = newGame(quick, 4);
+    playOut(quick, s);
+    expect(s.gameOver).toBe(true);
+  });
+  it('difficulty changes the computer side\'s command points', () => {
+    const easy = newGame(quick, 1, { side: 'allied', difficulty: 'easy' });
+    const hard = newGame(quick, 1, { side: 'allied', difficulty: 'hard' });
+    expect(commandIncome(quick, hard, 'allied').points).toBe(commandIncome(quick, easy, 'allied').points + 2);
+  });
+});

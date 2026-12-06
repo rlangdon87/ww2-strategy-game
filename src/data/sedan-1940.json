@@ -276,6 +276,10 @@
    "nation": "fr"
   }
  ],
+ "disabledInitiatives": [
+  "paras",
+  "evacuate"
+ ],
  "scoring": {
   "germanVictoryAt": 6,
   "germanDecisiveAt": 10,

@@ -5,7 +5,7 @@ import { updateSupply } from './supply';
 import type { GameState, Side, Unit } from './types';
 import { type World, enemyOf, liveUnits, placeAt, terrainAt, unitAt } from './world';
 
-export function newGame(world: World, seed = Date.now() % 2147483647): GameState {
+export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameState['ai']): GameState {
   const { scenario, rules } = world;
   const state: GameState = {
     scenarioId: scenario.id,
@@ -39,6 +39,7 @@ export function newGame(world: World, seed = Date.now() % 2147483647): GameState
     playedThisTurn: [],
     bridgesBlown: [],
     bridgesBuilt: [],
+    ai,
   };
   state.control = initialControl(world, state);
   updateControl(world, state);
@@ -101,7 +102,8 @@ function startSideTurn(world: World, state: GameState): void {
 
 // Command points each turn: the scenario's figure, minus one for each headquarters destroyed or out of supply.
 export function commandIncome(world: World, state: GameState, side: Side) {
-  const base = world.scenario.commandPoints?.[side] ?? 0;
+  const bonus = state.ai?.side === side ? ({ easy: -1, normal: 0, hard: 1 })[state.ai.difficulty] : 0;
+  const base = Math.max(1, (world.scenario.commandPoints?.[side] ?? 0) + bonus);
   const hqs = state.units.filter((u) => u.side === side && world.rules.unitTypes[u.type].hq && u.arrivesTurn <= state.turn);
   const lostHqs = hqs.filter((u) => !u.onMap || !u.inSupply).length;
   return { base, lostHqs, points: Math.max(1, base - lostHqs) };

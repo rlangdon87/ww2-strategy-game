@@ -96,6 +96,8 @@ ALLIED = [
     U("a-mag3", "Maginot sector Boulay", "allied", "fortress", (6.55, 49.22)),
     U("a-3-xxiv", "XXIV CA (3rd Army)", "allied", "infantry", (5.95, 49.33)),
     U("a-3-xlii", "XLII CA (3rd Army)", "allied", "infantry", (6.35, 49.10)),
+    U("a-3-vi", "VI CA (3rd Army)", "allied", "infantry", (5.80, 49.18)),
+    U("a-4-xx", "XX CA (4th Army)", "allied", "infantry", (6.62, 48.90)),
     # Reserves
     U("a-xxi", "XXI CA (3e DIM)", "allied", "motorized", (4.70, 49.38), turn=2),
     U("a-3dcr", "3e DCR", "allied", "armor", (4.55, 49.30), steps=2, turn=2),
@@ -189,6 +191,7 @@ quick = {
     "places": [{"name": "Sedan", "vp": 1, "owner": "allied"}, {"name": "Charleville", "vp": 1, "owner": "allied"}, {"name": "Stonne", "vp": 2, "owner": "allied"},
                {"name": "Montcornet", "vp": 3, "owner": "allied"}, {"name": "Laon", "vp": 3, "owner": "allied"}, {"name": "Reims", "vp": 3, "owner": "allied"}],
     "units": quick_units,
+    "disabledInitiatives": ["paras", "evacuate"],
     "scoring": {"germanVictoryAt": 6, "germanDecisiveAt": 10, "alliedVictoryAt": 0, "alliedDecisiveAt": -3},
 }
 check(campaign["units"]); check(quick["units"])

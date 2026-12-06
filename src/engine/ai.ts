@@ -1,0 +1,292 @@
+// The computer opponent. It plays a whole side's turn using the same rules and
+// the same fog of war as a person: it only reacts to enemy units it can see.
+// The approach is simple scoring: each order, move and attack is given a value and
+// the best ones are taken. Personalities come from the weights in AI_STYLE.
+import { attackStrength, defenseStrength, eligibleAttackers, previewCombat } from './combat';
+import { advanceAfterCombat, attack, endTurn, moveUnit, nextPhase, visibleEnemies } from './game';
+import { type Hex, distance, hexKey, neighbors } from './hex';
+import { availableInitiatives, initiativeTargets, playInitiative, riverEdgesOf } from './initiatives';
+import { reachableHexes } from './movement';
+import { suppliedHexes } from './supply';
+import type { CombatResult, GameState, Side, Unit } from './types';
+import { type World, enemyOf, liveUnits, placeAt, terrainAt, unitAt } from './world';
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+interface Style {
+  aggression: number; // how much it values getting next to enemies and objectives
+  caution: number; // how much it fears standing next to strong enemies
+  minSuccess: number; // chance of a good result (out of 6) needed before attacking
+}
+
+const AI_STYLE: Record<Side, Style> = {
+  german: { aggression: 1.4, caution: 0.6, minSuccess: 3 },
+  allied: { aggression: 0.6, caution: 1.2, minSuccess: 4 },
+};
+
+const DIFFICULTY: Record<Difficulty, { attackBonus: number; noise: number; ordersPerTurn: number }> = {
+  easy: { attackBonus: 1, noise: 6, ordersPerTurn: 1 },
+  normal: { attackBonus: 0, noise: 2, ordersPerTurn: 3 },
+  hard: { attackBonus: -1, noise: 0, ordersPerTurn: 6 },
+};
+
+const RESULT_VALUE: Record<CombatResult, number> = { AL: -1.2, NE: 0, DR: 0.6, DL: 1, DLR: 1.5, DB: 2.4 };
+
+export interface AiMove { unitId: string; from: Hex; to: Hex }
+export interface AiReport { moves: AiMove[]; logFrom: number }
+
+// Plays the side to move from its Orders phase to the end of its turn.
+export function runAiTurn(world: World, state: GameState, difficulty: Difficulty = 'normal'): AiReport {
+  const side = state.side;
+  const report: AiReport = { moves: [], logFrom: state.log.length };
+  const d = DIFFICULTY[difficulty];
+  let rng = state.rngSeed ^ 0x5bd1e995;
+  const rand = () => { rng = (Math.imul(rng ^ (rng >>> 15), 2246822507) + 0x9e3779b9) | 0; return ((rng >>> 0) % 10000) / 10000; };
+
+  if (state.phase === 'command') {
+    playOrders(world, state, d.ordersPerTurn);
+    nextPhase(world, state);
+  }
+  if (state.phase === 'move') {
+    moveAll(world, state, report, d.noise, rand, false);
+    nextPhase(world, state);
+  }
+  if (state.phase === 'combat') {
+    fight(world, state, report, AI_STYLE[side].minSuccess + d.attackBonus);
+    nextPhase(world, state);
+  }
+  if (state.phase === 'exploit') {
+    moveAll(world, state, report, d.noise, rand, true);
+    nextPhase(world, state); // ends the turn
+  }
+  return report;
+}
+
+// ---------- orders ----------
+function playOrders(world: World, state: GameState, limit: number): void {
+  const side = state.side;
+  const seen = seenEnemyUnits(world, state);
+  const mine = liveUnits(state, side);
+  const adjacentPairs = mine.flatMap((m) => seen.filter((e) => distance(e.hex, m.hex) === 1).map((e) => ({ m, e })));
+  let played = 0;
+  for (let guard = 0; guard < 8 && played < limit; guard++) {
+    const options = availableInitiatives(world, state).filter((o) => o.canPlay).map((o) => o.initiative);
+    let best: { id: string; hex?: Hex; value: number } | null = null;
+    const consider = (id: string, value: number, hex?: Hex) => { if (value > 0 && (!best || value > best.value)) best = { id, hex, value }; };
+    for (const ini of options) {
+      const targets = ini.target === 'none' ? [] : initiativeTargets(world, state, ini);
+      switch (ini.effect) {
+        case 'airStrike':
+          // Hit the strongest enemy that is next to our units, preferring armour.
+          for (const h of targets) {
+            const e = unitAt(state, h)!;
+            const near = adjacentPairs.filter((p) => p.e.id === e.id).length;
+            consider(ini.id, (near ? 3 : 1) + defenseStrength(world, e) / 4 + (world.rules.unitTypes[e.type].armour ? 1.5 : 0), h);
+          }
+          break;
+        case 'focus': {
+          // Where the most of our units touch the enemy.
+          for (const h of targets) {
+            const n = mine.filter((m) => seen.some((e) => distance(e.hex, h) <= 1 && distance(m.hex, e.hex) === 1)).length;
+            consider(ini.id, n >= 2 ? n * 1.2 : 0, h);
+          }
+          break;
+        }
+        case 'forcedMarch': {
+          const fast = mine.filter((u) => world.rules.unitTypes[u.type].exploits && !world.rules.unitTypes[u.type].hq).length;
+          consider(ini.id, side === 'german' && state.turn > 1 ? fast * 0.5 : 0);
+          break;
+        }
+        case 'digIn':
+          for (const h of targets) {
+            const u = unitAt(state, h)!;
+            const threat = seen.filter((e) => distance(e.hex, u.hex) === 1).reduce((s, e) => s + attackStrength(world, e, state), 0);
+            consider(ini.id, threat ? 1 + threat / Math.max(1, defenseStrength(world, u)) + (placeAt(world, u.hex) ? 1 : 0) : 0, h);
+          }
+          break;
+        case 'blowBridges':
+          for (const h of targets) {
+            const threatened = riverEdgesOf(world, state, h, 'bridged').length && seen.some((e) => distance(e.hex, h) <= 3 && world.rules.unitTypes[e.type].exploits);
+            consider(ini.id, threatened ? 4 : 0, h);
+          }
+          break;
+        case 'buildBridge':
+          for (const h of targets) {
+            const enemyAcross = seen.some((e) => distance(e.hex, h) <= 2);
+            const tanksNear = mine.some((m) => world.rules.unitTypes[m.type].exploits && distance(m.hex, h) <= 2);
+            consider(ini.id, enemyAcross || tanksNear ? 3.5 : 0, h);
+          }
+          break;
+        case 'fighterCover': {
+          // Shield the place where most of our units are near the enemy, if the enemy has bombers.
+          const enemyAir = world.rules.initiatives.some((i) => i.side !== side && i.effect === 'airStrike');
+          for (const h of targets) {
+            const n = mine.filter((m) => distance(m.hex, h) <= 3 && seen.some((e) => distance(e.hex, m.hex) <= 2)).length;
+            consider(ini.id, enemyAir && n >= 3 ? n * 0.4 : 0, h);
+          }
+          break;
+        }
+        case 'rail':
+          // Rush a reserve if the enemy is next to one of our objectives.
+          if (world.scenario.places.some((p) => state.owners[hexKey(p.hex!)] === side && seen.some((e) => distance(e.hex, p.hex!) <= 2))) {
+            const far = targets.map((h) => unitAt(state, h)!).filter((u) => !seen.some((e) => distance(e.hex, u.hex) <= 4));
+            if (far.length) consider(ini.id, 2.5, far[0].hex);
+          }
+          break;
+        case 'paratroopers': {
+          // Drop on an enemy-held objective or bridge city near the front.
+          for (const h of targets) {
+            const p = placeAt(world, h);
+            if (p && state.owners[hexKey(p.hex!)] !== side) consider(ini.id, 2 + p.vp, h);
+          }
+          break;
+        }
+        case 'evacuate':
+          for (const h of targets) {
+            const danger = seen.filter((e) => distance(e.hex, h) <= 3).length;
+            const stuck = mine.filter((m) => distance(m.hex, h) <= 1 && seen.some((e) => distance(e.hex, m.hex) <= 2)).length;
+            consider(ini.id, danger >= 2 && stuck >= 1 && state.turn >= 5 ? 2 + stuck : 0, h);
+          }
+          break;
+      }
+    }
+    if (!best) break;
+    const pick = best as { id: string; hex?: Hex; value: number };
+    const r = playInitiative(world, state, pick.id, pick.hex);
+    if (!r.ok) break;
+    played++;
+  }
+}
+
+// ---------- movement ----------
+function seenEnemyUnits(world: World, state: GameState): Unit[] {
+  const ids = visibleEnemies(world, state, state.side);
+  return liveUnits(state, enemyOf(state.side)).filter((u) => ids.has(u.id));
+}
+
+function moveAll(world: World, state: GameState, report: AiReport, noise: number, rand: () => number, exploit: boolean): void {
+  const side = state.side;
+  const style = AI_STYLE[side];
+  const seen = seenEnemyUnits(world, state);
+  const supplied = suppliedHexes(world, state, side);
+  const goals = world.scenario.places.map((p) => ({ hex: p.hex!, vp: p.vp, ours: state.owners[hexKey(p.hex!)] === side }));
+  // Units nearest the enemy or the goals move first, so the front is set before the rear fills in.
+  const order = liveUnits(state, side)
+    .filter((u) => u.movesLeft > 0)
+    .sort((a, b) => nearest(a.hex, seen) - nearest(b.hex, seen));
+  for (const u of order) {
+    if (u.movesLeft <= 0) continue;
+    const type = world.rules.unitTypes[u.type];
+    const reach = reachableHexes(world, state, u);
+    let best = { hex: u.hex as Hex, value: valueOf(u.hex, true) };
+    for (const { hex } of reach.values()) {
+      const v = valueOf(hex, false) + (noise ? (rand() - 0.5) * noise * 0.3 : 0);
+      if (v > best.value) best = { hex, value: v };
+    }
+    if (best.hex !== u.hex && hexKey(best.hex) !== hexKey(u.hex)) {
+      const from: Hex = [...u.hex] as Hex;
+      if (moveUnit(world, state, u.id, best.hex)) report.moves.push({ unitId: u.id, from, to: [...best.hex] as Hex });
+    }
+
+    function valueOf(hex: Hex, staying: boolean): number {
+      const key = hexKey(hex);
+      const t = terrainAt(world, hex);
+      let v = 0;
+      if (!supplied.has(key)) v -= 6; // never walk into a pocket on purpose
+      v += t.defenseShift * 0.8 * style.caution;
+      if (type.hq) {
+        // Headquarters stay a few hexes behind the front, inside supply.
+        const dn = nearest(hex, seen);
+        v -= Math.abs(dn - 4) * 0.8;
+        v -= nearestFriendlyDistance(hex) * 0.3;
+        return v;
+      }
+      // Objectives: take enemy ones, guard our own when the enemy is close.
+      for (const g of goals) {
+        const dist = distance(hex, g.hex);
+        if (!g.ours) v += (g.vp * 3 * style.aggression) / (1 + dist) + (dist === 0 ? g.vp * 4 : 0);
+        else {
+          const threat = seen.filter((e) => distance(e.hex, g.hex) <= 3).length;
+          if (threat) v += (g.vp * 2 * style.caution * Math.min(threat, 3)) / (1 + dist) + (dist === 0 ? g.vp * 2 : 0);
+        }
+      }
+      // Enemies: the attacker wants to touch weak ones; everyone fears strong stacks next to them.
+      const adj = seen.filter((e) => distance(e.hex, hex) === 1);
+      const threat = adj.reduce((s, e) => s + attackStrength(world, e, state), 0);
+      const myDef = defenseStrength(world, u) * (1 + t.defenseShift * 0.3);
+      v -= (threat / Math.max(1, myDef)) * style.caution * (exploit ? 1.5 : 1);
+      if (!exploit && type.attackPerStep > 0) {
+        for (const e of adj) v += style.aggression * (attackStrength(world, u, state) / Math.max(1, defenseStrength(world, e))) * 0.8;
+      }
+      // Without a seen enemy, drift toward the front line so the side keeps a line.
+      if (!adj.length) v -= nearest(hex, seen) * 0.08 * style.aggression;
+      // Defenders like friends beside them (a continuous line); everyone dislikes standing alone far ahead.
+      const friends = neighbors(hex, world.cols, world.rows).filter((n) => { const o = unitAt(state, n); return o && o.side === side && o.id !== u.id; }).length;
+      v += friends * 0.25 * style.caution;
+      if (staying) {
+        v += 0.15; // tiny bias against pointless shuffling
+        // A defender already in the line holds it rather than giving ground.
+        if (side === 'allied' && supplied.has(key) && seen.some((e) => distance(e.hex, hex) <= 3)) v += 1.2;
+      }
+      return v;
+    }
+  }
+
+  function nearestFriendlyDistance(hex: Hex): number {
+    let best = 99;
+    for (const f of liveUnits(state, side)) if (!world.rules.unitTypes[f.type].hq) best = Math.min(best, distance(f.hex, hex));
+    return best;
+  }
+}
+
+function nearest(hex: Hex, units: Unit[]): number {
+  let best = 30;
+  for (const e of units) best = Math.min(best, distance(e.hex, hex));
+  return best;
+}
+
+// ---------- combat ----------
+function fight(world: World, state: GameState, report: AiReport, minSuccess: number): void {
+  for (let guard = 0; guard < 40; guard++) {
+    const seen = seenEnemyUnits(world, state);
+    let best: { defender: Unit; attackers: Unit[]; value: number } | null = null;
+    for (const e of seen) {
+      const all = eligibleAttackers(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq);
+      if (!all.length) continue;
+      // Try the full group, and the group without its weakest member (to save units for other attacks).
+      const groups = [all];
+      if (all.length > 1) groups.push([...all].sort((a, b) => attackStrength(world, b, state) - attackStrength(world, a, state)).slice(0, -1));
+      for (const g of groups) {
+        const p = previewCombat(world, g, e, state);
+        const good = p.outcomes.filter((o) => o.result !== 'AL' && o.result !== 'NE').reduce((s, o) => s + o.chance, 0);
+        if (good < minSuccess) continue;
+        const ev = p.outcomes.reduce((s, o) => s + o.chance * RESULT_VALUE[o.result], 0) / 6;
+        const place = placeAt(world, e.hex);
+        const value = ev * (1 + e.steps * 0.2) + (place ? place.vp * 0.3 : 0) - g.length * 0.05;
+        if (value > 0 && (!best || value > best.value)) best = { defender: e, attackers: g, value };
+      }
+    }
+    if (!best) return;
+    const target = best.defender;
+    const out = attack(world, state, best.attackers.map((a) => a.id), target.id);
+    if (!out) return;
+    if (out.hexVacated) {
+      // Advance with the strongest attacker, preferring tanks, unless it would leave it exposed.
+      const mover = best.attackers.filter((a) => a.onMap && world.rules.unitTypes[a.type].movement > 0)
+        .sort((a, b) => attackStrength(world, b, state) - attackStrength(world, a, state))[0];
+      if (mover) {
+        const from: Hex = [...mover.hex] as Hex;
+        if (advanceAfterCombat(world, state, mover.id, out.hexVacated)) report.moves.push({ unitId: mover.id, from, to: out.hexVacated });
+      }
+    }
+  }
+}
+
+// Plays both sides to the end. Used by tests and balance checks.
+export function playOut(world: World, state: GameState, difficulty: Difficulty = 'normal', maxTurns = 99): void {
+  let guard = 0;
+  while (!state.gameOver && guard++ < maxTurns * 2) {
+    runAiTurn(world, state, difficulty);
+  }
+  if (!state.gameOver) endTurn(world, state);
+}

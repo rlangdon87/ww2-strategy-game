@@ -22,7 +22,7 @@ export interface InitiativeStatus {
 
 export function availableInitiatives(world: World, state: GameState): InitiativeStatus[] {
   return world.rules.initiatives
-    .filter((i) => i.side === state.side)
+    .filter((i) => i.side === state.side && !world.scenario.disabledInitiatives?.includes(i.id))
     .map((initiative) => {
       let reason: string | undefined;
       if (state.phase !== 'command') reason = 'Only in the Orders phase';

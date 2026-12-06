@@ -953,6 +953,30 @@
    "nation": "fr"
   },
   {
+   "id": "a-3-vi",
+   "name": "VI CA (3rd Army)",
+   "side": "allied",
+   "type": "infantry",
+   "quality": "regular",
+   "at": [
+    5.8,
+    49.18
+   ],
+   "nation": "fr"
+  },
+  {
+   "id": "a-4-xx",
+   "name": "XX CA (4th Army)",
+   "side": "allied",
+   "type": "infantry",
+   "quality": "regular",
+   "at": [
+    6.62,
+    48.9
+   ],
+   "nation": "fr"
+  },
+  {
    "id": "a-xxi",
    "name": "XXI CA (3e DIM)",
    "side": "allied",

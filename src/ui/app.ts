@@ -10,6 +10,7 @@ import type { GameState, Side, Unit } from '../engine/types';
 import {
   type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
 } from '../engine/world';
+import { type AiReport, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
 
@@ -26,7 +27,10 @@ interface UI {
   undo: GameState[];
   fog: boolean;
   showSupply: boolean;
-  overlay: 'start' | 'briefing' | 'howto' | 'handoff' | null;
+  overlay: 'start' | 'briefing' | 'howto' | 'handoff' | 'report' | null;
+  pick: { scn: string | null; side: Side | 'both'; difficulty: 'easy' | 'normal' | 'hard' };
+  aiReport: AiReport | null;
+  aiQueued: boolean;
   menu: boolean;
   log: boolean;
   key: boolean;
@@ -82,6 +86,7 @@ export function startApp(root: HTMLElement): void {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(),
     lastOutcome: null, undo: [], fog: true, showSupply: false, overlay: saved ? null : 'start', menu: false, log: false,
     key: false, targeting: null, notice: null, hoverHex: null, zoom: 3.2, scroll: null, confirmNew: false,
+    pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: null, aiQueued: false,
   };
   root.addEventListener('click', (e) => onClick(ui, e));
   root.addEventListener('change', (e) => onChange(ui, e));
@@ -94,6 +99,7 @@ export function startApp(root: HTMLElement): void {
   });
   setupPan(ui);
   render(ui);
+  if (ui.game?.ai?.side === ui.game?.side && !ui.game?.gameOver && !ui.overlay) queueAi(ui);
 }
 
 // Drag the map to pan; a short click still counts as a click.
@@ -137,7 +143,9 @@ function visibleIds(ui: UI): Set<string> {
 function startScenario(ui: UI, id: string) {
   const entry = SCENARIOS.find((s) => s.id === id)!;
   ui.world = entry.make();
-  ui.game = newGame(ui.world);
+  const p = ui.pick;
+  ui.game = newGame(ui.world, undefined, p.side === 'both' ? undefined : { side: p.side === 'german' ? 'allied' : 'german', difficulty: p.difficulty });
+  ui.aiReport = null;
   ui.undo = [];
   ui.lastOutcome = null;
   ui.targeting = null;
@@ -194,8 +202,14 @@ function handleAction(ui: UI, action: string, el: Element) {
   if (action !== 'menu') ui.menu = false;
   const { world, game } = ui;
   switch (action) {
-    case 'pick': startScenario(ui, el.closest('[data-scn]')!.getAttribute('data-scn')!); return;
-    case 'close-overlay': ui.overlay = null; return;
+    case 'pick': ui.pick.scn = el.closest('[data-scn]')!.getAttribute('data-scn')!; return;
+    case 'pick-side': ui.pick.side = el.getAttribute('data-side') as Side | 'both'; return;
+    case 'pick-diff': ui.pick.difficulty = el.getAttribute('data-diff') as 'easy' | 'normal' | 'hard'; return;
+    case 'begin': if (ui.pick.scn) startScenario(ui, ui.pick.scn); return;
+    case 'close-overlay':
+      ui.overlay = null;
+      if (game && game.ai?.side === game.side && game.phase === 'command' && !game.gameOver && !ui.aiQueued) queueAi(ui);
+      return;
     case 'howto': ui.overlay = 'howto'; return;
     case 'menu': ui.menu = !ui.menu; return;
     case 'log': ui.log = !ui.log; return;
@@ -228,7 +242,10 @@ function handleAction(ui: UI, action: string, el: Element) {
       ui.lastOutcome = null;
       ui.undo = [];
       ui.targeting = null;
-      if (game.phase === 'command' && ui.fog && !game.gameOver) ui.overlay = 'handoff';
+      if (game.phase === 'command' && !game.gameOver) {
+        if (game.ai?.side === game.side) queueAi(ui);
+        else if (!game.ai && ui.fog) ui.overlay = 'handoff';
+      }
       break;
     case 'undo':
       if (ui.undo.length) ui.game = ui.undo.pop()!;
@@ -318,6 +335,7 @@ const PHASES: { id: GameState['phase']; label: string; help: string }[] = [
 ];
 const nextLabel = (g: GameState) => ({ command: 'Done with orders', move: 'Done moving', combat: 'Done attacking', exploit: 'End turn' })[g.phase];
 const sideName = (w: World, s: Side) => w.scenario.sides[s].name;
+const humanSide = (g: GameState): Side => (g.ai ? enemyOf(g.ai.side) : g.side);
 const sideColor = (w: World, s: Side) => w.scenario.sides[s].color;
 const dateOf = (w: World, turn: number) => w.scenario.dates?.[turn - 1] ?? `Turn ${turn}`;
 
@@ -353,6 +371,8 @@ function render(ui: UI) {
     ${ui.overlay === 'briefing' ? renderBriefing(ui) : ''}
     ${ui.overlay === 'howto' ? renderHowTo(ui) : ''}
     ${ui.overlay === 'handoff' ? renderHandoff(ui) : ''}
+    ${ui.overlay === 'report' ? renderReport(ui) : ''}
+    ${ui.aiQueued ? `<div class="overlay"><div class="dialog thinking"><span class="spinner"></span> The ${sideName(world, game.side)} are moving...</div></div>` : ''}
     ${game.gameOver && !ui.overlay ? renderGameOver(ui) : ''}
     <input type="file" id="import-file" accept=".json" hidden />`;
   const wrap = ui.root.querySelector('.mapwrap') as HTMLElement;
@@ -426,6 +446,7 @@ function renderMap(ui: UI): string {
   }
   const o: string[] = [];
   o.push(`<svg class="map" width="${(g.width * z).toFixed(0)}" height="${(g.height * z).toFixed(0)}" viewBox="0 0 ${g.width.toFixed(1)} ${g.height.toFixed(1)}" xmlns="http://www.w3.org/2000/svg">`);
+  o.push(`<defs><marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b3261e"/></marker></defs>`);
   o.push(`<rect width="${g.width}" height="${g.height}" fill="#b9d4df"/>`);
   if (world.map) o.push(`<path d="${world.map.art.land}" fill="#efe8d4" fill-rule="evenodd" stroke="#9fb7c2" stroke-width=".6"/>`);
   for (let r = 0; r < world.rows; r++) {
@@ -495,6 +516,17 @@ function renderMap(ui: UI): string {
     if (e.kind !== 'focus' || !e.hex || e.owner !== game.side) continue;
     const [x, y] = g.center(e.hex);
     o.push(`<g class="focus" pointer-events="none"><circle cx="${x}" cy="${y}" r="${g.km * 1.6}"/></g>`);
+  }
+  // Arrows for the enemy moves you could see during its last turn.
+  if (ui.aiReport && (game.phase === 'command' || game.phase === 'move')) {
+    for (const m of ui.aiReport.moves) {
+      if (!visible.has(m.unitId)) continue;
+      const [x1, y1] = g.center(m.from), [x2, y2] = g.center(m.to);
+      const L = Math.hypot(x2 - x1, y2 - y1);
+      if (L < 1) continue;
+      const ex = x2 - ((x2 - x1) / L) * g.R * 0.75, ey = y2 - ((y2 - y1) / L) * g.R * 0.75;
+      o.push(`<line class="aimove" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" marker-end="url(#arrow)"/>`);
+    }
   }
   // Fighter cover: your own umbrellas, and enemy ones over units you can see.
   for (const e of game.effects) {
@@ -754,8 +786,17 @@ function renderStart(ui: UI, overlay: boolean): string {
   const resume = overlay && ui.game && !ui.game.gameOver;
   return `<div class="overlay ${overlay ? '' : 'solid'}"><div class="dialog start">
     <h2>Battle of France, 1940</h2>
-    <p class="muted">A turn-based strategy game on a real map of 1940. Take turns on one screen: one player commands Germany, the other the Allies.</p>
-    <div class="scn-grid">${SCENARIOS.map((s) => `<button class="scn" data-action="pick" data-scn="${s.id}"><b>${s.title}</b><span>${s.blurb}</span><span class="muted">${s.length}</span></button>`).join('')}</div>
+    <p class="muted">A turn-based strategy game on a real map of 1940. Command either side against the computer, or play a friend on one screen.</p>
+    <div class="scn-grid">${SCENARIOS.map((s) => `<button class="scn ${ui.pick.scn === s.id ? 'on' : ''}" data-action="pick" data-scn="${s.id}"><b>${s.title}</b><span>${s.blurb}</span><span class="muted">${s.length}</span></button>`).join('')}</div>
+    ${ui.pick.scn ? `<div class="setup">
+      <div><div class="card-h">Your side</div><div class="seg">
+        ${([['german', 'Germany'], ['allied', 'Allies'], ['both', 'Two players']] as const).map(([v, l]) => `<button class="${ui.pick.side === v ? 'on' : ''}" data-action="pick-side" data-side="${v}">${l}</button>`).join('')}
+      </div></div>
+      ${ui.pick.side !== 'both' ? `<div><div class="card-h">Computer</div><div class="seg">
+        ${([['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] as const).map(([v, l]) => `<button class="${ui.pick.difficulty === v ? 'on' : ''}" data-action="pick-diff" data-diff="${v}">${l}</button>`).join('')}
+      </div></div>` : ''}
+      <button class="primary" data-action="begin">Start battle</button>
+    </div>` : '<p class="small muted">Pick a battle to start.</p>'}
     <div class="row">${resume ? '<button data-action="close-overlay">Back to my game</button>' : ''}<button data-action="import">Load a saved game</button></div>
     <input type="file" id="import-file" accept=".json" hidden />
   </div></div>`;
@@ -764,11 +805,13 @@ function renderStart(ui: UI, overlay: boolean): string {
 function renderBriefing(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   return `<div class="overlay"><div class="dialog">
-    <span class="side-chip" style="--side:${sideColor(world, game.side)}">${sideName(world, game.side)} moves first · ${dateOf(world, 1)}</span>
+    <span class="side-chip" style="--side:${sideColor(world, humanSide(game))}">You command ${game.ai ? sideName(world, humanSide(game)) : 'both sides'} · ${dateOf(world, 1)}</span>
     <h2>${world.scenario.name}</h2>
     <p>${world.scenario.description}</p>
-    <p><b>Germany:</b> ${world.scenario.sides.german.goal}</p>
-    <p><b>Allies:</b> ${world.scenario.sides.allied.goal}</p>
+    ${game.ai ? `<p><b>Your goal:</b> ${world.scenario.sides[humanSide(game)].goal}</p>
+    <p class="muted">The computer commands the ${sideName(world, game.ai.side)} (${game.ai.difficulty}).${game.ai.side === world.scenario.firstSide ? ' It moves first.' : ''}</p>`
+    : `<p><b>Germany:</b> ${world.scenario.sides.german.goal}</p>
+    <p><b>Allies:</b> ${world.scenario.sides.allied.goal}</p>`}
     <p class="muted">Each turn: Orders, then Move, Attack and Exploit. Click a unit to start; the bar at the bottom always tells you what to do next.</p>
     <div class="row"><button class="primary" data-action="close-overlay">Start</button><button data-action="howto">How to play</button></div>
   </div></div>`;
@@ -799,6 +842,40 @@ function renderHowTo(ui: UI): string {
     ${sc ? `<h3>Winning</h3><p>Germany scores the points of each objective it captures plus one per Allied strength step destroyed; the Allies score one per German step destroyed. After the last turn, Germany wins at +${sc.germanVictoryAt} or more and the Allies win at +${sc.alliedVictoryAt} or less.</p>` : ''}
     <h3>Controls</h3><p>Drag the map to move around, and use + and − to zoom. Hover over a hex for its terrain, rivers and odds.</p>
     <button class="primary" data-action="close-overlay">Back to the game</button>
+  </div></div>`;
+}
+
+// The computer takes its turn after the screen has shown that it is thinking.
+function queueAi(ui: UI) {
+  ui.aiQueued = true;
+  setTimeout(() => {
+    const { world, game } = ui;
+    if (!world || !game || game.ai?.side !== game.side || game.gameOver) { ui.aiQueued = false; render(ui); return; }
+    ui.aiReport = runAiTurn(world, game, game.ai.difficulty);
+    ui.aiQueued = false;
+    ui.undo = [];
+    ui.overlay = game.gameOver ? null : 'report';
+    save(ui);
+    render(ui);
+  }, 60);
+}
+
+function renderReport(ui: UI): string {
+  const world = ui.world!, game = ui.game!, rep = ui.aiReport;
+  if (!rep) return '';
+  const enemy = enemyOf(game.side);
+  const seen = visibleIds(ui);
+  const lines = game.log.slice(rep.logFrom).filter((l) => l.side === enemy || /surrender|armistice|captures/.test(l.text));
+  // Orders the enemy played are told by name only when they touch your units; everything else is hidden by fog.
+  const myNames = game.units.filter((u) => u.side === game.side).map((u) => u.name);
+  const shown = lines.filter((l) => !ui.fog || /captures|surrender|armistice|Evacuation|paratroop|Air Division/i.test(l.text) || myNames.some((n) => l.text.includes(n)));
+  const moved = rep.moves.filter((m) => seen.has(m.unitId)).length;
+  return `<div class="overlay"><div class="dialog wide">
+    <span class="side-chip" style="--side:${sideColor(world, enemy)}">${sideName(world, enemy)}</span>
+    <h2>What the enemy did</h2>
+    <p class="muted">${moved ? `${moved} enemy move${moved > 1 ? 's' : ''} you can see are marked with arrows on the map.` : 'You saw no enemy units move.'} Now it is your turn: ${dateOf(world, game.turn)}.</p>
+    <div class="report">${shown.length ? shown.map((l) => `<div class="log-line">${l.text}</div>`).join('') : '<div class="log-line muted">No attacks on your units.</div>'}</div>
+    <div class="row"><button class="primary" data-action="close-overlay">Start my turn</button></div>
   </div></div>`;
 }
 

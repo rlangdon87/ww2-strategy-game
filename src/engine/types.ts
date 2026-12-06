@@ -127,6 +127,7 @@ export interface Scenario {
   dates?: string[]; // label for each turn
   places: Place[];
   units: ScenarioUnit[];
+  disabledInitiatives?: string[]; // orders not available in this scenario
   ports?: string[]; // places the Allies can evacuate from
   surrender?: Surrender[];
   scoring: { germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
@@ -187,5 +188,6 @@ export interface GameState {
   control?: string;
   evacuatedSteps?: number;
   surrendered?: string[]; // nations out of the war
-  armistice?: boolean; // France has asked for terms // one char per hex (row * cols + col): g german, a allied, - none
+  armistice?: boolean; // France has asked for terms
+  ai?: { side: Side; difficulty: 'easy' | 'normal' | 'hard' }; // the computer plays this side // one char per hex (row * cols + col): g german, a allied, - none
 }
