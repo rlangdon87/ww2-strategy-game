@@ -503,7 +503,7 @@ export function renderActionBar(ui: UI): string {
     const extra = worn || (sel.garrison ? "Garrison: holds ground, can't attack" : '') || (sel.wear ? `Wear ${sel.wear} of ${world.rules.tactics?.wearLimit ?? 3}: a quiet turn in supply refits it` : '');
     const note = extra || (!sel.inSupply ? '' : fx.filter(Boolean)[0] ?? (far && !(mineSel && game.phase === 'move') ? "Can't reach an enemy this turn" : hqNote(world, sel) ? 'Headquarters: a moving supply depot' : ''));
     // The roll call's reason for this unit, its traits with what they do, and why an order is unavailable.
-    const rcEntry = mineSel && !game.gameOver ? rollCall(world, game, sel.side, visibleIds(ui), ui.hold).operations[0].entries.find((e) => e.unit.id === sel.id) : undefined;
+    const rcEntry = mineSel && !game.gameOver ? rollCall(world, game, sel.side, visibleIds(ui), ui.hold, sel.id).operations[0].entries.find((e) => e.unit.id === sel.id) : undefined;
     const known = traitsKnown(game, viewer(game), sel);
     const traits = known ? (sel.traits ?? []).map((t) => `<div class="uc-trait">${TRAIT_TEXT[t].icon} <b>${TRAIT_TEXT[t].name}</b>: ${TRAIT_SHORT[t]}</div>`).join('') : '<div class="uc-trait muted">Traits unknown: probe it, attack it, or stay beside it for a turn.</div>';
     const off: string[] = [];
@@ -837,21 +837,6 @@ export function battleTip(ui: UI, o: CombatOutcome): string {
   else if (has(/reserve/)) tip = 'Attack a unit with no reserve beside it, or probe first to see where the reserves are.';
   if (tip) ui.tipTurn = game.turn;
   return tip;
-}
-
-// Strength alone, then one step per factor, to the final column.
-export function oddsLadder(world: World, p: ReturnType<typeof previewCombat>): string {
-  const cols = world.rules.combat.columns;
-  const steps = sortedMods(p.modifiers).filter((m) => m.shift);
-  if (!steps.length || p.style === 'probe') return '';
-  let c = p.baseColumn;
-  const rows = [`<span class="lad">${cols[c].label}</span> strength alone`];
-  for (const m of steps) {
-    c += m.shift;
-    rows.push(`${shiftChip(m.shift)} ${shortMod(m.text)}`);
-  }
-  rows.push(`<span class="lad">${p.columnLabel}</span> final odds`);
-  return `<details class="mods-d"><summary class="small">Odds ladder</summary><div class="ladder small">${rows.map((r) => `<div>${r}</div>`).join('')}</div></details>`;
 }
 
 // The result of your attack: why it went this way (every factor, numbers in chips), what it means for your aim,

@@ -181,7 +181,17 @@ function pontoonNote(world: World, game: GameState, side: Side): string {
   return ` A Pontoon bridge order fixes that next turn (${c ? `${c} point${c > 1 ? 's' : ''}` : 'free'}).`;
 }
 
-export function rollCall(world: World, game: GameState, side: Side, seen: Set<string>, hold: HoldState | null | undefined, withReasons = true): RollCall {
+// One render asks for the roll call several times (dock badge, bar, plate): remember the last answer.
+let rollMemo: { key: string; rc: RollCall } | null = null;
+export function rollCall(world: World, game: GameState, side: Side, seen: Set<string>, hold: HoldState | null | undefined, withReasons: boolean | string = true): RollCall {
+  const key = `${stateKey(game)}|${side}|${withReasons}|${[...seen].join()}|${JSON.stringify(hold ?? null)}|${(game.arrows ?? []).map((a) => a.unitIds.join()).join(';')}|${game.units.map((u) => (u.onMap ? `${u.movesLeft}${u.moved ? 'm' : ''}${u.hasAttacked ? 'a' : ''}${u.inSupply ? '' : 'x'}` : '')).join()}`;
+  if (rollMemo?.key === key) return rollMemo.rc;
+  const rc = rollCallNow(world, game, side, seen, hold, withReasons);
+  rollMemo = { key, rc };
+  return rc;
+}
+
+function rollCallNow(world: World, game: GameState, side: Side, seen: Set<string>, hold: HoldState | null | undefined, withReasons: boolean | string): RollCall {
   const mine = liveUnits(game, side).filter((u) => world.rules.unitTypes[u.type].movement > 0 || game.phase === 'combat');
   const phase = game.phase;
   const live = game.side === side;
@@ -200,7 +210,7 @@ export function rollCall(world: World, game: GameState, side: Side, seen: Set<st
     const status: RollStatus = can && isHeld(hold, game, u) ? 'hold' : can ? 'act' : did ? 'done' : 'idle';
     const ex = exposures.get(u.id);
     let reason = '';
-    if (withReasons) {
+    if (withReasons === true || withReasons === u.id) {
       if (status === 'hold') reason = 'holding here (counts as done until it moves)';
       else if (preparing) reason = `preparing an attack for next turn`;
       else if (arrow && phase !== 'combat') reason = `follows its ${INTENT[arrow.intent].label} arrow to ${townName(world, arrow.target)}`;
