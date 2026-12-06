@@ -1,4 +1,5 @@
 import { type Hex, distance, hexKey, neighbors } from './hex';
+import { moveMod } from './plans';
 import type { GameState, Unit } from './types';
 import { suppliedHexes } from './supply';
 import { type World, enemyZone, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
@@ -65,6 +66,9 @@ export function unitMaxMoves(world: World, unit: Unit, state: GameState): number
   }
   const march = state.effects?.find((e) => e.kind === 'forcedMarch' && e.owner === unit.side);
   if (march && type.exploits && state.phase === 'move') moves += march.bonus ?? 0;
+  const mm = moveMod(world, state, unit);
+  if (mm.frozen) return 0;
+  if (state.phase === 'move') moves += mm.bonus;
   if (!unit.inSupply) moves = Math.floor(moves * world.rules.supply.outOfSupplyMovementMultiplier);
   return moves;
 }

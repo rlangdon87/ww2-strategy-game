@@ -540,3 +540,63 @@ describe('round 7', () => {
     expect(fort.steps).toBe(steps);
   });
 });
+
+import { cardDef, resolveCard } from '../src/engine/plans';
+import { orderCost } from '../src/engine/game';
+describe('round 8: plans and cards', () => {
+  it('the historical plans are used when none is picked', () => {
+    const s = newGame(quick, 1);
+    expect(s.plans).toEqual({ german: 'gq1', allied: 'aq1' });
+    expect(s.objectives?.length).toBe(2);
+  });
+
+  it('a plan moves units at setup and changes order costs', () => {
+    const s = newGame(quick, 1, undefined, { german: 'gq2', allied: 'aq2' });
+    const stonne = quick.scenario.places.find((p) => p.name === 'Stonne')!;
+    const di = s.units.find((u) => u.id === 'a-55di')!;
+    expect(distance(di.hex, stonne.hex!)).toBeLessThanOrEqual(1);
+    expect(s.units.find((u) => u.id === 'a-2dcr')!.onMap).toBe(true);
+    endTurn(quick, s); // to the German turn 1
+    const pontoon = quick.rules.initiatives.find((i) => i.id === 'pontoon')!;
+    expect(orderCost(s, pontoon)).toBe(0);
+  });
+
+  it('a plan objective scores once and reveals the plan', () => {
+    const s = germanFirst(newGame(quick, 1, undefined, { german: 'gq1', allied: 'aq2' }));
+    const sedan = quick.scenario.places.find((p) => p.name === 'Sedan')!;
+    s.owners[hexKey(sedan.hex!)] = 'german';
+    const before = score(quick, s).german;
+    endTurn(quick, s); // end of turn 1
+    endTurn(quick, s); endTurn(quick, s); // end of turn 2
+    expect(s.bonus?.some((b) => b.side === 'german' && b.points === 1)).toBe(true);
+    expect(s.planRevealed?.german).toBe(true);
+    expect(score(quick, s).german).toBeGreaterThanOrEqual(before + 1);
+  });
+
+  it('a turning-point card fires, and its choice changes the rules', () => {
+    const s = newGame(quick, 1, undefined, { german: 'gq1', allied: 'aq1' });
+    const sedan = quick.scenario.places.find((p) => p.name === 'Sedan')!;
+    s.owners[hexKey(sedan.hex!)] = 'german';
+    endTurn(quick, s); endTurn(quick, s); // Allied turn 2 starts: Sedan is lost
+    expect(s.pendingCard).toBe('sedanCounter');
+    expect(cardDef(quick, 'sedanCounter')).toBeTruthy();
+    resolveCard(quick, s, 0);
+    const counter = quick.rules.initiatives.find((i) => i.id === 'counter')!;
+    expect(orderCost(s, counter, sedan.hex)).toBe(0);
+    expect(s.pendingCard).toBeUndefined();
+  });
+
+  it('every campaign plan pairing sets up without units sharing a hex', () => {
+    for (const g of ['g1', 'g2', 'g3']) for (const a of ['a1', 'a2', 'a3']) {
+      const s = newGame(campaign, 1, undefined, { german: g, allied: a });
+      const keys = s.units.filter((u) => u.onMap).map((u) => hexKey(u.hex));
+      expect(new Set(keys).size).toBe(keys.length);
+    }
+  });
+
+  it('the computer plays through a quick battle with random plans', () => {
+    const s = newGame(quick, 5, undefined, { german: 'auto', allied: 'auto' });
+    playOut(quick, s);
+    expect(s.gameOver).toBe(true);
+  });
+});

@@ -576,19 +576,6 @@
    "nation": "nl"
   },
   {
-   "id": "a-be-ee",
-   "name": "Fort Eben-Emael",
-   "side": "allied",
-   "type": "fortress",
-   "quality": "regular",
-   "at": [
-    5.68,
-    50.8
-   ],
-   "steps": 1,
-   "nation": "be"
-  },
-  {
    "id": "a-be-lg",
    "name": "Liege forts",
    "side": "allied",
@@ -1078,7 +1065,7 @@
     49.5
    ],
    "steps": 2,
-   "arrivesTurn": 4,
+   "arrivesTurn": 3,
    "nation": "fr"
   },
   {
@@ -1183,6 +1170,1272 @@
     48.75
    ],
    "nation": "fr"
+  }
+ ],
+ "plans": {
+  "german": [
+   {
+    "id": "g1",
+    "name": "Sichelschnitt",
+    "historical": true,
+    "aiWeight": 35,
+    "blurb": "The sickle cut: three panzer corps through the Ardennes to Sedan, then west to the sea.",
+    "gain": "Blitz advance is free on turn 1.",
+    "give": "Little armour in the north: no second punch if the Meuse holds.",
+    "watch": "An Allied reserve waiting behind the Meuse.",
+    "effects": [
+     {
+      "kind": "freeOrder",
+      "id": "blitz",
+      "from": 1,
+      "to": 1
+     }
+    ],
+    "objective": {
+     "label": "Reach the sea",
+     "hold": [
+      "Abbeville",
+      "Boulogne",
+      "Calais",
+      "Dunkirk"
+     ],
+     "any": true,
+     "atEndOfTurn": 6,
+     "points": 5
+    },
+    "reveal": {
+     "unitsNear": {
+      "places": [
+       "Sedan",
+       "Dinant",
+       "Charleville"
+      ],
+      "radius": 1,
+      "mech": true
+     }
+    },
+    "aiTargets": [
+     "Sedan",
+     "Abbeville"
+    ],
+    "history": "Manstein's plan, issued 24 February 1940. It worked: the best Allied armies walked into Belgium and were cut off."
+   },
+   {
+    "id": "g2",
+    "name": "Gelb I",
+    "aiWeight": 30,
+    "blurb": "The 1914 road: all four panzer corps through central Belgium.",
+    "gain": "Schwerpunkt is free north of Namur on turns 1 and 2.",
+    "give": "Only infantry and XIV Motorised in the Ardennes.",
+    "watch": "A full Allied line on the Dyle, head-on on open ground.",
+    "setup": {
+     "at": {
+      "g-xix": [
+       34,
+       20
+      ],
+      "g-xli": [
+       33,
+       22
+      ],
+      "g-xv": [
+       33,
+       24
+      ]
+     }
+    },
+    "effects": [
+     {
+      "kind": "freeOrder",
+      "id": "schwerpunkt",
+      "from": 1,
+      "to": 2,
+      "area": {
+       "near": [
+        "Brussels",
+        "Gembloux",
+        "Liege",
+        "Maastricht",
+        "Leuven"
+       ],
+       "radius": 4
+      }
+     }
+    ],
+    "objective": {
+     "label": "Knock out Belgium",
+     "hold": [
+      "Brussels",
+      "Antwerp"
+     ],
+     "atEndOfTurn": 5,
+     "points": 4
+    },
+    "reveal": {
+     "unitsNear": {
+      "places": [
+       "Gembloux",
+       "Brussels"
+      ],
+      "radius": 3,
+      "mech": true
+     }
+    },
+    "aiTargets": [
+     "Brussels",
+     "Antwerp"
+    ],
+    "history": "Halder's first plan, October 1939. Over the winter Hitler and Manstein pushed the weight south."
+   },
+   {
+    "id": "g3",
+    "name": "Two thrusts",
+    "aiWeight": 35,
+    "blurb": "Sedan and the Belgian plain: XIX Panzer and XIV Motorised at Sedan, XLI and XV Panzer join XVI in the north.",
+    "gain": "Schwerpunkt is free on turn 1, anywhere.",
+    "give": "Two medium punches; neither breaks a defender who guessed right.",
+    "watch": "A reserve behind Sedan, or a full Dyle line.",
+    "setup": {
+     "at": {
+      "g-xli": [
+       33,
+       22
+      ],
+      "g-xv": [
+       33,
+       24
+      ]
+     }
+    },
+    "effects": [
+     {
+      "kind": "freeOrder",
+      "id": "schwerpunkt",
+      "from": 1,
+      "to": 1
+     }
+    ],
+    "objective": {
+     "label": "Both doors",
+     "hold": [
+      "Sedan",
+      "Brussels"
+     ],
+     "atEndOfTurn": 4,
+     "points": 4
+    },
+    "reveal": {
+     "unitsNear": {
+      "places": [
+       "Gembloux"
+      ],
+      "radius": 3,
+      "mech": true
+     }
+    },
+    "aiTargets": [
+     "Sedan",
+     "Brussels"
+    ],
+    "history": "Hitler's own idea of November 1939: a thrust toward Sedan beside the main attack in Belgium."
+   }
+  ],
+  "allied": [
+   {
+    "id": "a1",
+    "name": "Dyle-Breda",
+    "historical": true,
+    "aiWeight": 30,
+    "blurb": "Plan D: rush north to the Dyle, and send the 7th Army to Antwerp and Breda.",
+    "gain": "The 7th Army starts well forward, toward Antwerp.",
+    "give": "No reserve: your best mobile units are far north.",
+    "watch": "A breakthrough in the south, behind your armies.",
+    "setup": {
+     "at": {
+      "a-1dlm": [
+       15,
+       16
+      ],
+      "a-7-i": [
+       15,
+       18
+      ],
+      "a-7-xvi": [
+       13,
+       19
+      ]
+     }
+    },
+    "objective": {
+     "label": "Hold the Dyle",
+     "hold": [
+      "Antwerp",
+      "Brussels",
+      "Namur"
+     ],
+     "atEndOfTurn": 5,
+     "points": 4
+    },
+    "reveal": {
+     "unitsNear": {
+      "places": [
+       "Breda",
+       "Antwerp"
+      ],
+      "radius": 2
+     }
+    },
+    "history": "Plan D, adopted 9 November 1939, with the Breda variant of 12 March 1940."
+   },
+   {
+    "id": "a2",
+    "name": "Dyle with a reserve",
+    "aiWeight": 35,
+    "blurb": "Go to the Dyle, but keep the 7th Army back behind the Meuse and the Aisne.",
+    "gain": "Rail reserves costs 1 less on turns 1 to 5.",
+    "give": "Antwerp is held by the Belgians alone.",
+    "watch": "A blow across the Belgian plain arrives before your reserve does.",
+    "setup": {
+     "at": {
+      "a-1dlm": [
+       14,
+       36
+      ],
+      "a-7-i": [
+       11,
+       33
+      ],
+      "a-7-xvi": [
+       16,
+       38
+      ]
+     }
+    },
+    "effects": [
+     {
+      "kind": "orderCost",
+      "id": "rail",
+      "delta": -1,
+      "from": 1,
+      "to": 5
+     }
+    ],
+    "objective": {
+     "label": "Seal the hinge",
+     "hold": [
+      "Namur",
+      "Laon",
+      "Reims"
+     ],
+     "atEndOfTurn": 7,
+     "points": 4
+    },
+    "reveal": {
+     "endOfTurn": 3
+    },
+    "history": "General Georges's alternative: he asked for the 7th Army to go back into the general reserve."
+   },
+   {
+    "id": "a3",
+    "name": "Escaut",
+    "aiWeight": 35,
+    "blurb": "Stay short on the Escaut and keep the army whole; Belgium fights alone on the Dyle.",
+    "gain": "Units on the Escaut are dug in on turns 1 to 3.",
+    "give": "Belgium surrenders at 2 of its 4 cities instead of 3.",
+    "watch": "Germany takes Belgium early and turns south with time to spare.",
+    "setup": {
+     "at": {
+      "a-bef1": [
+       12,
+       23
+      ],
+      "a-bef2": [
+       14,
+       20
+      ],
+      "a-bef3": [
+       15,
+       18
+      ],
+      "a-cc": [
+       13,
+       25
+      ],
+      "a-1-iii": [
+       13,
+       27
+      ],
+      "a-1dlm": [
+       9,
+       25
+      ],
+      "a-7-i": [
+       8,
+       27
+      ],
+      "a-7-xvi": [
+       10,
+       24
+      ]
+     }
+    },
+    "effects": [
+     {
+      "kind": "dig",
+      "filter": {
+       "side": "allied",
+       "ids": [
+        "a-bef1",
+        "a-bef2",
+        "a-bef3",
+        "a-cc",
+        "a-1-iii"
+       ]
+      },
+      "from": 1,
+      "to": 3
+     },
+     {
+      "kind": "surrenderNeed",
+      "nation": "be",
+      "delta": -1
+     }
+    ],
+    "objective": {
+     "label": "Army in being",
+     "hold": [
+      "Lille",
+      "Arras"
+     ],
+     "atEndOfTurn": "end",
+     "points": 5,
+     "maxPocketed": {
+      "count": 1,
+      "nations": [
+       "fr",
+       "uk"
+      ]
+     }
+    },
+    "reveal": {
+     "endOfTurn": 1
+    },
+    "aiAdvance": null,
+    "history": "Gamelin allowed an Escaut deployment in late September 1939; it was never adopted as the formal plan."
+   }
+  ]
+ },
+ "cards": [
+  {
+   "id": "recon",
+   "side": "allied",
+   "title": "Ardennes reconnaissance",
+   "date": "11-12 May",
+   "window": [
+    1,
+    2
+   ],
+   "situation": "Pilots report long armoured columns in the Ardennes forest. The high command thinks the main blow is in Belgium.",
+   "options": [
+    {
+     "label": "Believe the pilots",
+     "blurb": "Pay 1 command point: the German plan is revealed, and if it goes through the Ardennes, 2e DCR and the 6th Army arrive a turn early.",
+     "effects": [
+      {
+       "kind": "cp",
+       "amount": -1
+      },
+      {
+       "kind": "reveal",
+       "side": "german"
+      },
+      {
+       "kind": "ifPlan",
+       "side": "german",
+       "plans": [
+        "g1",
+        "g3"
+       ],
+       "then": [
+        {
+         "kind": "arrival",
+         "ids": [
+          "a-2dcr",
+          "a-6a"
+         ],
+         "delta": -1
+        }
+       ]
+      }
+     ],
+     "aiWeight": 1
+    },
+    {
+     "label": "Stick to the plan",
+     "blurb": "Gain 1 command point now. The German plan stays hidden.",
+     "effects": [
+      {
+       "kind": "cp",
+       "amount": 1
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    }
+   ],
+   "history": "The reports were made, and mostly ignored."
+  },
+  {
+   "id": "stonne",
+   "side": "german",
+   "title": "Stonne heights",
+   "date": "15-17 May",
+   "window": [
+    2,
+    5
+   ],
+   "situation": "The heights at Stonne guard the flank of the Sedan bridgehead. French tanks are gathering to the south.",
+   "options": [
+    {
+     "label": "Hold the hinge",
+     "blurb": "Free Schwerpunkt at Stonne now; units near Stonne dig in. +2 if you hold Stonne at the end of turn 5.",
+     "effects": [
+      {
+       "kind": "freeOrder",
+       "id": "schwerpunkt",
+       "turns": 1,
+       "area": {
+        "near": "Stonne",
+        "radius": 2
+       }
+      },
+      {
+       "kind": "dig",
+       "filter": {
+        "side": "german",
+        "area": {
+         "near": "Stonne",
+         "radius": 2
+        }
+       },
+       "turns": 1
+      },
+      {
+       "kind": "objective",
+       "objective": {
+        "label": "Hold Stonne",
+        "hold": [
+         "Stonne"
+        ],
+        "atEndOfTurn": 5,
+        "points": 2
+       }
+      }
+     ],
+     "aiWeight": 1
+    },
+    {
+     "label": "Screen it, panzers west",
+     "blurb": "Armour near Stonne gets +2 movement now; for 2 turns Allied attacks near Stonne get 1 better odds.",
+     "effects": [
+      {
+       "kind": "moveBonus",
+       "filter": {
+        "side": "german",
+        "mech": true,
+        "area": {
+         "near": "Stonne",
+         "radius": 4
+        }
+       },
+       "amount": 2,
+       "turns": 1
+      },
+      {
+       "kind": "columnShift",
+       "side": "allied",
+       "shift": 1,
+       "area": {
+        "near": "Stonne",
+        "radius": 3
+       },
+       "turns": 2
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    }
+   ],
+   "history": "Grossdeutschland and 10th Panzer held the flank while the other panzers drove west. The village changed hands 17 times in three days."
+  },
+  {
+   "id": "dyle",
+   "side": "allied",
+   "title": "Hold the Dyle or fall back",
+   "date": "15-16 May",
+   "window": [
+    2,
+    4
+   ],
+   "situation": "German armour is over the Meuse in the south, behind the armies on the Dyle.",
+   "options": [
+    {
+     "label": "Fall back to the Escaut",
+     "blurb": "Units in the north get +2 movement now; next turn, units near the Escaut dig in for 2 turns.",
+     "effects": [
+      {
+       "kind": "moveBonus",
+       "filter": {
+        "side": "allied",
+        "area": {
+         "near": [
+          "Brussels",
+          "Antwerp",
+          "Namur",
+          "Leuven",
+          "Gembloux"
+         ],
+         "radius": 5
+        }
+       },
+       "amount": 2,
+       "turns": 1
+      },
+      {
+       "kind": "later",
+       "delay": 1,
+       "effects": [
+        {
+         "kind": "dig",
+         "filter": {
+          "side": "allied",
+          "area": {
+           "near": [
+            "Ghent",
+            "Valenciennes",
+            "Lille"
+           ],
+           "radius": 2
+          }
+         },
+         "turns": 2
+        }
+       ]
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Hold the Dyle",
+     "blurb": "Units near Brussels, Antwerp and Namur dig in this turn. The armies stay forward.",
+     "effects": [
+      {
+       "kind": "dig",
+       "filter": {
+        "side": "allied",
+        "area": {
+         "near": [
+          "Brussels",
+          "Antwerp",
+          "Namur"
+         ],
+         "radius": 2
+        }
+       },
+       "turns": 1
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "General Billotte ordered the northern armies back from the Dyle on 16 May."
+  },
+  {
+   "id": "hoepner",
+   "side": "german",
+   "title": "Reinforce success",
+   "date": "16-19 May",
+   "window": [
+    2,
+    5
+   ],
+   "situation": "The breakthrough is in the south. XVI Panzer Corps is still fighting in central Belgium.",
+   "options": [
+    {
+     "label": "Send Hoepner south",
+     "blurb": "XVI Panzer leaves now and returns next turn beside your leading armour. For 2 turns, Allied attacks in the north get 1 better odds.",
+     "effects": [
+      {
+       "kind": "relocate",
+       "id": "g-xvi",
+       "near": "frontArmour"
+      },
+      {
+       "kind": "columnShift",
+       "side": "allied",
+       "shift": 1,
+       "area": {
+        "near": [
+         "Brussels",
+         "Antwerp",
+         "Namur",
+         "Leuven",
+         "Gembloux"
+        ],
+        "radius": 5
+       },
+       "turns": 2
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Keep pressing the Dyle",
+     "blurb": "XVI Panzer stays, and Schwerpunkt is free in the north this turn.",
+     "effects": [
+      {
+       "kind": "freeOrder",
+       "id": "schwerpunkt",
+       "turns": 1,
+       "area": {
+        "near": [
+         "Brussels",
+         "Antwerp",
+         "Namur",
+         "Leuven",
+         "Gembloux"
+        ],
+        "radius": 4
+       }
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "After Gembloux, Hoepner's corps was moved to reinforce the drive to the coast."
+  },
+  {
+   "id": "halt1",
+   "side": "german",
+   "title": "The first halt",
+   "date": "17 May",
+   "window": [
+    3,
+    5
+   ],
+   "situation": "The panzers are far ahead of the infantry and the flank is open. Kleist orders Guderian to stop.",
+   "options": [
+    {
+     "label": "Obey: let the infantry close up",
+     "blurb": "Armour can't move this turn (it may still attack); infantry +2 movement; +1 command point next turn.",
+     "effects": [
+      {
+       "kind": "freeze",
+       "filter": {
+        "side": "german",
+        "mech": true
+       },
+       "turns": 1,
+       "mayAttack": true
+      },
+      {
+       "kind": "moveBonus",
+       "filter": {
+        "side": "german",
+        "foot": true
+       },
+       "amount": 2,
+       "turns": 1
+      },
+      {
+       "kind": "cp",
+       "amount": 1,
+       "when": "nextTurn"
+      }
+     ],
+     "aiWeight": 1
+    },
+    {
+     "label": "\"Reconnaissance in force\"",
+     "blurb": "Move normally, but lose 1 command point next turn and no Blitz advance next turn.",
+     "effects": [
+      {
+       "kind": "cp",
+       "amount": -1,
+       "when": "nextTurn"
+      },
+      {
+       "kind": "blockOrder",
+       "id": "blitz",
+       "skip": 1,
+       "turns": 1
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    }
+   ],
+   "history": "Kleist halted Guderian on 17 May. Guderian resigned, then pressed on under a 'reconnaissance in force'."
+  },
+  {
+   "id": "montcornet",
+   "side": "allied",
+   "title": "Montcornet",
+   "date": "17 May",
+   "window": [
+    3,
+    5
+   ],
+   "situation": "De Gaulle's new 4e DCR has about 85 tanks, no radios to speak of and no air cover. The German flank is right in front of it.",
+   "options": [
+    {
+     "label": "Strike now, unready",
+     "blurb": "This turn, attacks near Montcornet get 2 better odds. Next turn 4e DCR loses 1 step whatever happens.",
+     "effects": [
+      {
+       "kind": "columnShift",
+       "side": "allied",
+       "shift": 2,
+       "area": {
+        "near": "Montcornet",
+        "radius": 3
+       },
+       "turns": 1,
+       "attacker": {
+        "side": "allied",
+        "ids": [
+         "a-4dcr"
+        ]
+       }
+      },
+      {
+       "kind": "later",
+       "delay": 1,
+       "effects": [
+        {
+         "kind": "steps",
+         "filter": {
+          "side": "allied",
+          "ids": [
+           "a-4dcr"
+          ]
+         },
+         "delta": -1
+        }
+       ]
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Form up first",
+     "blurb": "4e DCR goes up to 3 steps but can't move or attack for 3 turns.",
+     "effects": [
+      {
+       "kind": "steps",
+       "filter": {
+        "side": "allied",
+        "ids": [
+         "a-4dcr"
+        ]
+       },
+       "delta": 1,
+       "max": 3
+      },
+      {
+       "kind": "freeze",
+       "filter": {
+        "side": "allied",
+        "ids": [
+         "a-4dcr"
+        ]
+       },
+       "turns": 3,
+       "mayAttack": false
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "De Gaulle drove the Germans back, lost 23 tanks and withdrew under air attack."
+  },
+  {
+   "id": "weygand",
+   "side": "allied",
+   "title": "Weygand replaces Gamelin",
+   "date": "19-20 May",
+   "window": [
+    4,
+    4
+   ],
+   "situation": "The front is broken. Paris can keep Gamelin and his plan to cut the corridor, or call Weygand from Syria.",
+   "options": [
+    {
+     "label": "Call Weygand",
+     "blurb": "0 command points this turn while he takes over. Turns 6 to 10: +1 command point, and the Weygand Line divisions arrive a turn early.",
+     "effects": [
+      {
+       "kind": "cp",
+       "amount": -6
+      },
+      {
+       "kind": "cpBase",
+       "amount": 1,
+       "from": 6,
+       "to": 10
+      },
+      {
+       "kind": "arrival",
+       "ids": [
+        "a-wey1",
+        "a-wey2"
+       ],
+       "delta": -1
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Keep Gamelin, attack now",
+     "blurb": "Counterattack is free this turn and next, and gives 2 better odds instead of 1.",
+     "effects": [
+      {
+       "kind": "freeOrder",
+       "id": "counter",
+       "turns": 2
+      },
+      {
+       "kind": "focusBonus",
+       "shift": 1,
+       "turns": 2
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "Gamelin's Instruction No. 12 ordered attacks on the corridor. Weygand cancelled it, then revived it two days too late."
+  },
+  {
+   "id": "wheel",
+   "side": "german",
+   "title": "Wheel north or strike south",
+   "date": "20-21 May",
+   "window": [
+    4,
+    7
+   ],
+   "situation": "The panzers have reached the sea. The Allied armies in the north are cut off, and France lies open to the south.",
+   "options": [
+    {
+     "label": "Wheel north to the ports",
+     "blurb": "Armour near the coast gets +2 movement now; +2 points if you hold Boulogne and Calais at the end of turn 8.",
+     "effects": [
+      {
+       "kind": "moveBonus",
+       "filter": {
+        "side": "german",
+        "mech": true,
+        "area": {
+         "near": [
+          "Boulogne",
+          "Calais",
+          "Dunkirk",
+          "Abbeville"
+         ],
+         "radius": 4
+        }
+       },
+       "amount": 2,
+       "turns": 1
+      },
+      {
+       "kind": "objective",
+       "objective": {
+        "label": "Take the Channel ports",
+        "hold": [
+         "Boulogne",
+         "Calais"
+        ],
+        "atEndOfTurn": 8,
+        "points": 2
+       }
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Strike south over the Somme",
+     "blurb": "Pontoon bridge and Schwerpunkt are free on the Somme now; the 10th Army arrives late. For 2 turns, Allied evacuation costs 1 less.",
+     "effects": [
+      {
+       "kind": "freeOrder",
+       "id": "pontoon",
+       "turns": 1,
+       "area": {
+        "near": [
+         "Abbeville",
+         "Amiens"
+        ],
+        "radius": 3
+       }
+      },
+      {
+       "kind": "freeOrder",
+       "id": "schwerpunkt",
+       "turns": 1,
+       "area": {
+        "near": [
+         "Abbeville",
+         "Amiens"
+        ],
+        "radius": 3
+       }
+      },
+      {
+       "kind": "arrival",
+       "ids": [
+        "a-10a",
+        "a-7-xxiii"
+       ],
+       "delta": 1
+      },
+      {
+       "kind": "orderCost",
+       "id": "evacuate",
+       "side": "allied",
+       "delta": -1,
+       "turns": 2
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "The high command lost most of 21 May deciding, then turned the panzers north."
+  },
+  {
+   "id": "arras",
+   "side": "allied",
+   "title": "Arras counterattack",
+   "date": "21 May",
+   "window": [
+    4,
+    7
+   ],
+   "situation": "British tanks at Arras could strike the flank of Rommel's division as it passes.",
+   "options": [
+    {
+     "label": "Frankforce strikes south",
+     "blurb": "British attacks near Arras get 2 better odds this turn; Germany can't use Blitz advance next turn.",
+     "effects": [
+      {
+       "kind": "columnShift",
+       "side": "allied",
+       "shift": 2,
+       "area": {
+        "near": "Arras",
+        "radius": 3
+       },
+       "turns": 1,
+       "attacker": {
+        "side": "allied",
+        "nation": "uk"
+       }
+      },
+      {
+       "kind": "blockOrder",
+       "id": "blitz",
+       "side": "german",
+       "skip": 1,
+       "turns": 1
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Hold Arras",
+     "blurb": "Units in or next to Arras dig in until your next turn.",
+     "effects": [
+      {
+       "kind": "dig",
+       "filter": {
+        "side": "allied",
+        "area": {
+         "near": "Arras",
+         "radius": 1
+        }
+       },
+       "turns": 1
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "About 80 British tanks hit Rommel, who reported five divisions. The panzers were halted for a day."
+  },
+  {
+   "id": "haltorder",
+   "side": "german",
+   "title": "The halt order",
+   "date": "24 May",
+   "window": [
+    5,
+    9
+   ],
+   "situation": "The panzers are close to Dunkirk, worn out after two weeks. Goering promises the Luftwaffe will finish the pocket.",
+   "options": [
+    {
+     "label": "Halt and refit",
+     "blurb": "Armour near Dunkirk can't move for 2 turns but regains 1 step. Stukas cost 1 less, and so does Allied evacuation, for 2 turns.",
+     "effects": [
+      {
+       "kind": "freeze",
+       "filter": {
+        "side": "german",
+        "mech": true,
+        "area": {
+         "near": "Dunkirk",
+         "radius": 6
+        }
+       },
+       "turns": 2,
+       "mayAttack": true
+      },
+      {
+       "kind": "steps",
+       "filter": {
+        "side": "german",
+        "mech": true,
+        "area": {
+         "near": "Dunkirk",
+         "radius": 6
+        }
+       },
+       "delta": 1
+      },
+      {
+       "kind": "orderCost",
+       "id": "stuka",
+       "delta": -1,
+       "turns": 2
+      },
+      {
+       "kind": "orderCost",
+       "id": "evacuate",
+       "side": "allied",
+       "delta": -1,
+       "turns": 3
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Push on to Dunkirk",
+     "blurb": "No halt, but armour near Dunkirk loses 1 step each from worn-out tanks.",
+     "effects": [
+      {
+       "kind": "steps",
+       "filter": {
+        "side": "german",
+        "mech": true,
+        "area": {
+         "near": "Dunkirk",
+         "radius": 6
+        }
+       },
+       "delta": -1
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "Hitler confirmed Rundstedt's halt on 24 May. It was lifted on the evening of 26 May."
+  },
+  {
+   "id": "gort",
+   "side": "allied",
+   "title": "Gort's choice",
+   "date": "25 May",
+   "window": [
+    5,
+    9
+   ],
+   "situation": "The Belgian line is giving way. Gort can cover the gap and fall back to the sea, or attack south with the French.",
+   "options": [
+    {
+     "label": "Cover the north, fall back to the sea",
+     "blurb": "Evacuation costs 1 less for 3 turns; British units +2 movement now, but can't attack for 2 turns.",
+     "effects": [
+      {
+       "kind": "orderCost",
+       "id": "evacuate",
+       "delta": -1,
+       "turns": 3
+      },
+      {
+       "kind": "moveBonus",
+       "filter": {
+        "side": "allied",
+        "nation": "uk"
+       },
+       "amount": 2,
+       "turns": 1
+      },
+      {
+       "kind": "noAttack",
+       "filter": {
+        "side": "allied",
+        "nation": "uk"
+       },
+       "turns": 2
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Attack south with the French",
+     "blurb": "British attacks get 1 better odds this turn and next; evacuation costs 1 more for 2 turns.",
+     "effects": [
+      {
+       "kind": "columnShift",
+       "side": "allied",
+       "shift": 1,
+       "turns": 2,
+       "attacker": {
+        "side": "allied",
+        "nation": "uk"
+       }
+      },
+      {
+       "kind": "orderCost",
+       "id": "evacuate",
+       "delta": 1,
+       "turns": 2
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "Gort sent the 5th Division north on 25 May. The evacuation saved about 338,000 men."
+  },
+  {
+   "id": "leopold",
+   "side": "allied",
+   "title": "Leopold's decision",
+   "date": "28 May",
+   "window": [
+    1,
+    15
+   ],
+   "situation": "One more city and Belgium will fall. King Leopold can surrender the army or fight on to the Yser.",
+   "options": [
+    {
+     "label": "Capitulate",
+     "blurb": "Belgium surrenders now and Germany scores its points.",
+     "effects": [
+      {
+       "kind": "surrenderNow",
+       "nation": "be"
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Fight on to the Yser",
+     "blurb": "Belgium needs one more city to surrender and its units dig in for 2 turns; when it falls, Germany scores 3 extra.",
+     "effects": [
+      {
+       "kind": "surrenderNeed",
+       "nation": "be",
+       "delta": 1
+      },
+      {
+       "kind": "surrenderBonus",
+       "nation": "be",
+       "points": 3
+      },
+      {
+       "kind": "dig",
+       "filter": {
+        "side": "allied",
+        "nation": "be"
+       },
+       "turns": 2
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "The King surrendered the army on 28 May against his government's advice."
+  },
+  {
+   "id": "fallrot",
+   "side": "german",
+   "title": "Fall Rot",
+   "date": "5 June",
+   "window": [
+    9,
+    11
+   ],
+   "situation": "The north is cleared. The French have built a new line on the Somme and the Aisne.",
+   "options": [
+    {
+     "label": "Pause and regroup",
+     "blurb": "No German attacks this turn; every German unit regains 1 step; +1 command point on turns 9 to 12.",
+     "effects": [
+      {
+       "kind": "noAttack",
+       "filter": {
+        "side": "german"
+       },
+       "turns": 1
+      },
+      {
+       "kind": "steps",
+       "filter": {
+        "side": "german"
+       },
+       "delta": 1
+      },
+      {
+       "kind": "cpBase",
+       "amount": 1,
+       "from": 9,
+       "to": 12
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Pursue at once",
+     "blurb": "Blitz advance is free this turn and next; Allied Dig in costs 1 more next turn.",
+     "effects": [
+      {
+       "kind": "freeOrder",
+       "id": "blitz",
+       "turns": 2
+      },
+      {
+       "kind": "orderCost",
+       "id": "digin",
+       "side": "allied",
+       "delta": 1,
+       "turns": 2
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "Germany paused, then attacked across the Somme on 5 June and the Aisne on 9 June."
   }
  ],
  "ports": [

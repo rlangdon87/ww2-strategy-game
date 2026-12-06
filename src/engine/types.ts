@@ -68,6 +68,7 @@ export interface Initiative {
 export interface Effect {
   kind: 'disrupt' | 'focus' | 'digIn' | 'forcedMarch' | 'rail' | 'fighterCover';
   owner: Side;
+  untilTurn?: number; // kept through this turn (timed effects from plans and cards)
   name: string;
   unitId?: string;
   hex?: Hex;
@@ -132,7 +133,96 @@ export interface Scenario {
   ports?: string[]; // places the Allies can evacuate from
   surrender?: Surrender[];
   aiHints?: { alliedAdvance?: { places: string[]; untilTurn: number; radius: number } };
+  plans?: Record<Side, PlanDef[]>; // secret opening plans, one picked per side before turn 1
+  cards?: CardDef[]; // turning-point cards
   scoring: { germanPointsPerAlliedStep?: number; maxStepPoints?: number; pocketBonus?: number; germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
+}
+
+// ---------- opening plans and turning-point cards ----------
+// An area: within `radius` hexes of any of the named places (scoring places or map cities).
+export interface Area { near: string | string[]; radius: number }
+// Which units an effect touches.
+export interface UnitFilter { side?: Side; mech?: boolean; foot?: boolean; nation?: string; ids?: string[]; area?: Area; types?: string[] }
+// Turn span: absolute turns (from/to) or a count of turns starting now (turns, default 1).
+export interface Span { from?: number; to?: number; turns?: number; skip?: number } // skip: start that many turns from now
+export type PlanEffect =
+  | ({ kind: 'cp'; side?: Side; amount: number; when?: 'now' | 'nextTurn' })
+  | ({ kind: 'cpBase'; side?: Side; amount: number } & Span)
+  | ({ kind: 'orderCost'; id: string; side?: Side; delta: number; area?: Area } & Span)
+  | ({ kind: 'freeOrder'; id: string; side?: Side; area?: Area } & Span)
+  | ({ kind: 'blockOrder'; id: string; side?: Side } & Span)
+  | ({ kind: 'dig'; filter: UnitFilter } & Span)
+  | ({ kind: 'columnShift'; side?: Side; shift: number; area?: Area; attacker?: UnitFilter; defence?: boolean } & Span)
+  | ({ kind: 'focusBonus'; side?: Side; shift: number } & Span)
+  | ({ kind: 'freeze'; filter: UnitFilter; mayAttack?: boolean } & Span)
+  | ({ kind: 'noAttack'; filter: UnitFilter } & Span)
+  | ({ kind: 'moveBonus'; filter: UnitFilter; amount: number } & Span)
+  | { kind: 'steps'; filter: UnitFilter; delta: number; max?: number }
+  | { kind: 'arrival'; ids: string[]; delta: number }
+  | { kind: 'relocate'; id: string; near: 'frontArmour' }
+  | { kind: 'surrenderNeed'; nation: string; delta: number }
+  | { kind: 'surrenderNow'; nation: string }
+  | { kind: 'surrenderBonus'; nation: string; points: number }
+  | { kind: 'placeVp'; place: string; delta: number }
+  | { kind: 'objective'; objective: Objective }
+  | { kind: 'reveal'; side: Side }
+  | { kind: 'ifPlan'; side: Side; plans: string[]; then: PlanEffect[] }
+  | { kind: 'later'; delay: number; effects: PlanEffect[] }; // applied at the start of that side's turn `delay` turns from now
+
+export interface Objective {
+  label: string;
+  hold: string[]; // places to hold (all of them, or any if `any`)
+  any?: boolean;
+  atEndOfTurn: number | 'end';
+  points: number;
+  side?: Side; // who scores; defaults to the side whose plan or card it is
+  maxPocketed?: { count: number; nations: string[] }; // and lose no more than this many units in pockets
+}
+
+export interface PlanDef {
+  id: string;
+  name: string;
+  blurb: string; // one line: what the plan is
+  gain: string; // You get
+  give: string; // You give up
+  watch: string; // Watch for
+  historical?: boolean;
+  setup?: { at?: Record<string, [number, number]>; arrive?: Record<string, number> }; // unit id -> hex; unit id -> turn
+  effects?: PlanEffect[];
+  objective: Objective;
+  reveal?: { unitsNear?: { places: string[]; radius: number; mech?: boolean }; endOfTurn?: number };
+  aiWeight: number;
+  aiTargets?: string[]; // German computer: where the panzers aim first
+  aiAdvance?: { places: string[]; untilTurn: number; radius: number } | null; // Allied computer: forward move (null: none)
+  history?: string;
+}
+
+export interface CardOption { label: string; blurb: string; effects: PlanEffect[]; historical?: boolean; aiWeight?: number }
+export interface CardDef {
+  id: string;
+  side: Side;
+  title: string;
+  date: string;
+  window: [number, number];
+  situation: string;
+  options: [CardOption, CardOption];
+  history?: string;
+}
+
+// A timed rule change from a plan or card, kept in the game state.
+export interface Mod {
+  kind: 'orderCost' | 'freeOrder' | 'blockOrder' | 'cpBase' | 'columnShift' | 'focusBonus' | 'freeze' | 'noAttack' | 'moveBonus' | 'surrenderNeed' | 'surrenderBonus' | 'placeVp';
+  side: Side;
+  from: number;
+  to: number;
+  label: string;
+  id?: string; // order id, place or nation
+  amount?: number;
+  at?: Hex[]; // area centres
+  radius?: number;
+  filter?: UnitFilter;
+  defence?: boolean;
+  mayAttack?: boolean;
 }
 
 export interface Surrender {
@@ -198,6 +288,17 @@ export interface GameState {
   armistice?: boolean; // France has asked for terms
   orderHeat?: Record<string, { level: number; turn: number }>; // repeated orders cost more
   aiPlan?: { target: string; since: number; dist?: number; failed?: string[] }; // the German computer's main objective
+  plans?: Partial<Record<Side, string>>; // each side's secret opening plan
+  planRevealed?: Partial<Record<Side, boolean>>;
+  objectives?: (Objective & { side: Side; source: string; done?: 'won' | 'failed' })[];
+  bonus?: { side: Side; points: number; label: string }[]; // plan and card points
+  mods?: Mod[];
+  later?: { side: Side; turn: number; effects: PlanEffect[]; label: string }[];
+  cardsSeen?: string[];
+  cardChoices?: { id: string; side: Side; option: number; turn: number }[];
+  pendingCard?: string; // a card waiting for the side to move to choose
+  pocketedIds?: string[];
+  forceSurrender?: string[]; // nations a card makes give up at once
   aiMemory?: Record<string, { hex: Hex; turn: number }>; // computer's last sightings of enemy units
   ai?: { side: Side; difficulty: 'easy' | 'normal' | 'hard' }; // the computer plays this side // one char per hex (row * cols + col): g german, a allied, - none
 }

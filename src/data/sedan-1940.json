@@ -23,7 +23,7 @@
    "name": "Germany",
    "supplyEdge": "east",
    "color": "#3c6e47",
-   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +6 to win."
+   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +7 to win."
   },
   "allied": {
    "name": "Allies",
@@ -36,7 +36,7 @@
     "Charleville"
    ],
    "color": "#2b59c3",
-   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +1 or less."
+   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +3 or less."
   }
  },
  "commandPoints": {
@@ -49,7 +49,7 @@
    "vp": 1,
    "owner": "allied",
    "early": {
-    "by": 1,
+    "by": 2,
     "vp": 1
    }
   },
@@ -68,18 +68,14 @@
    "vp": 4,
    "owner": "allied",
    "early": {
-    "by": 3,
+    "by": 4,
     "vp": 2
    }
   },
   {
    "name": "Laon",
    "vp": 4,
-   "owner": "allied",
-   "early": {
-    "by": 4,
-    "vp": 2
-   }
+   "owner": "allied"
   },
   {
    "name": "Reims",
@@ -314,6 +310,431 @@
    "nation": "fr"
   }
  ],
+ "plans": {
+  "german": [
+   {
+    "id": "gq1",
+    "name": "Mass the Luftwaffe on Sedan",
+    "historical": true,
+    "aiWeight": 50,
+    "blurb": "Every Stuka over Sedan: one massed blow to break the 55e DI.",
+    "gain": "Stuka strike costs 1 less on turn 1; Schwerpunkt is free near Sedan on turns 1 and 2.",
+    "give": "Little help for crossings away from Sedan.",
+    "watch": "A defence that gave up the riverbank and waits on the heights.",
+    "effects": [
+     {
+      "kind": "orderCost",
+      "id": "stuka",
+      "delta": -1,
+      "from": 1,
+      "to": 1
+     },
+     {
+      "kind": "freeOrder",
+      "id": "schwerpunkt",
+      "from": 1,
+      "to": 2,
+      "area": {
+       "near": "Sedan",
+       "radius": 2
+      }
+     }
+    ],
+    "objective": {
+     "label": "Bridgehead at Sedan",
+     "hold": [
+      "Sedan"
+     ],
+     "atEndOfTurn": 2,
+     "points": 1
+    },
+    "aiTargets": [
+     "Sedan"
+    ],
+    "history": "13 May: some 1,200 aircraft sorties hit the Sedan sector in one day."
+   },
+   {
+    "id": "gq2",
+    "name": "Spread it across Sedan and Montherm\u00e9",
+    "aiWeight": 50,
+    "blurb": "Cross at Sedan and Charleville-Montherm\u00e9 together, with air cover split between them.",
+    "gain": "Pontoon bridge is free on turns 1 and 2; Schwerpunkt is free on turn 1.",
+    "give": "Each crossing gets less air support.",
+    "watch": "A defender dug in on the riverbank everywhere.",
+    "effects": [
+     {
+      "kind": "freeOrder",
+      "id": "pontoon",
+      "from": 1,
+      "to": 2
+     },
+     {
+      "kind": "freeOrder",
+      "id": "schwerpunkt",
+      "from": 1,
+      "to": 1
+     }
+    ],
+    "objective": {
+     "label": "Two bridgeheads",
+     "hold": [
+      "Sedan",
+      "Charleville"
+     ],
+     "atEndOfTurn": 3,
+     "points": 1
+    },
+    "aiTargets": [
+     "Charleville",
+     "Sedan"
+    ],
+    "history": "Reinhardt's XLI Corps crossed at Montherm\u00e9 on 13 May but was pinned for two days."
+   }
+  ],
+  "allied": [
+   {
+    "id": "aq1",
+    "name": "Hold the river line",
+    "historical": true,
+    "aiWeight": 50,
+    "blurb": "The 55e DI and 102e DIF hold the Meuse bank itself.",
+    "gain": "Units on the Meuse start dug in; Blow bridges is free on turn 1.",
+    "give": "Thin, green troops right where the blow lands.",
+    "watch": "A massed air and ground attack on one point.",
+    "effects": [
+     {
+      "kind": "dig",
+      "filter": {
+       "side": "allied",
+       "ids": [
+        "a-55di",
+        "a-102dif",
+        "a-2-x",
+        "a-9-xli"
+       ]
+      },
+      "from": 1,
+      "to": 1
+     },
+     {
+      "kind": "freeOrder",
+      "id": "blow",
+      "from": 1,
+      "to": 1
+     }
+    ],
+    "objective": {
+     "label": "Not one step back",
+     "hold": [
+      "Sedan",
+      "Charleville"
+     ],
+     "atEndOfTurn": 1,
+     "points": 1
+    },
+    "history": "The 55e DI broke on the evening of 13 May."
+   },
+   {
+    "id": "aq2",
+    "name": "Defence in depth",
+    "aiWeight": 50,
+    "blurb": "Give up the bank, hold the Stonne heights, and bring the armour up early.",
+    "gain": "2e DCR arrives on turn 1; the 55e DI and reserves start on the Stonne heights.",
+    "give": "Sedan is left to a screen.",
+    "watch": "Two cheap crossings that you can't hit everywhere.",
+    "setup": {
+     "at": {
+      "a-55di": [
+       23,
+       37
+      ],
+      "a-xxi": [
+       22,
+       37
+      ],
+      "a-3dcr": [
+       23,
+       37
+      ]
+     },
+     "arrive": {
+      "a-2dcr": 1
+     }
+    },
+    "objective": {
+     "label": "Hold the heights",
+     "hold": [
+      "Stonne",
+      "Reims"
+     ],
+     "atEndOfTurn": "end",
+     "points": 1
+    },
+    "history": "A what-if: Huntziger kept to the bank."
+   }
+  ]
+ },
+ "cards": [
+  {
+   "id": "sedanCounter",
+   "side": "allied",
+   "title": "Counterattack at Sedan",
+   "date": "14 May",
+   "window": [
+    1,
+    3
+   ],
+   "situation": "The Germans are over the Meuse at Sedan. The 55e DI's reserves are close; the armour is still on the roads.",
+   "options": [
+    {
+     "label": "Counterattack now",
+     "blurb": "Counterattack is free this turn for attacks near Sedan.",
+     "effects": [
+      {
+       "kind": "freeOrder",
+       "id": "counter",
+       "turns": 1,
+       "area": {
+        "near": "Sedan",
+        "radius": 3
+       }
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Wait and mass the armour",
+     "blurb": "No free attack now, and Germany gets a free Pontoon bridge. Next turn, a free Counterattack worth 2 odds.",
+     "effects": [
+      {
+       "kind": "freeOrder",
+       "id": "pontoon",
+       "side": "german",
+       "turns": 1
+      },
+      {
+       "kind": "later",
+       "delay": 1,
+       "effects": [
+        {
+         "kind": "freeOrder",
+         "id": "counter",
+         "turns": 1
+        },
+        {
+         "kind": "focusBonus",
+         "shift": 1,
+         "turns": 1
+        }
+       ]
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "Lafontaine's counterattack went in on 14 May and was smashed near Bulson. 3e DCR never attacked."
+  },
+  {
+   "id": "huntziger",
+   "side": "allied",
+   "title": "Huntziger's choice",
+   "date": "14-15 May",
+   "window": [
+    1,
+    4
+   ],
+   "situation": "The 2nd Army can turn south-east to guard the Maginot Line, or swing west to cover the road to Montcornet.",
+   "options": [
+    {
+     "label": "Guard the Maginot flank",
+     "blurb": "Units near Stonne defend at 1 better odds for the rest of the battle; Laon is worth 1 more to Germany.",
+     "effects": [
+      {
+       "kind": "columnShift",
+       "side": "allied",
+       "shift": 1,
+       "area": {
+        "near": "Stonne",
+        "radius": 3
+       },
+       "defence": true,
+       "from": 1,
+       "to": 99
+      },
+      {
+       "kind": "placeVp",
+       "place": "Laon",
+       "delta": 1
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Swing west to cover Montcornet",
+     "blurb": "Your units get +2 movement this turn; Germany gets a free Schwerpunkt at Stonne.",
+     "effects": [
+      {
+       "kind": "moveBonus",
+       "filter": {
+        "side": "allied"
+       },
+       "amount": 2,
+       "turns": 1
+      },
+      {
+       "kind": "freeOrder",
+       "id": "schwerpunkt",
+       "side": "german",
+       "turns": 1,
+       "area": {
+        "near": "Stonne",
+        "radius": 2
+       }
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "The 2nd Army turned south-east, which widened the gap to the 9th Army and opened the road west."
+  },
+  {
+   "id": "stonne",
+   "side": "german",
+   "title": "Stonne heights",
+   "date": "15-17 May",
+   "window": [
+    2,
+    4
+   ],
+   "situation": "The heights at Stonne guard the flank of the Sedan bridgehead. French tanks are gathering to the south.",
+   "options": [
+    {
+     "label": "Hold the hinge",
+     "blurb": "Free Schwerpunkt at Stonne now; units near Stonne dig in.",
+     "effects": [
+      {
+       "kind": "freeOrder",
+       "id": "schwerpunkt",
+       "turns": 1,
+       "area": {
+        "near": "Stonne",
+        "radius": 2
+       }
+      },
+      {
+       "kind": "dig",
+       "filter": {
+        "side": "german",
+        "area": {
+         "near": "Stonne",
+         "radius": 2
+        }
+       },
+       "turns": 1
+      }
+     ],
+     "aiWeight": 1
+    },
+    {
+     "label": "Screen it, panzers west",
+     "blurb": "Armour near Stonne gets +2 movement now; for 2 turns Allied attacks near Stonne get 1 better odds.",
+     "effects": [
+      {
+       "kind": "moveBonus",
+       "filter": {
+        "side": "german",
+        "mech": true,
+        "area": {
+         "near": "Stonne",
+         "radius": 4
+        }
+       },
+       "amount": 2,
+       "turns": 1
+      },
+      {
+       "kind": "columnShift",
+       "side": "allied",
+       "shift": 1,
+       "area": {
+        "near": "Stonne",
+        "radius": 3
+       },
+       "turns": 2
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    }
+   ],
+   "history": "Grossdeutschland and 10th Panzer held the flank while the other panzers drove west. The village changed hands 17 times in three days."
+  },
+  {
+   "id": "halt1",
+   "side": "german",
+   "title": "The first halt",
+   "date": "17 May",
+   "window": [
+    2,
+    4
+   ],
+   "situation": "The panzers are far ahead of the infantry and the flank is open. Kleist orders Guderian to stop.",
+   "options": [
+    {
+     "label": "Obey: let the infantry close up",
+     "blurb": "Armour can't move this turn (it may still attack); infantry +2 movement; +1 command point next turn.",
+     "effects": [
+      {
+       "kind": "freeze",
+       "filter": {
+        "side": "german",
+        "mech": true
+       },
+       "turns": 1,
+       "mayAttack": true
+      },
+      {
+       "kind": "moveBonus",
+       "filter": {
+        "side": "german",
+        "foot": true
+       },
+       "amount": 2,
+       "turns": 1
+      },
+      {
+       "kind": "cp",
+       "amount": 1,
+       "when": "nextTurn"
+      }
+     ],
+     "aiWeight": 1
+    },
+    {
+     "label": "\"Reconnaissance in force\"",
+     "blurb": "Move normally, but lose 1 command point next turn and no Blitz advance next turn.",
+     "effects": [
+      {
+       "kind": "cp",
+       "amount": -1,
+       "when": "nextTurn"
+      },
+      {
+       "kind": "blockOrder",
+       "id": "blitz",
+       "skip": 1,
+       "turns": 1
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    }
+   ],
+   "history": "Kleist halted Guderian on 17 May. Guderian resigned, then pressed on under a 'reconnaissance in force'."
+  }
+ ],
  "disabledInitiatives": [
   "paras",
   "evacuate"
@@ -321,9 +742,9 @@
  "scoring": {
   "germanPointsPerAlliedStep": 1,
   "maxStepPoints": 4,
-  "germanVictoryAt": 6,
+  "germanVictoryAt": 7,
   "germanDecisiveAt": 11,
-  "alliedVictoryAt": 1,
-  "alliedDecisiveAt": -3
+  "alliedVictoryAt": 3,
+  "alliedDecisiveAt": -1
  }
 }
