@@ -2,7 +2,7 @@ import { type Hex, areAdjacent, hexKey, neighbors } from './hex';
 import { nextRandom } from './rng';
 import type { CombatResult, GameState, Unit } from './types';
 import { distance } from './hex';
-import { type World, enemyOf, enemyZone, hasEffect, isSupplyEdge, liveUnits, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
+import { type World, edgeKey, enemyOf, enemyZone, hasEffect, isSupplyEdge, liveUnits, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
 export interface Modifier {
   text: string;
@@ -62,16 +62,19 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   cols.forEach((c, i) => { if (ratio >= c.minRatio) baseColumn = i; });
 
   let shift = 0;
+  let neg = 0; // total of the penalties, capped below
   const terrain = terrainAt(world, defender.hex);
   if (terrain.defenseShift) {
-    shift -= terrain.defenseShift;
+    shift -= terrain.defenseShift; neg += terrain.defenseShift;
     modifiers.push({ text: `Defender in ${terrain.name.toLowerCase()}: odds ${terrain.defenseShift} step${terrain.defenseShift > 1 ? 's' : ''} worse` });
   }
   if (state && attackers.length && attackers.every((a) => riverBetween(world, a.hex, defender.hex))) {
     const open = attackers.some((a) => unbridgedRiver(world, state, a.hex, defender.hex));
-    const s = open ? world.rules.river.attackShift : world.rules.river.bridgedAttackShift;
+    // A pontoon laid by engineers is built for the assault: no penalty. An old road bridge is a bottleneck.
+    const pontoon = !open && attackers.some((a) => state.bridgesBuilt.includes(edgeKey(a.hex, defender.hex)));
+    const s = open ? world.rules.river.attackShift : pontoon ? 0 : world.rules.river.bridgedAttackShift;
     if (s) {
-      shift -= s;
+      shift -= s; neg += s;
       modifiers.push({ text: `Attacking across the ${riverBetween(world, attackers[0].hex, defender.hex)}${open ? '' : ' by bridge'}: odds ${s} step${s > 1 ? 's' : ''} worse` });
     }
   }
@@ -84,7 +87,7 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
     modifiers.push({ text: 'Defender disrupted by air attack: odds 1 step better' });
   }
   if (hasEffect(state, 'digIn', defender.id)) {
-    shift -= 1;
+    shift -= 1; neg += 1;
     modifiers.push({ text: 'Defender dug in: odds 1 step worse' });
   }
   const attackerSide = attackers[0]?.side;
@@ -102,7 +105,7 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   const reserve = state ? reserveFor(world, state, defender) : undefined;
   if (reserve) {
     const rs = world.rules.combat.reserveShift ?? 1;
-    shift -= rs;
+    shift -= rs; neg += rs;
     modifiers.push({ text: `${reserve.name} waits in reserve right behind: odds ${rs} step worse (attack a unit with no reserve beside it to avoid this)` });
   }
   for (const a of attackers) {
@@ -112,7 +115,13 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   }
   if (defender.quality !== 'regular') modifiers.push({ text: `Defender is ${defender.quality}: strength ×${world.rules.quality[defender.quality]} (already in its numbers)` });
 
-  const column = Math.max(0, Math.min(cols.length - 1, baseColumn + shift));
+    // However many penalties pile up, they never cost more than 3 steps of odds.
+  const cap = world.rules.combat.maxPenaltyShift ?? 3;
+  if (neg > cap) {
+    shift += neg - cap;
+    modifiers.push({ text: `Penalties capped: at most ${cap} steps worse in total (${neg - cap} ignored)` });
+  }
+const column = Math.max(0, Math.min(cols.length - 1, baseColumn + shift));
   const row = world.rules.combat.table[column];
   const counts = new Map<CombatResult, number>();
   for (const r of row) counts.set(r, (counts.get(r) ?? 0) + 1);
@@ -214,7 +223,7 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
   }
   if (!defender.onMap) extra.push(`${defender.name} is destroyed`);
   const vacated = !unitAt(state, startHex) ? startHex : null;
-  if (reserve) extra.push(`${reserve.name} was committed from reserve`);
+  if (reserve) extra.push(`${reserve.name}, waiting in reserve next door, joined the defence and is now used up`);
   const text =
     `${attackers.map((a) => a.name).join(' and ')} attack ${defender.name} at ${preview.columnLabel}. ` +
     `Rolled ${roll}: ${RESULT_TEXT[result]}${extra.length ? ` (${extra.join('; ')})` : ''}.`;

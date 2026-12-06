@@ -314,7 +314,9 @@ export function endTurn(world: World, state: GameState): void {
       state.stepsLost[u.side] += u.steps;
       u.steps = 0;
       u.onMap = false;
-      log(state, `${u.name} has been encircled for ${u.turnsCutOff} turns and surrenders.`);
+      const pb = world.scenario.scoring.pocketBonus ?? 2;
+      (state.pocketed ??= { german: 0, allied: 0 })[u.side]++;
+      log(state, `${u.name} has been encircled for ${u.turnsCutOff} turns and surrenders${pb ? ` (+${pb} bonus points to ${world.scenario.sides[enemyOf(u.side)].name})` : ''}.`);
       continue;
     }
     if (u.turnsCutOff >= rules.supply.turnsCutOffBeforeStepLoss) {
@@ -369,6 +371,10 @@ export function score(world: World, state: GameState): Score {
     }
   }
   allied += Math.floor((state.evacuatedSteps ?? 0) / 2);
+  // Encirclement pays: every unit that surrenders in a pocket is worth a bonus on top of its strength.
+  const pb = world.scenario.scoring.pocketBonus ?? 2;
+  german += (state.pocketed?.allied ?? 0) * pb;
+  allied += (state.pocketed?.german ?? 0) * pb;
   for (const s of world.scenario.surrender ?? []) if (state.surrendered?.includes(s.nation)) german += s.vp;
   const total = german - allied;
   const sc = world.scenario.scoring;
