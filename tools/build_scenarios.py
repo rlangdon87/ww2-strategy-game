@@ -151,9 +151,9 @@ campaign = {
                 "_readme": "The Allied computer moves its northern armies up to the Dyle line (Antwerp-Brussels-Namur) in the first turns, as Plan D did."},
     "sides": {
         "german": {"name": "Germany", "supplyEdge": "east", "color": "#3c6e47",
-                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +53 to win."},
+                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +50 to win."},
         "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Dunkirk", "Calais", "Boulogne", "Antwerp", "Rotterdam", "Amsterdam"], "color": "#2b59c3",
-                   "goal": "Hold the line and keep Germany at +40 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
+                   "goal": "Hold the line and keep Germany at +32 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
     },
     "commandPoints": {"german": 3, "allied": 2},
     "places": [{"name": n, "vp": v, "owner": "allied"} for n, v in PLACES],
@@ -163,7 +163,7 @@ campaign = {
         {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 2, "vp": 3},
         {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4},
     ],
-    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 53, "germanDecisiveAt": 66, "alliedVictoryAt": 40, "alliedDecisiveAt": 15,
+    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 50, "germanDecisiveAt": 70, "alliedVictoryAt": 32, "alliedDecisiveAt": 12,
                 "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15

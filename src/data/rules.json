@@ -254,6 +254,7 @@
     "combinedArmsShift": 1,
     "reserveShift": 1,
     "reserveRange": 1,
+    "maxPenaltyShift": 3,
     "_modifiers": "combinedArmsShift: attacks with armour plus infantry or motorised units get this many columns right. reserveShift: a defender with a friendly reserve unit within reserveRange hexes gets this many columns left; the reserve is then committed."
   },
   "command": {
@@ -313,7 +314,7 @@
       "cost": 1,
       "effect": "buildBridge",
       "target": "ownUnit",
-      "description": "Engineers bridge every river next to one of your units and the units beside it, so tanks can cross and attack there. The bridges stay."
+      "description": "Engineers bridge every river next to one of your units and the units beside it, so tanks can cross and attack there with no river penalty. The bridges stay."
     },
     {
       "id": "luftwaffe-cover",

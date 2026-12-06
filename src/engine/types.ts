@@ -39,7 +39,7 @@ export interface Rules {
     surrenderAfterTurns?: number;
   };
   movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number };
-  combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; reserveShift?: number; reserveRange?: number };
+  combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; reserveShift?: number; reserveRange?: number; maxPenaltyShift?: number };
   command: { maxBanked: number };
   river: { crossCost: number; attackShift: number; bridgedAttackShift: number; mechanizedNeedBridge: boolean };
   initiatives: Initiative[];
@@ -131,7 +131,7 @@ export interface Scenario {
   ports?: string[]; // places the Allies can evacuate from
   surrender?: Surrender[];
   aiHints?: { alliedAdvance?: { places: string[]; untilTurn: number; radius: number } };
-  scoring: { germanPointsPerAlliedStep?: number; germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
+  scoring: { germanPointsPerAlliedStep?: number; pocketBonus?: number; germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
 }
 
 export interface Surrender {
@@ -179,6 +179,7 @@ export interface GameState {
   units: Unit[];
   owners: Record<string, Side>; // place hex key -> owner
   stepsLost: Record<Side, number>;
+  pocketed?: Record<Side, number>; // units of each side that surrendered in a pocket
   log: LogEntry[];
   rngSeed: number;
   gameOver: boolean;

@@ -453,3 +453,44 @@ function germanFirst(s: GameState): GameState {
   if (s.side === 'allied') endTurn(quick, s);
   return s;
 }
+
+import { moveGroup } from '../src/engine/ai';
+import { cutOffReason } from '../src/engine/supply';
+describe('round 6', () => {
+  it('a group order moves several units toward one hex', () => {
+    const s = newGame(campaign, 3);
+    nextPhase(campaign, s); // to Move
+    const tanks = s.units.filter((u) => u.side === 'german' && u.onMap && campaign.rules.unitTypes[u.type].exploits).slice(0, 3);
+    const dest: [number, number] = [tanks[0].hex[0] - 6, tanks[0].hex[1]];
+    const before = tanks.map((t) => distance(t.hex, dest));
+    const moves = moveGroup(campaign, s, tanks.map((t) => t.id), dest);
+    expect(moves.length).toBeGreaterThan(0);
+    expect(tanks.some((t, i) => distance(t.hex, dest) < before[i])).toBe(true);
+  });
+
+  it('units surrendering in a pocket give a bonus', () => {
+    const s = newGame(campaign, 1);
+    const base = score(campaign, s).german;
+    s.pocketed = { german: 0, allied: 2 };
+    expect(score(campaign, s).german).toBe(base + 4);
+  });
+
+  it('explains why a cut-off unit has no supply', () => {
+    const s = newGame(campaign, 1);
+    const u = s.units.find((x) => x.side === 'german' && x.onMap)!;
+    u.hex = [2, 30];
+    const why = cutOffReason(campaign, s, 'german', u.hex);
+    expect(why.text.length).toBeGreaterThan(10);
+    expect(why.path.length).toBeGreaterThan(1);
+  });
+
+  it('penalties never cost more than 3 steps of odds', () => {
+    const s = newGame(campaign, 1);
+    const d = s.units.find((x) => x.side === 'allied' && x.onMap && x.type !== 'fortress')!;
+    const a = s.units.find((x) => x.side === 'german' && x.onMap)!;
+    s.effects.push({ kind: 'digIn', owner: 'allied', name: 'Dig in', unitId: d.id });
+    const p = previewCombat(campaign, [a], d, s);
+    const neg = p.column - p.baseColumn;
+    expect(neg).toBeGreaterThanOrEqual(-3);
+  });
+});

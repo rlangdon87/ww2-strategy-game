@@ -65,7 +65,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--muted); font
 
 /* ---------- stage + map ---------- */
 .stage { position: relative; flex: 1; min-height: 0; }
-.mapwrap { position: absolute; inset: 0; overflow: auto; background: #cfc6ae; cursor: grab; scrollbar-width: thin; }
+.mapwrap { position: absolute; inset: 0; overflow: auto; background: #c9dbe2; cursor: grab; scrollbar-width: thin; }
 .mapwrap.dragging { cursor: grabbing; }
 svg.map { display: block; user-select: none; }
 .hex { stroke: rgba(80, 66, 40, .16); stroke-width: .25; cursor: pointer; }
@@ -264,3 +264,25 @@ svg.map { flex: none; margin: auto; }
 .verdict.risky { background: rgba(224, 165, 38, .18); }
 .verdict.bad { background: rgba(217, 83, 79, .2); }
 .mods-d summary { cursor: pointer; color: var(--muted); margin: 4px 0; }
+
+.ctx-label { fill: #9a8f78; text-anchor: middle; font-weight: 700; letter-spacing: .25em; pointer-events: none; opacity: .8; }
+.ctx-label.s3 { font-size: 16px; } .ctx-label.s2 { font-size: 11px; } .ctx-label.s1 { font-size: 7px; }
+.ctx-label.s0 { font-size: 9px; font-style: italic; fill: #7f9eab; letter-spacing: .1em; font-weight: 600; }
+.ctx-city circle { fill: #a39880; } .ctx-city text { font-size: 4px; fill: #8a7f6c; text-anchor: middle; }
+.ctx-frame { fill: none; stroke: #6e6252; stroke-width: 1.2; stroke-dasharray: 6 3; pointer-events: none; }
+
+.dialog.europe { width: min(1100px, 94vw); }
+.dialog.europe svg { width: 100%; height: auto; max-height: 72vh; display: block; border-radius: 8px; }
+.eu-label { font-size: 46px; fill: #9a8f78; text-anchor: middle; font-weight: 700; letter-spacing: .2em; }
+.eu-city { font-size: 34px; fill: #6e6252; text-anchor: middle; }
+.eu-here { font-size: 34px; fill: #b3261e; font-weight: 800; text-anchor: middle; }
+.eu-front circle { fill: rgba(123, 97, 255, .25); stroke: #7b61ff; stroke-width: 4; stroke-dasharray: 8 5; }
+.eu-front text { font-size: 40px; fill: #4b3fa0; font-weight: 700; text-anchor: middle; }
+.eu-front text.when { font-size: 30px; font-weight: 500; }
+
+.selbox { position: fixed; border: 1.5px dashed #e0a526; background: rgba(224, 165, 38, .12); pointer-events: none; z-index: 30; }
+.selbtns { display: flex; gap: 4px; }
+
+.river-block { stroke: #d32f2f; stroke-width: 1.8; stroke-linecap: round; }
+.rmark-riv circle { fill: rgba(255, 255, 255, .85); stroke: #1f5f8b; stroke-width: .5; }
+.rmark-riv path { stroke: #1f5f8b; stroke-width: .55; }
