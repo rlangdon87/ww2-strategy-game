@@ -19,6 +19,8 @@ import europeJson from '../data/europe-context.json';
 
 import { EUROPE, PAD, UI, dateOf, geo, hexPoints, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { COACH } from './panels';
+import { renderClarityLayer } from './overlay';
+import { exposureOf } from './clarity';
 // Plain-words reason an enemy unit can't be attacked right now.
 export function whyCantAttack(world: World, game: GameState, target: Unit): string {
   const adj = liveUnits(game, game.side).filter((u) => distance(u.hex, target.hex) === 1);
@@ -341,6 +343,8 @@ export function renderMap(ui: UI): string {
       }
     }
   }
+  // The clarity layer (pins, ghosts, danger rings, replay) sits on top as its own layer.
+  o.push(renderClarityLayer(ui));
   if (ui.showHex) {
     const [x, y] = g.center(ui.showHex);
     o.push(`<polygon class="show-hex" points="${hexPoints(x, y, g.R * 0.95)}"/>`);
@@ -379,6 +383,9 @@ export function lonely(world: World, game: GameState, u: Unit): boolean {
 export function danger(world: World, game: GameState, u: Unit): string {
   if (u.side !== viewer(game) || world.rules.unitTypes[u.type].movement === 0) return '';
   const seen = visibleEnemies(world, game, u.side);
+  // The shared exposed-unit check: alone, with enemies that can reach it next turn.
+  const ex = exposureOf(world, game, u, seen);
+  if (ex) return `: it is alone, and ${ex.threats.length} enemy unit${ex.threats.length > 1 ? 's' : ''} can reach it next turn`;
   const foes = liveUnits(game, enemyOf(u.side)).filter((e) => seen.has(e.id) && distance(e.hex, u.hex) <= 2 && !world.rules.unitTypes[e.type].hq);
   if (!foes.some((e) => distance(e.hex, u.hex) === 1)) return '';
   const att = foes.reduce((s2, e) => s2 + attackStrength(world, e, game), 0);

@@ -21,7 +21,7 @@ export const EUROPE = europeJson as { bounds: number[]; land: string; borders: s
 export const SAVE_KEY = 'ww2-save-v2';
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 10.0.1';
+export const GAME_VERSION = 'Round 10.5 (clarity)';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -75,7 +75,7 @@ export interface UI {
   target: string | null;
   attackers: Set<string>;
   attackStyle: import('../engine/types').AttackStyle | null; // null: the default (Prepared if ready, else Hasty)
-  lastOutcome: (CombatOutcome & { attackerIds: string[]; tip?: string }) | null;
+  lastOutcome: (CombatOutcome & { attackerIds: string[]; tip?: string; at?: Hex; pts?: number }) | null;
   tipTurn?: number; // the turn a battle tip was last shown (one a turn)
   undo: GameState[];
   fog: boolean;
@@ -113,7 +113,34 @@ export interface UI {
   showStep?: number; // which seen enemy move "Show me" is on
   showHex?: Hex | null; // hex highlighted by "Show me"
   confirmNew: boolean;
+  // ---- clarity layer (round 10.5) ----
+  hold?: import('./clarity').HoldState | null; // units told to hold this turn
+  endCheck?: boolean; // the before-you-end card is open
+  replay?: { steps: import('./clarity').ReplayStep[]; i: number; playing: boolean } | null; // replay on the map
+  fullLog?: boolean; // the full enemy log is open under the Since card
+  undoWhat?: string[]; // what each undo step takes back (same order as undo)
+  clickGuard?: number; // map clicks are ignored until this time (after a card option, so a double-click can't fall through)
+  moreOpen?: boolean; // the bottom bar's More menu is open
 }
+
+// The enemy's turn as the screen keeps it: the computer's report plus the score story and the Since card.
+export type Report = AiReport & {
+  after?: [string, number, string][];
+  recap?: { mine: string[]; enemy: string[]; from: number; mid: number; to: number; prev: number };
+  moves: (AiReport['moves'][number] & { at?: number })[];
+  snap?: import('./clarity').SinceSnap;
+  since?: import('./clarity').Since;
+};
+export const report = (ui: UI) => ui.aiReport as Report | null;
+
+// Every undo step remembers what it takes back, so Undo can say what it undid.
+export function pushUndo(ui: UI, state: GameState, what: string) {
+  ui.undoWhat = (ui.undoWhat ?? []).slice(0, ui.undo.length);
+  while (ui.undoWhat.length < ui.undo.length) ui.undoWhat.unshift('');
+  ui.undo.push(state);
+  ui.undoWhat.push(what);
+}
+export function clearUndo(ui: UI) { ui.undo = []; ui.undoWhat = []; }
 
 // ---------- geometry (kilometres) ----------
 export function geo(world: World) {
@@ -137,10 +164,10 @@ export function hexPoints(cx: number, cy: number, r: number): string {
 // ---------- save / load ----------
 export function save(ui: UI) {
   if (!ui.world || !ui.game) return;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: ui.world.scenario.id, game: ui.game, undo: ui.undo.slice(-5), lastOutcome: ui.lastOutcome, tutorial: ui.tutorial, aiReport: ui.aiReport, planPick: ui.overlay === 'plan' })); } catch { /* blocked */ }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: ui.world.scenario.id, game: ui.game, undo: ui.undo.slice(-5), lastOutcome: ui.lastOutcome, tutorial: ui.tutorial, aiReport: ui.aiReport, planPick: ui.overlay === 'plan', hold: ui.hold ?? null })); } catch { /* blocked */ }
 }
 
-export function load(): { world: World; game: GameState; undo: GameState[]; lastOutcome: UI['lastOutcome']; tutorial: number | null; aiReport: AiReport | null; planPick: boolean } | null {
+export function load(): { world: World; game: GameState; undo: GameState[]; lastOutcome: UI['lastOutcome']; tutorial: number | null; aiReport: AiReport | null; planPick: boolean; hold: UI['hold'] } | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
@@ -151,10 +178,10 @@ export function load(): { world: World; game: GameState; undo: GameState[]; last
       loadNotice = 'Your saved game was from an older version of the game and could not be loaded, so a new game starts. Sorry about that!';
       return null;
     }
-    const { undo, lastOutcome, tutorial, aiReport, planPick } = r.data;
+    const { undo, lastOutcome, tutorial, aiReport, planPick, hold } = r.data;
     const v = typeof r.data.v === 'number' ? r.data.v : 2;
     const undos = Array.isArray(undo) ? undo.map((g: any) => migrateGame(g, v)).filter((g: GameState | null): g is GameState => !!g) : [];
-    return { world: r.entry.make(), game: r.game, undo: undos, lastOutcome: lastOutcome ?? null, tutorial: typeof tutorial === 'number' ? tutorial : null, aiReport: aiReport ?? null, planPick: planPick === true };
+    return { world: r.entry.make(), game: r.game, undo: undos, lastOutcome: lastOutcome ?? null, tutorial: typeof tutorial === 'number' ? tutorial : null, aiReport: aiReport ?? null, planPick: planPick === true, hold: hold && typeof hold === 'object' && hold.at ? hold : null };
   } catch {
     return null;
   }

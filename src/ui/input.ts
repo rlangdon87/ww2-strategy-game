@@ -18,24 +18,35 @@ import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } fro
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { UI, dateOf, enterFullscreen, humanSide, keepCenter, exportSave, load, loadNotice, minZoom, readSave, resetSelection, save, viewer, visibleIds } from './core';
-import { attackWarning, danger, whyCantAttack } from './map';
-import { reportHasNews } from './screens';
-import { ScoreRow, townName, cardOpen, render, renderStatus, scoreDiff, scoreRows } from './panels';
+import { type Report, UI, clearUndo, dateOf, enterFullscreen, humanSide, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, viewer, visibleIds } from './core';
+import { attackWarning, whyCantAttack } from './map';
+import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderStatus, scoreDiff, scoreRows } from './panels';
+import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
 export function startApp(root: HTMLElement): void {
   const saved = load();
   const ui: UI = {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(), attackStyle: null,
     lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
     key: false, targeting: null, notice: loadNotice, hoverHex: null, zoom: (saved && SCENARIOS.find((s) => s.id === saved.world.scenario.id)?.zoom) || 3.2, scroll: null, confirmNew: false,
+    hold: saved?.hold ?? null,
     pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: saved?.aiReport ?? null, aiQueued: false, reviewing: false, tutorial: saved?.tutorial ?? null, confirmSkip: false, ghosts: new Map(), panels: localStorage.getItem('ww2-panels') !== 'off', scoreOpen: false, cards: {}, europe: false, group: new Set(), arrowMode: null,
   };
   root.addEventListener('click', (e) => onClick(ui, e));
   root.addEventListener('change', (e) => onChange(ui, e));
   // Escape backs out of whatever is open: a picking mode, a help screen, the Europe view, then the selection.
   window.addEventListener('keydown', (e) => {
+    // Tab: jump to the next unit still to act.
+    if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey && ui.game && !ui.overlay && !(e.target as Element)?.closest?.('input, textarea, select')) {
+      const g = ui.game;
+      if (g.side === viewer(g) && !g.gameOver && g.phase !== 'command') { e.preventDefault(); nextUnit(ui); save(ui); render(ui); }
+      return;
+    }
     if (e.key !== 'Escape') return;
-    if (ui.arrowMode || ui.targeting) { ui.arrowMode = null; ui.targeting = null; }
+    if (ui.replay) { stopReplay(ui); }
+    else if (ui.moreOpen) ui.moreOpen = false;
+    else if (ui.endCheck) ui.endCheck = false;
+    else if (ui.detachMode) { ui.detachMode = null; ui.notice = null; }
+    else if (ui.arrowMode || ui.targeting) { ui.arrowMode = null; ui.targeting = null; }
     else if (ui.overlay === 'howto' || ui.overlay === 'report') ui.overlay = null;
     else if (ui.europe) ui.europe = false;
     else if (ui.menu) ui.menu = false;
@@ -65,6 +76,39 @@ export function startApp(root: HTMLElement): void {
   window.addEventListener('resize', () => { const z = minZoom(ui); if (ui.zoom < z) { ui.zoom = z; render(ui); } });
   render(ui);
   if (ui.game?.ai?.side === ui.game?.side && !ui.game?.gameOver && !ui.overlay) queueAi(ui);
+  // For scripted checks only: ?debug in the address exposes the screen state.
+  if (location.search.includes('debug')) (window as any).__ww2 = { ui, render: () => render(ui), moveUnit, attack, nextPhase, advanceAfterCombat, cloneState };
+}
+
+// Selects the next unit still to act (units near the enemy and in danger first) and centres the map on it.
+export function nextUnit(ui: UI) {
+  const world = ui.world!, game = ui.game!;
+  const list = rollCall(world, game, viewer(game), visibleIds(ui), ui.hold, false).toAct;
+  if (!list.length) { ui.notice = 'Every unit has acted or is on Hold.'; return; }
+  const i = list.findIndex((e) => e.unit.id === ui.selected);
+  const e = list[(i + 1) % list.length];
+  ui.group.clear();
+  ui.target = null;
+  ui.selected = e.unit.id;
+  ui.centerOn = e.unit.hex;
+}
+
+let replayTimer: ReturnType<typeof setInterval> | null = null;
+function stopReplay(ui: UI) {
+  if (replayTimer) clearInterval(replayTimer);
+  replayTimer = null;
+  ui.replay = null;
+  ui.dock = 'report';
+}
+function playReplay(ui: UI) {
+  if (replayTimer) clearInterval(replayTimer);
+  replayTimer = setInterval(() => {
+    const r = ui.replay;
+    if (!r || !r.playing) { if (replayTimer) clearInterval(replayTimer); replayTimer = null; return; }
+    if (r.i < r.steps.length - 1) { r.i++; ui.centerOn = r.steps[r.i].hex; }
+    else { r.playing = false; if (replayTimer) clearInterval(replayTimer); replayTimer = null; }
+    render(ui);
+  }, 2800);
 }
 
 export let mouse = { x: -999, y: -999 };
@@ -184,6 +228,7 @@ export function onChange(ui: UI, e: Event) {
       const r = readSave(text);
       if ('problem' in r) ui.notice = r.problem;
       else {
+        ui.notice = null;
         ui.world = r.entry.make();
         ui.game = r.game;
         ui.undo = [];
@@ -209,6 +254,9 @@ export function onClick(ui: UI, e: MouseEvent) {
   }
   const hexEl = el.closest('[data-hex]');
   if (!hexEl || dragged || !ui.world || !ui.game || ui.game.gameOver || ui.overlay) return;
+  // Right after a turning-point choice, a second click of a double-click must not land on the map.
+  if (ui.clickGuard && Date.now() < ui.clickGuard) return;
+  if (ui.replay) return;
   const hex = hexEl.getAttribute('data-hex')!.split(',').map(Number) as Hex;
   // A double-click is two clicks on the same hex in quick succession (the map redraws between them,
   // so the browser's own dblclick event never arrives).
@@ -287,6 +335,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
   const attr = (n: string) => el.closest(`[data-${n}]`)?.getAttribute(`data-${n}`) ?? null;
   if (action !== 'new') ui.confirmNew = false;
   if (action !== 'menu') ui.menu = false;
+  if (action !== 'more') ui.moreOpen = false;
   const { world, game } = ui;
   switch (action) {
     case 'pick': ui.pick.scn = el.closest('[data-scn]')!.getAttribute('data-scn')!; return;
@@ -315,6 +364,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       ui.undo = [];
       resolveCard(world!, game, opt);
       ui.notice = `${c.title}: you chose "${c.options[opt].label}". ${c.options[opt].blurb}`;
+      ui.clickGuard = Date.now() + 700;
       return;
     }
     case 'tutorial':
@@ -332,7 +382,57 @@ export function handleAction(ui: UI, action: string, el: Element) {
       if (game && game.ai?.side === game.side && game.phase === 'command' && !game.gameOver && !ui.aiQueued) queueAi(ui);
       return;
     case 'howto': ui.overlay = 'howto'; return;
-    case 'review': ui.reviewing = true; return;
+    case 'review': ui.reviewing = true; resetSelection(ui); return;
+    case 'review-end': ui.reviewing = false; return;
+    case 'more': ui.moreOpen = !ui.moreOpen; return;
+    case 'full-log': ui.fullLog = !ui.fullLog; return;
+    case 'since-ok': ui.fullLog = false; ui.dock = game?.phase === 'command' ? 'orders' : null; return;
+    case 'replay': {
+      const rep = report(ui);
+      if (!world || !game || !rep?.since) return;
+      const steps = buildReplay(world, game, viewer(game), rep.logFrom, rep.moves, visibleIds(ui), rep.snap);
+      if (!steps.length) return;
+      ui.replay = { steps, i: 0, playing: true };
+      ui.centerOn = steps[0].hex;
+      resetSelection(ui);
+      playReplay(ui);
+      return;
+    }
+    case 'replay-prev': case 'replay-next': {
+      const r = ui.replay;
+      if (!r) return;
+      r.playing = false;
+      r.i = Math.max(0, Math.min(r.steps.length - 1, r.i + (action === 'replay-next' ? 1 : -1)));
+      ui.centerOn = r.steps[r.i].hex;
+      return;
+    }
+    case 'replay-play': {
+      const r = ui.replay;
+      if (!r) return;
+      r.playing = !r.playing;
+      if (r.playing) { if (r.i >= r.steps.length - 1) r.i = 0; ui.centerOn = r.steps[r.i].hex; playReplay(ui); }
+      return;
+    }
+    case 'replay-end': stopReplay(ui); return;
+    case 'focus-unit': {
+      const u = game?.units.find((x) => x.id === attr('unit') && x.onMap);
+      if (!u || !game) return;
+      if (u.side === viewer(game) && game.side === viewer(game) && !game.gameOver) { ui.group.clear(); ui.target = null; ui.selected = u.id; }
+      ui.centerOn = u.hex;
+      return;
+    }
+    case 'focus-hex': { const h = attr('hex')?.split(',').map(Number) as Hex | undefined; if (h) { ui.centerOn = h; ui.showHex = h; } return; }
+    case 'next-unit': if (game && world && game.side === viewer(game)) nextUnit(ui); return;
+    case 'hold': {
+      const u = game?.units.find((x) => x.id === attr('unit'));
+      if (!u || !game) return;
+      if (!ui.hold || ui.hold.turn !== game.turn || ui.hold.side !== game.side) ui.hold = { turn: game.turn, side: game.side, at: {} };
+      if (isHeld(ui.hold, game, u)) delete ui.hold.at[u.id];
+      else ui.hold.at[u.id] = hexKey(u.hex);
+      return;
+    }
+    case 'end-back': ui.endCheck = false; return;
+    case 'end-anyway': ui.endCheck = true; ui.nextAt = 0; handleAction(ui, 'next', el); return;
     case 'menu': ui.menu = !ui.menu; return;
     case 'log': ui.log = !ui.log; return;
     case 'key': ui.key = !ui.key; return;
@@ -387,7 +487,11 @@ export function handleAction(ui: UI, action: string, el: Element) {
       // The first press with the enemy report still open just closes it, so a turn is never skipped by accident.
       if (ui.overlay === 'report') { ui.overlay = null; break; }
       // A turning point waiting for your choice must be answered first, never decided for you.
-      if (game.pendingCard && cardDef(world!, game.pendingCard)?.side === game.side && game.side === viewer(game)) { ui.overlay = null; ui.notice = 'Choose an option on the turning-point card first.'; break; }
+      if (game.pendingCard && cardDef(world!, game.pendingCard)?.side === game.side && game.side === viewer(game)) {
+        ui.overlay = null;
+        ui.notice = cardHeld(ui) ? 'A turning-point card is waiting: press Next in the coach box first, then choose on the card.' : 'Choose an option on the turning-point card first.';
+        break;
+      }
       if (game.phase === 'move' && !ui.confirmSkip && !game.units.some((u) => u.side === game.side && u.moved)
         && liveUnits(game, game.side).some((u) => u.movesLeft > 0)) {
         ui.confirmSkip = true;
@@ -416,14 +520,13 @@ export function handleAction(ui: UI, action: string, el: Element) {
         ui.notice = `You haven't attacked yet${active ? ', and your orders this turn are waiting to be used' : ''}. Enemies outlined in red can be attacked. Press the button again to skip attacking.`;
         return;
       }
-      if (game.phase === 'exploit' && ui.confirmSkip !== 'danger' && game.side === viewer(game)) {
-        const risk = liveUnits(game, game.side).filter((u) => danger(world, game, u));
-        if (risk.length) {
-          ui.confirmSkip = 'danger';
-          ui.notice = `${risk.length === 1 ? `${risk[0].name} is` : `${risk.length} units are`} in danger (purple dot): the enemy could destroy ${risk.length === 1 ? 'it' : 'them'} next turn${risk.length > 1 ? ` (${risk.slice(0, 3).map((u) => u.name).join(', ')}${risk.length > 3 ? '…' : ''})` : ''}. Pull back, put a friend beside, or press the button again to end your turn anyway.`;
-          return;
-        }
+      // Before you end: a short check, only when something needs you. Pressing End turn again ends it anyway.
+      if (game.phase === 'exploit' && game.side === viewer(game) && !ui.endCheck && endCheckItems(ui).any) {
+        ui.endCheck = true;
+        return;
       }
+      if (game.phase === 'exploit' && game.side === viewer(game)) noteLessonsAvoided(ui);
+      ui.endCheck = false;
       ui.confirmSkip = false;
       nextPhase(world, game);
       resetSelection(ui);
@@ -439,7 +542,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
         const moves = runArrowMoves(world, game);
         if (moves.length) {
           ui.notice = `Arrow orders: ${moves.length} unit${moves.length > 1 ? 's' : ''} moved toward their destinations.`;
-          if (visibleIds(ui).size === seenBefore) { ui.undo.push(before); ui.notice += ' Undo if you want to move them yourself.'; }
+          if (visibleIds(ui).size === seenBefore) { pushUndo(ui, before, 'the arrow moves'); ui.notice += ' Undo if you want to move them yourself.'; }
         }
       }
       if (game.phase === 'command' && !game.gameOver) {
@@ -461,7 +564,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'arrow-cancel': ui.arrowMode = null; break;
     case 'arrow-delete': { const id = attr('arrow'); if (id) { cancelArrow(world, game, id); ui.notice = 'Arrow order cancelled. Those units are yours to move again.'; } break; }
     case 'arrow-run': {
-      ui.undo.push(cloneState(game));
+      pushUndo(ui, cloneState(game), 'the arrow moves');
       const seenBefore = visibleIds(ui).size;
       const moves = runArrowMoves(world, game);
       if (visibleIds(ui).size > seenBefore) ui.undo = [];
@@ -476,7 +579,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       break;
     }
     case 'group-hold': {
-      ui.undo.push(cloneState(game));
+      pushUndo(ui, cloneState(game), 'Hold the line');
       const seenBefore = visibleIds(ui).size;
       const moves = autoMoveQuiet(world, game, 0, ui.group);
       ui.notice = moves.length ? `${moves.length} unit${moves.length > 1 ? 's' : ''} moved up to hold the line; the rest stay where they are. Undo if you don't like it.` : 'The group is already holding the line: units in cities, dug in or at the front stay put.';
@@ -486,7 +589,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       break;
     }
     case 'auto': {
-      ui.undo.push(cloneState(game));
+      pushUndo(ui, cloneState(game), 'bringing up the rear units');
       const seenBefore = visibleIds(ui).size;
       const moves = autoMoveQuiet(world, game);
       if (moves.length && visibleIds(ui).size > seenBefore) ui.undo = [];
@@ -496,13 +599,18 @@ export function handleAction(ui: UI, action: string, el: Element) {
       break;
     }
     case 'undo':
-      if (ui.undo.length) ui.game = ui.undo.pop()!;
+      if (ui.undo.length) {
+        const what = ui.undoWhat?.[ui.undo.length - 1];
+        ui.game = ui.undo.pop()!;
+        ui.undoWhat = (ui.undoWhat ?? []).slice(0, ui.undo.length);
+        ui.notice = what ? `Undid ${what}.` : 'Undid the last action.';
+      }
       resetSelection(ui);
       break;
     case 'play': {
       const id = el.closest('[data-ini]')!.getAttribute('data-ini')!;
       const ini = world.rules.initiatives.find((i) => i.id === id)!;
-      if (ini.target === 'none') { ui.undo.push(cloneState(game)); ui.notice = playInitiative(world, game, id).text; }
+      if (ini.target === 'none') { pushUndo(ui, cloneState(game), ini.name); ui.notice = playInitiative(world, game, id).text; }
       else { ui.targeting = id; resetSelection(ui); }
       break;
     }
@@ -511,9 +619,12 @@ export function handleAction(ui: UI, action: string, el: Element) {
       ui.confirmSkip = false;
       if (!ui.target) break;
       const ids = [...ui.attackers];
+      const tgt = game.units.find((u) => u.id === ui.target);
+      const at = tgt ? ([...tgt.hex] as Hex) : undefined;
+      const before = score(world, game).total;
       const out = attack(world, game, ids, ui.target, ui.attackStyle ?? undefined);
       ui.attackStyle = null;
-      if (out) { ui.lastOutcome = { ...out, attackerIds: ids }; ui.undo = []; }
+      if (out) { ui.lastOutcome = { ...out, attackerIds: ids, at, pts: forMe(viewer(game), score(world, game).total - before) }; clearUndo(ui); }
       ui.target = null;
       ui.attackers.clear();
       break;
@@ -528,7 +639,11 @@ export function handleAction(ui: UI, action: string, el: Element) {
     }
     case 'stand-fast': {
       const u = game.units.find((x) => x.id === el.closest('[data-unit]')!.getAttribute('data-unit'));
-      if (u && u.side === game.side) u.defenceOrder = u.defenceOrder === 'standFast' ? 'normal' : 'standFast';
+      if (u && u.side === game.side) {
+        // Its own undo step, so Undo takes back only this order and says so.
+        pushUndo(ui, cloneState(game), `${u.defenceOrder === 'standFast' ? 'cancelling Stand fast' : 'Stand fast'} on ${u.name}`);
+        u.defenceOrder = u.defenceOrder === 'standFast' ? 'normal' : 'standFast';
+      }
       break;
     }
     case 'attack-style': ui.attackStyle = (el.closest('[data-style]')!.getAttribute('data-style') as UI['attackStyle']); break;
@@ -538,7 +653,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       const done = game.units.filter((u) => ui.attackers.has(u.id) && markPreparing(world, game, u, t));
       if (done.length) {
         ui.notice = `${done.map((u) => u.name).join(' and ')} ${done.length > 1 ? 'are' : 'is'} preparing an attack on ${t.name}. Next turn, attack it with ${done.length > 1 ? 'one of them' : 'it'} for a Prepared attack: 1 step better and ignores thick armour. The enemy can see the marker.`;
-        game.log.push({ turn: game.turn, side: game.side, text: `${done.map((u) => u.name).join(' and ')} prepare an attack on ${t.name}.` });
+        game.log.push({ turn: game.turn, side: game.side, text: `${done.map((u) => u.name).join(' and ')} ${done.length > 1 ? 'prepare' : 'prepares'} an attack on ${t.name}.` });
         ui.undo = [];
       }
       ui.target = null; ui.attackers.clear(); ui.attackStyle = null;
@@ -556,6 +671,9 @@ export function handleAction(ui: UI, action: string, el: Element) {
 
 export function clickHex(ui: UI, hex: Hex) {
   ui.confirmSkip = false;
+  // A new action: old messages go, so a stale warning never sits beside a working button.
+  ui.notice = null;
+  ui.moreOpen = false;
   const world = ui.world!, game = ui.game!;
   const clicked = unitAt(game, hex);
   const visible = visibleIds(ui);
@@ -566,18 +684,23 @@ export function clickHex(ui: UI, hex: Hex) {
     const before = cloneState(game);
     const g = u ? detachGarrison(world, game, u, hex) : null;
     if (!g) { ui.notice = 'A garrison goes on an empty hex next to the unit.'; return; }
-    ui.undo.push(before);
+    pushUndo(ui, before, `the garrison from ${u!.name}`);
     ui.notice = `${g.name} holds this hex with 1 step. It can't attack; move it next to its unit and press Rejoin to merge them again.`;
     game.log.push({ turn: game.turn, side: game.side, text: `${u!.name} leaves a garrison.` });
     return;
   }
   if (ui.arrowMode) {
     const ids = ui.group.size ? [...ui.group] : ui.selected ? [ui.selected] : [];
+    // An arrow needs somewhere to go: the unit's own hex is refused, and arrow mode stays on.
+    if (ids.some((id) => { const u = game.units.find((x) => x.id === id); return u && sameHex(u.hex, hex); })) {
+      ui.notice = 'An arrow order needs a destination away from the unit: click another hex, or press Escape.';
+      return;
+    }
     const before = cloneState(game);
     const a = addArrow(world, game, game.side, ids, hex, ui.arrowMode);
     ui.arrowMode = null;
     if (!a) { ui.notice = 'Pick units first, then give the arrow order.'; return; }
-    ui.undo.push(before);
+    pushUndo(ui, before, 'the arrow order');
     const where = townName(world, hex);
     let moved = 0;
     if (game.phase === 'move' || game.phase === 'exploit') {
@@ -597,7 +720,7 @@ export function clickHex(ui: UI, hex: Hex) {
     const before = cloneState(game);
     const ini = world.rules.initiatives.find((i) => i.id === ui.targeting)!;
     const r = playInitiative(world, game, ui.targeting, hex);
-    if (r.ok) ui.undo.push(before);
+    if (r.ok) pushUndo(ui, before, ini.name);
     ui.notice = r.text;
     // Orders aimed at the enemy are only worth it if someone can attack there this turn: say who can.
     if (r.ok && (ini.target === 'enemyUnit' || ini.target === 'hex') && game.phase === 'command') {
@@ -631,7 +754,7 @@ export function clickHex(ui: UI, hex: Hex) {
     const seenBefore = visibleIds(ui).size;
     const moves = moveGroup(world, game, [...ui.group], hex);
     if (moves.length) {
-      ui.undo.push(before);
+      pushUndo(ui, before, 'the group move');
       if (visibleIds(ui).size > seenBefore) ui.undo = [];
       const cut = liveUnits(game, game.side).filter((u) => !u.inSupply).length;
       const held = ui.group.size > 1 ? [...ui.group].map((id) => game.units.find((u) => u.id === id)!).filter((u) => u && placeAt(world, u.hex) && game.owners[hexKey(u.hex)] === game.side && !moves.some((m) => m.unitId === u.id)) : [];
@@ -649,7 +772,7 @@ export function clickHex(ui: UI, hex: Hex) {
     const seenBefore = visibleIds(ui).size;
     const cut = cutByMove(world, game, sel.id, hex);
     if (moveUnit(world, game, sel.id, hex)) {
-      ui.undo.push(before);
+      pushUndo(ui, before, `the move of ${sel.name}`);
       const moved = game.units.find((u) => u.id === sel.id)!;
       if (moved.movesLeft === 0) ui.selected = null;
       const warn = attackWarning(world, game, moved);
@@ -666,29 +789,63 @@ export function clickHex(ui: UI, hex: Hex) {
   }
 }
 
+// At the end of your turn: each lesson already shown whose mistake you avoided this time counts toward fading it.
+function noteLessonsAvoided(ui: UI) {
+  const world = ui.world!, game = ui.game!;
+  const me = viewer(game), seen = visibleIds(ui);
+  const key = `${world.scenario.id}-${game.turn}-${me}`;
+  if (!exposedUnits(world, game, me, seen).length) noteAvoided('alone', key);
+  if (liveUnits(game, me).every((u) => u.inSupply)) noteAvoided('cutoff', key);
+  const emptyRisk = world.scenario.places.some((p) => game.owners[hexKey(p.hex!)] === me && !unitAt(game, p.hex!) && threatsTo(world, game, p.hex!, me, seen).length);
+  if (!emptyRisk) noteAvoided('emptyCity', key);
+}
+
 // The computer takes its turn after the screen has shown that it is thinking.
 export function queueAi(ui: UI) {
   ui.aiQueued = true;
   setTimeout(() => {
     const { world, game } = ui;
     if (!world || !game || game.ai?.side !== game.side || game.gameOver) { ui.aiQueued = false; render(ui); return; }
-    const prevAfter = (ui.aiReport as (AiReport & { after?: ScoreRow[] }) | null)?.after ?? [];
+    const prev = report(ui);
+    const prevAfter = prev?.after ?? [];
     const before = scoreRows(world, game);
     const totalBefore = score(world, game).total;
-    const rep: AiReport & { after?: ScoreRow[]; recap?: { mine: string[]; enemy: string[]; from: number; mid: number; to: number; prev: number } } = runAiTurn(world, game, game.ai.difficulty);
+    const me = humanSide(game), aiSide = game.side;
+    // Where your units stood before the enemy moved, for the Since card and its "was here" ghosts.
+    const snap = snapSince(world, game, me, before, totalBefore);
+    // Note where the enemy's units were as each log line is written, so the replay can put moves and events in order.
+    const logStart = game.log.length;
+    const marks: Record<string, string>[] = [];
+    const logArr = game.log as GameState['log'] & { push: (...items: GameState['log']) => number };
+    const push = Array.prototype.push;
+    logArr.push = function (...items) {
+      for (let i = 0; i < items.length; i++) marks.push(Object.fromEntries(game.units.filter((u) => u.side === aiSide && u.onMap).map((u) => [u.id, hexKey(u.hex)])));
+      return push.apply(this, items);
+    };
+    let rep: Report;
+    try { rep = runAiTurn(world, game, game.ai.difficulty) as Report; } finally { delete (logArr as { push?: unknown }).push; }
+    for (const m of rep.moves) {
+      const j = marks.findIndex((mk) => mk[m.unitId] === hexKey(m.to));
+      m.at = (j < 0 ? marks.length : j) + logStart - rep.logFrom - 0.5;
+    }
     rep.after = scoreRows(world, game);
-    rep.recap = { mine: scoreDiff(prevAfter, before), enemy: scoreDiff(before, rep.after), prev: (ui.aiReport as { recap?: { to: number } } | null)?.recap?.to ?? 0,
+    rep.recap = { mine: scoreDiff(prevAfter, before), enemy: scoreDiff(before, rep.after), prev: prev?.recap?.to ?? 0,
       from: totalBefore, mid: totalBefore, to: score(world, game).total };
     ui.aiReport = rep;
     ui.aiQueued = false;
-    ui.undo = [];
-    // In the guided battle the coach explains the enemy's turn, so the report panel stays out of the way.
-    // An enemy turn with nothing to see gets a line that fades, not a box to click away.
+    clearUndo(ui);
     ui.overlay = null;
     ui.showStep = 0;
     ui.showHex = null;
-    if (!game.gameOver && reportHasNews(ui)) { ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'report'; }
-    if (!ui.overlay && !game.gameOver && !reportHasNews(ui)) ui.toast = `Enemy turn over: you saw no enemy moves. Your turn: ${dateOf(world, game.turn)}.`;
+    ui.endCheck = false;
+    // One source of truth for the enemy turn: the Since card. A quiet turn gets one line that fades, no card.
+    const seen = visibleIds(ui);
+    rep.snap = snap;
+    rep.since = buildSince(world, game, snap, rep.after, score(world, game).total, rep.logFrom, rep.moves.filter((m) => seen.has(m.unitId)), (t) => dateOf(world, t));
+    if (!game.gameOver) {
+      if (rep.since.quiet) ui.toast = `A quiet enemy turn: no enemy moves seen, and the score did not change. Your turn: ${dateOf(world, game.turn)}.`;
+      else { ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'report'; ui.fullLog = false; }
+    }
     save(ui);
     render(ui);
   }, 60);
