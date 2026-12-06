@@ -4,7 +4,8 @@ import { type CombatOutcome, resolveCombat } from './combat';
 import { reachableHexes, unitMaxMoves } from './movement';
 import { suppliedHexes, updateSupply } from './supply';
 import { coolOrders } from './initiatives';
-import type { GameState, Side, Unit } from './types';
+import type { AttackStyle, GameState, Side, Unit } from './types';
+import { revealContacts, wearAndRefit } from './tactics';
 import { type World, enemyOf, liveUnits, placeAt, terrainAt, unitAt } from './world';
 
 // plans: each side's opening plan id, or 'auto' for the computer's pick. Missing: the historical plan.
@@ -30,6 +31,10 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
       inSupply: true,
       turnsCutOff: 0,
       nation: u.nation,
+      ...(u.traits?.length ? { traits: [...u.traits] } : {}),
+      ...(u.arms?.length ? { arms: [...u.arms] } : {}),
+      hexesMoved: 0,
+      heldLastTurn: true,
     })),
     owners: Object.fromEntries(scenario.places.map((p) => [hexKey(p.hex!), p.owner])),
     stepsLost: { german: 0, allied: 0 },
@@ -111,10 +116,13 @@ function startSideTurn(world: World, state: GameState): void {
   if (cp.extra) log(state, `${cp.extraLabels.join(', ')}: ${cp.extra > 0 ? '+' : ''}${cp.extra} command point${Math.abs(cp.extra) === 1 ? '' : 's'} this turn.`);
   if (cp.lostHqs) log(state, `${cp.lostHqs} headquarters lost or cut off: ${cp.points} command point${cp.points === 1 ? '' : 's'} this turn instead of ${cp.base}.`);
   state.phase = 'command';
+  revealContacts(state, state.side);
   for (const u of liveUnits(state, state.side)) {
     u.hasAttacked = false;
     u.movesLeft = 0;
     u.moved = false;
+    u.hexesMoved = 0;
+    if (u.preparing && u.preparing.turn < state.turn - 1) delete u.preparing;
     u.advanced = false;
     u.reserve = false;
   }
@@ -266,6 +274,8 @@ export function moveUnit(world: World, state: GameState, unitId: string, to: Hex
   if (!u || !canMove(state, u)) return false;
   const target = reachableHexes(world, state, u).get(hexKey(to));
   if (!target) return false;
+  u.hexesMoved = (u.hexesMoved ?? 0) + distance(u.hex, to);
+  delete u.preparing;
   u.hex = [...to] as Hex;
   u.movesLeft = Math.max(0, u.movesLeft - target.cost);
   // Entering an enemy zone of control ends the unit's movement.
@@ -278,12 +288,12 @@ export function moveUnit(world: World, state: GameState, unitId: string, to: Hex
   return true;
 }
 
-export function attack(world: World, state: GameState, attackerIds: string[], defenderId: string): CombatOutcome | null {
+export function attack(world: World, state: GameState, attackerIds: string[], defenderId: string, style?: AttackStyle): CombatOutcome | null {
   if (state.phase !== 'combat' || state.gameOver) return null;
   const defender = state.units.find((u) => u.id === defenderId && u.onMap && u.side !== state.side);
   const attackers = state.units.filter((u) => attackerIds.includes(u.id) && u.side === state.side && u.onMap && !u.hasAttacked);
   if (!defender || !attackers.length || attackers.some((a) => distance(a.hex, defender.hex) !== 1)) return null;
-  const outcome = resolveCombat(world, state, attackers, defender);
+  const outcome = resolveCombat(world, state, attackers, defender, style);
   updateControl(world, state);
   log(state, outcome.text);
   return outcome;
@@ -307,7 +317,8 @@ export function nextPhase(world: World, state: GameState): void {
   if (state.gameOver) return;
   if (state.phase === 'command') {
     state.phase = 'move';
-    for (const u of liveUnits(state, state.side)) u.movesLeft = unitMaxMoves(world, u, state);
+    // A unit marked Preparing this turn stands still.
+    for (const u of liveUnits(state, state.side)) u.movesLeft = u.preparing?.turn === state.turn ? 0 : unitMaxMoves(world, u, state);
   } else if (state.phase === 'move') {
     state.phase = 'combat';
     updateSupply(world, state, state.side);
@@ -316,7 +327,7 @@ export function nextPhase(world: World, state: GameState): void {
     state.phase = 'exploit';
     updateSupply(world, state, state.side);
     // Only units that did not attack, or that advanced into a gap they opened, can exploit.
-    for (const u of liveUnits(state, state.side)) u.movesLeft = u.hasAttacked && !u.advanced ? 0 : unitMaxMoves(world, u, state);
+    for (const u of liveUnits(state, state.side)) u.movesLeft = (u.hasAttacked && !u.advanced) || u.preparing?.turn === state.turn ? 0 : unitMaxMoves(world, u, state);
   } else {
     endTurn(world, state);
   }
@@ -325,6 +336,10 @@ export function nextPhase(world: World, state: GameState): void {
 export function endTurn(world: World, state: GameState): void {
   const { rules, scenario } = world;
   updateSupply(world, state, state.side);
+  // Units that stayed put this turn have their fire plans ready for the enemy's turn.
+  for (const u of liveUnits(state, state.side)) u.heldLastTurn = !u.hexesMoved;
+  const worn = wearAndRefit(world, state, state.side);
+  if (worn.length) log(state, `${worn.join('; ')}.`);
   for (const u of liveUnits(state, state.side)) {
     if (u.inSupply) {
       u.turnsCutOff = 0;

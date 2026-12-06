@@ -2,7 +2,12 @@ import type { Hex } from './hex';
 
 export type Side = 'german' | 'allied';
 export type Phase = 'command' | 'move' | 'combat' | 'exploit';
-export type CombatResult = 'AL' | 'NE' | 'DR' | 'DL' | 'DLR' | 'DB';
+export type CombatResult = 'AL' | 'NE' | 'DR' | 'DL' | 'DLR' | 'DL2' | 'DB';
+// Round 10: unit character and the way a fight is fought.
+export type Trait = 'thickArmour' | 'fuelHungry' | 'radio' | 'brittle';
+export type ArmsSlot = 'tanks' | 'infantry';
+export type AttackStyle = 'hasty' | 'prepared' | 'probe';
+export type DefenceOrder = 'normal' | 'standFast';
 
 export interface TerrainRule {
   char: string;
@@ -39,8 +44,9 @@ export interface Rules {
     surrenderAfterTurns?: number;
   };
   movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number };
-  combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; reserveShift?: number; reserveRange?: number; maxPenaltyShift?: number };
+  combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; reserveShift?: number; reserveRange?: number; maxPenaltyShift?: number; maxBonusShift?: number };
   command: { maxBanked: number };
+  tactics?: Record<string, unknown>;
   river: { crossCost: number; attackShift: number; bridgedAttackShift: number; mechanizedNeedBridge: boolean };
   initiatives: Initiative[];
 }
@@ -66,7 +72,7 @@ export interface Initiative {
 
 // A lasting result of an initiative. Each effect ends when its owner's next turn starts.
 export interface Effect {
-  kind: 'disrupt' | 'focus' | 'digIn' | 'forcedMarch' | 'rail' | 'fighterCover';
+  kind: 'disrupt' | 'focus' | 'digIn' | 'forcedMarch' | 'rail' | 'fighterCover' | 'shaken';
   owner: Side;
   untilTurn?: number; // kept through this turn (timed effects from plans and cards)
   name: string;
@@ -88,6 +94,8 @@ export interface ScenarioUnit {
   steps?: number;
   arrivesTurn?: number;
   nation?: string;
+  traits?: Trait[];
+  arms?: ArmsSlot[]; // slots it lights by itself (a DLM lights both)
 }
 
 export interface Place {
@@ -194,6 +202,7 @@ export interface PlanDef {
   reveal?: { unitsNear?: { places: string[]; radius: number; mech?: boolean }; endOfTurn?: number };
   aiWeight: number;
   aiTargets?: string[]; // German computer: where the panzers aim first
+  aiRoutes?: Record<string, string>; // German computer: a unit's own first objective (unit id -> place)
   aiAdvance?: { places: string[]; untilTurn: number; radius: number } | null; // Allied computer: forward move (null: none)
   advisor?: string; // the commander who gives this plan's advice
   advice?: { from: number; to: number; text: string }[]; // dated tips, shown in the General's advice panel
@@ -259,6 +268,15 @@ export interface Unit {
   moved?: boolean; // moved or attacked during its side's current turn
   reserve?: boolean; // held back last turn: supports nearby defenders
   evacuated?: boolean;
+  traits?: Trait[];
+  arms?: ArmsSlot[];
+  defenceOrder?: DefenceOrder; // Stand fast: stays put and loses steps instead of retreating
+  hexesMoved?: number; // hexes moved during its side's current turn (Fuel-hungry, command delay)
+  heldLastTurn?: boolean; // did not move during its side's last turn (fire plans)
+  preparing?: { hex: Hex; turn: number }; // declared a Prepared attack on this hex, on this turn
+  wear?: number; // tanks and motorised: turns of attacking without a rest (worn out at the limit)
+  blooded?: boolean; // already promoted once for winning against the odds
+  garrison?: string; // a holding force detached from this unit: holds ground, can't attack
   lostTurn?: number; // headquarters: turn it was found destroyed
   rebuilt?: boolean; // headquarters: already rebuilt once
 }
@@ -306,7 +324,11 @@ export interface GameState {
   pendingCard?: string; // a card waiting for the side to move to choose
   pocketedIds?: string[];
   arrows?: Arrow[];
+  revealed?: string[]; // units whose traits the enemy has found out (probe, attack, a turn in contact)
+  orderSeen?: string[]; // units whose defence order the enemy can see until their next turn
   arrowSeq?: number;
+  // How each side fought: attacks by style, total luck (roll − 3.5), odds steps by kind of factor, and per turn.
+  fought?: Partial<Record<Side, { hasty: number; prepared: number; probe: number; luck: number; n: number; kinds: Record<string, number>; turn: Record<number, { n: number; up: number; down: number; luck: number }> }>>;
   halfStartOwners?: Record<string, Side>; // place owners when the side to move began its turn (last-move rule)
   forceSurrender?: string[]; // nations a card makes give up at once
   aiMemory?: Record<string, { hex: Hex; turn: number }>; // computer's last sightings of enemy units

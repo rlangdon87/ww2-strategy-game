@@ -45,7 +45,7 @@
    "name": "Germany",
    "supplyEdge": "east",
    "color": "#5b6b5a",
-   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +50 to win."
+   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +32 to win."
   },
   "allied": {
    "name": "Allies",
@@ -62,7 +62,7 @@
     "Amsterdam"
    ],
    "color": "#16306b",
-   "goal": "Hold the line and keep Germany at +30 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
+   "goal": "Hold the line and keep Germany at +0 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
   }
  },
  "commandPoints": {
@@ -720,6 +720,14 @@
     50.95
    ],
    "steps": 2,
+   "traits": [
+    "thickArmour",
+    "radio"
+   ],
+   "arms": [
+    "tanks",
+    "infantry"
+   ],
    "nation": "fr"
   },
   {
@@ -792,6 +800,14 @@
     3.62,
     50.38
    ],
+   "traits": [
+    "thickArmour",
+    "radio"
+   ],
+   "arms": [
+    "tanks",
+    "infantry"
+   ],
    "nation": "fr"
   },
   {
@@ -852,6 +868,9 @@
     4.52,
     50.05
    ],
+   "traits": [
+    "brittle"
+   ],
    "nation": "fr"
   },
   {
@@ -875,6 +894,9 @@
    "at": [
     4.95,
     49.63
+   ],
+   "traits": [
+    "brittle"
    ],
    "nation": "fr"
   },
@@ -1011,6 +1033,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 2,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -1025,6 +1051,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 2,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -1039,6 +1069,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 3,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -1066,6 +1100,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 3,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -1119,6 +1157,9 @@
    ],
    "steps": 2,
    "arrivesTurn": 6,
+   "traits": [
+    "radio"
+   ],
    "nation": "uk"
   },
   {
@@ -1218,6 +1259,12 @@
      "Sedan",
      "Abbeville"
     ],
+    "aiRoutes": {
+     "g-xix": "Sedan",
+     "g-xli": "Sedan",
+     "g-xiv": "Sedan",
+     "g-xv": "Namur"
+    },
     "history": "Manstein's plan, issued 24 February 1940. It worked: the best Allied armies walked into Belgium and were cut off.",
     "advisor": "General Heinz Guderian, XIX Panzer Corps",
     "advice": [
@@ -1428,6 +1475,12 @@
      "Sedan",
      "Brussels"
     ],
+    "aiRoutes": {
+     "g-xix": "Sedan",
+     "g-xli": "Sedan",
+     "g-xvi": "Brussels",
+     "g-9pz": "Antwerp"
+    },
     "history": "Hitler's own idea of November 1939: a thrust toward Sedan beside the main attack in Belgium.",
     "advisor": "General Gerd von Rundstedt, Army Group A",
     "advice": [
@@ -2658,10 +2711,10 @@
  ],
  "scoring": {
   "germanPointsPerAlliedStep": 1,
-  "germanVictoryAt": 50,
-  "germanDecisiveAt": 70,
-  "alliedVictoryAt": 30,
-  "alliedDecisiveAt": 10,
+  "germanVictoryAt": 32,
+  "germanDecisiveAt": 55,
+  "alliedVictoryAt": 0,
+  "alliedDecisiveAt": -25,
   "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."
  }
 }

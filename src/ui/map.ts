@@ -12,6 +12,7 @@ import {
   type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
 } from '../engine/world';
 import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
+import { TRAIT_TEXT, canStandFast, orderKnown, traitsKnown } from '../engine/tactics';
 import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
@@ -175,6 +176,13 @@ export function renderMap(ui: UI): string {
       if (t.char === 'X') o.push(`<path class="deco" d="M${x - 3.2} ${y + 2} h6.4" stroke="#5f584f" stroke-width=".9" stroke-dasharray=".9 .6"/>`);
     }
   }
+  // Where the selection can go stays bright with a gold outline; the rest of the map dims.
+  const lit = [...reach.keys(), ...groupReach];
+  if (lit.length) {
+    if (sel) lit.push(hexKey(sel.hex));
+    const holes = lit.map((k) => { const [c, r] = k.split(',').map(Number); const [x, y] = g.center([c, r]); return `<polygon points="${hexPoints(x, y, g.R)}" fill="black"/>`; }).join('');
+    o.push(`<defs><mask id="reach-mask"><rect x="-2000" y="-2000" width="20000" height="20000" fill="white"/>${holes}</mask></defs><rect class="reach-dim" x="-2000" y="-2000" width="20000" height="20000" mask="url(#reach-mask)" pointer-events="none"/>`);
+  }
   if (world.map) o.push(`<path d="${world.map.art.borders}" fill="none" stroke="#8a7f6c" stroke-width=".55" stroke-dasharray="2 1.4" pointer-events="none"/>`);
   // Territory: German-held ground is tinted, and a front line runs where control changes.
   const front: string[] = [];
@@ -294,7 +302,10 @@ export function renderMap(ui: UI): string {
   // when a counter is there (or below, if counters crowd the hexes above), with points and deadlines as badges.
   if (world.map) {
     const occupied = (h: Hex) => { const u = unitAt(game, h); return !!u && visible.has(u.id); };
-    const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
+    // Counters count as taken space, so tags never cover a unit.
+    const cs = g.km * 0.74 / 2;
+    const placed: { x0: number; x1: number; y0: number; y1: number }[] = liveUnits(game).filter((u) => visible.has(u.id))
+      .map((u) => { const [ux, uy] = g.center(u.hex); return { x0: ux - cs, x1: ux + cs, y0: uy - cs, y1: uy + cs }; });
     const clash = (b: { x0: number; x1: number; y0: number; y1: number }) => placed.some((p) => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0);
     // Objectives first, so the important names get the best spots.
     const cities = [...world.map.cities].sort((a, b) => Number(!!placeAt(world, b.hex as Hex)) - Number(!!placeAt(world, a.hex as Hex)));
@@ -330,6 +341,10 @@ export function renderMap(ui: UI): string {
       }
     }
   }
+  if (ui.showHex) {
+    const [x, y] = g.center(ui.showHex);
+    o.push(`<polygon class="show-hex" points="${hexPoints(x, y, g.R * 0.95)}"/>`);
+  }
   if (ui.lastOutcome?.hexVacated) {
     const [x, y] = g.center(ui.lastOutcome.hexVacated);
     o.push(`<polygon class="vacated" points="${hexPoints(x, y, g.R * 0.86)}" pointer-events="none"/>`);
@@ -345,6 +360,9 @@ export const BADGES = {
   rail: { color: '#14b8a6', text: 'Teal dot: can move by rail this turn.' },
   danger: { color: '#6a1b9a', text: 'Purple dot: in danger. Enemy units close by could attack it at bad odds next turn' },
   exposed: { color: '#f08a24', text: 'Orange dot: out on a limb. No friendly unit within 2 hexes, so it is easy to surround and cut off. Bring infantry up or pull it back.' },
+  shaken: { color: '#e83e8c', text: 'Pink dot: shaken. Panic has spread through these reservists: attacks on it are 1 step better until its next turn.' },
+  standFast: { color: '#374151', text: 'Dark dot: ordered to stand fast. Retreats become step losses, and attackers can\'t advance into its hex. Full combined arms (tanks, infantry and support) ignores it.' },
+  preparing: { color: '#7c3aed', text: 'Violet dot: preparing an attack. Next turn its attack on the marked hex is 1 step better and ignores thick armour, but it can\'t advance afterwards.' },
   reserve: { color: '#5bc0eb', text: 'Light blue dot: in reserve. A tank or motorised unit that held back last turn, so friendly units next to it defend at odds one step better until it is used.' },
 };
 
@@ -390,6 +408,9 @@ export function unitBadges(world: World, game: GameState, u: Unit) {
   if (hasEffect(game, 'digIn', u.id)) out.push(BADGES.digIn);
   if (hasEffect(game, 'rail', u.id)) out.push(BADGES.rail);
   if (u.reserve) out.push(BADGES.reserve);
+  if (hasEffect(game, 'shaken', u.id)) out.push(BADGES.shaken);
+  if (u.defenceOrder === 'standFast' && canStandFast(u) && orderKnown(game, viewer(game), u)) out.push(BADGES.standFast);
+  if (u.preparing && u.preparing.turn >= game.turn - 1) out.push(BADGES.preparing);
   return out;
 }
 
@@ -410,8 +431,15 @@ export function unitSummary(world: World, game: GameState, u: Unit): string {
   return [`${u.name} (${type.name.toLowerCase()}, ${u.quality})`,
     `Attack ${n.a} · Defence ${n.d} · Moves ${n.m} (${movesNote(world, game, u, n.m)})`,
     `Strength ${u.steps} of ${type.maxSteps}`,
+    traitsKnown(game, viewer(game), u) ? (u.traits ?? []).map((t) => TRAIT_TEXT[t].text).join('\n') : 'Traits unknown until you probe it, attack it, or stay next to it for a whole turn.',
     hqNote(world, u),
     ...unitBadges(world, game, u).map((b) => b.text)].join('\n');
+}
+
+// Training: no chevron for green, one for regular, two for veteran.
+function chevrons(q: string, x: number, y: number): string {
+  const n = q === 'veteran' ? 2 : q === 'regular' ? 1 : 0;
+  return Array.from({ length: n }, (_, i) => `<polyline points="${x},${y + 1 + i * 0.9} ${x + 0.7},${y + 0.4 + i * 0.9} ${x + 1.4},${y + 1 + i * 0.9}" fill="none" stroke="#fff" stroke-width=".35"><title>${q} training</title></polyline>`).join('');
 }
 
 export function renderUnit(ui: UI, u: Unit, highlighted: boolean, attackable: boolean): string {
@@ -441,8 +469,10 @@ export function renderUnit(ui: UI, u: Unit, highlighted: boolean, attackable: bo
     <svg x="${x - 1.5}" y="${y - s / 2 + 0.9}" width="3" height="3" viewBox="0 0 24 24" color="#fff" style="--chip:${sideColor(world, u.side)}">${UNIT_ICONS[u.type] ?? ''}</svg>
     <text class="nums${att > 0 ? '' : ' def'}" x="${x}" y="${y + 2.15}">${big}</text>
     ${pips}
+    ${u.garrison ? `<text class="gar" x="${x - s / 2 + 0.6}" y="${y + s / 2 - 0.6}">G</text>` : ''}
     ${spent ? `<g class="done-tick"><circle cx="${x + s / 2 - 0.2}" cy="${y - s / 2 + 0.2}" r="1.15"/><path d="M${x + s / 2 - 0.75} ${y - s / 2 + 0.2}l.4 .45l.75 -.9"/><title>Done for this step</title></g>` : ''}
     ${badges.filter((b) => b !== BADGES.disrupt).map((b, i) => `<circle cx="${x + s / 2 - 0.1}" cy="${y - s / 2 + 2 + i * 1.6}" r=".75" fill="${b.color}" stroke="#fff" stroke-width=".3"><title>${b.text}</title></circle>`).join('')}
+    ${chevrons(u.quality, x - s / 2 + 0.5, y - s / 2 + 1.2)}
     <title>${unitSummary(world, game, u)}</title>
   </g>`;
 }

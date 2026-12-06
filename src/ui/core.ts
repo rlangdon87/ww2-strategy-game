@@ -74,7 +74,9 @@ export interface UI {
   selected: string | null;
   target: string | null;
   attackers: Set<string>;
-  lastOutcome: (CombatOutcome & { attackerIds: string[] }) | null;
+  attackStyle: import('../engine/types').AttackStyle | null; // null: the default (Prepared if ready, else Hasty)
+  lastOutcome: (CombatOutcome & { attackerIds: string[]; tip?: string }) | null;
+  tipTurn?: number; // the turn a battle tip was last shown (one a turn)
   undo: GameState[];
   fog: boolean;
   showSupply: boolean;
@@ -105,7 +107,10 @@ export interface UI {
   centerOn?: Hex | null; // centre the map here on the next render (start of a game)
   plateFor?: string; // the selection the plate last panned the map for
   unitCard?: string; // details of the selected unit, shown beside its counter
+  detachMode?: string | null; // unit whose garrison is being placed
   toast?: string | null; // a one-line note that fades by itself
+  showStep?: number; // which seen enemy move "Show me" is on
+  showHex?: Hex | null; // hex highlighted by "Show me"
   confirmNew: boolean;
 }
 
@@ -209,7 +214,7 @@ export const PHASES: { id: GameState['phase']; label: string; help: string }[] =
   { id: 'combat', label: 'Attack', help: 'Click an enemy outlined in red to plan an attack and see the odds.' },
   { id: 'exploit', label: 'Exploit', help: 'Tanks and motorised units that did not attack, or that advanced into a gap they opened, move again at half speed.' },
 ];
-export const nextLabel = (g: GameState) => ({ command: 'Done with orders', move: 'Done moving', combat: 'Done attacking', exploit: 'End turn' })[g.phase];
+export const nextLabel = (g: GameState) => ({ command: 'Next: Move ▸', move: 'Next: Attack ▸', combat: 'Next: Exploit ▸', exploit: 'End turn ▸' })[g.phase];
 export const sideName = (w: World, s: Side) => w.scenario.sides[s].name;
 export const humanSide = (g: GameState): Side => (g.ai ? enemyOf(g.ai.side) : g.side);
 // Whose eyes the screen shows: the person's side against the computer, otherwise the side to move.

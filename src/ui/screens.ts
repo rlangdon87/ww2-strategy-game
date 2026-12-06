@@ -165,7 +165,7 @@ export function renderHowTo(ui: UI): string {
       <li><b>Terrain:</b> forests, hills, cities, polders and forts slow movement and protect defenders.</li>
       <li><b>Fog of war</b> hides enemy units until yours are close (forests hide them until you are next to them).</li>
     </ul></details>
-    <h3>Controls</h3><p>Drag the map to move around, and use + and − to zoom; 🌍 shows all of Europe. Undo takes back a move unless it revealed enemy units.</p><p><b>Moving many units at once:</b> shift-click units to add them to a group, shift-drag a box around them, double-click a unit to pick its whole formation, or use All tanks / All infantry. Then click a hex and they all head there, or press Hold the line to spread them along the front.</p><p><b>Arrow orders:</b> with units selected, press <b>Bold arrow</b> or <b>Cautious arrow</b> and click a destination. The units then head there by themselves at the start of every movement phase until they arrive. <b>Bold</b>: tanks and motorised units get +1 movement, may stop next to the enemy, and Arrow attacks go in at 3:2 or better. <b>Cautious</b>: units never stop next to two or more enemy units, units that hold still dig in, and Arrow attacks go in only at 2:1 or better. In the Attack phase, press <b>Arrow attacks</b> to let them fight. Cancel an arrow from the Arrow orders panel.</p>
+    <h3>Controls</h3><p>Drag the map to move around, and use + and − to zoom; 🌍 shows all of Europe. Undo takes back a move unless it revealed enemy units.</p><p><b>Moving many units at once:</b> shift-click units to add them to a group, shift-drag a box around them, double-click a unit to pick its whole formation, or use All tanks / All infantry. Then click a hex and they all head there, or press Hold the line to spread them along the front.</p><p><b>Arrow orders:</b> with units selected, press <b>Bold arrow</b> or <b>Cautious arrow</b> and click a destination. The units then head there by themselves at the start of every movement phase until they arrive. <b>Bold</b>: tanks and motorised units get +1 movement, may stop next to the enemy, and Arrow attacks go in at 3:2 or better. <b>Cautious</b>: units never stop next to two or more enemy units, units that hold still dig in, and Arrow attacks go in only at 2:1 or better. In the Attack phase, press <b>Arrow attacks</b> to let them fight. Cancel an arrow from the Arrow orders panel.</p><h3>How a battle is fought</h3><p><b>Attack styles.</b> <b>Hasty</b> is the normal attack. <b>Prepared</b>: in the Attack step, open an attack and press <i>Prepare for next turn</i>; those units stand still, and next turn an attack on that hex that includes one of them is 1 step better, ignores thick armour and lights Support, but can't advance afterwards. The enemy sees the violet marker. <b>Probe</b>: a careful look with a unit of 2+ steps. 1 in 6 the prober loses a step, 1 in 6 the defender pulls back, and you learn its traits, its orders and whether a reserve waits beside it.</p><p><b>Stand fast.</b> Select one of your regular or veteran units and press <i>Order: stand fast</i>. If attacked, retreats become step losses and the attacker can't advance into its hex. Green troops can't stand fast, and each step lost scores for the enemy.</p><p><b>Combined arms.</b> The attack planner shows three slots: Tanks, Infantry and Support. Tanks with infantry: odds 1 step better. All three (Support comes from a German Stuka strike or a Prepared attack) break a Stand fast order. Tanks alone against forest, hills, city or polder: 1 step worse.</p><p><b>Traits and doctrine.</b> 🛡 Thick armour (French heavy tanks): Hasty attacks on it 1 step worse. ⛽ Fuel-hungry: can't attack after moving more than 2 hexes. 📡 Radio: no command delay. 💔 Brittle reservists: shaken (attacks 1 step better) when they or a neighbour are hit from the air, broken or destroyed. Allied units without radio that moved make rushed attacks (1 step worse), but French and British regulars that held still have fire plans (Hasty attacks on them 1 step worse) until an air strike disrupts them. Enemy traits and orders stay hidden until you probe, attack, or stand next to the unit for a turn. Chevrons on a counter show training: none green, one regular, two veteran.</p>
     <button class="primary" data-action="close-overlay">Back to the game</button>
   </div></div>`;
 }
@@ -179,7 +179,34 @@ export function recapHtml(world: World, game: GameState, rep: AiReport): string 
   const good = viewer(game) === 'german' ? 'higher is better for you' : 'lower is better for you';
   return `<div class="recap"><div><b>Score now ${sign(r.to)}</b> <span class="muted">(${good}; it was ${sign(r.prev)} when your last turn began)</span></div>
     <div class="small">Your turn (${me}): ${r.mine.length ? r.mine.join(', ') : 'no change'}.</div>
-    <div class="small">The ${them} turn: ${r.enemy.length ? r.enemy.join(', ') : 'no change'}.</div></div>`;
+    <div class="small">The ${them} turn: ${r.enemy.length ? r.enemy.join(', ') : 'no change'}.</div>${attacksRecap(game)}</div>`;
+}
+
+const KIND_NAME: Record<string, string> = {
+  terrain: 'terrain', river: 'rivers', supply: 'enemy supply', air: 'air strikes', order: 'orders', plan: 'plans and cards',
+  arms: 'combined arms', reserve: 'enemy reserves', trait: 'traits (armour, panic)', doctrine: 'doctrine (command delay, fire plans)', style: 'prepared attacks',
+};
+const luckWord = (luck: number, n: number) => !n ? '' : luck / n > 0.6 ? 'good' : luck / n < -0.6 ? 'bad' : 'about average';
+
+// "Your 5 attacks this turn: +6 steps from combined arms and air, −4 from rivers and terrain. Luck: about average."
+function attacksRecap(game: GameState): string {
+  const f = game.fought?.[viewer(game)];
+  const t = f?.turn[game.turn - 1];
+  if (!t?.n) return '';
+  return `<div class="small">Your ${t.n} attack${t.n > 1 ? 's' : ''} last turn: +${t.up} odds steps from what helped, −${t.down} from what hindered. Luck: ${luckWord(t.luck, t.n)}.</div>`;
+}
+
+// The end screen's "How you fought" panel.
+function howYouFought(game: GameState): string {
+  const f = game.fought?.[viewer(game)];
+  if (!f?.n) return '';
+  const kinds = Object.entries(f.kinds).filter(([, v]) => v);
+  const best = kinds.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1])[0];
+  const worst = kinds.filter(([, v]) => v < 0).sort((a, b) => a[1] - b[1])[0];
+  return `<div class="card-h">How you fought</div><p class="small">${f.n} attacks: ${f.hasty} hasty, ${f.prepared} prepared, ${f.probe} probes.
+    ${best ? `What helped you most: ${KIND_NAME[best[0]] ?? best[0]} (+${best[1]} odds steps in all).` : ''}
+    ${worst ? `What cost you most: ${KIND_NAME[worst[0]] ?? worst[0]} (−${-worst[1]}).` : ''}
+    Your luck over the battle: ${luckWord(f.luck, f.n)}.</p>`;
 }
 
 // What the player may learn of the enemy's turn: log lines (through the fog) and the moves they could see.
@@ -202,19 +229,18 @@ export function reportHasNews(ui: UI): boolean {
   return shown.length > 0 || moved > 0 || !!r?.enemy.length;
 }
 
+// The enemy's turn, as a panel in the dock so it never covers the arrows it describes.
 export function renderReport(ui: UI): string {
   const world = ui.world!, game = ui.game!, rep = ui.aiReport;
   if (!rep) return '';
-  const enemy = enemyOf(viewer(game));
   const { shown, moved } = reportNews(ui);
-  return `<div class="overlay side-panel"><div class="dialog">
-    <span class="side-chip" style="--side:${sideColor(world, enemy)}">${sideName(world, enemy)}</span>
-    <h2>What the enemy did</h2>
-    <p class="muted">${moved ? `${moved} enemy move${moved > 1 ? 's' : ''} you could see ${moved > 1 ? 'are' : 'is'} marked with red arrows on the map.` : 'You saw no enemy units move.'} Now it is your turn: ${dateOf(world, game.turn)}.</p>
+  const step = ui.showStep ?? 0;
+  return `<div class="card report-card"><div class="card-h">What the enemy did</div>
+    <div class="small muted">${moved ? `${moved} enemy move${moved > 1 ? 's' : ''} you could see, marked with red arrows.` : 'You saw no enemy units move.'} Your turn: ${dateOf(world, game.turn)}.</div>
+    ${moved ? `<button class="ghost-btn show-me" data-action="show-move">${step ? `Next move (${Math.min(step, moved)} of ${moved})` : 'Show me each move'}</button>` : ''}
     ${recapHtml(world, game, rep)}
     <div class="report">${shown.length ? shown.map((l) => `<div class="log-line">${l.text}</div>`).join('') : '<div class="log-line muted">No attacks on your units.</div>'}</div>
-    <div class="row"><button class="primary" data-action="close-overlay">Start my turn</button></div>
-  </div></div>`;
+  </div>`;
 }
 
 export function renderHandoff(ui: UI): string {
@@ -253,6 +279,7 @@ export function renderGameOver(ui: UI): string {
     </table>
     <p class="small muted">Cities still in Allied hands: ${held.map((p) => p.name).join(', ') || 'none'}.</p>
     ${plansSummary(world, game)}
+    ${howYouFought(game)}
     ${lastEnemy.length ? `<div class="card-h">The enemy's last turn</div><div class="report">${lastEnemy.map((l) => `<div class="log-line">${l.text}</div>`).join('')}</div>` : ''}
     <div class="row"><button class="primary" data-action="new">Play again</button><button data-action="review">Look at the final map</button><a class="feedback" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Tell us what you thought</a></div>
   </div></div>`;

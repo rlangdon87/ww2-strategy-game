@@ -3,6 +3,7 @@ import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
   controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, stepPoints, visibleEnemies,
 } from '../engine/game';
+import { detachGarrison, markPreparing, rejoin } from '../engine/tactics';
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
 import { unitMaxMoves } from '../engine/movement';
 import { cutByMove, cutOffReason, depotHexes, supplyPath, suppliedHexes } from '../engine/supply';
@@ -24,7 +25,7 @@ import { ScoreRow, townName, cardOpen, render, renderStatus, scoreDiff, scoreRow
 export function startApp(root: HTMLElement): void {
   const saved = load();
   const ui: UI = {
-    root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(),
+    root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(), attackStyle: null,
     lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
     key: false, targeting: null, notice: loadNotice, hoverHex: null, zoom: (saved && SCENARIOS.find((s) => s.id === saved.world.scenario.id)?.zoom) || 3.2, scroll: null, confirmNew: false,
     pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: saved?.aiReport ?? null, aiQueued: false, reviewing: false, tutorial: saved?.tutorial ?? null, confirmSkip: false, ghosts: new Map(), panels: localStorage.getItem('ww2-panels') !== 'off', scoreOpen: false, cards: {}, europe: false, group: new Set(), arrowMode: null,
@@ -337,7 +338,18 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'key': ui.key = !ui.key; return;
     case 'score': ui.scoreOpen = !ui.scoreOpen; break;
     case 'europe': ui.europe = !ui.europe; break;
-    case 'show-report': ui.overlay = 'report'; ui.menu = false; break;
+    case 'show-report': ui.dock = 'report'; ui.menu = false; break;
+    case 'show-move': {
+      // Step through the enemy moves you saw, centring the map on each.
+      const seen = visibleIds(ui);
+      const moves = (ui.aiReport?.moves ?? []).filter((m) => seen.has(m.unitId));
+      if (!moves.length) break;
+      const i = (ui.showStep ?? 0) % moves.length;
+      ui.centerOn = moves[i].to;
+      ui.showHex = moves[i].to;
+      ui.showStep = i + 1;
+      break;
+    }
     case 'dock': { const k = attr('card')!; ui.dock = cardOpen(ui, k) ? null : k; break; }
     case 'panels': ui.panels = !ui.panels; try { localStorage.setItem('ww2-panels', ui.panels ? 'on' : 'off'); } catch { /* blocked */ } break;
     case 'zoom-in': ui.zoom = Math.min(7, ui.zoom * 1.25); keepCenter(ui, 1.25); return;
@@ -366,6 +378,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
   if (!world || !game) return;
   ui.notice = null;
   ui.toast = null;
+  if (action !== 'show-move') ui.showHex = null;
   switch (action) {
     case 'next':
       // The first press with the enemy report still open just closes it, so a turn is never skipped by accident.
@@ -495,13 +508,39 @@ export function handleAction(ui: UI, action: string, el: Element) {
       ui.confirmSkip = false;
       if (!ui.target) break;
       const ids = [...ui.attackers];
-      const out = attack(world, game, ids, ui.target);
+      const out = attack(world, game, ids, ui.target, ui.attackStyle ?? undefined);
+      ui.attackStyle = null;
       if (out) { ui.lastOutcome = { ...out, attackerIds: ids }; ui.undo = []; }
       ui.target = null;
       ui.attackers.clear();
       break;
     }
-    case 'cancel-attack': ui.target = null; ui.attackers.clear(); break;
+    case 'cancel-attack': ui.target = null; ui.attackers.clear(); ui.attackStyle = null; break;
+    case 'detach': ui.detachMode = ui.selected; ui.notice = 'Click an empty hex next to the unit for its garrison.'; return;
+    case 'rejoin': {
+      const g = game.units.find((x) => x.id === ui.selected);
+      const t = g ? rejoin(world, game, g) : undefined;
+      if (t) { ui.notice = `The garrison rejoins ${t.name}.`; ui.selected = t.id; }
+      break;
+    }
+    case 'stand-fast': {
+      const u = game.units.find((x) => x.id === el.closest('[data-unit]')!.getAttribute('data-unit'));
+      if (u && u.side === game.side) u.defenceOrder = u.defenceOrder === 'standFast' ? 'normal' : 'standFast';
+      break;
+    }
+    case 'attack-style': ui.attackStyle = (el.closest('[data-style]')!.getAttribute('data-style') as UI['attackStyle']); break;
+    case 'prepare': {
+      if (!ui.target) break;
+      const t = game.units.find((u) => u.id === ui.target)!;
+      const done = game.units.filter((u) => ui.attackers.has(u.id) && markPreparing(world, game, u, t));
+      if (done.length) {
+        ui.notice = `${done.map((u) => u.name).join(' and ')} ${done.length > 1 ? 'are' : 'is'} preparing an attack on ${t.name}. Next turn, attack it with ${done.length > 1 ? 'one of them' : 'it'} for a Prepared attack: 1 step better and ignores thick armour. The enemy can see the marker.`;
+        game.log.push({ turn: game.turn, side: game.side, text: `${done.map((u) => u.name).join(' and ')} prepare an attack on ${t.name}.` });
+        ui.undo = [];
+      }
+      ui.target = null; ui.attackers.clear(); ui.attackStyle = null;
+      break;
+    }
     case 'advance': {
       const id = el.closest('[data-unit]')!.getAttribute('data-unit')!;
       if (ui.lastOutcome?.hexVacated) advanceAfterCombat(world, game, id, ui.lastOutcome.hexVacated);
@@ -518,6 +557,17 @@ export function clickHex(ui: UI, hex: Hex) {
   const clicked = unitAt(game, hex);
   const visible = visibleIds(ui);
   if (game.side !== viewer(game) || game.gameOver) return;
+  if (ui.detachMode) {
+    const u = game.units.find((x) => x.id === ui.detachMode);
+    ui.detachMode = null;
+    const before = cloneState(game);
+    const g = u ? detachGarrison(world, game, u, hex) : null;
+    if (!g) { ui.notice = 'A garrison goes on an empty hex next to the unit.'; return; }
+    ui.undo.push(before);
+    ui.notice = `${g.name} holds this hex with 1 step. It can't attack; move it next to its unit and press Rejoin to merge them again.`;
+    game.log.push({ turn: game.turn, side: game.side, text: `${u!.name} leaves a garrison.` });
+    return;
+  }
   if (ui.arrowMode) {
     const ids = ui.group.size ? [...ui.group] : ui.selected ? [ui.selected] : [];
     const before = cloneState(game);
@@ -566,6 +616,7 @@ export function clickHex(ui: UI, hex: Hex) {
       if (eligible.length) {
         ui.target = clicked.id;
         ui.attackers = new Set(eligible.map((u) => u.id));
+        ui.attackStyle = null;
         ui.lastOutcome = null;
       } else ui.notice = whyCantAttack(world, game, clicked);
     }
@@ -630,7 +681,10 @@ export function queueAi(ui: UI) {
     ui.undo = [];
     // In the guided battle the coach explains the enemy's turn, so the report panel stays out of the way.
     // An enemy turn with nothing to see gets a line that fades, not a box to click away.
-    ui.overlay = game.gameOver ? null : reportHasNews(ui) ? 'report' : null;
+    ui.overlay = null;
+    ui.showStep = 0;
+    ui.showHex = null;
+    if (!game.gameOver && reportHasNews(ui)) { ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'report'; }
     if (!ui.overlay && !game.gameOver) ui.toast = `Enemy turn over: you saw no enemy moves. Your turn: ${dateOf(world, game.turn)}.`;
     save(ui);
     render(ui);
