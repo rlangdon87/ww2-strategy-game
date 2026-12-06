@@ -484,9 +484,9 @@ campaign = {
     "aiHints": {"alliedAdvance": {"places": ["Brussels", "Antwerp", "Namur"], "untilTurn": 3, "radius": 9},
                 "_readme": "The Allied computer moves its northern armies up to the Dyle line (Antwerp-Brussels-Namur) in the first turns, as Plan D did."},
     "sides": {
-        "german": {"name": "Germany", "supplyEdge": "east", "color": "#3c6e47",
+        "german": {"name": "Germany", "supplyEdge": "east", "color": "#5b6b5a",
                    "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +50 to win."},
-        "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Dunkirk", "Calais", "Boulogne", "Antwerp", "Rotterdam", "Amsterdam"], "color": "#2b59c3",
+        "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Dunkirk", "Calais", "Boulogne", "Antwerp", "Rotterdam", "Amsterdam"], "color": "#16306b",
                    "goal": "Hold the line and keep Germany at +30 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
     },
     "commandPoints": {"german": 3, "allied": 2},
@@ -522,9 +522,9 @@ quick = {
     "description": "12 May 1940. German panzers have come through the Ardennes and reached the Meuse. The French on the far bank are thin and green, but armoured reserves are on the way. The French move first each turn, so the Germans get the last word.",
     "turns": 5, "dates": dates(12, 5, 5), "firstSide": "allied", "supplyRange": 14, "focus": [4.9, 49.7],
     "sides": {
-        "german": {"name": "Germany", "supplyEdge": "east", "color": "#3c6e47",
+        "german": {"name": "Germany", "supplyEdge": "east", "color": "#5b6b5a",
                    "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +7 to win."},
-        "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Reims", "Charleville"], "color": "#2b59c3",
+        "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Reims", "Charleville"], "color": "#16306b",
                    "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +3 or less."},
     },
     "commandPoints": {"german": 3, "allied": 2},

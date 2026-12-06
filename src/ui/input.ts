@@ -17,8 +17,9 @@ import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } fro
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { UI, enterFullscreen, humanSide, keepCenter, exportSave, load, loadNotice, minZoom, readSave, resetSelection, save, viewer, visibleIds } from './core';
+import { UI, dateOf, enterFullscreen, humanSide, keepCenter, exportSave, load, loadNotice, minZoom, readSave, resetSelection, save, viewer, visibleIds } from './core';
 import { attackWarning, danger, whyCantAttack } from './map';
+import { reportHasNews } from './screens';
 import { ScoreRow, townName, cardOpen, render, renderStatus, scoreDiff, scoreRows } from './panels';
 export function startApp(root: HTMLElement): void {
   const saved = load();
@@ -150,7 +151,24 @@ export function startScenario(ui: UI, id: string, seed?: number, plan?: string) 
   ui.scroll = null;
   ui.zoom = entry.zoom;
   resetSelection(ui);
-  ui.overlay = 'briefing';
+  // The briefing sits on the plan screen; only games without plans (two players) show it on its own.
+  ui.overlay = plan ? null : 'briefing';
+  ui.centerOn = startView(ui.world, ui.game);
+}
+
+// Open on your own army: the middle of your tanks (or all your units), not the scenario's focus.
+function startView(world: World, game: GameState): Hex | null {
+  if (!game.ai) return null;
+  const me = humanSide(game);
+  const own = liveUnits(game, me).filter((u) => !world.rules.unitTypes[u.type].hq);
+  const fast = own.filter((u) => world.rules.unitTypes[u.type].exploits);
+  const pick = fast.length >= 2 ? fast : own;
+  if (!pick.length) return null;
+  // The thickest cluster: the unit with the most of the others within 5 hexes (the Ardennes, not Holland).
+  const best = [...pick].sort((a, b) => pick.filter((u) => distance(u.hex, b.hex) <= 5).length - pick.filter((u) => distance(u.hex, a.hex) <= 5).length)[0];
+  const near = pick.filter((u) => distance(u.hex, best.hex) <= 5);
+  const c = near.reduce((a, u) => [a[0] + u.hex[0], a[1] + u.hex[1]], [0, 0]);
+  return [Math.round(c[0] / near.length), Math.round(c[1] / near.length)];
 }
 
 export function onChange(ui: UI, e: Event) {
@@ -286,6 +304,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       // Rebuild the pick from the game itself, so this still works after a reload.
       ui.pick = { scn: world.scenario.id, side: game.ai ? humanSide(game) : 'both', difficulty: game.ai?.difficulty ?? ui.pick.difficulty };
       startScenario(ui, world.scenario.id, undefined, plan);
+      if (ui.game?.ai?.side === ui.game?.side && !ui.aiQueued) queueAi(ui);
       return;
     }
     case 'card-pick': {
@@ -319,7 +338,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'score': ui.scoreOpen = !ui.scoreOpen; break;
     case 'europe': ui.europe = !ui.europe; break;
     case 'show-report': ui.overlay = 'report'; ui.menu = false; break;
-    case 'card': { const k = attr('card')!; ui.cards[k] = !cardOpen(ui, k); break; }
+    case 'dock': { const k = attr('card')!; ui.dock = cardOpen(ui, k) ? null : k; break; }
     case 'panels': ui.panels = !ui.panels; try { localStorage.setItem('ww2-panels', ui.panels ? 'on' : 'off'); } catch { /* blocked */ } break;
     case 'zoom-in': ui.zoom = Math.min(7, ui.zoom * 1.25); keepCenter(ui, 1.25); return;
     case 'zoom-out': { const z = Math.max(minZoom(ui), ui.zoom / 1.25); keepCenter(ui, z / ui.zoom); ui.zoom = z; return; }
@@ -346,6 +365,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
   }
   if (!world || !game) return;
   ui.notice = null;
+  ui.toast = null;
   switch (action) {
     case 'next':
       // The first press with the enemy report still open just closes it, so a turn is never skipped by accident.
@@ -609,7 +629,9 @@ export function queueAi(ui: UI) {
     ui.aiQueued = false;
     ui.undo = [];
     // In the guided battle the coach explains the enemy's turn, so the report panel stays out of the way.
-    ui.overlay = game.gameOver ? null : 'report';
+    // An enemy turn with nothing to see gets a line that fades, not a box to click away.
+    ui.overlay = game.gameOver ? null : reportHasNews(ui) ? 'report' : null;
+    if (!ui.overlay && !game.gameOver) ui.toast = `Enemy turn over: you saw no enemy moves. Your turn: ${dateOf(world, game.turn)}.`;
     save(ui);
     render(ui);
   }, 60);

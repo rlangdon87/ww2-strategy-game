@@ -44,7 +44,7 @@
   "german": {
    "name": "Germany",
    "supplyEdge": "east",
-   "color": "#3c6e47",
+   "color": "#5b6b5a",
    "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +50 to win."
   },
   "allied": {
@@ -61,7 +61,7 @@
     "Rotterdam",
     "Amsterdam"
    ],
-   "color": "#2b59c3",
+   "color": "#16306b",
    "goal": "Hold the line and keep Germany at +30 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
   }
  },

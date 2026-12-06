@@ -21,7 +21,7 @@ export const EUROPE = europeJson as { bounds: number[]; land: string; borders: s
 export const SAVE_KEY = 'ww2-save-v2';
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 9.5';
+export const GAME_VERSION = 'Round 9.6';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -90,7 +90,9 @@ export interface UI {
   europe: boolean; // the Europe overview is open
   arrowMode: Intent | null; // picking the destination of a new arrow order
   group: Set<string>; // several of the player's units chosen together
-  cards: Record<string, boolean>; // panels the player opened or closed by hand
+  cards: Record<string, boolean>; // (unused since 9.6)
+  dock?: string | null; // the open dock panel: undefined = automatic, null = closed
+  dockFor?: string; // the turn/side/phase the dock choice belongs to
   ghosts: Map<string, { hex: Hex; turn: number }>; // where hidden enemy units were last seen
   menu: boolean;
   log: boolean;
@@ -100,6 +102,9 @@ export interface UI {
   hoverHex: Hex | null;
   zoom: number;
   scroll: { left: number; top: number } | null;
+  centerOn?: Hex | null; // centre the map here on the next render (start of a game)
+  unitCard?: string; // details of the selected unit, shown beside its counter
+  toast?: string | null; // a one-line note that fades by itself
   confirmNew: boolean;
 }
 
@@ -191,7 +196,9 @@ export function keepCenter(ui: UI, factor: number) {
 // The part of the screen not covered by the side panels and the bottom bar.
 export function mapMargins(ui: UI) {
   const narrow = window.innerWidth < 900;
-  return ui.panels && !narrow ? { l: 300, r: 320, t: 20, b: 120 } : { l: 0, r: 0, t: 0, b: 110 };
+  // The dock only covers the map when a panel is open in it.
+  const dockOpen = ui.panels && ui.dock !== null && ui.game?.phase === 'command';
+  return ui.panels && !narrow ? { l: dockOpen ? 300 : 0, r: 0, t: 60, b: 110 } : { l: 0, r: 0, t: 0, b: 110 };
 }
 
 // ---------- text helpers ----------
