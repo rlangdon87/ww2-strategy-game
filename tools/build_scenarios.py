@@ -247,14 +247,14 @@ QUICK_PLANS = {
          "watch": "A massed air and ground attack on one point.",
          "effects": [{"kind": "dig", "filter": {"side": "allied", "ids": ["a-55di", "a-102dif", "a-2-x", "a-9-xli"]}, "from": 1, "to": 1},
                      {"kind": "freeOrder", "id": "blow", "from": 1, "to": 1}],
-         "objective": {"label": "Not one step back", "hold": ["Sedan", "Charleville"], "atEndOfTurn": 2, "points": 1},
+         "objective": {"label": "Not one step back", "hold": ["Sedan", "Charleville"], "any": True, "atEndOfTurn": 2, "points": 1},
          "history": "The 55e DI broke on the evening of 13 May."},
         {"id": "aq2", "name": "Defence in depth", "aiWeight": 50,
          "blurb": "Give up the bank, hold the Stonne heights, and bring the armour up early.",
          "gain": "2e DCR arrives on turn 1; the 55e DI and reserves start on the Stonne heights.", "give": "Sedan is left to a screen.",
          "watch": "Two cheap crossings that you can't hit everywhere.",
          "setup": {"at": {"a-55di": H(4.93, 49.55), "a-xxi": H(4.82, 49.50), "a-3dcr": H(5.00, 49.48)}, "arrive": {"a-2dcr": 1}},
-         "objective": {"label": "Hold the heights", "hold": ["Stonne", "Reims"], "atEndOfTurn": "end", "points": 1},
+         "objective": {"label": "Hold the heights", "hold": ["Stonne", "Montcornet", "Laon", "Reims"], "atEndOfTurn": "end", "points": 1, "supplied": True},
          "history": "A what-if: Huntziger kept to the bank."},
     ],
 }
@@ -312,13 +312,13 @@ ADVICE = {
     ]),
     "aq1": ("General Charles Huntziger, 2nd Army", [
         A(1, 1, "Blow the bridges (free this turn) and hold the riverbank at Sedan and Charleville."),
-        A(2, 2, "Hold both towns through the end of this turn for your secret goal. Air strikes on any tanks that cross."),
+        A(2, 2, "Keep at least one of the two towns at the end of this turn for your secret goal. Air strikes on any tanks that cross."),
         A(3, 5, "If the bank is lost, fall back to Stonne and the road to Montcornet. Counterattack with the armour."),
     ]),
     "aq2": ("General Charles Huntziger, 2nd Army", [
         A(1, 2, "Give up the bank. Dig in on the Stonne heights and bring the 2e DCR forward."),
         A(3, 4, "Strike panzers that run west past Stonne. Their flank is open."),
-        A(5, 5, "Hold Stonne and Reims to the end for your secret goal."),
+        A(5, 5, "Keep a unit in supply in Stonne, Montcornet, Laon and Reims to the end for your secret goal."),
     ]),
 }
 for _plans in (CAMPAIGN_PLANS, QUICK_PLANS):
@@ -485,9 +485,9 @@ campaign = {
                 "_readme": "The Allied computer moves its northern armies up to the Dyle line (Antwerp-Brussels-Namur) in the first turns, as Plan D did."},
     "sides": {
         "german": {"name": "Germany", "supplyEdge": "east", "color": "#3c6e47",
-                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +54 to win."},
+                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +50 to win."},
         "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Dunkirk", "Calais", "Boulogne", "Antwerp", "Rotterdam", "Amsterdam"], "color": "#2b59c3",
-                   "goal": "Hold the line and keep Germany at +34 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
+                   "goal": "Hold the line and keep Germany at +30 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
     },
     "commandPoints": {"german": 3, "allied": 2},
     "places": [dict({"name": n, "vp": v, "owner": "allied"}, **({"early": EARLY_CAMPAIGN[n]} if n in EARLY_CAMPAIGN else {})) for n, v in PLACES],
@@ -498,7 +498,7 @@ campaign = {
         {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 2, "vp": 3},
         {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4},
     ],
-    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 54, "germanDecisiveAt": 74, "alliedVictoryAt": 34, "alliedDecisiveAt": 14,
+    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 50, "germanDecisiveAt": 70, "alliedVictoryAt": 30, "alliedDecisiveAt": 10,
                 "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15

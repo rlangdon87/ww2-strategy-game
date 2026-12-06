@@ -553,6 +553,6 @@ export function renderKey(ui: UI): string {
     <div class="small"><i class="ln river"></i>River · <i class="ln bridge"></i>Bridge · <i class="ln pontoon"></i>Pontoon</div>
     <div class="small">Gold: can move · Pink gold: can move but out of supply there · ⚔ on a gold hex: can attack from there · Blue ⊘: enemy across a river with no bridge (red river edges: tanks can't cross) · Red outline: can attack · Purple: order target</div>
     <div class="small"><i class="supply-sw"></i>Pink hexes (Menu, Show supply): outside your supply</div>
-    <div class="small">Dots: <i class="bd" style="background:#d9534f"></i>out of supply (orange dashed ring: encircled) <i class="bd" style="background:#e0a526"></i>disrupted by air <i class="bd" style="background:#3fa66b"></i>dug in <i class="bd" style="background:#5bc0eb"></i>in reserve <i class="bd" style="background:#f08a24"></i>out on a limb <i class="bd" style="background:#6a1b9a"></i>in danger</div>
+    <div class="small">Dots: <i class="bd" style="background:#d9534f"></i>out of supply (orange dashed ring: encircled) <i class="bd" style="background:#e0a526"></i>disrupted by air <i class="bd" style="background:#8d6e4f"></i>dug in <i class="bd" style="background:#14b8a6"></i>can move by rail <i class="bd" style="background:#5bc0eb"></i>in reserve <i class="bd" style="background:#f08a24"></i>out on a limb <i class="bd" style="background:#6a1b9a"></i>in danger</div>
     <div class="small">Dashed circle: fighter cover · Faded "?" counter: enemy last seen there</div></div>`;
 }

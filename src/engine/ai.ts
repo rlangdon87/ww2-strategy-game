@@ -28,7 +28,7 @@ const AI_STYLE: Record<Side, Style> = {
 const DIFFICULTY: Record<Difficulty, { attackBonus: number; noise: number; ordersPerTurn: number }> = {
   easy: { attackBonus: 1, noise: 6, ordersPerTurn: 1 },
   normal: { attackBonus: 0, noise: 2, ordersPerTurn: 3 },
-  hard: { attackBonus: 0, noise: 0, ordersPerTurn: 6 },
+  hard: { attackBonus: 0, noise: 0.5, ordersPerTurn: 6 }, // a little noise so Hard isn't the same every reload
 };
 
 const RESULT_VALUE: Record<CombatResult, number> = { AL: -1.2, NE: 0, DR: 0.6, DL: 1, DLR: 1.5, DB: 2.4 };
@@ -453,7 +453,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       if (careful) {
         // Hard: also weigh enemies two hexes away, who could close in and counterattack.
         const near2 = seen.filter((e) => distance(e.hex, hex) === 2).reduce((s, e) => s + attackStrength(world, e, state), 0);
-        v -= (near2 / Math.max(1, myDef)) * 0.35 * style.caution;
+        // German armour on the opening drive takes the risk; everyone else stays wary.
+        const bold = side === 'german' && type.exploits && state.turn <= 6;
+        v -= (near2 / Math.max(1, myDef)) * (bold ? 0.1 : 0.35) * style.caution;
       }
       if (!exploit && type.attackPerStep > 0 && !worn) {
         const mech = type.exploits && world.rules.river.mechanizedNeedBridge;

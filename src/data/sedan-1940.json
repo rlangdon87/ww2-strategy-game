@@ -478,6 +478,7 @@
       "Sedan",
       "Charleville"
      ],
+     "any": true,
      "atEndOfTurn": 2,
      "points": 1
     },
@@ -492,7 +493,7 @@
      {
       "from": 2,
       "to": 2,
-      "text": "Hold both towns through the end of this turn for your secret goal. Air strikes on any tanks that cross."
+      "text": "Keep at least one of the two towns at the end of this turn for your secret goal. Air strikes on any tanks that cross."
      },
      {
       "from": 3,
@@ -532,10 +533,13 @@
      "label": "Hold the heights",
      "hold": [
       "Stonne",
+      "Montcornet",
+      "Laon",
       "Reims"
      ],
      "atEndOfTurn": "end",
-     "points": 1
+     "points": 1,
+     "supplied": true
     },
     "history": "A what-if: Huntziger kept to the bank.",
     "advisor": "General Charles Huntziger, 2nd Army",
@@ -553,7 +557,7 @@
      {
       "from": 5,
       "to": 5,
-      "text": "Hold Stonne and Reims to the end for your secret goal."
+      "text": "Keep a unit in supply in Stonne, Montcornet, Laon and Reims to the end for your secret goal."
      }
     ]
    }
