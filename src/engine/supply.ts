@@ -113,6 +113,11 @@ export interface CutOff { text: string; path: Hex[]; block?: Hex }
 
 // Why a hex gets no supply, in plain words, with the route it would need and where it breaks.
 export function cutOffReason(world: World, state: GameState, side: Side, hex: Hex): CutOff {
+  // Units' dots are only updated when a phase ends, so a route opened by this turn's moves already works.
+  const live = supplyTrace(world, state, side, false);
+  if (live.reached.has(hexKey(hex))) {
+    return { text: 'Supply gets through again along the green route. The dot turns green when you finish this phase.', path: walk(live, hexKey(hex)) };
+  }
   const t = supplyTrace(world, state, side, true);
   const path = walk(t, hexKey(hex));
   const zone = enemyZone(world, state, side);
@@ -132,6 +137,7 @@ export function cutOffReason(world: World, state: GameState, side: Side, hex: He
     const occ = unitAt(state, h);
     cost += state.control?.[h[1] * world.cols + h[0]] === (side === 'german' ? 'a' : 'g') && !(occ && occ.side === side) ? 2 : 1;
   }
+  if (cost <= range) return { text: 'Every route back to supply is blocked by enemy units or the empty hexes next to them. Open a corridor, or move toward your own lines.', path };
   return { text: `Too far from supply: the nearest city, headquarters or map edge with supply is ${cost} steps away, and supply reaches ${range} (enemy-held ground counts double). Move a headquarters closer, or hold a city nearby for a turn.`, path };
 }
 

@@ -80,6 +80,12 @@ export function initiativeTargets(world: World, state: GameState, initiative: In
       const mine = liveUnits(state, state.side);
       const range = initiative.range ?? 3;
       const enemies = liveUnits(state, enemyOf(state.side));
+      // Paratroopers drop behind the enemy's lines (not on your own ground), even next to enemy units.
+      if (initiative.effect === 'paratroopers') {
+        const ownCode = state.side === 'german' ? 'g' : 'a';
+        return all.filter((h) => !unitAt(state, h) && !terrainAt(world, h).impassable && mine.some((m) => distance(m.hex, h) <= range)
+          && state.control?.[h[1] * world.cols + h[0]] !== ownCode);
+      }
       return all.filter((h) => !unitAt(state, h) && !terrainAt(world, h).impassable && mine.some((m) => distance(m.hex, h) <= range)
         && !enemies.some((e) => distance(e.hex, h) <= 1));
     }

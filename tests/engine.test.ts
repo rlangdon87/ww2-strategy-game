@@ -494,3 +494,49 @@ describe('round 6', () => {
     expect(neg).toBeGreaterThanOrEqual(-3);
   });
 });
+
+import { autoMoveQuiet } from '../src/engine/ai';
+import { placeAt } from '../src/engine/world';
+describe('round 7', () => {
+  it('Hold the line never moves a unit out of a city', () => {
+    const s = newGame(quick, 1, { side: 'german', difficulty: 'normal' });
+    nextPhase(quick, s); // Allies to Move
+    const mine = s.units.filter((u) => u.side === 'allied' && u.onMap && u.movesLeft > 0 && !quick.rules.unitTypes[u.type].hq);
+    const inCity = mine.filter((u) => placeAt(quick, u.hex)).map((u) => ({ id: u.id, hex: [...u.hex] }));
+    expect(inCity.length).toBeGreaterThan(0);
+    autoMoveQuiet(quick, s, 0, new Set(mine.map((u) => u.id)));
+    for (const c of inCity) expect(s.units.find((u) => u.id === c.id)!.hex).toEqual(c.hex);
+  });
+
+  it('taking an objective ahead of schedule pays a tempo bonus that is kept', () => {
+    const s = germanFirst(newGame(quick, 1));
+    const sedan = quick.scenario.places.find((p) => p.name === 'Sedan')!;
+    const base = score(quick, s).german;
+    s.owners[hexKey(sedan.hex!)] = 'german';
+    endTurn(quick, s); // German turn 1 ends
+    expect(s.early).toContain('Sedan');
+    expect(score(quick, s).german).toBe(base + sedan.vp + sedan.early!.vp);
+    s.owners[hexKey(sedan.hex!)] = 'allied';
+    expect(score(quick, s).german).toBe(base + sedan.early!.vp);
+  });
+
+  it('points for destroyed Allied strength are capped in the quick battle', () => {
+    const s = newGame(quick, 1);
+    s.stepsLost.allied = 20;
+    expect(score(quick, s).german).toBe(quick.scenario.scoring.maxStepPoints);
+  });
+
+  it('cut-off fortresses do not surrender', () => {
+    const s = newGame(campaign, 1);
+    const fort = s.units.find((u) => u.side === 'allied' && u.onMap && campaign.rules.unitTypes[u.type].movement === 0)!;
+    s.side = 'allied';
+    fort.turnsCutOff = 10;
+    fort.inSupply = false;
+    const steps = fort.steps;
+    // Simulate cut-off by moving it far into German ground.
+    fort.hex = [campaign.cols - 2, 10];
+    endTurn(campaign, s);
+    expect(fort.onMap).toBe(true);
+    expect(fort.steps).toBe(steps);
+  });
+});

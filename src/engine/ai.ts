@@ -9,7 +9,7 @@ import { availableInitiatives, initiativeTargets, playInitiative, pontoonEdges, 
 import { reachableHexes } from './movement';
 import { suppliedHexes } from './supply';
 import type { CombatResult, GameState, Side, Unit } from './types';
-import { type World, enemyOf, liveUnits, placeAt, terrainAt, unbridgedRiver, unitAt } from './world';
+import { type World, enemyOf, hasEffect, liveUnits, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -248,7 +248,7 @@ export function quietUnits(world: World, state: GameState, quietRange = 2): Unit
   const front = enemyGround(world, state);
   return liveUnits(state, state.side).filter((u) => {
     const t = world.rules.unitTypes[u.type];
-    return u.movesLeft > 0 && !u.moved && !t.hq && !t.armour && nearestHex(u.hex, front) > quietRange;
+    return u.movesLeft > 0 && !u.moved && !t.hq && !t.armour && !placeAt(world, u.hex) && nearestHex(u.hex, front) > quietRange;
   });
 }
 
@@ -256,21 +256,43 @@ export function autoMoveQuiet(world: World, state: GameState, quietRange = 2, on
   if (state.phase !== 'move' && state.phase !== 'exploit') return [];
   const front = enemyGround(world, state);
   const supplied = suppliedHexes(world, state, state.side);
-  const moves: AiMove[] = [];
-  // With a chosen group ("hold the line"), every unit in it that can still move takes part, tanks included.
-  const pool = onlyIds ? liveUnits(state, state.side).filter((u) => onlyIds.has(u.id) && u.movesLeft > 0 && !world.rules.unitTypes[u.type].hq) : quietUnits(world, state, quietRange);
-  const units = pool.sort((a, b) => nearestHex(a.hex, front) - nearestHex(b.hex, front));
   const seen = seenEnemyUnits(world, state);
+  const moves: AiMove[] = [];
+  const holds = (u: Unit) => {
+    // Holding means holding: units already in the line, in a city, or dug in stay where they are.
+    if (placeAt(world, u.hex) || hasEffect(state, 'digIn', u.id)) return true;
+    return nearestHex(u.hex, front) <= 1 || seen.some((e) => distance(e.hex, u.hex) <= 1);
+  };
+  // With a chosen group ("hold the line"), every unit in it that can still move takes part, tanks included.
+  const pool = onlyIds
+    ? liveUnits(state, state.side).filter((u) => onlyIds.has(u.id) && u.movesLeft > 0 && !world.rules.unitTypes[u.type].hq && !holds(u))
+    : quietUnits(world, state, quietRange).filter((u) => !holds(u));
+  const units = pool.sort((a, b) => nearestHex(a.hex, front) - nearestHex(b.hex, front));
+  const frontDist = new Map<string, number>();
+  const fd = (h: Hex) => { const k = hexKey(h); if (!frontDist.has(k)) frontDist.set(k, nearestHex(h, front)); return frontDist.get(k)!; };
+  // A river between a hex and the enemy is a moat; a river behind it is a trap. Holding never crosses one forward.
+  const riverSides = (h: Hex) => {
+    let ahead = false, behind = false;
+    for (const n of neighbors(h, world.cols, world.rows)) {
+      if (!riverBetween(world, h, n)) continue;
+      if (fd(n) < fd(h)) ahead = true; else if (fd(n) > fd(h)) behind = true;
+    }
+    return { ahead, behind };
+  };
   const score = (u: Unit, hex: Hex) => {
-    const d = nearestHex(hex, front);
+    const d = fd(hex);
     const crowd = liveUnits(state, state.side).filter((f) => f.id !== u.id && distance(f.hex, hex) <= 1).length;
-    return -Math.abs(d - 1) * 1.2 + terrainAt(world, hex).defenseShift * 0.2 - crowd * 0.35;
+    const r = riverSides(hex);
+    return -Math.abs(d - 1) * 1.2 + terrainAt(world, hex).defenseShift * 0.2 + (r.ahead ? 0.6 : 0) + (placeAt(world, hex) ? 0.5 : 0) - crowd * 0.35;
   };
   for (const u of units) {
     let best = { hex: u.hex as Hex, v: score(u, u.hex) };
+    const startBehind = riverSides(u.hex).behind;
     for (const { hex } of reachableHexes(world, state, u).values()) {
       if (!supplied.has(hexKey(hex))) continue;
-      if (nearestHex(hex, front) < 1 || seen.some((e) => distance(e.hex, hex) <= 1)) continue;
+      if (controlAt(world, state, hex) === enemyOf(state.side)) continue;
+      if (fd(hex) < 1 || seen.some((e) => distance(e.hex, hex) <= 1)) continue;
+      if (!startBehind && riverSides(hex).behind) continue;
       const v = score(u, hex);
       if (v > best.v + 0.01) best = { hex, v };
     }
@@ -286,11 +308,14 @@ export function autoMoveQuiet(world: World, state: GameState, quietRange = 2, on
 export function moveGroup(world: World, state: GameState, ids: string[], dest: Hex): AiMove[] {
   if (state.phase !== 'move' && state.phase !== 'exploit') return [];
   const supplied = suppliedHexes(world, state, state.side);
+  const seen = seenEnemyUnits(world, state);
   const units = ids.map((id) => state.units.find((u) => u.id === id && u.onMap && u.side === state.side && u.movesLeft > 0)).filter((u): u is Unit => !!u)
     .sort((a, b) => distance(a.hex, dest) - distance(b.hex, dest));
   const moves: AiMove[] = [];
   for (const u of units) {
-    const cost = (h: Hex) => distance(h, dest) + (supplied.has(hexKey(h)) ? 0 : 1.5) + terrainAt(world, h).defenseShift * -0.1;
+    // Leaders don't walk into a crowd of enemies: each enemy next to a hex beyond the first costs extra.
+    const cost = (h: Hex) => { const near = seen.filter((e) => distance(e.hex, h) <= 1).length;
+      return distance(h, dest) + (supplied.has(hexKey(h)) ? 0 : 1.5) + terrainAt(world, h).defenseShift * -0.1 + Math.max(0, near - 1) * 1.5; };
     let best = { hex: u.hex as Hex, v: cost(u.hex) };
     for (const { hex } of reachableHexes(world, state, u).values()) {
       const v = cost(hex);
@@ -328,7 +353,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
   const supplied = suppliedHexes(world, state, side);
   // Objectives guarded by forts are less tempting: don't waste the army on the Maginot Line.
   const forts = seen.filter((e) => world.rules.unitTypes[e.type].movement === 0);
-  const goals = world.scenario.places.map((p) => ({ hex: p.hex!, vp: p.vp, ours: state.owners[hexKey(p.hex!)] === side,
+  const goals = world.scenario.places.map((p) => ({ hex: p.hex!, vp: p.vp + (p.early && state.turn <= p.early.by && !state.early?.includes(p.name) ? p.early.vp : 0), ours: state.owners[hexKey(p.hex!)] === side,
     lure: forts.some((f) => distance(f.hex, p.hex!) <= 3) ? 0.35 : 1 }));
   const planPlace = side === 'german' && state.aiPlan ? world.scenario.places.find((p) => p.name === state.aiPlan!.target) : undefined;
   // Allied theatre plan: early on, the northern armies advance to the Dyle line (Plan D); after that,
