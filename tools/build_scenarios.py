@@ -175,7 +175,7 @@ CAMPAIGN_PLANS = {
          "effects": [{"kind": "freeOrder", "id": "blitz", "from": 1, "to": 1}],
          "objective": {"label": "Reach the sea", "hold": ["Abbeville", "Boulogne", "Calais", "Dunkirk"], "any": True, "atEndOfTurn": 6, "points": 5},
          "reveal": {"unitsNear": {"places": ["Sedan", "Dinant", "Charleville"], "radius": 1, "mech": True}},
-         "aiTargets": ["Sedan", "Abbeville"],
+         "aiTargets": ["Sedan", "Abbeville"], "aiRoutes": {"g-xix": "Sedan", "g-xli": "Sedan", "g-xiv": "Sedan", "g-xv": "Namur"},
          "history": "Manstein's plan, issued 24 February 1940. It worked: the best Allied armies walked into Belgium and were cut off."},
         {"id": "g2", "name": "Gelb I", "aiWeight": 30,
          "blurb": "The 1914 road: all four panzer corps through central Belgium.",
@@ -198,7 +198,7 @@ CAMPAIGN_PLANS = {
          "effects": [{"kind": "freeOrder", "id": "schwerpunkt", "from": 1, "to": 2}],
          "objective": {"label": "Both doors", "hold": ["Sedan", "Brussels"], "atEndOfTurn": 4, "points": 4},
          "reveal": {"unitsNear": {"places": ["Gembloux"], "radius": 3, "mech": True}},
-         "aiTargets": ["Sedan", "Brussels"],
+         "aiTargets": ["Sedan", "Brussels"], "aiRoutes": {"g-xix": "Sedan", "g-xli": "Sedan", "g-xvi": "Brussels", "g-9pz": "Antwerp"},
          "history": "Hitler's own idea of November 1939: a thrust toward Sedan beside the main attack in Belgium."},
     ],
     "allied": [

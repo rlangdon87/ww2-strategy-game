@@ -1259,6 +1259,12 @@
      "Sedan",
      "Abbeville"
     ],
+    "aiRoutes": {
+     "g-xix": "Sedan",
+     "g-xli": "Sedan",
+     "g-xiv": "Sedan",
+     "g-xv": "Namur"
+    },
     "history": "Manstein's plan, issued 24 February 1940. It worked: the best Allied armies walked into Belgium and were cut off.",
     "advisor": "General Heinz Guderian, XIX Panzer Corps",
     "advice": [
@@ -1469,6 +1475,12 @@
      "Sedan",
      "Brussels"
     ],
+    "aiRoutes": {
+     "g-xix": "Sedan",
+     "g-xli": "Sedan",
+     "g-xvi": "Brussels",
+     "g-9pz": "Antwerp"
+    },
     "history": "Hitler's own idea of November 1939: a thrust toward Sedan beside the main attack in Belgium.",
     "advisor": "General Gerd von Rundstedt, Army Group A",
     "advice": [

@@ -444,7 +444,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       // Objectives: take enemy ones, guard our own when the enemy is close.
       for (const g of goals) {
         const dist = distance(hex, g.hex);
-        if (!g.ours) v += (g.vp * 3 * style.aggression * g.lure) / (1 + dist) + (dist === 0 ? g.vp * 4 : 0);
+        // On the drive to the plan's objective, panzers leave side cities to the infantry behind them.
+        const sideShow = planPlace && side === 'german' && type.exploits && state.turn <= 8 && hexKey(g.hex) !== hexKey(planPlace.hex!) ? 0.4 : 1;
+        if (!g.ours) v += ((g.vp * 3 * style.aggression * g.lure) / (1 + dist) + (dist === 0 ? g.vp * 4 : 0)) * sideShow;
         else {
           const near = seen.filter((e) => distance(e.hex, g.hex) <= (type.exploits ? 7 : 5));
           if (near.length) {
@@ -472,11 +474,23 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         const mech = type.exploits && world.rules.river.mechanizedNeedBridge;
         for (const e of adj) {
           if (mech && unbridgedRiver(world, state, hex, e.hex)) continue; // tanks can't attack over a river
+          if (world.rules.unitTypes[e.type].movement === 0 && e.inSupply) continue; // forts are not worth touching
           v += style.aggression * (attackStrength(world, u, state) / Math.max(1, defenseStrength(world, e))) * 0.8;
         }
       }
       // The main thrust: German mobile units drive on the plan's objective, infantry follow.
-      if (planPlace && type.attackPerStep > 0 && !worn) v += (type.exploits ? (state.turn <= 6 ? 12 : 6) : 2.5) * style.aggression / (1 + distance(hex, planPlace.hex!) / 2);
+      // A unit can have its own first objective from the plan (XIX Panzer on Sedan), until that place falls.
+      const route = side === 'german' && state.turn <= 6 ? planOf(world, state, 'german')?.aiRoutes?.[u.id] : undefined;
+      const routePlace = route ? world.scenario.places.find((p) => p.name === route && state.owners[hexKey(p.hex!)] !== 'german') : undefined;
+      const aim = routePlace ?? planPlace;
+      if (aim && type.attackPerStep > 0 && !worn) {
+        const d = distance(hex, aim.hex!);
+        v += (type.exploits ? (state.turn <= 6 ? 12 : 6) : 2.5) * style.aggression / (1 + d / 2);
+        // Mission command: the panzers keep driving even when the goal is far off (a steady pull, not just near it).
+        if (side === 'german' && type.exploits) v -= d * 0.6 * style.aggression;
+      }
+      // Tempo: German mobile units that just sit on the opening drive, with nothing to hit, lose value.
+      if (staying && side === 'german' && type.exploits && state.turn <= 6 && !exploit && !adj.some((e) => world.rules.unitTypes[e.type].movement > 0)) v -= 2;
       // Allied tanks are a mobile reserve: sit a few hexes behind the front, and pounce on exposed spearheads.
       if (side === 'allied' && type.exploits && type.attackPerStep > 0) {
         const mechBlock = (e: Unit) => world.rules.river.mechanizedNeedBridge && unbridgedRiver(world, state, hex, e.hex);
