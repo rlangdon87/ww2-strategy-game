@@ -14,6 +14,8 @@ export function depotHexes(world: World, state: GameState, side: Side): Set<stri
     if (since !== undefined && state.turn - since < delay) continue;
     out.add(key);
   }
+  // Headquarters are mobile depots.
+  for (const u of liveUnits(state, side)) if (world.rules.unitTypes[u.type].hq) out.add(hexKey(u.hex));
   return out;
 }
 

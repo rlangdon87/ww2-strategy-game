@@ -49,6 +49,7 @@ export function initiativeTargets(world: World, state: GameState, initiative: In
       }
       if (initiative.effect === 'buildBridge') return own.filter((u) => riverEdgesOf(world, state, u.hex, 'unbridged').length).map((u) => u.hex);
       if (initiative.effect === 'blowBridges') return own.filter((u) => riverEdgesOf(world, state, u.hex, 'bridged').length).map((u) => u.hex);
+      if (initiative.effect === 'evacuate') return own.filter((u) => u.inSupply && portNear(world, state, u.hex)).map((u) => u.hex);
       return own.map((u) => u.hex);
     }
     case 'hex': {
@@ -87,6 +88,15 @@ export function playInitiative(world: World, state: GameState, id: string, targe
   switch (ini.effect) {
     case 'airStrike': {
       const u = targetUnit!;
+      const cover = state.effects.find((e) => e.kind === 'fighterCover' && e.owner === u.side && e.hex && distance(e.hex, u.hex) <= (e.bonus ?? 3));
+      if (cover) {
+        const c = nextRandom(state.rngSeed);
+        state.rngSeed = c.seed;
+        if (c.value < (cover.chance ?? 0.5)) {
+          text = `${ini.name} on ${u.name} is turned back by enemy fighters (${cover.name}).`;
+          break;
+        }
+      }
       state.effects.push({ kind: 'disrupt', owner: side, name: ini.name, unitId: u.id });
       const r = nextRandom(state.rngSeed);
       state.rngSeed = r.seed;
@@ -97,6 +107,23 @@ export function playInitiative(world: World, state: GameState, id: string, targe
         if (u.steps <= 0) u.onMap = false;
       }
       text = `${ini.name} on ${u.name}: disrupted${hit ? (u.onMap ? ' and loses a step' : ' and destroyed') : ''}.`;
+      break;
+    }
+    case 'fighterCover':
+      state.effects.push({ kind: 'fighterCover', owner: side, name: ini.name, hex: [...target!] as Hex, bonus: ini.range ?? 3, chance: ini.interceptChance ?? 0.5 });
+      text = `${ini.name} over ${targetUnit!.name}: enemy air strikes within ${ini.range ?? 3} hexes may be turned back until your next turn.`;
+      break;
+    case 'evacuate': {
+      const port = portNear(world, state, targetUnit!.hex)!;
+      const saved = liveUnits(state, side).filter((u) => u.inSupply && distance(u.hex, port.hex!) <= 1 && world.rules.unitTypes[u.type].movement > 0);
+      let steps = 0;
+      for (const u of saved) {
+        steps += u.steps;
+        u.onMap = false;
+        u.evacuated = true;
+      }
+      state.evacuatedSteps = (state.evacuatedSteps ?? 0) + steps;
+      text = `Evacuation from ${port.name}: ${saved.map((u) => u.name).join(', ')} taken off by sea (${steps} strength saved).`;
       break;
     }
     case 'focus':
@@ -160,4 +187,10 @@ export function riverEdgesOf(world: World, state: GameState, hex: Hex, which: 'b
     if ((which === 'bridged') === bridged) out.push(key);
   }
   return out;
+}
+
+// A port the side holds, in or next to the hex.
+export function portNear(world: World, state: GameState, hex: Hex) {
+  return world.scenario.places.find((p) => (world.scenario.ports ?? []).includes(p.name) && p.hex
+    && state.owners[hexKey(p.hex)] === state.side && distance(p.hex, hex) <= 1);
 }

@@ -16,4 +16,6 @@ export const UNIT_ICONS: Record<string, string> = {
   airborne: `<path d="M3.5 11a8.5 7 0 0 1 17 0z" fill="currentColor"/>
     <path d="M4 11l8 8 8-8M8.5 11l3.5 8 3.5-8" fill="none" stroke="currentColor" stroke-width="1.3"/>
     <circle cx="12" cy="19.5" r="1.6" fill="currentColor"/>`,
+  hq: `<path d="M6 21V3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    <path d="M7 4h11l-2.5 4 2.5 4H7z" fill="currentColor"/>`,
 };

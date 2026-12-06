@@ -21,6 +21,8 @@ export interface UnitTypeRule {
   movement: number;
   maxSteps: number;
   exploits: boolean;
+  hq?: boolean; // headquarters: relays supply, and each one lost or cut off costs a command point
+  armour?: boolean; // counts as tanks for combined arms
 }
 
 export interface Rules {
@@ -34,15 +36,16 @@ export interface Rules {
     turnsCutOffBeforeStepLoss: number;
     defenderOutOfSupplyShift: number;
     depotAfterTurns?: number;
+    surrenderAfterTurns?: number;
   };
   movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number };
-  combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][] };
+  combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; reserveShift?: number; reserveRange?: number };
   command: { maxBanked: number };
   river: { crossCost: number; attackShift: number; bridgedAttackShift: number; mechanizedNeedBridge: boolean };
   initiatives: Initiative[];
 }
 
-export type InitiativeEffect = 'airStrike' | 'focus' | 'forcedMarch' | 'paratroopers' | 'digIn' | 'rail' | 'buildBridge' | 'blowBridges';
+export type InitiativeEffect = 'airStrike' | 'focus' | 'forcedMarch' | 'paratroopers' | 'digIn' | 'rail' | 'buildBridge' | 'blowBridges' | 'fighterCover' | 'evacuate';
 export type InitiativeTarget = 'enemyUnit' | 'ownUnit' | 'hex' | 'emptyHex' | 'none';
 
 export interface Initiative {
@@ -58,16 +61,18 @@ export interface Initiative {
   range?: number;
   oncePerGame?: boolean;
   unit?: { name: string; type: string; quality: string };
+  interceptChance?: number; // fighterCover: chance an enemy air strike in range is turned back
 }
 
 // A lasting result of an initiative. Each effect ends when its owner's next turn starts.
 export interface Effect {
-  kind: 'disrupt' | 'focus' | 'digIn' | 'forcedMarch' | 'rail';
+  kind: 'disrupt' | 'focus' | 'digIn' | 'forcedMarch' | 'rail' | 'fighterCover';
   owner: Side;
   name: string;
   unitId?: string;
   hex?: Hex;
   bonus?: number;
+  chance?: number;
 }
 
 export interface ScenarioUnit {
@@ -81,6 +86,7 @@ export interface ScenarioUnit {
   city?: string;
   steps?: number;
   arrivesTurn?: number;
+  nation?: string;
 }
 
 export interface Place {
@@ -121,7 +127,17 @@ export interface Scenario {
   dates?: string[]; // label for each turn
   places: Place[];
   units: ScenarioUnit[];
+  ports?: string[]; // places the Allies can evacuate from
+  surrender?: Surrender[];
   scoring: { germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
+}
+
+export interface Surrender {
+  nation: string;
+  name: string;
+  cities: string[]; // the country gives up when the Germans hold `need` of these
+  need: number;
+  vp: number; // points to Germany when it happens
 }
 
 export interface Unit {
@@ -138,6 +154,10 @@ export interface Unit {
   hasAttacked: boolean;
   inSupply: boolean;
   turnsCutOff: number;
+  nation?: string;
+  moved?: boolean; // moved or attacked during its side's current turn
+  reserve?: boolean; // held back last turn: supports nearby defenders
+  evacuated?: boolean;
 }
 
 export interface LogEntry {
@@ -164,5 +184,8 @@ export interface GameState {
   bridgesBlown: string[];
   bridgesBuilt: string[];
   captured?: Record<string, number>; // place hex key -> turn it last changed hands
-  control?: string; // one char per hex (row * cols + col): g german, a allied, - none
+  control?: string;
+  evacuatedSteps?: number;
+  surrendered?: string[]; // nations out of the war
+  armistice?: boolean; // France has asked for terms // one char per hex (row * cols + col): g german, a allied, - none
 }

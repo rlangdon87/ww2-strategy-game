@@ -184,7 +184,8 @@
    "at": [
     6.3,
     52.1
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xxvi",
@@ -195,7 +196,8 @@
    "at": [
     6.05,
     51.75
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-9pz",
@@ -207,7 +209,8 @@
     6.25,
     51.88
    ],
-   "steps": 2
+   "steps": 2,
+   "nation": "de"
   },
   {
    "id": "g-ix",
@@ -218,7 +221,8 @@
    "at": [
     6.3,
     51.42
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-iv",
@@ -229,7 +233,8 @@
    "at": [
     6.2,
     51.2
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xi",
@@ -240,7 +245,8 @@
    "at": [
     6.05,
     51.05
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xvi",
@@ -251,7 +257,8 @@
    "at": [
     6.25,
     50.95
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xxvii",
@@ -262,7 +269,8 @@
    "at": [
     6.25,
     50.78
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-viii",
@@ -273,7 +281,8 @@
    "at": [
     6.45,
     50.62
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-v",
@@ -284,7 +293,8 @@
    "at": [
     6.5,
     50.45
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xv",
@@ -295,7 +305,8 @@
    "at": [
     6.25,
     50.35
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-ii",
@@ -306,7 +317,8 @@
    "at": [
     6.4,
     50.25
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-iii",
@@ -317,7 +329,8 @@
    "at": [
     6.62,
     50.15
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xli",
@@ -328,7 +341,8 @@
    "at": [
     6.3,
     50.06
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xviii",
@@ -339,7 +353,8 @@
    "at": [
     6.48,
     50.0
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xix",
@@ -350,7 +365,8 @@
    "at": [
     6.2,
     49.86
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xiv",
@@ -361,7 +377,8 @@
    "at": [
     6.58,
     49.92
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-vi",
@@ -372,7 +389,8 @@
    "at": [
     6.45,
     49.8
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-vii",
@@ -383,7 +401,8 @@
    "at": [
     6.4,
     49.6
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xiii",
@@ -394,7 +413,8 @@
    "at": [
     6.55,
     49.45
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xxiii",
@@ -405,7 +425,8 @@
    "at": [
     6.68,
     49.3
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-1a",
@@ -416,7 +437,8 @@
    "at": [
     6.72,
     49.12
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xl",
@@ -428,7 +450,8 @@
     6.72,
     50.3
    ],
-   "arrivesTurn": 3
+   "arrivesTurn": 3,
+   "nation": "de"
   },
   {
    "id": "g-xliv",
@@ -440,7 +463,8 @@
     6.72,
     50.65
    ],
-   "arrivesTurn": 4
+   "arrivesTurn": 4,
+   "nation": "de"
   },
   {
    "id": "g-xxxix",
@@ -452,7 +476,32 @@
     6.72,
     49.95
    ],
-   "arrivesTurn": 5
+   "arrivesTurn": 5,
+   "nation": "de"
+  },
+  {
+   "id": "g-hq-b",
+   "name": "Army Group B HQ",
+   "side": "german",
+   "type": "hq",
+   "quality": "regular",
+   "at": [
+    6.55,
+    51.05
+   ],
+   "nation": "de"
+  },
+  {
+   "id": "g-hq-kleist",
+   "name": "Panzergruppe Kleist HQ",
+   "side": "german",
+   "type": "hq",
+   "quality": "regular",
+   "at": [
+    6.68,
+    49.8
+   ],
+   "nation": "de"
   },
   {
    "id": "a-nl1",
@@ -463,7 +512,8 @@
    "at": [
     4.5,
     52.02
-   ]
+   ],
+   "nation": "nl"
   },
   {
    "id": "a-nl2",
@@ -474,7 +524,8 @@
    "at": [
     5.55,
     52.08
-   ]
+   ],
+   "nation": "nl"
   },
   {
    "id": "a-nl4",
@@ -485,7 +536,8 @@
    "at": [
     5.58,
     51.95
-   ]
+   ],
+   "nation": "nl"
   },
   {
    "id": "a-nl3",
@@ -497,7 +549,8 @@
     5.78,
     51.55
    ],
-   "steps": 2
+   "steps": 2,
+   "nation": "nl"
   },
   {
    "id": "a-be-ee",
@@ -509,7 +562,8 @@
     5.68,
     50.8
    ],
-   "steps": 1
+   "steps": 1,
+   "nation": "be"
   },
   {
    "id": "a-be-lg",
@@ -520,7 +574,8 @@
    "at": [
     5.57,
     50.63
-   ]
+   ],
+   "nation": "be"
   },
   {
    "id": "a-be-nm",
@@ -531,7 +586,8 @@
    "at": [
     4.87,
     50.47
-   ]
+   ],
+   "nation": "be"
   },
   {
    "id": "a-be1",
@@ -542,7 +598,8 @@
    "at": [
     5.55,
     51.0
-   ]
+   ],
+   "nation": "be"
   },
   {
    "id": "a-be2",
@@ -553,7 +610,8 @@
    "at": [
     5.2,
     51.1
-   ]
+   ],
+   "nation": "be"
   },
   {
    "id": "a-be3",
@@ -564,7 +622,8 @@
    "at": [
     5.4,
     50.72
-   ]
+   ],
+   "nation": "be"
   },
   {
    "id": "a-be5",
@@ -575,7 +634,8 @@
    "at": [
     5.0,
     50.92
-   ]
+   ],
+   "nation": "be"
   },
   {
    "id": "a-be6",
@@ -586,7 +646,8 @@
    "at": [
     4.8,
     51.25
-   ]
+   ],
+   "nation": "be"
   },
   {
    "id": "a-be4",
@@ -597,7 +658,8 @@
    "at": [
     4.55,
     51.1
-   ]
+   ],
+   "nation": "be"
   },
   {
    "id": "a-be7",
@@ -608,7 +670,8 @@
    "at": [
     5.1,
     50.38
-   ]
+   ],
+   "nation": "be"
   },
   {
    "id": "a-be-cav",
@@ -620,7 +683,8 @@
     4.6,
     50.95
    ],
-   "steps": 2
+   "steps": 2,
+   "nation": "be"
   },
   {
    "id": "a-be-ch",
@@ -632,7 +696,8 @@
     5.62,
     50.12
    ],
-   "steps": 1
+   "steps": 1,
+   "nation": "be"
   },
   {
    "id": "a-1dlm",
@@ -644,7 +709,8 @@
     2.6,
     50.95
    ],
-   "steps": 2
+   "steps": 2,
+   "nation": "fr"
   },
   {
    "id": "a-7-i",
@@ -655,7 +721,8 @@
    "at": [
     2.9,
     50.85
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-7-xvi",
@@ -666,7 +733,8 @@
    "at": [
     2.45,
     50.78
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-bef1",
@@ -677,7 +745,8 @@
    "at": [
     3.15,
     50.6
-   ]
+   ],
+   "nation": "uk"
   },
   {
    "id": "a-bef2",
@@ -688,7 +757,8 @@
    "at": [
     3.28,
     50.52
-   ]
+   ],
+   "nation": "uk"
   },
   {
    "id": "a-bef3",
@@ -699,7 +769,8 @@
    "at": [
     2.95,
     50.55
-   ]
+   ],
+   "nation": "uk"
   },
   {
    "id": "a-cc",
@@ -710,7 +781,8 @@
    "at": [
     3.62,
     50.38
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-1-iii",
@@ -721,7 +793,8 @@
    "at": [
     3.78,
     50.3
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-1-iv",
@@ -732,7 +805,8 @@
    "at": [
     3.95,
     50.22
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-1-v",
@@ -743,7 +817,8 @@
    "at": [
     3.48,
     50.24
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-9-ii",
@@ -754,7 +829,8 @@
    "at": [
     4.3,
     50.16
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-9-xi",
@@ -765,7 +841,8 @@
    "at": [
     4.52,
     50.05
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-9-xli",
@@ -776,7 +853,8 @@
    "at": [
     4.66,
     49.86
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-2-x",
@@ -787,7 +865,8 @@
    "at": [
     4.95,
     49.63
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-2-xviii",
@@ -798,7 +877,8 @@
    "at": [
     5.22,
     49.58
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-2-col",
@@ -809,7 +889,8 @@
    "at": [
     5.4,
     49.44
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-mag1",
@@ -820,7 +901,8 @@
    "at": [
     5.62,
     49.47
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-mag2",
@@ -831,7 +913,8 @@
    "at": [
     6.15,
     49.42
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-mag3",
@@ -842,7 +925,8 @@
    "at": [
     6.55,
     49.22
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-3-xxiv",
@@ -853,7 +937,8 @@
    "at": [
     5.95,
     49.33
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-3-xlii",
@@ -864,7 +949,8 @@
    "at": [
     6.35,
     49.1
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-xxi",
@@ -876,7 +962,8 @@
     4.7,
     49.38
    ],
-   "arrivesTurn": 2
+   "arrivesTurn": 2,
+   "nation": "fr"
   },
   {
    "id": "a-3dcr",
@@ -889,7 +976,8 @@
     49.3
    ],
    "steps": 2,
-   "arrivesTurn": 2
+   "arrivesTurn": 2,
+   "nation": "fr"
   },
   {
    "id": "a-1dcr",
@@ -902,7 +990,8 @@
     50.0
    ],
    "steps": 2,
-   "arrivesTurn": 2
+   "arrivesTurn": 2,
+   "nation": "fr"
   },
   {
    "id": "a-2dcr",
@@ -915,7 +1004,8 @@
     48.96
    ],
    "steps": 2,
-   "arrivesTurn": 3
+   "arrivesTurn": 3,
+   "nation": "fr"
   },
   {
    "id": "a-6a",
@@ -927,7 +1017,8 @@
     3.8,
     49.2
    ],
-   "arrivesTurn": 3
+   "arrivesTurn": 3,
+   "nation": "fr"
   },
   {
    "id": "a-4dcr",
@@ -940,7 +1031,8 @@
     49.5
    ],
    "steps": 2,
-   "arrivesTurn": 4
+   "arrivesTurn": 4,
+   "nation": "fr"
   },
   {
    "id": "a-6a-vii",
@@ -952,7 +1044,8 @@
     3.3,
     49.28
    ],
-   "arrivesTurn": 4
+   "arrivesTurn": 4,
+   "nation": "fr"
   },
   {
    "id": "a-10a",
@@ -964,7 +1057,8 @@
     2.3,
     49.75
    ],
-   "arrivesTurn": 5
+   "arrivesTurn": 5,
+   "nation": "fr"
   },
   {
    "id": "a-7-xxiii",
@@ -976,7 +1070,8 @@
     2.7,
     49.55
    ],
-   "arrivesTurn": 5
+   "arrivesTurn": 5,
+   "nation": "fr"
   },
   {
    "id": "a-bef-arm",
@@ -989,7 +1084,8 @@
     49.95
    ],
    "steps": 2,
-   "arrivesTurn": 6
+   "arrivesTurn": 6,
+   "nation": "uk"
   },
   {
    "id": "a-wey1",
@@ -1001,7 +1097,8 @@
     3.0,
     49.3
    ],
-   "arrivesTurn": 6
+   "arrivesTurn": 6,
+   "nation": "fr"
   },
   {
    "id": "a-wey2",
@@ -1013,7 +1110,63 @@
     4.05,
     49.1
    ],
-   "arrivesTurn": 7
+   "arrivesTurn": 7,
+   "nation": "fr"
+  },
+  {
+   "id": "a-hq-1",
+   "name": "1st Army Group HQ (Billotte)",
+   "side": "allied",
+   "type": "hq",
+   "quality": "regular",
+   "at": [
+    3.05,
+    50.25
+   ],
+   "nation": "fr"
+  },
+  {
+   "id": "a-hq-2",
+   "name": "2nd Army Group HQ (Pretelat)",
+   "side": "allied",
+   "type": "hq",
+   "quality": "regular",
+   "at": [
+    6.1,
+    48.75
+   ],
+   "nation": "fr"
+  }
+ ],
+ "ports": [
+  "Dunkirk",
+  "Calais",
+  "Boulogne",
+  "Antwerp"
+ ],
+ "surrender": [
+  {
+   "nation": "nl",
+   "name": "The Netherlands",
+   "cities": [
+    "Rotterdam",
+    "The Hague",
+    "Amsterdam"
+   ],
+   "need": 2,
+   "vp": 3
+  },
+  {
+   "nation": "be",
+   "name": "Belgium",
+   "cities": [
+    "Brussels",
+    "Antwerp",
+    "Liege",
+    "Namur"
+   ],
+   "need": 3,
+   "vp": 4
   }
  ],
  "scoring": {

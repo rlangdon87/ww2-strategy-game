@@ -26,6 +26,7 @@ export function newGame(world: World, seed = Date.now() % 2147483647): GameState
       hasAttacked: false,
       inSupply: true,
       turnsCutOff: 0,
+      nation: u.nation,
     })),
     owners: Object.fromEntries(scenario.places.map((p) => [hexKey(p.hex!), p.owner])),
     stepsLost: { german: 0, allied: 0 },
@@ -72,7 +73,7 @@ function nearestFreeHex(world: World, state: GameState, hex: Hex): Hex | null {
 
 function startSideTurn(world: World, state: GameState): void {
   for (const u of state.units) {
-    if (!u.onMap && u.steps > 0 && u.side === state.side && u.arrivesTurn <= state.turn) {
+    if (!u.onMap && !u.evacuated && u.steps > 0 && u.side === state.side && u.arrivesTurn <= state.turn && !state.surrendered?.includes(u.nation ?? '')) {
       const hex = nearestFreeHex(world, state, u.hex);
       if (hex) {
         u.hex = hex;
@@ -85,13 +86,50 @@ function startSideTurn(world: World, state: GameState): void {
   state.effects = state.effects.filter((e) => e.owner !== state.side);
   updateControl(world, state);
   state.playedThisTurn = [];
-  const cp = world.scenario.commandPoints?.[state.side] ?? 0;
-  state.commandPoints[state.side] = Math.min(world.rules.command.maxBanked, state.commandPoints[state.side] + cp);
   updateSupply(world, state, state.side);
+  const cp = commandIncome(world, state, state.side);
+  state.commandPoints[state.side] = Math.min(world.rules.command.maxBanked, state.commandPoints[state.side] + cp.points);
+  if (cp.lostHqs) log(state, `${cp.lostHqs} headquarters lost or cut off: ${cp.points} command point${cp.points === 1 ? '' : 's'} this turn instead of ${cp.base}.`);
   state.phase = 'command';
   for (const u of liveUnits(state, state.side)) {
     u.hasAttacked = false;
     u.movesLeft = 0;
+    u.moved = false;
+    u.reserve = false;
+  }
+}
+
+// Command points each turn: the scenario's figure, minus one for each headquarters destroyed or out of supply.
+export function commandIncome(world: World, state: GameState, side: Side) {
+  const base = world.scenario.commandPoints?.[side] ?? 0;
+  const hqs = state.units.filter((u) => u.side === side && world.rules.unitTypes[u.type].hq && u.arrivesTurn <= state.turn);
+  const lostHqs = hqs.filter((u) => !u.onMap || !u.inSupply).length;
+  return { base, lostHqs, points: Math.max(1, base - lostHqs) };
+}
+
+// Units that stood still last turn, in supply and away from the enemy, back up nearby defenders.
+function markReserves(world: World, state: GameState): void {
+  const enemies = liveUnits(state, enemyOf(state.side));
+  for (const u of liveUnits(state, state.side)) {
+    const t = world.rules.unitTypes[u.type];
+    u.reserve = !u.moved && !u.hasAttacked && u.inSupply && t.movement > 0 && !t.hq && t.attackPerStep > 0
+      && !enemies.some((e) => distance(e.hex, u.hex) === 1);
+  }
+}
+
+// The Netherlands and Belgium give up when enough of their cities fall.
+function checkSurrenders(world: World, state: GameState): void {
+  for (const s of world.scenario.surrender ?? []) {
+    if (state.surrendered?.includes(s.nation)) continue;
+    const held = s.cities.filter((name) => {
+      const p = world.scenario.places.find((x) => x.name === name);
+      return p && state.owners[hexKey(p.hex!)] === 'german';
+    }).length;
+    if (held < s.need) continue;
+    (state.surrendered ??= []).push(s.nation);
+    const gone = state.units.filter((u) => u.nation === s.nation && u.onMap);
+    for (const u of gone) u.onMap = false;
+    log(state, `${s.name} surrenders. ${gone.length ? `${gone.map((u) => u.name).join(', ')} lay down their arms. ` : ''}Germany gains ${s.vp} points.`);
   }
 }
 
@@ -173,6 +211,7 @@ export function moveUnit(world: World, state: GameState, unitId: string, to: Hex
   if (!target) return false;
   u.hex = [...to] as Hex;
   u.movesLeft = Math.max(0, u.movesLeft - target.cost);
+  u.moved = true;
   updateOwnership(world, state, u);
   updateControl(world, state);
   // A rail move uses the whole turn's movement and the order.
@@ -197,6 +236,7 @@ export function advanceAfterCombat(world: World, state: GameState, unitId: strin
   if (!u || u.side !== state.side || unitAt(state, hex) || distance(u.hex, hex) !== 1) return false;
   if (world.rules.unitTypes[u.type].movement === 0) return false;
   u.hex = [...hex] as Hex;
+  u.moved = true;
   updateOwnership(world, state, u);
   updateControl(world, state);
   log(state, `${u.name} advances into ${placeAt(world, hex)?.name ?? terrainAt(world, hex).name.toLowerCase()}.`);
@@ -229,11 +269,29 @@ export function endTurn(world: World, state: GameState): void {
       continue;
     }
     u.turnsCutOff++;
+    if (u.turnsCutOff >= (rules.supply.surrenderAfterTurns ?? 99)) {
+      state.stepsLost[u.side] += u.steps;
+      u.steps = 0;
+      u.onMap = false;
+      log(state, `${u.name} has been encircled for ${u.turnsCutOff} turns and surrenders.`);
+      continue;
+    }
     if (u.turnsCutOff >= rules.supply.turnsCutOffBeforeStepLoss) {
       u.steps--;
       state.stepsLost[u.side]++;
       if (u.steps <= 0) u.onMap = false;
       log(state, `${u.name} has been cut off from supply and loses a step${u.onMap ? '' : ', and is destroyed'}.`);
+    }
+  }
+  markReserves(world, state);
+  checkSurrenders(world, state);
+  if (state.side === 'german' && !state.gameOver) {
+    const paris = scenario.places.find((p) => p.name === 'Paris');
+    if (paris && state.owners[hexKey(paris.hex!)] === 'german' && score(world, state).total >= scenario.scoring.germanVictoryAt) {
+      state.armistice = true;
+      state.gameOver = true;
+      log(state, `With Paris lost and the armies broken, France asks for an armistice. ${score(world, state).gradeText}`);
+      return;
     }
   }
   const nextSide = enemyOf(state.side);
@@ -268,6 +326,8 @@ export function score(world: World, state: GameState): Score {
       else allied += p.vp;
     }
   }
+  allied += Math.floor((state.evacuatedSteps ?? 0) / 2);
+  for (const s of world.scenario.surrender ?? []) if (state.surrendered?.includes(s.nation)) german += s.vp;
   const total = german - allied;
   const sc = world.scenario.scoring;
   let grade = 'Draw';

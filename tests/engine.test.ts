@@ -323,3 +323,92 @@ describe('forward depots and territory', () => {
     expect(controlAt(campaign, s, allied.hex)).toBe('allied');
   });
 });
+
+import { commandIncome, initiativeTargets } from '../src/engine/game';
+import { reserveFor } from '../src/engine/combat';
+
+describe('war-game mechanics', () => {
+  const free = (s: GameState, near: [number, number]) =>
+    neighbors(near, campaign.cols, campaign.rows).find((n) => !s.units.some((u) => u.onMap && u.hex[0] === n[0] && u.hex[1] === n[1]) && campaign.terrain[n[1]][n[0]] !== 'S')!;
+
+  it('tanks attacking with infantry get a combined arms bonus', () => {
+    const s = newGame(campaign, 1);
+    const def = s.units.find((u) => u.id === 'a-2-x')!;
+    const tank = s.units.find((u) => u.id === 'g-xix')!;
+    const inf = s.units.find((u) => u.id === 'g-x')!;
+    tank.hex = free(s, def.hex); inf.hex = free(s, def.hex);
+    const alone = previewCombat(campaign, [tank], def, s);
+    const both = previewCombat(campaign, [tank, inf], def, s);
+    expect(both.modifiers.some((m) => m.text.startsWith('Combined arms'))).toBe(true);
+    expect(alone.modifiers.some((m) => m.text.startsWith('Combined arms'))).toBe(false);
+  });
+
+  it('a unit that stood still goes into reserve and backs up its neighbours', () => {
+    const s = newGame(campaign, 1);
+    endTurn(campaign, s); // Germany ends; now the Allies
+    endTurn(campaign, s); // Allies end without moving: rear units become reserves
+    const reserves = s.units.filter((u) => u.reserve);
+    expect(reserves.length).toBeGreaterThan(0);
+    expect(reserves.every((u) => u.side === 'allied')).toBe(true);
+    const backed = s.units.find((u) => u.side === 'allied' && u.onMap && !u.reserve && reserveFor(campaign, s, u));
+    expect(backed).toBeDefined();
+  });
+
+  it('fighter cover can turn back an air strike', () => {
+    const s = newGame(campaign, 1);
+    const stuka = campaign.rules.initiatives.find((i) => i.id === 'stuka')!;
+    const th = initiativeTargets(campaign, s, stuka)[0];
+    expect(th).toBeDefined();
+    const target = s.units.find((u) => u.onMap && u.hex[0] === th[0] && u.hex[1] === th[1])!;
+    s.effects.push({ kind: 'fighterCover', owner: 'allied', name: 'Fighter cover', hex: target.hex, bonus: 3, chance: 1 });
+    s.commandPoints.german = 6;
+    const r = playInitiative(campaign, s, 'stuka', target.hex);
+    expect(r.ok).toBe(true);
+    expect(r.text).toContain('turned back');
+    expect(s.effects.some((e) => e.kind === 'disrupt' && e.unitId === target.id)).toBe(false);
+  });
+
+  it('the Netherlands surrenders when two of its cities fall', () => {
+    const s = newGame(campaign, 1);
+    for (const n of ['Rotterdam', 'The Hague']) s.owners[hexKey(campaign.scenario.places.find((p) => p.name === n)!.hex!)] = 'german';
+    const before = score(campaign, s).total;
+    endTurn(campaign, s);
+    expect(s.surrendered).toContain('nl');
+    expect(s.units.filter((u) => u.nation === 'nl').every((u) => !u.onMap)).toBe(true);
+    expect(score(campaign, s).total).toBe(before + 3);
+  });
+
+  it('evacuating from a port saves strength and scores for the Allies', () => {
+    const dunkirk = campaign.scenario.places.find((p) => p.name === 'Dunkirk')!;
+    const s2 = newGame(campaign, 1); endTurn(campaign, s2);
+    const b2 = s2.units.find((u) => u.id === 'a-bef1')!;
+    b2.hex = [...dunkirk.hex!] as [number, number];
+    s2.commandPoints.allied = 6;
+    const before = score(campaign, s2).total;
+    const r = playInitiative(campaign, s2, 'evacuate', b2.hex);
+    expect(r.ok).toBe(true);
+    expect(b2.onMap).toBe(false);
+    expect(s2.evacuatedSteps).toBe(3);
+    expect(score(campaign, s2).total).toBe(before - 1);
+  });
+
+  it('a lost headquarters costs a command point', () => {
+    const s = newGame(campaign, 1);
+    expect(commandIncome(campaign, s, 'german').points).toBe(3);
+    s.units.find((u) => u.id === 'g-hq-kleist')!.onMap = false;
+    expect(commandIncome(campaign, s, 'german').points).toBe(2);
+  });
+
+  it('units encircled for three turns surrender', () => {
+    const s = newGame(campaign, 1);
+    const u = s.units.find((x) => x.id === 'g-xix')!;
+    u.turnsCutOff = 2;
+    u.hex = [...campaign.scenario.places.find((p) => p.name === 'Paris')!.hex!] as [number, number];
+    // Surround with Allied units so no supply reaches it.
+    const ring = neighbors(u.hex, campaign.cols, campaign.rows);
+    const spare = s.units.filter((x) => x.side === 'allied' && x.onMap && x.type === 'infantry').slice(0, ring.length);
+    ring.forEach((h, i) => { spare[i].hex = h; });
+    endTurn(campaign, s);
+    expect(u.onMap).toBe(false);
+  });
+});

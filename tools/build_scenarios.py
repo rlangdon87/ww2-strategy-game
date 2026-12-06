@@ -18,6 +18,7 @@ def U(id, name, side, type, at, quality="regular", steps=None, turn=None):
     u = {"id": id, "name": name, "side": side, "type": type, "quality": quality, "at": list(at)}
     if steps: u["steps"] = steps
     if turn: u["arrivesTurn"] = turn
+    u["nation"] = "de" if side == "german" else "nl" if id.startswith("a-nl") else "be" if id.startswith("a-be-") or id[:5] in ("a-be1", "a-be2", "a-be3", "a-be4", "a-be5", "a-be6", "a-be7") else "uk" if id.startswith("a-bef") else "fr"
     return u
 
 GERMAN = [
@@ -109,6 +110,14 @@ ALLIED = [
     U("a-wey1", "Weygand Line divisions (Aisne)", "allied", "infantry", (3.00, 49.30), turn=6),
     U("a-wey2", "Weygand Line divisions (Champagne)", "allied", "infantry", (4.05, 49.10), turn=7),
 ]
+GERMAN += [
+    U("g-hq-b", "Army Group B HQ", "german", "hq", (6.55, 51.05)),
+    U("g-hq-kleist", "Panzergruppe Kleist HQ", "german", "hq", (6.68, 49.80)),
+]
+ALLIED += [
+    U("a-hq-1", "1st Army Group HQ (Billotte)", "allied", "hq", (3.05, 50.25)),
+    U("a-hq-2", "2nd Army Group HQ (Pretelat)", "allied", "hq", (6.10, 48.75)),
+]
 PLACES = [("Paris", 10), ("Dunkirk", 3), ("Calais", 2), ("Boulogne", 2), ("Abbeville", 3), ("Amiens", 2), ("Arras", 1), ("Lille", 3),
           ("Brussels", 4), ("Antwerp", 3), ("Rotterdam", 2), ("The Hague", 2), ("Amsterdam", 2), ("Liege", 1), ("Namur", 1),
           ("Sedan", 1), ("Reims", 3), ("Laon", 1), ("Soissons", 1), ("Compiegne", 1), ("Verdun", 2), ("Metz", 3)]
@@ -144,13 +153,21 @@ campaign = {
     "commandPoints": {"german": 3, "allied": 2},
     "places": [{"name": n, "vp": v, "owner": "allied"} for n, v in PLACES],
     "units": GERMAN + ALLIED,
+    "ports": ["Dunkirk", "Calais", "Boulogne", "Antwerp"],
+    "surrender": [
+        {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 2, "vp": 3},
+        {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4},
+    ],
     "scoring": {"germanVictoryAt": 25, "germanDecisiveAt": 40, "alliedVictoryAt": 12, "alliedDecisiveAt": 4,
                 "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15
 quick_units = [u for u in GERMAN if u["id"] in {"g-xix", "g-xli", "g-xiv", "g-vi", "g-xviii"}] + \
               [u for u in ALLIED if u["id"] in {"a-2-x", "a-9-xli", "a-9-xi", "a-2-xviii", "a-xxi", "a-3dcr", "a-1dcr", "a-2dcr", "a-2-col"}]
-quick_units = [dict(u) for u in quick_units]
+quick_units = [dict(u) for u in quick_units] + [
+    U("g-hq-kleist", "Panzergruppe Kleist HQ", "german", "hq", (5.60, 49.95)),
+    U("a-hq-2a", "2nd Army HQ (Huntziger)", "allied", "hq", (4.95, 49.25)),
+]
 # On 12 May the panzers are already through the Ardennes and at the Meuse.
 moves = {"g-xix": (5.10, 49.74), "g-xli": (4.85, 49.92), "g-xiv": (5.45, 49.80), "g-vi": (5.40, 49.95), "g-xviii": (5.20, 50.05)}
 for u in quick_units:

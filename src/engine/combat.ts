@@ -93,6 +93,18 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
     shift += 1;
     modifiers.push({ text: `${focus.name}: 1 column right` });
   }
+  const types = attackers.map((a) => world.rules.unitTypes[a.type]);
+  const ca = world.rules.combat.combinedArmsShift ?? 0;
+  if (ca && types.some((t) => t.armour) && types.some((t) => !t.armour && !t.hq && t.attackPerStep > 0)) {
+    shift += ca;
+    modifiers.push({ text: `Combined arms (tanks with infantry): ${ca} column right` });
+  }
+  const reserve = state ? reserveFor(world, state, defender) : undefined;
+  if (reserve) {
+    const rs = world.rules.combat.reserveShift ?? 1;
+    shift -= rs;
+    modifiers.push({ text: `${reserve.name} in reserve nearby: ${rs} column left` });
+  }
   for (const a of attackers) {
     if (hasEffect(state, 'disrupt', a.id)) modifiers.push({ text: `${a.name} disrupted: half strength` });
     if (!a.inSupply) modifiers.push({ text: `${a.name} out of supply: half strength` });
@@ -107,6 +119,12 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   const order: CombatResult[] = ['AL', 'NE', 'DR', 'DL', 'DLR', 'DB'];
   const outcomes = order.filter((r) => counts.has(r)).map((r) => ({ result: r, chance: counts.get(r)! }));
   return { attack, defense, baseColumn, column, columnLabel: cols[column].label, modifiers, outcomes };
+}
+
+// A friendly unit held in reserve close enough to back up the defender.
+export function reserveFor(world: World, state: GameState, defender: Unit): Unit | undefined {
+  const range = world.rules.combat.reserveRange ?? 2;
+  return state.units.find((u) => u.onMap && u.reserve && u.side === defender.side && u.id !== defender.id && distance(u.hex, defender.hex) <= range);
 }
 
 function loseStep(state: GameState, u: Unit, n = 1): void {
@@ -153,7 +171,9 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
   const roll = Math.floor(r.value * 6) + 1;
   const result = world.rules.combat.table[preview.column][roll - 1];
   const startHex: Hex = [...defender.hex] as Hex;
-  for (const a of attackers) a.hasAttacked = true;
+  for (const a of attackers) { a.hasAttacked = true; a.moved = true; }
+  const reserve = reserveFor(world, state, defender);
+  if (reserve) reserve.reserve = false; // committed
 
   const extra: string[] = [];
   switch (result) {
@@ -179,6 +199,7 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
   }
   if (!defender.onMap) extra.push(`${defender.name} is destroyed`);
   const vacated = !unitAt(state, startHex) ? startHex : null;
+  if (reserve) extra.push(`${reserve.name} was committed from reserve`);
   const text =
     `${attackers.map((a) => a.name).join(' and ')} attack ${defender.name} at ${preview.columnLabel}. ` +
     `Rolled ${roll}: ${RESULT_TEXT[result]}${extra.length ? ` (${extra.join('; ')})` : ''}.`;

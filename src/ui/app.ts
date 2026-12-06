@@ -496,6 +496,14 @@ function renderMap(ui: UI): string {
     const [x, y] = g.center(e.hex);
     o.push(`<g class="focus" pointer-events="none"><circle cx="${x}" cy="${y}" r="${g.km * 1.6}"/></g>`);
   }
+  // Fighter cover: your own umbrellas, and enemy ones over units you can see.
+  for (const e of game.effects) {
+    if (e.kind !== 'fighterCover' || !e.hex) continue;
+    const coverer = unitAt(game, e.hex);
+    if (e.owner !== game.side && !(coverer && visible.has(coverer.id))) continue;
+    const [x, y] = g.center(e.hex);
+    o.push(`<circle class="cover" cx="${x}" cy="${y}" r="${g.km * ((e.bonus ?? 3) + 0.5)}" stroke="${sideColor(world, e.owner)}"><title>${e.name}: enemy air strikes inside may be turned back</title></circle>`);
+  }
   for (const u of liveUnits(game)) {
     if (!visible.has(u.id)) continue;
     o.push(renderUnit(ui, u, sel?.id === u.id || ui.target === u.id || ui.attackers.has(u.id), attackable.has(u.id)));
@@ -513,6 +521,7 @@ const BADGES = {
   disrupt: { color: '#e0a526', text: 'Yellow dot: disrupted by an air strike. Half attack and moves until its side\'s next turn.' },
   digIn: { color: '#3fa66b', text: 'Green dot: dug in. Harder to attack this turn.' },
   rail: { color: '#7b61ff', text: 'Purple dot: can move by rail this turn.' },
+  reserve: { color: '#5bc0eb', text: 'Light blue dot: in reserve. It held back last turn, so friendly units within 2 hexes defend 1 column better until it is used.' },
 };
 
 function unitBadges(game: GameState, u: Unit) {
@@ -521,7 +530,12 @@ function unitBadges(game: GameState, u: Unit) {
   if (hasEffect(game, 'disrupt', u.id)) out.push(BADGES.disrupt);
   if (hasEffect(game, 'digIn', u.id)) out.push(BADGES.digIn);
   if (hasEffect(game, 'rail', u.id)) out.push(BADGES.rail);
+  if (u.reserve) out.push(BADGES.reserve);
   return out;
+}
+
+function hqNote(world: World, u: Unit): string {
+  return world.rules.unitTypes[u.type].hq ? 'Headquarters: a moving supply depot. If it is destroyed or cut off, your side gets 1 less command point each turn.' : '';
 }
 
 function movesNote(world: World, game: GameState, u: Unit, m: number): string {
@@ -537,6 +551,7 @@ function unitSummary(world: World, game: GameState, u: Unit): string {
   return [`${u.name} (${type.name.toLowerCase()}, ${u.quality})`,
     `Attack ${n.a} · Defence ${n.d} · Moves ${n.m} (${movesNote(world, game, u, n.m)})`,
     `Strength ${u.steps} of ${type.maxSteps}`,
+    hqNote(world, u),
     ...unitBadges(game, u).map((b) => b.text)].join('\n');
 }
 
@@ -554,6 +569,7 @@ function renderUnit(ui: UI, u: Unit, highlighted: boolean, attackable: boolean):
   const badges = unitBadges(game, u);
   return `<g data-hex="${hexKey(u.hex)}" class="unit ${mine ? 'mine' : 'foe'} ${spent ? 'spent' : ''}">
     ${attackable ? `<polygon class="attackable" points="${hexPoints(x, y, g.R * 0.92)}"/>` : ''}
+    ${!u.inSupply ? `<polygon class="pocket" points="${hexPoints(x, y, g.R * 0.97)}"/>` : ''}
     <rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" rx="1.4" fill="${sideColor(world, u.side)}" class="chip ${highlighted ? 'sel' : ''}"/>
     <svg x="${x - 2.1}" y="${y - s / 2 + 0.3}" width="4.2" height="4.2" viewBox="0 0 24 24" color="#fff" style="--chip:${sideColor(world, u.side)}">${UNIT_ICONS[u.type] ?? ''}</svg>
     <text class="nums" x="${x}" y="${y + 2}">${n.a}·${n.d}·${n.m}</text>
@@ -600,7 +616,13 @@ function renderObjectives(ui: UI): string {
       const owner = game.owners[hexKey(p.hex!)];
       return `<tr><td>${p.name}</td><td class="num">${p.vp}</td><td><i class="dot" style="background:${sideColor(world, owner)}"></i>${sideName(world, owner)}</td></tr>`;
     }).join('')}</table>
-    <div class="small muted">Steps destroyed: Allied ${game.stepsLost.allied}, German ${game.stepsLost.german}.</div></details>`;
+    <div class="small muted">Steps destroyed: Allied ${game.stepsLost.allied}, German ${game.stepsLost.german}.${game.evacuatedSteps ? ` Evacuated by sea: ${game.evacuatedSteps} Allied strength (+${Math.floor(game.evacuatedSteps / 2)} Allies).` : ''}</div>
+    ${(world.scenario.surrender ?? []).map((s) => {
+      const out = game.surrendered?.includes(s.nation);
+      const held = s.cities.filter((n) => { const p = world.scenario.places.find((x) => x.name === n); return p && game.owners[hexKey(p.hex!)] === 'german'; }).length;
+      return `<div class="small ${out ? '' : 'muted'}">${s.name}: ${out ? `<b>surrendered</b> (+${s.vp} Germany)` : `surrenders if Germany holds ${s.need} of ${s.cities.join(', ')} (${held} now)`}</div>`;
+    }).join('')}
+    ${world.scenario.places.some((p) => p.name === 'Paris') ? '<div class="small muted">France asks for an armistice if Germany holds Paris and has enough points to win.</div>' : ''}</details>`;
 }
 
 function renderActionBar(ui: UI): string {
@@ -612,13 +634,13 @@ function renderActionBar(ui: UI): string {
     const type = world.rules.unitTypes[sel.type];
     icon = `<span class="ab-icon" style="background:${sideColor(world, sel.side)}"><svg width="22" height="22" viewBox="0 0 24 24" color="#fff">${UNIT_ICONS[sel.type] ?? ''}</svg></span>`;
     title = `${sel.name} · Attack ${n.a} · Defence ${n.d} · Moves ${n.m} <span class="muted">(${movesNote(world, game, sel, n.m)})</span>`;
-    const fx = game.effects.filter((e) => e.unitId === sel.id).map((e) => ({ disrupt: 'disrupted by air (yellow dot): half attack and moves', digIn: 'dug in', rail: 'can move by rail', focus: '', forcedMarch: '' })[e.kind]);
+    const fx = game.effects.filter((e) => e.unitId === sel.id).map((e) => ({ disrupt: 'disrupted by air (yellow dot): half attack and moves', digIn: 'dug in', rail: 'can move by rail', focus: '', forcedMarch: '', fighterCover: 'centre of fighter cover' })[e.kind]);
     const supply = sel.inSupply ? `${type.name}, ${sel.quality}, strength ${sel.steps} of ${type.maxSteps}, in supply`
       : `<b class="warn">Out of supply</b> (red dot): half attack and moves${sel.turnsCutOff ? `, cut off ${sel.turnsCutOff} turn(s), loses a step at 2` : ''}. Reopen a route back to your lines or a held city`;
     const tip = game.phase === 'move' || game.phase === 'exploit'
       ? (sel.movesLeft ? 'Click a gold hex to move.' : 'This unit has finished moving.')
       : game.phase === 'combat' ? 'Click an enemy outlined in red next to it to attack.' : '';
-    text = [supply, ...fx, tip, type.exploits ? 'Needs a bridge to cross rivers.' : ''].filter(Boolean).join(' · ');
+    text = [supply, hqNote(world, sel), ...fx, tip, type.exploits ? 'Needs a bridge to cross rivers.' : ''].filter(Boolean).join(' · ');
   } else {
     const p = PHASES.find((x) => x.id === game.phase)!;
     title = `${p.label}: ${dateOf(world, game.turn)}`;
@@ -723,7 +745,8 @@ function renderKey(ui: UI): string {
     <div class="small"><i class="ln front"></i>Front line · <i class="tint" style="background:${sideColor(world, 'german')}"></i>German-held ground</div>
     <div class="small"><i class="ln river"></i>River · <i class="ln bridge"></i>Bridge · <i class="ln pontoon"></i>Pontoon</div>
     <div class="small">Gold: can move · Red: can attack · Purple: order target</div>
-    <div class="small">Badges: <i class="bd" style="background:#d9534f"></i>out of supply <i class="bd" style="background:#e0a526"></i>disrupted <i class="bd" style="background:#3fa66b"></i>dug in</div></div>`;
+    <div class="small">Dots: <i class="bd" style="background:#d9534f"></i>out of supply (red ring: encircled) <i class="bd" style="background:#e0a526"></i>disrupted by air <i class="bd" style="background:#3fa66b"></i>dug in <i class="bd" style="background:#5bc0eb"></i>in reserve</div>
+    <div class="small">Dashed circle: fighter cover</div></div>`;
 }
 
 // ---------- overlays ----------
@@ -765,6 +788,12 @@ function renderHowTo(ui: UI): string {
       <li><b>Supply</b> comes from your side's map edge and supply cities. Cut-off units fight and move at half strength and wear down.</li>
       <li><b>Terrain:</b> forests, hills, cities, polders and forts slow movement and protect defenders.</li>
       <li><b>Odds</b> compare attack and defence. The attack planner shows every modifier and the chance of each result before you commit.</li>
+      <li><b>Encirclement:</b> units cut off from supply get a red ring. They lose a step after 2 turns and surrender after 3. Captured cities and headquarters pass supply forward, so keep them behind your spearheads.</li>
+      <li><b>Headquarters</b> are moving supply depots. Each one destroyed or cut off costs your side 1 command point every turn.</li>
+      <li><b>Reserves:</b> a unit that stays still, in supply and away from the enemy goes into reserve (light blue dot). Friendly units within 2 hexes then defend 1 column better.</li>
+      <li><b>Combined arms:</b> attacks that mix tanks with infantry or motorised troops get 1 column better odds.</li>
+      <li><b>Air power:</b> fighter cover turns back half of the enemy air strikes within 3 hexes of the unit it covers.</li>
+      <li><b>Surrender:</b> the Netherlands and Belgium give up when enough of their cities fall. The Allies can evacuate units by sea from a port they hold to save their strength.</li>
       <li><b>Fog of war</b> hides enemy units until yours are close. Forests hide them until you are next to them.</li>
     </ul>
     ${sc ? `<h3>Winning</h3><p>Germany scores the points of each objective it captures plus one per Allied strength step destroyed; the Allies score one per German step destroyed. After the last turn, Germany wins at +${sc.germanVictoryAt} or more and the Allies win at +${sc.alliedVictoryAt} or less.</p>` : ''}
@@ -788,7 +817,7 @@ function renderGameOver(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   const sc = score(world, game);
   return `<div class="overlay"><div class="dialog">
-    <h2>${sc.grade}</h2>
+    <h2>${game.armistice ? 'France asks for an armistice' : sc.grade}</h2>
     <p>Germany scored ${sc.german} (objectives captured and Allied steps destroyed). The Allies scored ${sc.allied} (German steps destroyed). Final score ${sc.total >= 0 ? '+' : ''}${sc.total}.</p>
     <div class="row"><button class="primary" data-action="new">Play again</button></div>
   </div></div>`;

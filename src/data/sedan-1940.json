@@ -85,7 +85,8 @@
    "at": [
     4.85,
     49.92
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xviii",
@@ -96,7 +97,8 @@
    "at": [
     5.2,
     50.05
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xix",
@@ -107,7 +109,8 @@
    "at": [
     5.1,
     49.74
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-xiv",
@@ -118,7 +121,8 @@
    "at": [
     5.45,
     49.8
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "g-vi",
@@ -129,7 +133,8 @@
    "at": [
     5.4,
     49.95
-   ]
+   ],
+   "nation": "de"
   },
   {
    "id": "a-9-xi",
@@ -140,7 +145,8 @@
    "at": [
     4.52,
     50.05
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-9-xli",
@@ -151,7 +157,8 @@
    "at": [
     4.66,
     49.86
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-2-x",
@@ -162,7 +169,8 @@
    "at": [
     4.95,
     49.63
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-2-xviii",
@@ -173,7 +181,8 @@
    "at": [
     5.22,
     49.58
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-2-col",
@@ -184,7 +193,8 @@
    "at": [
     5.4,
     49.44
-   ]
+   ],
+   "nation": "fr"
   },
   {
    "id": "a-xxi",
@@ -196,7 +206,8 @@
     4.7,
     49.38
    ],
-   "arrivesTurn": 1
+   "arrivesTurn": 1,
+   "nation": "fr"
   },
   {
    "id": "a-3dcr",
@@ -209,7 +220,8 @@
     49.3
    ],
    "steps": 2,
-   "arrivesTurn": 1
+   "arrivesTurn": 1,
+   "nation": "fr"
   },
   {
    "id": "a-1dcr",
@@ -222,7 +234,8 @@
     50.0
    ],
    "steps": 2,
-   "arrivesTurn": 1
+   "arrivesTurn": 1,
+   "nation": "fr"
   },
   {
    "id": "a-2dcr",
@@ -235,7 +248,32 @@
     48.96
    ],
    "steps": 2,
-   "arrivesTurn": 2
+   "arrivesTurn": 2,
+   "nation": "fr"
+  },
+  {
+   "id": "g-hq-kleist",
+   "name": "Panzergruppe Kleist HQ",
+   "side": "german",
+   "type": "hq",
+   "quality": "regular",
+   "at": [
+    5.6,
+    49.95
+   ],
+   "nation": "de"
+  },
+  {
+   "id": "a-hq-2a",
+   "name": "2nd Army HQ (Huntziger)",
+   "side": "allied",
+   "type": "hq",
+   "quality": "regular",
+   "at": [
+    4.95,
+    49.25
+   ],
+   "nation": "fr"
   }
  ],
  "scoring": {

@@ -190,3 +190,5 @@ svg.map { flex: none; margin: auto; }
 .ab-sub b.warn { color: #ff7a70; }
 .ln.front { border-top: 3px solid #b3261e; }
 .key .tint { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin: 0 3px; opacity: .35; }
+.pocket { fill: none; stroke: #c62f26; stroke-width: .55; stroke-dasharray: 1 .7; pointer-events: none; }
+.cover { fill: none; stroke-width: .6; stroke-dasharray: 2.5 1.5; opacity: .75; pointer-events: none; }
