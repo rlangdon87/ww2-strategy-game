@@ -1225,7 +1225,7 @@
     "name": "Gelb I",
     "aiWeight": 30,
     "blurb": "The 1914 road: all four panzer corps through central Belgium.",
-    "gain": "Schwerpunkt is free north of Namur on turns 1 and 2.",
+    "gain": "Schwerpunkt is free north of Namur on turns 1 to 3; Stuka strike costs 1 less on turns 1 and 2.",
     "give": "Only infantry and XIV Motorised in the Ardennes.",
     "watch": "A full Allied line on the Dyle, head-on on open ground.",
     "setup": {
@@ -1249,17 +1249,26 @@
       "kind": "freeOrder",
       "id": "schwerpunkt",
       "from": 1,
-      "to": 2,
+      "to": 3,
       "area": {
        "near": [
         "Brussels",
         "Gembloux",
         "Liege",
         "Maastricht",
-        "Leuven"
+        "Leuven",
+        "Namur",
+        "Antwerp"
        ],
        "radius": 4
       }
+     },
+     {
+      "kind": "orderCost",
+      "id": "stuka",
+      "delta": -1,
+      "from": 1,
+      "to": 2
      }
     ],
     "objective": {
@@ -1392,7 +1401,7 @@
     "name": "Dyle with a reserve",
     "aiWeight": 35,
     "blurb": "Go to the Dyle, but keep the 7th Army back behind the Meuse and the Aisne.",
-    "gain": "Rail reserves costs 1 less on turns 1 to 5.",
+    "gain": "Rail reserves costs 1 less on turns 1 to 5, and the 7th Army is dug in on the Aisne until turn 4.",
     "give": "Antwerp is held by the Belgians alone.",
     "watch": "A blow across the Belgian plain arrives before your reserve does.",
     "setup": {
@@ -1418,6 +1427,19 @@
       "delta": -1,
       "from": 1,
       "to": 5
+     },
+     {
+      "kind": "dig",
+      "filter": {
+       "side": "allied",
+       "ids": [
+        "a-1dlm",
+        "a-7-i",
+        "a-7-xvi"
+       ]
+      },
+      "from": 1,
+      "to": 4
      }
     ],
     "objective": {

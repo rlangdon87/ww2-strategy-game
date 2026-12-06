@@ -316,3 +316,7 @@ svg.map { flex: none; margin: auto; }
 .tc-opt span { font-size: 13px; line-height: 1.4; color: var(--muted); }
 @media (max-width: 640px) { .tc-opts { grid-template-columns: 1fr; } }
 .cost.down { background: #2f5d3a; color: #d8f5dc; }
+a.feedback { align-self: center; font-size: 13px; color: inherit; opacity: 0.75; margin-left: auto; }
+a.feedback:hover { opacity: 1; }
+.menu a.menu-link { display: block; padding: 6px 10px; color: inherit; text-decoration: none; font-size: 14px; }
+.menu a.menu-link:hover { background: rgba(0,0,0,0.06); }

@@ -1,0 +1,536 @@
+import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, previewCombat } from '../engine/combat';
+import {
+  advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
+  controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, stepPoints, visibleEnemies,
+} from '../engine/game';
+import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
+import { unitMaxMoves } from '../engine/movement';
+import { cutByMove, cutOffReason, depotHexes, supplyPath, suppliedHexes } from '../engine/supply';
+import type { GameState, Initiative, Objective, Place, Side, Unit } from '../engine/types';
+import { cardDef, planOf, resolveCard } from '../engine/plans';
+import {
+  type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
+} from '../engine/world';
+import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
+import { UNIT_ICONS } from './icons';
+import { SCENARIOS } from './scenarios';
+import europeJson from '../data/europe-context.json';
+
+import { UI, enterFullscreen, keepCenter, exportSave, load, loadNotice, minZoom, readSave, resetSelection, save, viewer, visibleIds } from './core';
+import { attackWarning, whyCantAttack } from './map';
+import { ScoreRow, cardOpen, render, renderStatus, scoreDiff, scoreRows } from './panels';
+export function startApp(root: HTMLElement): void {
+  const saved = load();
+  const ui: UI = {
+    root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(),
+    lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved ? null : 'start', menu: false, log: false,
+    key: false, targeting: null, notice: loadNotice, hoverHex: null, zoom: (saved && SCENARIOS.find((s) => s.id === saved.world.scenario.id)?.zoom) || 3.2, scroll: null, confirmNew: false,
+    pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: saved?.aiReport ?? null, aiQueued: false, reviewing: false, tutorial: saved?.tutorial ?? null, confirmSkip: false, ghosts: new Map(), panels: localStorage.getItem('ww2-panels') !== 'off', scoreOpen: false, cards: {}, europe: false, group: new Set(),
+  };
+  root.addEventListener('click', (e) => onClick(ui, e));
+  root.addEventListener('change', (e) => onChange(ui, e));
+  root.addEventListener('mousedown', () => { root.querySelector('#status')?.classList.remove('on'); });
+  root.addEventListener('mouseleave', () => { mouse = { x: -999, y: -999 }; ui.hoverHex = null; root.querySelector('#status')?.classList.remove('on'); });
+  root.addEventListener('mousemove', (e) => {
+    const el = root.querySelector('#status') as HTMLElement | null;
+    if (!el) return;
+    mouse = { x: e.clientX, y: e.clientY };
+    // Never cover a panel or button with the map tooltip.
+    if ((e.target as Element).closest('.card, .actionbar, .dialog, .zoom, .topbar')) { el.classList.remove('on'); return; }
+    placeStatus(el);
+  });
+  root.addEventListener('mouseover', (e) => {
+    const el = (e.target as Element).closest('[data-hex]');
+    const hex = el ? (el.getAttribute('data-hex')!.split(',').map(Number) as Hex) : null;
+    if ((hex && ui.hoverHex && sameHex(hex, ui.hoverHex)) || (!hex && !ui.hoverHex)) return;
+    ui.hoverHex = hex;
+    renderStatus(ui);
+  });
+  setupPan(ui);
+  // Re-draw when entering or leaving full screen, or when the window changes size, so the map fills it.
+  document.addEventListener('fullscreenchange', () => { ui.zoom = Math.max(ui.zoom, minZoom(ui)); render(ui); });
+  window.addEventListener('resize', () => { const z = minZoom(ui); if (ui.zoom < z) { ui.zoom = z; render(ui); } });
+  render(ui);
+  if (ui.game?.ai?.side === ui.game?.side && !ui.game?.gameOver && !ui.overlay) queueAi(ui);
+}
+
+export let mouse = { x: -999, y: -999 };
+export function placeStatus(el: HTMLElement) {
+  // Keep clear of the right-hand panel when it is showing something (attack planner, coach, score).
+  const right = document.querySelector('.right-col.busy') ? 330 : 0;
+  const w = el.offsetWidth || 380;
+  const fits = mouse.x + 18 + w < window.innerWidth - right;
+  const x = fits ? mouse.x + 18 : Math.max(8, mouse.x - 18 - w), y = mouse.y + 20 > window.innerHeight - 140 ? mouse.y - 110 : mouse.y + 20;
+  el.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+// Drag the map to pan; a short click still counts as a click.
+export let dragged = false;
+export function setupPan(ui: UI) {
+  let start: { x: number; y: number; left: number; top: number } | null = null;
+  // Shift-drag draws a box: every unit of yours inside it joins the group.
+  let box: { x: number; y: number; el: HTMLElement } | null = null;
+  ui.root.addEventListener('pointerdown', (e) => {
+    const wrap = (e.target as Element).closest('.mapwrap') as HTMLElement | null;
+    if (!wrap || e.button !== 0) return;
+    if (e.shiftKey) {
+      const el = document.createElement('div');
+      el.className = 'selbox';
+      ui.root.appendChild(el);
+      box = { x: e.clientX, y: e.clientY, el };
+      dragged = false;
+      return;
+    }
+    start = { x: e.clientX, y: e.clientY, left: wrap.scrollLeft, top: wrap.scrollTop };
+    dragged = false;
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (box) {
+      const x = Math.min(box.x, e.clientX), y = Math.min(box.y, e.clientY), w = Math.abs(e.clientX - box.x), h = Math.abs(e.clientY - box.y);
+      if (w + h > 8) dragged = true;
+      Object.assign(box.el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` });
+      return;
+    }
+    if (!start) return;
+    const wrap = ui.root.querySelector('.mapwrap') as HTMLElement | null;
+    if (!wrap) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (!dragged && Math.hypot(dx, dy) < 6) return;
+    dragged = true;
+    wrap.scrollLeft = start.left - dx;
+    wrap.scrollTop = start.top - dy;
+  });
+  window.addEventListener('pointerup', (e) => {
+    start = null;
+    if (!box) return;
+    const r = { x1: Math.min(box.x, e.clientX), y1: Math.min(box.y, e.clientY), x2: Math.max(box.x, e.clientX), y2: Math.max(box.y, e.clientY) };
+    box.el.remove();
+    box = null;
+    const game = ui.game;
+    if (!dragged || !game || game.side !== viewer(game) || (game.phase !== 'move' && game.phase !== 'exploit')) return;
+    ui.root.querySelectorAll('g.unit.mine').forEach((g) => {
+      const b = g.getBoundingClientRect();
+      const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      if (cx < r.x1 || cx > r.x2 || cy < r.y1 || cy > r.y2) return;
+      const hex = g.getAttribute('data-hex')!.split(',').map(Number) as Hex;
+      const u = unitAt(game, hex);
+      if (u && u.movesLeft > 0) ui.group.add(u.id);
+    });
+    if (ui.selected) { ui.group.add(ui.selected); ui.selected = null; }
+    render(ui);
+  });
+}
+
+export function startScenario(ui: UI, id: string, seed?: number, plan?: string) {
+  ui.ghosts.clear();
+  ui.tutorial = null;
+  const entry = SCENARIOS.find((s) => s.id === id)!;
+  ui.world = entry.make();
+  const p = ui.pick;
+  const aiSide: Side = p.side === 'german' ? 'allied' : 'german';
+  // The player's plan is their pick; the computer picks its own in secret (always the historical one on Easy).
+  const plans = plan && p.side !== 'both' ? { [p.side]: plan, [aiSide]: 'auto' } as Partial<Record<Side, string>> : undefined;
+  ui.game = newGame(ui.world, seed, p.side === 'both' ? undefined : { side: aiSide, difficulty: p.difficulty }, plans);
+  ui.aiReport = null;
+  ui.reviewing = false;
+  ui.undo = [];
+  ui.lastOutcome = null;
+  ui.targeting = null;
+  ui.scroll = null;
+  ui.zoom = entry.zoom;
+  resetSelection(ui);
+  ui.overlay = 'briefing';
+}
+
+export function onChange(ui: UI, e: Event) {
+  const input = e.target as HTMLInputElement;
+  if (input.dataset.attacker) {
+    if (input.checked) ui.attackers.add(input.dataset.attacker);
+    else ui.attackers.delete(input.dataset.attacker);
+    render(ui);
+  }
+  if (input.id === 'import-file' && input.files?.[0]) {
+    input.files[0].text().then((text) => {
+      const r = readSave(text);
+      if ('problem' in r) ui.notice = r.problem;
+      else {
+        ui.world = r.entry.make();
+        ui.game = r.game;
+        ui.undo = [];
+        ui.overlay = null;
+        resetSelection(ui);
+        save(ui);
+      }
+      render(ui);
+    });
+  }
+}
+
+export let lastClick: { key: string; t: number } | null = null;
+
+export function onClick(ui: UI, e: MouseEvent) {
+  const el = e.target as Element;
+  const action = el.closest('[data-action]')?.getAttribute('data-action');
+  if (action) {
+    handleAction(ui, action, el);
+    save(ui);
+    render(ui);
+    return;
+  }
+  const hexEl = el.closest('[data-hex]');
+  if (!hexEl || dragged || !ui.world || !ui.game || ui.game.gameOver || ui.overlay) return;
+  const hex = hexEl.getAttribute('data-hex')!.split(',').map(Number) as Hex;
+  // A double-click is two clicks on the same hex in quick succession (the map redraws between them,
+  // so the browser's own dblclick event never arrives).
+  const now = Date.now(), key = hexKey(hex);
+  const dbl = lastClick && lastClick.key === key && now - lastClick.t < 450;
+  lastClick = dbl ? null : { key, t: now };
+  if (dbl && !e.shiftKey) {
+    const u = unitAt(ui.game, hex);
+    if (u && u.side === ui.game.side && u.side === viewer(ui.game)) { selectFormation(ui, hex); return; }
+  }
+  if (e.shiftKey && groupToggle(ui, hex)) { render(ui); return; }
+  clickHex(ui, hex);
+  save(ui);
+  render(ui);
+}
+
+// Shift-click one of your units to add it to (or take it out of) a group.
+export function groupToggle(ui: UI, hex: Hex): boolean {
+  const game = ui.game!;
+  const u = unitAt(game, hex);
+  if (!u || u.side !== game.side || u.side !== viewer(game) || (game.phase !== 'move' && game.phase !== 'exploit')) return false;
+  if (ui.selected && ui.selected !== u.id) ui.group.add(ui.selected);
+  ui.selected = null;
+  if (ui.group.has(u.id)) ui.group.delete(u.id); else ui.group.add(u.id);
+  return true;
+}
+
+// Double-click a unit: pick it and every unit of yours linked to it within 2 hexes, a whole formation.
+// Your units that could attack a hex (or a unit next to it) this turn, judged before anyone has moved.
+export function attackersInReach(world: World, game: GameState, target: Hex): string[] {
+  const s = cloneState(game);
+  s.phase = 'move';
+  const out: string[] = [];
+  const goals = [target, ...neighbors(target, world.cols, world.rows)].filter((h) => { const e = unitAt(s, h); return e && e.side !== s.side; });
+  for (const u of liveUnits(s, s.side)) {
+    const t = world.rules.unitTypes[u.type];
+    if (t.hq || !t.attackPerStep || t.movement === 0) continue;
+    u.movesLeft = unitMaxMoves(world, u, s);
+    const spots = [u.hex, ...[...reachableHexes(world, s, u).values()].map((x) => x.hex)];
+    const can = goals.some((g) => spots.some((h) => distance(h, g) === 1 && !(t.exploits && world.rules.river.mechanizedNeedBridge && unbridgedRiver(world, s, h, g))));
+    if (can) out.push(u.name);
+  }
+  return out;
+}
+
+export function unitsOnScreen(ui: UI): Set<string> {
+  const wrap = ui.root.querySelector('.mapwrap')?.getBoundingClientRect();
+  const out = new Set<string>();
+  if (!wrap) return out;
+  ui.root.querySelectorAll('g.unit.mine').forEach((g) => {
+    const b = g.getBoundingClientRect();
+    const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    if (cx >= wrap.left && cx <= wrap.right && cy >= wrap.top && cy <= wrap.bottom) out.add(g.getAttribute('data-hex')!);
+  });
+  return out;
+}
+
+export function selectFormation(ui: UI, hex: Hex) {
+  const game = ui.game!;
+  const start = unitAt(game, hex);
+  if (!start || start.side !== game.side || start.side !== viewer(game) || (game.phase !== 'move' && game.phase !== 'exploit')) return;
+  const mine = liveUnits(game, game.side).filter((u) => u.movesLeft > 0 && !ui.world!.rules.unitTypes[u.type].hq);
+  const picked = new Set<string>([start.id]);
+  const queue = [start];
+  while (queue.length) {
+    const u = queue.shift()!;
+    for (const f of mine) if (!picked.has(f.id) && distance(f.hex, u.hex) <= 2) { picked.add(f.id); queue.push(f); }
+  }
+  ui.selected = null;
+  ui.group = picked;
+  render(ui);
+}
+
+export function handleAction(ui: UI, action: string, el: Element) {
+  if (action !== 'new') ui.confirmNew = false;
+  if (action !== 'menu') ui.menu = false;
+  const { world, game } = ui;
+  switch (action) {
+    case 'pick': ui.pick.scn = el.closest('[data-scn]')!.getAttribute('data-scn')!; return;
+    case 'pick-side': ui.pick.side = el.getAttribute('data-side') as Side | 'both'; return;
+    case 'pick-diff': ui.pick.difficulty = el.getAttribute('data-diff') as 'easy' | 'normal' | 'hard'; return;
+    case 'begin':
+      if (ui.pick.scn) {
+        enterFullscreen();
+        startScenario(ui, ui.pick.scn);
+        if (ui.world?.scenario.plans && ui.pick.side !== 'both') ui.overlay = 'plan';
+      }
+      return;
+    case 'pick-plan':
+      if (ui.pick.scn) startScenario(ui, ui.pick.scn, undefined, el.getAttribute('data-plan')!);
+      return;
+    case 'card-pick': {
+      if (!game?.pendingCard) return;
+      const opt = Number(el.getAttribute('data-opt'));
+      const c = cardDef(world!, game.pendingCard)!;
+      ui.undo = [];
+      resolveCard(world!, game, opt);
+      ui.notice = `${c.title}: you chose "${c.options[opt].label}". ${c.options[opt].blurb}`;
+      return;
+    }
+    case 'tutorial':
+      enterFullscreen();
+      ui.pick = { scn: 'sedan-1940', side: 'german', difficulty: 'easy' };
+      startScenario(ui, 'sedan-1940', 1940); // the same opening every time
+      ui.tutorial = 0;
+      ui.overlay = null;
+      if (ui.game?.ai?.side === ui.game?.side) queueAi(ui);
+      return;
+    case 'skip-tutorial': ui.tutorial = null; return;
+    case 'tutorial-next': if (ui.tutorial !== null) ui.tutorial++; return;
+    case 'close-overlay':
+      ui.overlay = null;
+      if (game && game.ai?.side === game.side && game.phase === 'command' && !game.gameOver && !ui.aiQueued) queueAi(ui);
+      return;
+    case 'howto': ui.overlay = 'howto'; return;
+    case 'review': ui.reviewing = true; return;
+    case 'menu': ui.menu = !ui.menu; return;
+    case 'log': ui.log = !ui.log; return;
+    case 'key': ui.key = !ui.key; return;
+    case 'score': ui.scoreOpen = !ui.scoreOpen; break;
+    case 'europe': ui.europe = !ui.europe; break;
+    case 'show-report': ui.overlay = 'report'; ui.menu = false; break;
+    case 'card': { const k = el.getAttribute('data-card')!; ui.cards[k] = !cardOpen(ui, k); break; }
+    case 'panels': ui.panels = !ui.panels; try { localStorage.setItem('ww2-panels', ui.panels ? 'on' : 'off'); } catch { /* blocked */ } break;
+    case 'zoom-in': ui.zoom = Math.min(7, ui.zoom * 1.25); keepCenter(ui, 1.25); return;
+    case 'zoom-out': { const z = Math.max(minZoom(ui), ui.zoom / 1.25); keepCenter(ui, z / ui.zoom); ui.zoom = z; return; }
+    case 'new':
+      if (!ui.confirmNew && game && !game.gameOver) { ui.confirmNew = true; ui.menu = true; return; }
+      ui.overlay = 'start';
+      return;
+    case 'export': {
+      if (!world || !game) return;
+      const blob = new Blob([exportSave(world, game)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${world.scenario.id}-turn${game.turn}.json`;
+      a.click();
+      return;
+    }
+    case 'import': (ui.root.querySelector('#import-file') as HTMLInputElement).click(); return;
+    case 'fullscreen':
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+      else document.documentElement.requestFullscreen?.().catch(() => {});
+      return;
+    case 'fog': ui.fog = !ui.fog; return;
+    case 'supply': ui.showSupply = !ui.showSupply; return;
+  }
+  if (!world || !game) return;
+  ui.notice = null;
+  switch (action) {
+    case 'next':
+      // The first press with the enemy report still open just closes it, so a turn is never skipped by accident.
+      if (ui.overlay === 'report') { ui.overlay = null; break; }
+      if (game.phase === 'move' && !ui.confirmSkip && !game.units.some((u) => u.side === game.side && u.moved)
+        && liveUnits(game, game.side).some((u) => u.movesLeft > 0)) {
+        ui.confirmSkip = true;
+        ui.notice = "You haven't moved any units this turn. Press the button again to skip moving.";
+        return;
+      }
+      if (game.phase === 'move' && !ui.confirmSkip) {
+        const idle = liveUnits(game, game.side).filter((u) => !u.moved && u.movesLeft > 0 && world.rules.unitTypes[u.type].movement > 0 && !world.rules.unitTypes[u.type].hq);
+        const front = idle.filter((u) => liveUnits(game, enemyOf(game.side)).some((e) => visibleIds(ui).has(e.id) && distance(e.hex, u.hex) <= 4));
+        if (front.length >= 3) {
+          ui.confirmSkip = 'idle';
+          ui.notice = `${front.length} of your units near the enemy haven't moved yet (${front.slice(0, 3).map((u) => u.name).join(', ')}${front.length > 3 ? '…' : ''}). Press the button again to finish moving anyway.`;
+          return;
+        }
+      }
+      if (game.phase === 'command' && !ui.confirmSkip && game.commandPoints[game.side] >= world.rules.command.maxBanked
+        && availableInitiatives(world, game).some((x) => x.canPlay)) {
+        ui.confirmSkip = 'cp';
+        ui.notice = `You have ${game.commandPoints[game.side]} command points, the most you can save: any you earn next turn are lost unless you spend some now. Press the button again to continue anyway.`;
+        return;
+      }
+      if (game.phase === 'combat' && !ui.confirmSkip && !game.units.some((u) => u.side === game.side && u.hasAttacked)
+        && liveUnits(game, enemyOf(game.side)).some((e) => visibleIds(ui).has(e.id) && eligibleAttackers(world, game, e).length)) {
+        ui.confirmSkip = true;
+        const active = game.effects.some((x) => x.owner === game.side && (x.kind === 'focus' || x.kind === 'disrupt'));
+        ui.notice = `You haven't attacked yet${active ? ', and your orders this turn are waiting to be used' : ''}. Enemies outlined in red can be attacked. Press the button again to skip attacking.`;
+        return;
+      }
+      ui.confirmSkip = false;
+      nextPhase(world, game);
+      resetSelection(ui);
+      ui.lastOutcome = null;
+      ui.undo = [];
+      ui.targeting = null;
+      if (game.phase === 'command' && !game.gameOver) {
+        if (game.ai?.side === game.side) queueAi(ui);
+        else if (!game.ai && ui.fog) ui.overlay = 'handoff';
+      }
+      break;
+    case 'group-type': {
+      const kind = el.getAttribute('data-kind');
+      ui.selected = null;
+      const onScreen = unitsOnScreen(ui);
+      ui.group = new Set(liveUnits(game, game.side).filter((u) => u.movesLeft > 0 && !world.rules.unitTypes[u.type].hq && onScreen.has(hexKey(u.hex))
+        && (kind === 'tanks' ? world.rules.unitTypes[u.type].exploits : !world.rules.unitTypes[u.type].exploits)).map((u) => u.id));
+      if (!ui.group.size) ui.notice = `No ${kind === 'tanks' ? 'tanks' : 'infantry'} on screen can still move.`;
+      break;
+    }
+    case 'group-clear': ui.group.clear(); break;
+    case 'group-hold': {
+      ui.undo.push(cloneState(game));
+      const seenBefore = visibleIds(ui).size;
+      const moves = autoMoveQuiet(world, game, 0, ui.group);
+      ui.notice = moves.length ? `${moves.length} unit${moves.length > 1 ? 's' : ''} moved up to hold the line; the rest stay where they are. Undo if you don't like it.` : 'The group is already holding the line: units in cities, dug in or at the front stay put.';
+      if (!moves.length) ui.undo.pop();
+      else if (visibleIds(ui).size > seenBefore) { ui.undo = []; ui.notice = ui.notice.replace('Undo if you don\'t like it.', 'Enemy units were spotted, so this can\'t be undone.'); }
+      ui.group.clear();
+      break;
+    }
+    case 'auto': {
+      ui.undo.push(cloneState(game));
+      const seenBefore = visibleIds(ui).size;
+      const moves = autoMoveQuiet(world, game);
+      if (moves.length && visibleIds(ui).size > seenBefore) ui.undo = [];
+      ui.notice = moves.length ? `Moved ${moves.length} unit${moves.length > 1 ? 's' : ''} up to fill the line behind the front. Undo if you don't like it.` : 'Nothing worth moving on the quiet fronts.';
+      if (!moves.length) ui.undo.pop();
+      resetSelection(ui);
+      break;
+    }
+    case 'undo':
+      if (ui.undo.length) ui.game = ui.undo.pop()!;
+      resetSelection(ui);
+      break;
+    case 'play': {
+      const id = el.closest('[data-ini]')!.getAttribute('data-ini')!;
+      const ini = world.rules.initiatives.find((i) => i.id === id)!;
+      if (ini.target === 'none') { ui.undo.push(cloneState(game)); ui.notice = playInitiative(world, game, id).text; }
+      else { ui.targeting = id; resetSelection(ui); }
+      break;
+    }
+    case 'cancel-target': ui.targeting = null; break;
+    case 'attack': {
+      ui.confirmSkip = false;
+      if (!ui.target) break;
+      const ids = [...ui.attackers];
+      const out = attack(world, game, ids, ui.target);
+      if (out) { ui.lastOutcome = { ...out, attackerIds: ids }; ui.undo = []; }
+      ui.target = null;
+      ui.attackers.clear();
+      break;
+    }
+    case 'cancel-attack': ui.target = null; ui.attackers.clear(); break;
+    case 'advance': {
+      const id = el.closest('[data-unit]')!.getAttribute('data-unit')!;
+      if (ui.lastOutcome?.hexVacated) advanceAfterCombat(world, game, id, ui.lastOutcome.hexVacated);
+      ui.lastOutcome = null;
+      break;
+    }
+    case 'dismiss': ui.lastOutcome = null; break;
+  }
+}
+
+export function clickHex(ui: UI, hex: Hex) {
+  ui.confirmSkip = false;
+  const world = ui.world!, game = ui.game!;
+  const clicked = unitAt(game, hex);
+  const visible = visibleIds(ui);
+  if (game.side !== viewer(game) || game.gameOver) return;
+  if (ui.targeting) {
+    const before = cloneState(game);
+    const ini = world.rules.initiatives.find((i) => i.id === ui.targeting)!;
+    const r = playInitiative(world, game, ui.targeting, hex);
+    if (r.ok) ui.undo.push(before);
+    ui.notice = r.text;
+    // Orders aimed at the enemy are only worth it if someone can attack there this turn: say who can.
+    if (r.ok && (ini.target === 'enemyUnit' || ini.target === 'hex') && game.phase === 'command') {
+      const who = attackersInReach(world, game, hex);
+      ui.notice += who.length ? ` ${who.length} of your units can reach an attack there this turn: ${who.slice(0, 4).join(', ')}${who.length > 4 ? '…' : ''}.`
+        : ' Warning: none of your units can reach an attack there this turn (rivers, forests or distance). Undo if you meant somewhere else.';
+    }
+    if (r.ok) ui.targeting = null;
+    return;
+  }
+  if (game.phase === 'command') {
+    if (clicked && clicked.side === game.side) ui.selected = clicked.id === ui.selected ? null : clicked.id;
+    return;
+  }
+  if (game.phase === 'combat') {
+    if (clicked && clicked.side === game.side) { ui.selected = clicked.id; return; }
+    if (clicked && visible.has(clicked.id)) {
+      const eligible = eligibleAttackers(world, game, clicked);
+      if (eligible.length) {
+        ui.target = clicked.id;
+        ui.attackers = new Set(eligible.map((u) => u.id));
+        ui.lastOutcome = null;
+      } else ui.notice = whyCantAttack(world, game, clicked);
+    }
+    return;
+  }
+  if (ui.group.size) {
+    if (clicked && clicked.side === game.side) { ui.group.clear(); ui.selected = clicked.id; return; }
+    const before = cloneState(game);
+    const seenBefore = visibleIds(ui).size;
+    const moves = moveGroup(world, game, [...ui.group], hex);
+    if (moves.length) {
+      ui.undo.push(before);
+      if (visibleIds(ui).size > seenBefore) ui.undo = [];
+      const cut = liveUnits(game, game.side).filter((u) => !u.inSupply).length;
+      const held = ui.group.size > 1 ? [...ui.group].map((id) => game.units.find((u) => u.id === id)!).filter((u) => u && placeAt(world, u.hex) && game.owners[hexKey(u.hex)] === game.side && !moves.some((m) => m.unitId === u.id)) : [];
+      ui.notice = `${moves.length} of ${ui.group.size} units moved toward that hex${held.length ? ` (${held.map((u) => u.name).join(', ')} stayed to hold ${held.length > 1 ? 'their cities' : placeAt(world, held[0].hex)!.name}; select ${held.length > 1 ? 'one' : 'it'} alone to move ${held.length > 1 ? 'it' : 'it'})` : moves.length < ui.group.size ? ' (the rest could not get closer)' : ''}. Undo if you don't like it.${cut ? ' Check the red dots for supply.' : ''}`;
+      if (!ui.undo.length) ui.notice = ui.notice.replace('Undo if you don\'t like it.', 'Enemy units were spotted, so this can\'t be undone.');
+    } else ui.notice = 'None of the group could get closer to that hex this turn.';
+    for (const id of [...ui.group]) if (!game.units.find((u) => u.id === id)?.movesLeft) ui.group.delete(id);
+    return;
+  }
+  const sel = ui.selected ? game.units.find((u) => u.id === ui.selected) : undefined;
+  if (clicked && clicked.side === game.side) {
+    ui.selected = clicked.id === ui.selected ? null : clicked.id;
+  } else if (sel && !clicked) {
+    const before = cloneState(game);
+    const seenBefore = visibleIds(ui).size;
+    const cut = cutByMove(world, game, sel.id, hex);
+    if (moveUnit(world, game, sel.id, hex)) {
+      ui.undo.push(before);
+      const moved = game.units.find((u) => u.id === sel.id)!;
+      if (moved.movesLeft === 0) ui.selected = null;
+      const warn = attackWarning(world, game, moved);
+      if (visibleIds(ui).size > seenBefore) {
+        ui.undo = [];
+        ui.notice = `You spotted enemy units, so this move can't be undone.${warn ? ` ${warn}` : ''}`;
+      } else if (warn) ui.notice = warn;
+      if (cut.length) ui.notice = `${ui.notice ? `${ui.notice} ` : ''}Careful: this move cut supply to ${cut.join(', ')}. Undo if you didn't mean it.`;
+    } else if (sel.movesLeft > 0) {
+      ui.notice = `${sel.name} can't reach that hex this turn. Gold hexes show where it can go.`;
+    }
+  } else {
+    ui.selected = null;
+  }
+}
+
+// The computer takes its turn after the screen has shown that it is thinking.
+export function queueAi(ui: UI) {
+  ui.aiQueued = true;
+  setTimeout(() => {
+    const { world, game } = ui;
+    if (!world || !game || game.ai?.side !== game.side || game.gameOver) { ui.aiQueued = false; render(ui); return; }
+    const prevAfter = (ui.aiReport as (AiReport & { after?: ScoreRow[] }) | null)?.after ?? [];
+    const before = scoreRows(world, game);
+    const totalBefore = score(world, game).total;
+    const rep: AiReport & { after?: ScoreRow[]; recap?: { mine: string[]; enemy: string[]; from: number; mid: number; to: number; prev: number } } = runAiTurn(world, game, game.ai.difficulty);
+    rep.after = scoreRows(world, game);
+    rep.recap = { mine: scoreDiff(prevAfter, before), enemy: scoreDiff(before, rep.after), prev: (ui.aiReport as { recap?: { to: number } } | null)?.recap?.to ?? 0,
+      from: totalBefore, mid: totalBefore, to: score(world, game).total };
+    ui.aiReport = rep;
+    ui.aiQueued = false;
+    ui.undo = [];
+    // In the guided battle the coach explains the enemy's turn, so the report panel stays out of the way.
+    ui.overlay = game.gameOver ? null : 'report';
+    save(ui);
+    render(ui);
+  }, 60);
+}
