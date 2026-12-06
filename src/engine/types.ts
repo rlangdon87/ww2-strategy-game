@@ -43,11 +43,11 @@ export interface Rules {
     depotAfterTurns?: number;
     surrenderAfterTurns?: number;
   };
-  movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number };
+  movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number; exploitZocBreakout?: boolean; moveZocBreakout?: boolean; zocBreakoutCost?: number };
   combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; reserveShift?: number; reserveRange?: number; maxPenaltyShift?: number; maxBonusShift?: number };
   command: { maxBanked: number };
   tactics?: Record<string, unknown>;
-  river: { crossCost: number; attackShift: number; bridgedAttackShift: number; mechanizedNeedBridge: boolean };
+  river: { crossCost: number; attackShift: number; bridgedAttackShift: number; mechanizedNeedBridge: boolean; pontoonReach?: number };
   initiatives: Initiative[];
 }
 

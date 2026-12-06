@@ -70,7 +70,7 @@ export function initiativeTargets(world: World, state: GameState, initiative: In
         const supplied = suppliedHexes(world, state, state.side);
         return own.filter((u) => supplied.has(hexKey(u.hex))).map((u) => u.hex);
       }
-      if (initiative.effect === 'buildBridge') return own.filter((u) => riverEdgesOf(world, state, u.hex, 'unbridged').length).map((u) => u.hex);
+      if (initiative.effect === 'buildBridge') return own.filter((u) => ((world.rules.river.pontoonReach ?? 1) >= 2 ? pontoonEdges(world, state, u.hex) : riverEdgesOf(world, state, u.hex, 'unbridged')).length).map((u) => u.hex);
       if (initiative.effect === 'blowBridges') return own.filter((u) => riverEdgesOf(world, state, u.hex, 'bridged').length).map((u) => u.hex);
       if (initiative.effect === 'evacuate') return own.filter((u) => u.inSupply && portNear(world, state, u.hex)).map((u) => u.hex);
       return own.map((u) => u.hex);
@@ -238,9 +238,12 @@ export function riverEdgesOf(world: World, state: GameState, hex: Hex, which: 'b
 }
 
 // Pontoon bridges: every unbridged river edge of the chosen unit's hex and of friendly units next to it.
+// With pontoonReach 2, also the river edges of the empty hexes around the chosen unit: engineers go ahead of the
+// tanks, so a corps a hex short of the river can have its crossing ready when it gets there.
 export function pontoonEdges(world: World, state: GameState, hex: Hex): string[] {
   const side = unitAt(state, hex)?.side ?? state.side;
-  const hexes = [hex, ...neighbors(hex, world.cols, world.rows).filter((n) => unitAt(state, n)?.side === side)];
+  const far = (world.rules.river.pontoonReach ?? 1) >= 2;
+  const hexes = [hex, ...neighbors(hex, world.cols, world.rows).filter((n) => { const o = unitAt(state, n); return o ? o.side === side : far && !terrainAt(world, n).impassable; })];
   return [...new Set(hexes.flatMap((h) => riverEdgesOf(world, state, h, 'unbridged')))];
 }
 
