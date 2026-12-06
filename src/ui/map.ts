@@ -316,7 +316,8 @@ export function renderMap(ui: UI): string {
     o.push(renderUnit(ui, u, v, attackable.has(u.id), look, fade));
   }
   // Nameplates, above every unit. Zoomed in, every unit shows its number; the name joins it where it fits without
-  // covering another unit or plate (selected units first, then yours). The full plate also shows on hover.
+  // covering another unit or plate (selected units first, then yours), so a plate never hides a neighbour.
+  // The full plate also shows on hover.
   // Zoomed out (tiles), the plate shows only for selected units and on hover.
   type Box = { x0: number; x1: number; y0: number; y1: number };
   const taken: { id: string; box: Box }[] = shown.map((u) => { const v = views.get(u.id)!; return { id: u.id, box: unitBox(v.x, v.y, g.R, look) }; });
@@ -325,7 +326,7 @@ export function renderMap(ui: UI): string {
   const rank = (x: (typeof plates)[number]) => (x.v.selected ? 0 : x.u.side === viewer(game) ? 1 : 2);
   const modes = new Map<string, 'chip' | 'full'>();
   for (const x of [...plates].sort((a, b) => rank(a) - rank(b))) {
-    const fits = x.v.selected || (look !== 'tile' && !taken.some((t) => t.id !== x.u.id && overlaps(t.box, x.p.full)));
+    const fits = (look === 'tile' && x.v.selected) || (look !== 'tile' && !taken.some((t) => t.id !== x.u.id && overlaps(t.box, x.p.full)));
     modes.set(x.u.id, fits ? 'full' : 'chip');
     if (fits) taken.push({ id: x.u.id, box: x.p.full });
   }

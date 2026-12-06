@@ -210,7 +210,7 @@ export function unitPlate(v: UnitView, look: Look, hex: string, mine: boolean): 
   const pr = fs * 0.24, pg = fs * 0.62;
   const pipsW = pipsOn ? v.maxSteps * pg + fs * 0.2 : 0;
   const numW = fs * (String(v.big).length > 1 ? 2.2 : 1.8);
-  const name = esc(shortName(v.name)), nameW = shortName(v.name).length * fs * 0.6;
+  const name = esc(shortName(v.name)), nameW = shortName(v.name).length * fs * 0.62;
   const c = SIDE[sideOf(v.nation)];
   const draw = (withName: boolean) => {
     const tickW = v.spent ? fs * 1.45 : 0;
@@ -221,7 +221,7 @@ export function unitPlate(v: UnitView, look: Look, hex: string, mine: boolean): 
       + `<rect x="${f(px + fs * 0.15)}" y="${f(py + fs * 0.15)}" width="${f(numW)}" height="${f(ph - fs * 0.3)}" rx="${f((ph - fs * 0.3) / 2)}" fill="${v.def ? '#cfd4da' : '#f5c542'}"/>`
       + `<text class="ua-num${v.def ? ' def' : ''}" x="${f(nx)}" y="${f(py + ph * 0.74)}" font-size="${f(fs * 1.12)}">${v.big}</text>`;
     let cx = px + fs * 0.15 + numW + fs * 0.4;
-    if (withName) { s += `<text class="ua-name" x="${f(cx)}" y="${f(py + ph * 0.72)}" font-size="${f(fs)}">${name}</text>`; cx += nameW + fs * 0.2; }
+    if (withName) { s += `<text class="ua-name" x="${f(cx)}" y="${f(py + ph * 0.72)}" font-size="${f(fs)}">${name}</text>`; cx += nameW + fs * 0.45; }
     else cx -= fs * 0.2;
     if (pipsOn) s += strengthPips(cx + pg / 2 + ((v.maxSteps - 1) * pg) / 2, py + ph / 2, pr, pg, v.steps, v.maxSteps, 'transparent');
     if (v.spent) s += tick(px + w - fs * 0.85, py + ph / 2, fs * 0.6);
