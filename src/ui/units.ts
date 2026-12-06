@@ -154,7 +154,7 @@ export function unitArt(v: UnitView, look: Look): string {
       + use('t', n, t, x, y + R * 0.5, sz)
       + `<g transform="translate(${f(x)} ${f(y - r * 0.72)}) scale(${f(atLeast(R * 0.12, 2.6, zoom))})"><circle r="1.22" fill="#fff" opacity=".95"/>${MARK[n]}</g>`
       + (v.maxSteps > 1 ? strengthPips(x, y + R * 0.66, atLeast(R * 0.075, 1.6, zoom), atLeast(R * 0.22, 4.6, zoom), v.steps, v.maxSteps, c.dark) : '');
-    marks = (v.spent ? tick(x + R * 0.6, y - R * 0.62, tk) : '')
+    marks = (v.spent ? tick(x + R * 0.56, y + R * 0.46, tk) : '')
       + badgeDots(v, x + R * 0.8, y - R * 0.28, dot)
       + chevrons(v.quality, x - R * 0.56, y - R * 0.42, chev, false)
       + (v.garrison ? garrisonMark(x - R * 0.56, y + R * 0.36, atLeast(R * 0.16, 4, zoom)) : '');
@@ -177,8 +177,8 @@ export function unitArt(v: UnitView, look: Look): string {
       + `<path d="M${f(x - rx)} ${f(by)}v${f(h)}a${f(rx)} ${f(ry)} 0 0 0 ${f(2 * rx)} 0v${f(-h)}Z" fill="${c.dark}"/>`
       + `<ellipse cx="${f(x)}" cy="${f(by)}" rx="${f(rx)}" ry="${f(ry)}" fill="${c.base}" stroke="${c.rim}" stroke-width="${f(R * 0.05)}"/>`
       + lost + figs;
-    marks = (v.spent ? tick(x + R * 0.66, y - R * 0.74, tk) : '')
-      + badgeDots(v, x + R * 0.84, y - R * 0.4, dot)
+    // Zoomed in, the done tick sits on the nameplate (unitPlate), clear of the clarity layer's pins.
+    marks = badgeDots(v, x + R * 0.84, y - R * 0.4, dot)
       + chevrons(v.quality, x - R * 0.72, y - R * 0.66, chev, true)
       + (v.garrison ? garrisonMark(x - rx, by, atLeast(R * 0.17, 4.5, zoom)) : '');
   }
@@ -203,6 +203,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 export type Plate = { chip: Box | null; full: Box; svg: (mode: 'chip' | 'full' | 'hover') => string };
 export function unitPlate(v: UnitView, look: Look, hex: string, mine: boolean): Plate {
   const { x, y, R, zoom } = v;
+  if (look === 'tile') v = { ...v, spent: false }; // the tile has its own tick
   const fs = atLeast(R * 0.26, PLATE_MIN_PX, zoom), ph = fs * 1.6;
   const py = look === 'tile' ? y + R * 0.62 : y + R * 0.36 + R * 0.15 + R * 0.06;
   const pipsOn = v.maxSteps > 1 && (look !== 'crowd' || single(v.type));
@@ -212,7 +213,8 @@ export function unitPlate(v: UnitView, look: Look, hex: string, mine: boolean): 
   const name = esc(shortName(v.name)), nameW = shortName(v.name).length * fs * 0.6;
   const c = SIDE[sideOf(v.nation)];
   const draw = (withName: boolean) => {
-    const w = fs * 0.3 + numW + (withName ? fs * 0.4 + nameW : 0) + pipsW + fs * (withName || pipsOn ? 0.55 : 0);
+    const tickW = v.spent ? fs * 1.45 : 0;
+    const w = fs * 0.3 + numW + (withName ? fs * 0.4 + nameW : 0) + pipsW + fs * (withName || pipsOn ? 0.55 : 0) + tickW;
     const px = x - w / 2;
     const nx = px + fs * 0.15 + numW / 2;
     let s = `<rect x="${f(px)}" y="${f(py)}" width="${f(w)}" height="${f(ph)}" rx="${f(ph / 2)}" fill="rgba(20,22,26,.92)" stroke="${c.rim}" stroke-width="${f(fs * 0.08)}"/>`
@@ -222,6 +224,7 @@ export function unitPlate(v: UnitView, look: Look, hex: string, mine: boolean): 
     if (withName) { s += `<text class="ua-name" x="${f(cx)}" y="${f(py + ph * 0.72)}" font-size="${f(fs)}">${name}</text>`; cx += nameW + fs * 0.2; }
     else cx -= fs * 0.2;
     if (pipsOn) s += strengthPips(cx + pg / 2 + ((v.maxSteps - 1) * pg) / 2, py + ph / 2, pr, pg, v.steps, v.maxSteps, 'transparent');
+    if (v.spent) s += tick(px + w - fs * 0.85, py + ph / 2, fs * 0.6);
     return { s, box: { x0: px, x1: px + w, y0: py, y1: py + ph } };
   };
   const full = draw(true), chip = look === 'tile' ? null : draw(false);
