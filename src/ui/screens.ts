@@ -54,8 +54,12 @@ export function renderPlanPick(ui: UI): string {
   const me = humanSide(game);
   const plans = world.scenario.plans?.[me] ?? [];
   return `<div class="overlay"><div class="dialog wide plans">
-    <span class="side-chip" style="--side:${sideColor(world, me)}">${sideName(world, me)} · secret opening plan</span>
-    <h2>Pick your plan</h2>
+    <span class="side-chip" style="--side:${sideColor(world, me)}">You command ${sideName(world, me)} · ${dateOf(world, 1)}</span>
+    <h2>${world.scenario.name}</h2>
+    <p>${world.scenario.description}</p>
+    <p><b>Your goal:</b> ${world.scenario.sides[me].goal}</p>
+    <p class="muted small">The computer commands ${game.ai?.side === 'allied' ? 'the ' : ''}${sideName(world, enemyOf(me))} (${game.ai?.difficulty ?? 'normal'}).${game.ai?.side === world.scenario.firstSide ? ' It moves first.' : ''} Each turn: Orders, then Move, Attack and Exploit. <button class="link" data-action="howto">How to play</button></p>
+    <h3>Pick your secret opening plan</h3>
     <p class="muted">The enemy picks one too, without seeing yours${game.ai?.difficulty === 'easy' ? ' (on Easy the computer always plays what happened in 1940)' : ''}. Each plan gives a small advantage, has a weak spot, and adds a secret goal worth points. No plan beats every other.</p>
     <div class="plan-grid">${plans.map((p) => `<button class="plan" data-action="pick-plan" data-plan="${p.id}" title="${p.history ?? ''}">
       <b>${p.name}${p.historical ? ' <span class="badge">1940</span>' : ''}</b>
@@ -131,7 +135,7 @@ export function renderHowTo(ui: UI): string {
     <h2>How to play</h2>
     <h3>Each turn has four steps</h3>
     <ol>${PHASES.map((p) => `<li><b>${p.label}.</b> ${p.help}</li>`).join('')}</ol>
-    <p class="muted small">The bar at the bottom of the screen always says what to do next. Hover over anything on the map for details.</p>
+    <p class="muted small">The bar at the bottom of the screen always says what to do next. Click a unit to see its card beside it; hover over anything on the map for details. The tabs at the top left (Goal, Advice, Orders, Objectives) open one panel at a time.</p>
     <h3>Three things to know</h3>
     <ul>
       <li><b>Rivers.</b> Tanks and trucks can only cross a river, or attack across one, where there is a bridge. Germany can build pontoon bridges; the Allies can blow bridges up.</li>
@@ -178,9 +182,9 @@ export function recapHtml(world: World, game: GameState, rep: AiReport): string 
     <div class="small">The ${them} turn: ${r.enemy.length ? r.enemy.join(', ') : 'no change'}.</div></div>`;
 }
 
-export function renderReport(ui: UI): string {
-  const world = ui.world!, game = ui.game!, rep = ui.aiReport;
-  if (!rep) return '';
+// What the player may learn of the enemy's turn: log lines (through the fog) and the moves they could see.
+function reportNews(ui: UI) {
+  const game = ui.game!, rep = ui.aiReport!;
   const enemy = enemyOf(viewer(game));
   const seen = visibleIds(ui);
   const lines = game.log.slice(rep.logFrom).filter((l) => !/ begins\. /.test(l.text) && (l.side === enemy || /surrender|armistice|capture|retake/.test(l.text)));
@@ -188,6 +192,21 @@ export function renderReport(ui: UI): string {
   const myNames = game.units.filter((u) => u.side === viewer(game)).map((u) => u.name);
   const shown = lines.filter((l) => !ui.fog || /capture|retake|surrender|armistice|Evacuation|paratroop|Air Division|bridge|digs in|rail|Turning point|Intelligence|achieve|miss/i.test(l.text) || myNames.some((n) => l.text.includes(n)));
   const moved = rep.moves.filter((m) => seen.has(m.unitId)).length;
+  return { shown, moved };
+}
+
+export function reportHasNews(ui: UI): boolean {
+  if (!ui.aiReport) return false;
+  const { shown, moved } = reportNews(ui);
+  const r = (ui.aiReport as { recap?: { to: number; prev: number; enemy: string[] } }).recap;
+  return shown.length > 0 || moved > 0 || !!r?.enemy.length;
+}
+
+export function renderReport(ui: UI): string {
+  const world = ui.world!, game = ui.game!, rep = ui.aiReport;
+  if (!rep) return '';
+  const enemy = enemyOf(viewer(game));
+  const { shown, moved } = reportNews(ui);
   return `<div class="overlay side-panel"><div class="dialog">
     <span class="side-chip" style="--side:${sideColor(world, enemy)}">${sideName(world, enemy)}</span>
     <h2>What the enemy did</h2>

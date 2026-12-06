@@ -16,7 +16,7 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { EUROPE, PAD, UI, dateOf, geo, hexPoints, numsText, sideColor, supplied0, unitNums, viewer, visibleIds } from './core';
+import { EUROPE, PAD, UI, dateOf, geo, hexPoints, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { COACH } from './panels';
 // Plain-words reason an enemy unit can't be attacked right now.
 export function whyCantAttack(world: World, game: GameState, target: Unit): string {
@@ -290,17 +290,43 @@ export function renderMap(ui: UI): string {
     if (!visible.has(u.id)) continue;
     o.push(renderUnit(ui, u, sel?.id === u.id || ui.target === u.id || ui.attackers.has(u.id) || ui.group.has(u.id), attackable.has(u.id)));
   }
-  // Cities and objectives, drawn over the counters so names stay readable.
+  // Cities and objectives: name tags drawn over the counters. A tag sits in an empty hex, moves above the hex
+  // when a counter is there (or below, if counters crowd the hexes above), with points and deadlines as badges.
   if (world.map) {
-    for (const c of world.map.cities) {
-      const [x, y] = g.center(c.hex as Hex);
-      const place = placeAt(world, c.hex as Hex);
+    const occupied = (h: Hex) => { const u = unitAt(game, h); return !!u && visible.has(u.id); };
+    const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
+    const clash = (b: { x0: number; x1: number; y0: number; y1: number }) => placed.some((p) => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0);
+    // Objectives first, so the important names get the best spots.
+    const cities = [...world.map.cities].sort((a, b) => Number(!!placeAt(world, b.hex as Hex)) - Number(!!placeAt(world, a.hex as Hex)));
+    for (const c of cities) {
+      const hex = c.hex as Hex;
+      const [x, y] = g.center(hex);
+      const place = placeAt(world, hex);
+      const fs = place ? 2.9 : 2.3;
+      const vpT = place ? String(place.vp) : '', erT = place && earlyOpen(world, game, place) ? `⏱+${place.early!.vp}` : '';
+      const nameW = c.name.length * fs * (place ? 0.62 : 0.56);
+      const vpW = place ? vpT.length * fs * 0.62 + 1 : 0, erW = erT ? erT.length * fs * 0.62 + 1 : 0;
+      const w = place ? 1.4 + fs * 0.9 + nameW + 0.8 + vpW + (erW ? erW + 0.6 : 0) + 0.8 : nameW + 1;
+      // Candidate baselines: inside an empty hex, else above it, else below it; then further out.
+      const inside = y + g.R * 0.45, above = y - g.R - fs * 0.25, below = y + g.R + fs * 0.7;
+      const above2 = occupied(hex) ? [above, below] : [inside, above, below];
+      const cands = [...above2, above - fs * 1.7, below + fs * 1.7];
+      let ty = cands[0];
+      for (const t of cands) {
+        const box = { x0: x - w / 2, x1: x + w / 2, y0: t - fs * 1.05, y1: t + fs * 0.5 };
+        if (!clash(box)) { ty = t; break; }
+      }
+      placed.push({ x0: x - w / 2, x1: x + w / 2, y0: ty - fs * 1.05, y1: ty + fs * 0.5 });
       if (place) {
         const owner = game.owners[hexKey(place.hex!)];
-        o.push(`<g pointer-events="none"><circle cx="${x}" cy="${y - g.R * 0.62}" r="1.3" fill="${sideColor(world, owner)}" stroke="#fff" stroke-width=".45"/>
-          <text class="city obj" x="${x}" y="${y + g.R + 0.6}">${c.name} · ${place.vp}${earlyOpen(world, game, place) ? ` ⏱+${place.early!.vp}` : ''}</text></g>`);
+        const badge = (t: string, bx: number, cls: string) => `<rect class="tag-b ${cls}" x="${bx}" y="${ty - fs * 0.78}" width="${t.length * fs * 0.62 + 1}" height="${fs * 1.05}" rx="${fs * 0.5}"/><text class="tag-bt" x="${bx + (t.length * fs * 0.62 + 1) / 2}" y="${ty}">${t}</text>`;
+        const x0 = x - w / 2;
+        o.push(`<g class="ctag" pointer-events="none"><rect class="tag" x="${x0}" y="${ty - fs * 1.05}" width="${w}" height="${fs * 1.55}" rx="${fs * 0.4}" style="--own:${sideColor(world, owner)}"/>
+          <circle cx="${x0 + 0.8 + fs * 0.4}" cy="${ty - fs * 0.3}" r="${fs * 0.36}" fill="${sideColor(world, owner)}" stroke="#fff" stroke-width=".3"/>
+          <text class="city obj" x="${x0 + 1.4 + fs * 0.9}" y="${ty}">${c.name}</text>
+          ${badge(vpT, x0 + 1.4 + fs * 0.9 + nameW + 0.8, 'vp')}${erT ? badge(erT, x0 + 1.4 + fs * 0.9 + nameW + 0.8 + vpW + 0.6, 'early') : ''}<title>${c.name}: worth ${place.vp} to whoever holds it at the end${erT ? `; tempo bonus +${place.early!.vp} if Germany holds it by ${dateOf(world, place.early!.by)}` : ''}. Held by ${sideName(world, owner)}.</title></g>`);
       } else {
-        o.push(`<text class="city" x="${x}" y="${y + g.R + 0.6}" pointer-events="none">${c.name}</text>`);
+        o.push(`<text class="city" x="${x}" y="${ty}" pointer-events="none">${c.name}</text>`);
       }
     }
   }
@@ -401,15 +427,22 @@ export function renderUnit(ui: UI, u: Unit, highlighted: boolean, attackable: bo
     `<circle cx="${x - (type.maxSteps - 1) * 0.75 + i * 1.5}" cy="${y + s / 2 - 1}" r=".5" fill="${i < u.steps ? '#fff' : 'rgba(255,255,255,.3)'}"/>`).join('');
   const badges = unitBadges(world, game, u);
   const spot = ui.tutorial !== null && COACH[ui.tutorial]?.spot === u.id;
-  return `<g data-hex="${hexKey(u.hex)}" class="unit ${mine ? 'mine' : 'foe'} ${spent ? 'spent' : ''} ${spot ? 'spot' : ''}">
+  // One big number: attack strength, rounded (defence for units that only defend). Defence and moves on hover.
+  const att = attackStrength(world, u, game);
+  const big = att > 0 ? Math.round(att) : Math.round(defenseStrength(world, u));
+  const disrupted = hasEffect(game, 'disrupt', u.id);
+  const ger = u.side === 'german';
+  return `<g data-hex="${hexKey(u.hex)}" class="unit ${mine ? 'mine' : 'foe'} side-${u.side} ${spent ? 'spent' : ''} ${spot ? 'spot' : ''}">
     ${attackable ? `<polygon class="attackable" points="${hexPoints(x, y, g.R * 0.92)}"/>` : ''}
     ${!u.inSupply ? `<polygon class="pocket" points="${hexPoints(x, y, g.R * 0.97)}"/>` : ''}
+    ${disrupted ? `<rect class="disrupted-edge" x="${x - s / 2 - 0.7}" y="${y - s / 2 - 0.7}" width="${s + 1.4}" height="${s + 1.4}" rx="1.8"><title>${BADGES.disrupt.text}</title></rect>` : ''}
     <rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" rx="1.4" fill="${sideColor(world, u.side)}" class="chip ${highlighted ? 'sel' : ''}"/>
-    <svg x="${x - 2.1}" y="${y - s / 2 + 0.3}" width="4.2" height="4.2" viewBox="0 0 24 24" color="#fff" style="--chip:${sideColor(world, u.side)}">${UNIT_ICONS[u.type] ?? ''}</svg>
-    <text class="nums" x="${x}" y="${y + 2}"${numsText(n).length > 5 ? ` style="font-size:${(2.3 * 5.4 / numsText(n).length).toFixed(2)}px"` : ''}>${numsText(n)}</text>
+    ${ger ? `<rect x="${x - s / 2 + 0.15}" y="${y - s / 2 + 0.15}" width="${s - 0.3}" height="0.9" rx="0.6" fill="#7cb46b"/>` : ''}
+    <svg x="${x - 1.5}" y="${y - s / 2 + 0.9}" width="3" height="3" viewBox="0 0 24 24" color="#fff" style="--chip:${sideColor(world, u.side)}">${UNIT_ICONS[u.type] ?? ''}</svg>
+    <text class="nums${att > 0 ? '' : ' def'}" x="${x}" y="${y + 2.15}">${big}</text>
     ${pips}
-    ${badges.map((b, i) => `<circle cx="${x + s / 2 - 0.4 - i * 1.6}" cy="${y - s / 2 + 0.4}" r=".8" fill="${b.color}" stroke="#fff" stroke-width=".3"><title>${b.text}</title></circle>`).join('')}
+    ${spent ? `<g class="done-tick"><circle cx="${x + s / 2 - 0.2}" cy="${y - s / 2 + 0.2}" r="1.15"/><path d="M${x + s / 2 - 0.75} ${y - s / 2 + 0.2}l.4 .45l.75 -.9"/><title>Done for this step</title></g>` : ''}
+    ${badges.filter((b) => b !== BADGES.disrupt).map((b, i) => `<circle cx="${x + s / 2 - 0.1}" cy="${y - s / 2 + 2 + i * 1.6}" r=".75" fill="${b.color}" stroke="#fff" stroke-width=".3"><title>${b.text}</title></circle>`).join('')}
     <title>${unitSummary(world, game, u)}</title>
-    <title>${u.name}</title>
   </g>`;
 }

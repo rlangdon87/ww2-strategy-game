@@ -22,7 +22,7 @@
   "german": {
    "name": "Germany",
    "supplyEdge": "east",
-   "color": "#3c6e47",
+   "color": "#5b6b5a",
    "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +7 to win."
   },
   "allied": {
@@ -35,7 +35,7 @@
     "Reims",
     "Charleville"
    ],
-   "color": "#2b59c3",
+   "color": "#16306b",
    "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +3 or less."
   }
  },

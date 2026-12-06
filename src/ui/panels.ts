@@ -75,12 +75,14 @@ export function render(ui: UI) {
     ${renderTopBar(ui)}
     <main class="stage ${ui.panels || (game?.phase === 'command' && game.side === viewer(game)) ? '' : 'nopanels'}">
       <div class="mapwrap">${renderMap(ui)}</div>
-      <div class="left-col">${ui.game!.phase === 'command' && ui.game!.turn > 1 ? `${renderOrders(ui)}${renderGoal(ui)}${renderAdvice(ui)}${renderArrows(ui)}` : `${renderGoal(ui)}${renderAdvice(ui)}${renderArrows(ui)}${renderOrders(ui)}`}${renderObjectives(ui)}</div>
+      <div class="left-col dock">${renderDock(ui)}</div>
       <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderOutcome(ui) : ''}${ui.target ? renderAttackPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
       <div class="zoom"><button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
       ${ui.key ? renderKey(ui) : '<button class="key-toggle" data-action="key">Key</button>'}
       <div class="status" id="status"></div>
+      ${ui.toast ? `<div class="toast">${ui.toast}</div>` : ''}
       ${renderActionBar(ui)}
+      ${ui.unitCard ? `<div class="ucard">${ui.unitCard}</div>` : ''}
     </main>
     ${ui.overlay === 'start' ? renderStart(ui, true) : ''}
     ${ui.overlay === 'plan' ? renderPlanPick(ui) : ''}
@@ -94,7 +96,13 @@ export function render(ui: UI) {
     ${game.gameOver && !ui.overlay && !ui.reviewing ? renderGameOver(ui) : ''}
     <input type="file" id="import-file" accept=".json" hidden />`;
   const wrap = ui.root.querySelector('.mapwrap') as HTMLElement;
-  if (ui.scroll) {
+  if (ui.centerOn && !ui.overlay) {
+    const m = mapMargins(ui);
+    const [x, y] = geo(world).center(ui.centerOn);
+    wrap.scrollLeft = (x + PAD) * ui.zoom - m.l - (wrap.clientWidth - m.l - m.r) / 2;
+    wrap.scrollTop = (y + PAD) * ui.zoom - m.t - (wrap.clientHeight - m.t - m.b) / 2;
+    ui.centerOn = null;
+  } else if (ui.scroll) {
     wrap.scrollLeft = ui.scroll.left;
     wrap.scrollTop = ui.scroll.top;
   } else if (world.scenario.focus && world.map) {
@@ -105,7 +113,27 @@ export function render(ui: UI) {
     wrap.scrollTop = (y + PAD) * ui.zoom - m.t - (wrap.clientHeight - m.t - m.b) / 2;
   }
   ui.scroll = null;
+  placeUnitCard(ui);
+  if (ui.unitCard) wrap.addEventListener('scroll', () => placeUnitCard(ui), { passive: true });
   renderStatus(ui);
+}
+
+// The unit card sits beside the selected counter: to its left, or to its right near the left edge.
+export function placeUnitCard(ui: UI): void {
+  const card = ui.root.querySelector('.ucard') as HTMLElement | null;
+  const chip = ui.root.querySelector('.unit .chip.sel') as SVGElement | null;
+  const stage = ui.root.querySelector('.stage') as HTMLElement | null;
+  if (!card || !stage) return;
+  if (!chip) { card.classList.add('docked'); return; }
+  const r = chip.getBoundingClientRect(), st = stage.getBoundingClientRect();
+  const w = card.offsetWidth, h = card.offsetHeight;
+  // Left of the counter (the hover note opens to the right of the pointer), else to its right.
+  let left = r.left - st.left - w - 10;
+  if (left < 10) left = r.right - st.left + 10;
+  let top = r.top - st.top - 4;
+  top = Math.max(60, Math.min(top, st.height - h - 120));
+  card.style.left = `${Math.max(10, left)}px`;
+  card.style.top = `${top}px`;
 }
 
 export function renderTopBar(ui: UI): string {
@@ -210,16 +238,31 @@ export function renderScore(ui: UI): string {
 }
 
 // Side cards fold away outside the Orders step so they cover less map; a click opens or closes them for good.
-export function cardOpen(ui: UI, k: string): boolean {
-  if (k in ui.cards) return ui.cards[k];
-  // Goal and advice open by themselves only at the start of the battle; after that the current phase's panel leads.
-  if (k === 'goal' || k === 'advice') return ui.game!.phase === 'command' && ui.game!.turn === 1;
-  return ui.game!.phase === 'command' || k === 'arrows';
+// One dock, one panel open at a time. It opens by itself on the goal at the start of the battle and on
+// Orders in your own Orders step; otherwise it stays closed until you open a tab.
+export function dockOpen(ui: UI): string | null {
+  const game = ui.game!;
+  if (ui.targeting) return 'orders';
+  const key = `${game.turn}-${game.side}-${game.phase}`;
+  if (ui.dockFor !== key) { ui.dockFor = key; ui.dock = undefined; }
+  if (ui.dock !== undefined) return ui.dock;
+  if (game.phase === 'command' && game.side === viewer(game)) return game.turn === 1 && ui.tutorial === null ? 'goal' : 'orders';
+  return null;
+}
+export const cardOpen = (ui: UI, k: string) => dockOpen(ui) === k;
+
+export function foldCard(_ui: UI, _k: string, title: string, body: string): string {
+  return `<div class="card"><div class="card-h">${title}</div>${body}</div>`;
 }
 
-export function foldCard(ui: UI, k: string, title: string, body: string): string {
-  const open = cardOpen(ui, k);
-  return `<div class="card fold"><button class="card-h fold-h" data-action="card" data-card="${k}">${title}<span>${open ? '▴' : '▾'}</span></button>${open ? body : ''}</div>`;
+const DOCK_TABS: [string, string][] = [['goal', 'Goal'], ['advice', 'Advice'], ['orders', 'Orders'], ['arrows', 'Arrows'], ['obj', 'Objectives']];
+
+export function renderDock(ui: UI): string {
+  const bodies: Record<string, string> = { goal: renderGoal(ui), advice: renderAdvice(ui), orders: renderOrders(ui), arrows: renderArrows(ui), obj: renderObjectives(ui) };
+  const open = dockOpen(ui);
+  const tabs = DOCK_TABS.filter(([k]) => bodies[k]);
+  return `<div class="dock-tabs">${tabs.map(([k, label]) => `<button class="dock-tab ${open === k ? 'on' : ''}" data-action="dock" data-card="${k}" title="${open === k ? 'Close' : 'Open'} ${label.toLowerCase()}">${label}${k === 'orders' && ui.game!.phase === 'command' && ui.game!.side === viewer(ui.game!) ? ` <span class="cp-n">${ui.game!.commandPoints[viewer(ui.game!)]}</span>` : ''}</button>`).join('')}</div>
+    ${open && bodies[open] ? bodies[open] : ''}`;
 }
 
 // Advice from a general: the plan's tip for this turn, plus a few hints read from the battle itself.
@@ -332,11 +375,12 @@ export function renderActionBar(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   const sel = ui.selected ? game.units.find((u) => u.id === ui.selected && u.onMap) : undefined;
   let icon = '', title = '', text = '';
+  ui.unitCard = '';
   if (sel) {
     const n = unitNums(world, game, sel);
     const type = world.rules.unitTypes[sel.type];
     icon = `<span class="ab-icon" style="background:${sideColor(world, sel.side)}"><svg width="22" height="22" viewBox="0 0 24 24" color="#fff">${UNIT_ICONS[sel.type] ?? ''}</svg></span>`;
-    title = `${sel.name} · Attack ${n.a} · Defence ${n.d} · Moves ${n.m} <span class="muted">(${movesNote(world, game, sel, n.m)})</span>`;
+    title = sel.name;
     const fx = game.effects.filter((e) => e.unitId === sel.id).map((e) => ({ disrupt: 'disrupted by air (yellow dot): half attack', digIn: 'dug in', rail: 'can move by rail', focus: '', forcedMarch: '', fighterCover: 'centre of fighter cover' })[e.kind]);
     const supply = sel.inSupply ? `${type.name}, ${sel.quality}, strength ${sel.steps} of ${type.maxSteps}, in supply (green dashed line: its supply route; supply reaches ${world.rules.supply.rangeHexes} steps from your map edge, held cities and HQs)`
       : `<b class="warn">Out of supply</b> (red dot): half attack and moves${sel.turnsCutOff ? `, cut off ${sel.turnsCutOff} turn(s), loses a step at ${world.rules.supply.turnsCutOffBeforeStepLoss}` : ''}. ${sel.side === viewer(game) ? cutOffReason(world, game, sel.side, sel.hex).text : ''}`;
@@ -345,10 +389,17 @@ export function renderActionBar(ui: UI): string {
       || liveUnits(game, enemyOf(sel.side)).some((e) => visibleIds(ui).has(e.id) && distance(e.hex, sel.hex) === 1);
     const far = reachNow.size && !canHit && liveUnits(game, enemyOf(sel.side)).some((e) => visibleIds(ui).has(e.id) && distance(e.hex, sel.hex) <= 6)
       ? ` It can't reach a hex next to an enemy this turn: forests and hills cost 2 moves, crossing a river costs extra${type.exploits ? ' (and tanks need a bridge)' : ''}. Move it closer for next turn.` : '';
-    const tip = game.phase === 'move' || game.phase === 'exploit'
-      ? (sel.movesLeft ? `Click a gold hex to move.${far}` : 'This unit has finished moving.')
-      : game.phase === 'combat' ? 'Click an enemy outlined in red next to it to attack.' : '';
-    text = [supply, hqNote(world, sel), ...fx, tip, type.exploits ? 'Needs a bridge to cross rivers.' : ''].filter(Boolean).join(' · ');
+    const mineSel = sel.side === viewer(game) && game.side === sel.side;
+    const tip = !mineSel ? 'enemy unit' : game.phase === 'move' || game.phase === 'exploit'
+      ? (sel.movesLeft ? 'click a gold hex to move' : 'finished moving')
+      : game.phase === 'combat' ? (sel.hasAttacked ? 'already attacked' : 'click an enemy outlined in red to attack') : 'orders step: units move next';
+    title = `${sel.name}: ${tip}`;
+    // Everything else goes in a small card beside the counter.
+    ui.unitCard = `<div class="ucard-h">${sel.name}</div>
+      <div class="ucard-n"><span><b>${n.a}</b> attack</span><span><b>${n.d}</b> defence</span><span><b>${n.m}</b> moves <i>${movesNote(world, game, sel, n.m)}</i></span></div>
+      <div>${type.name}, ${sel.quality}, strength ${sel.steps} of ${type.maxSteps}</div>
+      <div>${sel.inSupply ? 'In supply <span class="muted">(green dashed line: its route)</span>' : supply}</div>
+      ${[hqNote(world, sel), ...fx.filter(Boolean), far.trim(), type.exploits ? 'Needs a bridge to cross rivers.' : ''].filter(Boolean).map((t) => `<div class="muted">${t}</div>`).join('')}`;
   } else if (ui.arrowMode) {
     title = `${INTENT[ui.arrowMode].label} arrow order: click its destination`;
     text = `${INTENT[ui.arrowMode].text} The units carry the order out every turn until they arrive or you cancel it.`;
@@ -361,7 +412,7 @@ export function renderActionBar(ui: UI): string {
     text = hint(ui);
   }
   return `<div class="actionbar">
-    ${icon}<div class="ab-text"><div class="ab-title">${title}</div><div class="ab-sub">${ui.notice ? `<b>${ui.notice}</b> ` : ''}${text}</div></div>
+    ${icon}<div class="ab-text"><div class="ab-title">${title}</div>${ui.notice || text ? `<div class="ab-sub" title="${(`${ui.notice ?? ''} ${text}`).replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}">${ui.notice ? `<b>${ui.notice}</b> ` : ''}${text}</div>` : ''}</div>
     ${arrowButtons(ui, sel)}
     ${ui.group.size ? '<button class="ghost-btn" data-action="group-hold" title="Units in cities, dug in or already at the front stay put. The rest move up to fill gaps just behind the front, in supply, out of reach of enemy units, never crossing a river toward the enemy.">Hold the line</button><button class="ghost-btn" data-action="group-clear">Clear</button>' : ''}
     ${(game.phase === 'move' || game.phase === 'exploit') && !sel && !ui.group.size && game.side === viewer(game) ? `<span class="selbtns"><button class="ghost-btn" data-action="group-type" data-kind="tanks" title="Select every tank and motorised unit on screen that can still move. Zoom or scroll to choose which front. Then click a hex to send them all there.">Tanks on screen</button><button class="ghost-btn" data-action="group-type" data-kind="foot" title="Select every infantry unit on screen that can still move. Zoom or scroll to choose which front. Then click a hex to send them, or Hold the line.">Infantry on screen</button></span>` : ''}
@@ -548,11 +599,11 @@ export function renderKey(ui: UI): string {
   const world = ui.world!;
   return `<div class="key card"><div class="card-h">Key <button class="link" data-action="key" aria-label="Hide key">hide</button></div>
     <div class="small"><i class="sw" style="background:${sideColor(world, 'german')}"></i>German · <i class="sw" style="background:${sideColor(world, 'allied')}"></i>Allied</div>
-    <div class="small"><b>Counter numbers</b>, e.g. 9·6·7: attack 9 · defence 6 · moves left 7. White dots underneath: strength left. Hover any unit for details.</div>
+    <div class="small"><b>Counter number</b>: attack strength (in italics for units that only defend). White dots underneath: strength left. A tick in the corner: done for this step. A red dashed edge: disrupted by air. Hover any unit for defence, moves and details.</div>
     <div class="small"><i class="ln front"></i>Front line · <i class="tint" style="background:${sideColor(world, 'german')}"></i>German-held ground</div>
     <div class="small"><i class="ln river"></i>River · <i class="ln bridge"></i>Bridge · <i class="ln pontoon"></i>Pontoon</div>
     <div class="small">Gold: can move · Pink gold: can move but out of supply there · ⚔ on a gold hex: can attack from there · Blue ⊘: enemy across a river with no bridge (red river edges: tanks can't cross) · Red outline: can attack · Purple: order target</div>
     <div class="small"><i class="supply-sw"></i>Pink hexes (Menu, Show supply): outside your supply</div>
-    <div class="small">Dots: <i class="bd" style="background:#d9534f"></i>out of supply (orange dashed ring: encircled) <i class="bd" style="background:#e0a526"></i>disrupted by air <i class="bd" style="background:#8d6e4f"></i>dug in <i class="bd" style="background:#14b8a6"></i>can move by rail <i class="bd" style="background:#5bc0eb"></i>in reserve <i class="bd" style="background:#f08a24"></i>out on a limb <i class="bd" style="background:#6a1b9a"></i>in danger</div>
+    <div class="small">Dots: <i class="bd" style="background:#d9534f"></i>out of supply (orange dashed ring: encircled) <i class="bd" style="background:#8d6e4f"></i>dug in <i class="bd" style="background:#14b8a6"></i>can move by rail <i class="bd" style="background:#5bc0eb"></i>in reserve <i class="bd" style="background:#f08a24"></i>out on a limb <i class="bd" style="background:#6a1b9a"></i>in danger</div>
     <div class="small">Dashed circle: fighter cover · Faded "?" counter: enemy last seen there</div></div>`;
 }

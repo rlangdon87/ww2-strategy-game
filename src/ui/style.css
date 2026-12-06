@@ -76,7 +76,7 @@ svg.map { display: block; user-select: none; }
 .tgt { fill: rgba(123, 97, 255, .55); stroke: #4b2fe0; stroke-width: 1; pointer-events: none; animation: pulse 1.4s ease-in-out infinite; }
 .nosup { fill: rgba(208, 87, 79, .22); pointer-events: none; }
 .deco { pointer-events: none; opacity: .9; }
-.river { stroke: #3f86b8; stroke-width: 1.4; stroke-linecap: round; }
+.river { stroke: #7fa3bf; stroke-width: .9; stroke-linecap: round; }
 .pontoon-preview { stroke: #7b61ff; stroke-width: 2.2; stroke-dasharray: 1 .5; }
 .rmark { font-size: 4.6px; font-weight: 900; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: rgba(255, 250, 235, .9); stroke-width: .8px; }
 .rmark.atk { fill: #b3261e; }
@@ -85,15 +85,23 @@ svg.map { display: block; user-select: none; }
 .pontoon { stroke: #3d3326; stroke-width: 1; stroke-dasharray: .6 .4; pointer-events: none; }
 .blown { stroke: #c62f26; stroke-width: .6; fill: none; pointer-events: none; }
 .city { font-size: 2.5px; font-weight: 600; fill: #3a3125; text-anchor: middle; paint-order: stroke; stroke: rgba(239, 232, 212, .9); stroke-width: .7px; }
-.city.obj { font-weight: 800; fill: #1c1610; font-size: 3.2px; stroke: rgba(250, 246, 234, .95); stroke-width: 1.1px; }
+.city.obj { font-weight: 700; fill: #1c1610; font-size: 2.9px; stroke: none; text-anchor: start; }
+.ctag .tag { fill: rgba(250, 246, 234, .96); stroke: var(--own); stroke-width: .35; }
+.ctag .tag-b.vp { fill: #1f2937; }
+.ctag .tag-b.early { fill: #b45309; }
+.ctag .tag-bt { fill: #fff; font-size: 2.2px; font-weight: 700; text-anchor: middle; }
 .focus circle { fill: none; stroke: #7b61ff; stroke-width: .7; stroke-dasharray: 2 1.2; }
 .vacated { fill: none; stroke: rgba(40, 30, 20, .5); stroke-width: .4; stroke-dasharray: .8 .6; }
 .unit { cursor: pointer; }
 .unit .chip { stroke: rgba(0, 0, 0, .55); stroke-width: .3; }
 .unit.mine .chip { stroke: #fff; stroke-width: .45; }
 .unit .chip.sel { stroke: var(--accent); stroke-width: 1; }
-.unit.spent { opacity: .55; }
-.unit .nums { font-size: 2.3px; font-weight: 800; fill: #fff; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.side-allied .chip { stroke: #fff; stroke-width: .45; }
+.done-tick circle { fill: #1f2937; stroke: #fff; stroke-width: .3; }
+.done-tick path { fill: none; stroke: #facc15; stroke-width: .35; stroke-linecap: round; stroke-linejoin: round; }
+.disrupted-edge { fill: none; stroke: #dc2626; stroke-width: .5; stroke-dasharray: .9 .5; }
+.unit .nums.def { fill: rgba(255, 255, 255, .85); font-style: italic; }
+.unit .nums { font-size: 3.6px; font-weight: 800; fill: #fff; text-anchor: middle; font-variant-numeric: tabular-nums; }
 .attackable { fill: rgba(208, 87, 79, .4); stroke: #c62f26; stroke-width: 1.2; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { stroke-opacity: .35; } }
 
@@ -151,7 +159,7 @@ details:not([open]) summary.card-h::after { content: '▸'; }
 .sw, .bd { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin: 0 3px; }
 .bd { border-radius: 50%; }
 .ln { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin: 0 3px; }
-.ln.river { border-top: 3px solid #4f8fb7; }
+.ln.river { border-top: 2px solid #7fa3bf; }
 .ln.bridge { border-top: 4px solid #3d3326; width: 9px; }
 .ln.pontoon { border-top: 3px dashed #3d3326; width: 12px; }
 .status { position: fixed; left: 0; top: 0; max-width: 380px; padding: 6px 10px; border-radius: 8px; background: rgba(20, 26, 33, .94); border: 1px solid var(--line); font-size: 12px; line-height: 1.45; color: var(--text); opacity: 0; pointer-events: none; transition: opacity .12s; z-index: 40; white-space: pre-line; }
@@ -342,3 +350,27 @@ path.intent { pointer-events: none; }
 .dialog.howto { position: relative; }
 .close-x { position: absolute; top: 10px; right: 12px; background: none; border: none; font-size: 18px; cursor: pointer; opacity: .6; }
 .close-x:hover { opacity: 1; }
+
+/* Round 9.6: a one-line note that fades by itself */
+.toast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); background: rgba(31, 41, 55, .92); color: #fff; padding: 8px 16px; border-radius: 8px; font-size: 14px; z-index: 30; pointer-events: none; animation: toast-fade 5s forwards; }
+@keyframes toast-fade { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Round 9.6: one panel dock */
+.dock-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.dock-tab { background: rgba(31, 41, 55, .92); color: #e5e7eb; border: 1px solid rgba(255, 255, 255, .15); border-radius: 16px; padding: 3px 9px; font-size: 12px; cursor: pointer; }
+.dock-tab.on { background: #f5c542; color: #1f2937; border-color: #f5c542; font-weight: 600; }
+.dock-tab .cp-n { display: inline-block; background: #f5c542; color: #1f2937; border-radius: 8px; padding: 0 5px; font-size: 11px; font-weight: 700; }
+.dock-tab.on .cp-n { background: #1f2937; color: #f5c542; }
+.left-col.dock { pointer-events: none; }
+.left-col.dock > * { pointer-events: auto; }
+
+/* Round 9.6: one-line bottom bar plus a unit card beside the counter */
+.actionbar .ab-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.actionbar .ab-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ucard { position: absolute; z-index: 6; width: 230px; background: rgba(31, 41, 55, .96); color: #e5e7eb; border-radius: 10px; padding: 8px 10px; font-size: 12px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); pointer-events: none; }
+.ucard.docked { right: 12px; bottom: 120px; }
+.ucard-h { font-weight: 700; font-size: 13px; margin-bottom: 3px; }
+.ucard-n { display: flex; gap: 10px; margin-bottom: 3px; }
+.ucard-n b { font-size: 15px; color: #fff; }
+.ucard-n i { font-style: normal; color: #9ca3af; font-size: 11px; }
+.ucard .muted { color: #9ca3af; }
