@@ -322,3 +322,14 @@ a.feedback:hover { opacity: 1; }
 .menu a.menu-link:hover { background: rgba(0,0,0,0.06); }
 .glossary { margin-top: 10px; padding: 8px 10px; background: rgba(0,0,0,0.04); border-radius: 6px; display: grid; gap: 4px; }
 .advice-tip { font-style: italic; margin: 4px 0 6px; }
+path.intent { fill: none; stroke-width: 2.4; stroke-linecap: round; opacity: .8; }
+path.intent.bold { stroke: #c2410c; }
+path.intent.cautious { stroke: #1d4ed8; stroke-dasharray: 4 2.5; }
+.intent-dest { fill: none; stroke-width: 1; opacity: .7; stroke-dasharray: 2 1.5; }
+.intent-dest.bold { stroke: #c2410c; }
+.intent-dest.cautious { stroke: #1d4ed8; }
+.ghost-btn.bold { border-color: #c2410c; color: #c2410c; }
+.ghost-btn.cautious { border-color: #1d4ed8; color: #1d4ed8; }
+.arrow-row { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.arrow-row .tag { font-weight: 600; }
+.arrow-row .tag.bold { color: #c2410c; } .arrow-row .tag.cautious { color: #1d4ed8; }

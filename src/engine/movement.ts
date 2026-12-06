@@ -66,6 +66,8 @@ export function unitMaxMoves(world: World, unit: Unit, state: GameState): number
   }
   const march = state.effects?.find((e) => e.kind === 'forcedMarch' && e.owner === unit.side);
   if (march && type.exploits && state.phase === 'move') moves += march.bonus ?? 0;
+  // A Bold arrow order drives tanks and motorised units on: +1 movement.
+  if (type.exploits && state.phase === 'move' && state.arrows?.some((a) => a.intent === 'bold' && a.unitIds.includes(unit.id))) moves += 1;
   const mm = moveMod(world, state, unit);
   if (mm.frozen) return 0;
   if (state.phase === 'move') moves += mm.bonus;

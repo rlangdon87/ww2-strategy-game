@@ -18,6 +18,7 @@ import europeJson from '../data/europe-context.json';
 
 import { PAD, PHASES, UI, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, save, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { mouse, placeStatus } from './input';
+import { INTENT } from '../engine/arrows';
 import { danger, earlyOpen, hqNote, movesNote, reachMark, renderEurope, renderMap, unitBadges } from './map';
 import { objText, renderBriefing, renderCard, renderGameOver, renderHandoff, renderHowTo, renderPlanPick, renderReport, renderStart } from './screens';
 // ---------- guided first battle ----------
@@ -74,7 +75,7 @@ export function render(ui: UI) {
     ${renderTopBar(ui)}
     <main class="stage ${ui.panels || (game?.phase === 'command' && game.side === viewer(game)) ? '' : 'nopanels'}">
       <div class="mapwrap">${renderMap(ui)}</div>
-      <div class="left-col">${renderGoal(ui)}${renderAdvice(ui)}${renderOrders(ui)}${renderObjectives(ui)}</div>
+      <div class="left-col">${renderGoal(ui)}${renderAdvice(ui)}${renderArrows(ui)}${renderOrders(ui)}${renderObjectives(ui)}</div>
       <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderOutcome(ui) : ''}${ui.target ? renderAttackPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
       <div class="zoom"><button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
       ${ui.key ? renderKey(ui) : '<button class="key-toggle" data-action="key">Key</button>'}
@@ -345,6 +346,9 @@ export function renderActionBar(ui: UI): string {
       ? (sel.movesLeft ? `Click a gold hex to move.${far}` : 'This unit has finished moving.')
       : game.phase === 'combat' ? 'Click an enemy outlined in red next to it to attack.' : '';
     text = [supply, hqNote(world, sel), ...fx, tip, type.exploits ? 'Needs a bridge to cross rivers.' : ''].filter(Boolean).join(' · ');
+  } else if (ui.arrowMode) {
+    title = `${INTENT[ui.arrowMode].label} arrow order: click its destination`;
+    text = `${INTENT[ui.arrowMode].text} The units carry the order out every turn until they arrive or you cancel it.`;
   } else if (ui.group.size) {
     title = `${ui.group.size} unit${ui.group.size > 1 ? 's' : ''} selected`;
     text = 'Gold hexes show where at least one of them can go. Click a hex and they all head there together, leaders in front. Or press Hold the line: units in cities, dug in or already at the front stay put, and the rest move up behind the line without crossing rivers toward the enemy. Shift-click a unit to add or remove it.';
@@ -355,12 +359,41 @@ export function renderActionBar(ui: UI): string {
   }
   return `<div class="actionbar">
     ${icon}<div class="ab-text"><div class="ab-title">${title}</div><div class="ab-sub">${ui.notice ? `<b>${ui.notice}</b> ` : ''}${text}</div></div>
+    ${arrowButtons(ui, sel)}
     ${ui.group.size ? '<button class="ghost-btn" data-action="group-hold" title="Units in cities, dug in or already at the front stay put. The rest move up to fill gaps just behind the front, in supply, out of reach of enemy units, never crossing a river toward the enemy.">Hold the line</button><button class="ghost-btn" data-action="group-clear">Clear</button>' : ''}
     ${(game.phase === 'move' || game.phase === 'exploit') && !sel && !ui.group.size && game.side === viewer(game) ? `<span class="selbtns"><button class="ghost-btn" data-action="group-type" data-kind="tanks" title="Select every tank and motorised unit on screen that can still move. Zoom or scroll to choose which front. Then click a hex to send them all there.">Tanks on screen</button><button class="ghost-btn" data-action="group-type" data-kind="foot" title="Select every infantry unit on screen that can still move. Zoom or scroll to choose which front. Then click a hex to send them, or Hold the line.">Infantry on screen</button></span>` : ''}
     ${(game.phase === 'move' || game.phase === 'exploit') && !sel && !ui.group.size ? (() => { const n = quietUnits(world, game).length; return n ? `<button class="ghost-btn" data-action="auto" title="The computer brings up your infantry that is more than 2 hexes behind the front and spreads it along the line. Tanks and headquarters are left to you. You can undo it.">Bring up ${n} rear unit${n > 1 ? 's' : ''}</button>` : ''; })() : ''}
     ${ui.undo.length ? '<button data-action="undo">Undo</button>' : ''}
     <button class="primary" data-action="next" ${game.gameOver ? 'disabled' : ''}>${ui.confirmSkip === 'idle' ? 'Finish moving' : ui.confirmSkip === 'cp' ? 'Continue anyway' : ui.confirmSkip ? (game.phase === 'combat' ? 'Skip attacking' : 'Skip moving') : nextLabel(game)}</button>
   </div>`;
+}
+
+// Arrow order buttons: give one to the selection, cancel picking, or carry out the ones you have.
+function arrowButtons(ui: UI, sel: Unit | undefined): string {
+  const world = ui.world!, game = ui.game!;
+  if (game.side !== viewer(game) || game.gameOver) return '';
+  if (ui.arrowMode) return '<button class="ghost-btn" data-action="arrow-cancel">Cancel arrow</button>';
+  const mine = (game.arrows ?? []).filter((a) => a.side === game.side);
+  const canOrder = game.phase !== 'combat' && (ui.group.size > 0 || (sel && sel.side === game.side && world.rules.unitTypes[sel.type].movement > 0));
+  const out: string[] = [];
+  if (canOrder) out.push(`<button class="ghost-btn bold" data-action="arrow-mode" data-intent="bold" title="Bold: ${INTENT.bold.text}">➚ Bold arrow</button><button class="ghost-btn cautious" data-action="arrow-mode" data-intent="cautious" title="Cautious: ${INTENT.cautious.text}">➚ Cautious arrow</button>`);
+  if (!sel && !ui.group.size && (game.phase === 'move' || game.phase === 'exploit') && mine.some((a) => a.unitIds.some((id) => (game.units.find((u) => u.id === id)?.movesLeft ?? 0) > 0)))
+    out.push('<button class="ghost-btn" data-action="arrow-run" title="Units under arrow orders move toward their destinations, in their Bold or Cautious style.">Carry out arrows</button>');
+  if (!sel && game.phase === 'combat' && mine.length && !ui.target)
+    out.push(`<button class="ghost-btn" data-action="arrow-attack" title="Arrow units attack enemies next to them where the odds meet their intent: Bold at ${INTENT.bold.minColumn} or better, Cautious at ${INTENT.cautious.minColumn} or better.">Arrow attacks</button>`);
+  return out.join('');
+}
+
+// Your arrow orders, each with its style and a way to cancel it.
+export function renderArrows(ui: UI): string {
+  const world = ui.world!, game = ui.game!;
+  const mine = (game.arrows ?? []).filter((a) => a.side === viewer(game));
+  if (!mine.length || game.gameOver) return '';
+  return foldCard(ui, 'arrows', `Arrow orders (${mine.length})`, mine.map((a) => {
+    const units = a.unitIds.map((id) => game.units.find((u) => u.id === id && u.onMap)).filter((u): u is Unit => !!u);
+    const where = placeAt(world, a.target)?.name ?? `hex ${a.target[0]},${a.target[1]}`;
+    return `<div class="small arrow-row" title="${INTENT[a.intent].text}"><span><span class="tag ${a.intent}">${INTENT[a.intent].label}</span> to ${where}: ${units.map((u) => u.name).join(', ')}</span>${game.side === viewer(game) ? `<button class="link" data-action="arrow-delete" data-arrow="${a.id}">Cancel</button>` : ''}</div>`;
+  }).join('') + `<div class="small muted">Arrows move at the start of each movement phase. Bold: ${INTENT.bold.text} Cautious: ${INTENT.cautious.text}</div>`);
 }
 
 export function hint(ui: UI): string {

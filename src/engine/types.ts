@@ -213,6 +213,10 @@ export interface CardDef {
 }
 
 // A timed rule change from a plan or card, kept in the game state.
+export type Intent = 'bold' | 'cautious';
+// An arrow order: these units head for the target, in the commander's chosen style, until they arrive.
+export interface Arrow { id: string; side: Side; unitIds: string[]; target: Hex; intent: Intent; turn: number }
+
 export interface Mod {
   kind: 'orderCost' | 'freeOrder' | 'blockOrder' | 'cpBase' | 'columnShift' | 'focusBonus' | 'freeze' | 'noAttack' | 'moveBonus' | 'surrenderNeed' | 'surrenderBonus' | 'placeVp';
   side: Side;
@@ -301,6 +305,8 @@ export interface GameState {
   cardChoices?: { id: string; side: Side; option: number; turn: number }[];
   pendingCard?: string; // a card waiting for the side to move to choose
   pocketedIds?: string[];
+  arrows?: Arrow[];
+  arrowSeq?: number;
   halfStartOwners?: Record<string, Side>; // place owners when the side to move began its turn (last-move rule)
   forceSurrender?: string[]; // nations a card makes give up at once
   aiMemory?: Record<string, { hex: Hex; turn: number }>; // computer's last sightings of enemy units
