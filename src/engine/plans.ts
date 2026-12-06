@@ -255,7 +255,11 @@ const held = (world: World, state: GameState, side: Side, name: string) => {
 };
 
 export function objectiveMet(world: World, state: GameState, o: Objective & { side: Side }): boolean {
-  const hits = o.hold.filter((n) => held(world, state, o.side, n)).length;
+  const garrisoned = (n: string) => {
+    const h = placeHex(world, n);
+    return !!h && liveUnits(state, o.side).some((u) => u.inSupply && u.hex[0] === h[0] && u.hex[1] === h[1]);
+  };
+  const hits = o.hold.filter((n) => held(world, state, o.side, n) && (!o.supplied || garrisoned(n))).length;
   const ok = o.any ? hits > 0 : hits === o.hold.length;
   if (!ok) return false;
   if (o.maxPocketed) {
@@ -277,7 +281,7 @@ export function checkObjectives(world: World, state: GameState, final: boolean):
     if (ok) (state.bonus ??= []).push({ side: o.side, points: o.points, label: o.label });
     const planSide = o.source.startsWith('plan:') ? (o.source.slice(5) as Side) : undefined;
     if (planSide) (state.planRevealed ??= {})[planSide] = true;
-    log(state, o.side, `${who} ${ok ? 'achieve' : 'miss'}${/s$/.test(who) ? '' : 's'} "${o.label}"${ok ? `: +${o.points} point${o.points > 1 ? 's' : ''}` : ''}.${planSide ? ` Their plan was ${planOf(world, state, planSide)?.name}.` : ''}`);
+    log(state, o.side, `${who} ${ok ? 'achieve' : 'miss'}${/s$/.test(who) ? '' : ok ? 's' : 'es'} "${o.label}"${ok ? `: +${o.points} point${o.points > 1 ? 's' : ''}` : ''}.${planSide ? ` Their plan was ${planOf(world, state, planSide)?.name}.` : ''}`);
   }
   // Plans also show themselves on the map.
   for (const side of ['german', 'allied'] as Side[]) {
@@ -320,7 +324,9 @@ const ports = ['Abbeville', 'Boulogne', 'Calais', 'Dunkirk'];
 
 const TRIGGERS: Record<string, (world: World, state: GameState) => boolean> = {
   recon: (w, s) => liveUnits(s, 'german').some((u) => w.rules.unitTypes[u.type].exploits && terrainAt(w, u.hex).char === 'F'),
-  stonne: (w, s) => anyNear(w, s, 'german', ['Stonne'], 2) && meuseCrossed(w, s),
+  // Only when German armour is close enough for the choice to matter.
+  stonne: (w, s) => anyNear(w, s, 'german', ['Stonne'], 2) && meuseCrossed(w, s)
+    && liveUnits(s, 'german').some((u) => w.rules.unitTypes[u.type].armour && distance(u.hex, placeHex(w, 'Stonne')!) <= 4),
   dyle: (w, s) => meuseCrossed(w, s) && (held(w, s, 'allied', 'Brussels') || held(w, s, 'allied', 'Namur')),
   hoepner: (w, s) => meuseCrossed(w, s) && s.units.some((u) => u.id === 'g-xvi' && u.onMap),
   halt1: (w, s) => {

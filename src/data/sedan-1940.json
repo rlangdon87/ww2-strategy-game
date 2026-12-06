@@ -351,7 +351,30 @@
     "aiTargets": [
      "Sedan"
     ],
-    "history": "13 May: some 1,200 aircraft sorties hit the Sedan sector in one day."
+    "history": "13 May: some 1,200 aircraft sorties hit the Sedan sector in one day.",
+    "advisor": "General Heinz Guderian, XIX Panzer Corps",
+    "advice": [
+     {
+      "from": 1,
+      "to": 1,
+      "text": "Every Stuka on Sedan. Strike the defenders there first, then attack with Schwerpunkt (free near Sedan)."
+     },
+     {
+      "from": 2,
+      "to": 2,
+      "text": "Hold Sedan this turn for the bridgehead goal and the tempo bonus. Get armour over the Meuse."
+     },
+     {
+      "from": 3,
+      "to": 4,
+      "text": "Drive west on Montcornet. Take it by 21 May for the tempo bonus. Leave infantry to hold Stonne."
+     },
+     {
+      "from": 5,
+      "to": 5,
+      "text": "Last turn: hold what you have. Cities taken on the very last move don't count."
+     }
+    ]
    },
    {
     "id": "gq2",
@@ -381,14 +404,37 @@
       "Sedan",
       "Charleville"
      ],
-     "atEndOfTurn": 3,
+     "atEndOfTurn": 2,
      "points": 1
     },
     "aiTargets": [
      "Charleville",
      "Sedan"
     ],
-    "history": "Reinhardt's XLI Corps crossed at Montherm\u00e9 on 13 May but was pinned for two days."
+    "history": "Reinhardt's XLI Corps crossed at Montherm\u00e9 on 13 May but was pinned for two days.",
+    "advisor": "General Georg-Hans Reinhardt, XLI Panzer Corps",
+    "advice": [
+     {
+      "from": 1,
+      "to": 1,
+      "text": "Cross at Sedan and at Charleville together. Pontoon bridges are free: put one at each crossing."
+     },
+     {
+      "from": 2,
+      "to": 2,
+      "text": "Hold both Sedan and Charleville at the end of this turn for the Two bridgeheads goal."
+     },
+     {
+      "from": 3,
+      "to": 4,
+      "text": "Break out west to Montcornet by 21 May, then threaten Laon."
+     },
+     {
+      "from": 5,
+      "to": 5,
+      "text": "Last turn: hold what you have. Cities taken on the very last move don't count."
+     }
+    ]
    }
   ],
   "allied": [
@@ -429,10 +475,28 @@
       "Sedan",
       "Charleville"
      ],
-     "atEndOfTurn": 1,
+     "atEndOfTurn": 2,
      "points": 1
     },
-    "history": "The 55e DI broke on the evening of 13 May."
+    "history": "The 55e DI broke on the evening of 13 May.",
+    "advisor": "General Charles Huntziger, 2nd Army",
+    "advice": [
+     {
+      "from": 1,
+      "to": 1,
+      "text": "Blow the bridges (free this turn) and hold the riverbank at Sedan and Charleville."
+     },
+     {
+      "from": 2,
+      "to": 2,
+      "text": "Hold both towns through the end of this turn for your secret goal. Air strikes on any tanks that cross."
+     },
+     {
+      "from": 3,
+      "to": 5,
+      "text": "If the bank is lost, fall back to Stonne and the road to Montcornet. Counterattack with the armour."
+     }
+    ]
    },
    {
     "id": "aq2",
@@ -470,7 +534,25 @@
      "atEndOfTurn": "end",
      "points": 1
     },
-    "history": "A what-if: Huntziger kept to the bank."
+    "history": "A what-if: Huntziger kept to the bank.",
+    "advisor": "General Charles Huntziger, 2nd Army",
+    "advice": [
+     {
+      "from": 1,
+      "to": 2,
+      "text": "Give up the bank. Dig in on the Stonne heights and bring the 2e DCR forward."
+     },
+     {
+      "from": 3,
+      "to": 4,
+      "text": "Strike panzers that run west past Stonne. Their flank is open."
+     },
+     {
+      "from": 5,
+      "to": 5,
+      "text": "Hold Stonne and Reims to the end for your secret goal."
+     }
+    ]
    }
   ]
  },
@@ -548,7 +630,7 @@
    "options": [
     {
      "label": "Guard the Maginot flank",
-     "blurb": "Units near Stonne defend at 1 better odds for the rest of the battle; Laon is worth 1 more to Germany.",
+     "blurb": "Units near Stonne defend at 1 better odds for the rest of the battle; Laon is worth 2 more to Germany.",
      "effects": [
       {
        "kind": "columnShift",
@@ -565,7 +647,7 @@
       {
        "kind": "placeVp",
        "place": "Laon",
-       "delta": 1
+       "delta": 2
       }
      ],
      "aiWeight": 1,

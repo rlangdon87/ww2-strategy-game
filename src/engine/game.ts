@@ -87,6 +87,7 @@ function nearestFreeHex(world: World, state: GameState, hex: Hex): Hex | null {
 }
 
 function startSideTurn(world: World, state: GameState): void {
+  state.halfStartOwners = Object.fromEntries(world.scenario.places.map((p) => [hexKey(p.hex!), state.owners[hexKey(p.hex!)]]));
   for (const u of state.units) {
     if (!u.onMap && !u.evacuated && u.steps > 0 && u.side === state.side && u.arrivesTurn <= state.turn && !state.surrendered?.includes(u.nation ?? '')) {
       const hex = nearestFreeHex(world, state, u.hex);
@@ -369,6 +370,16 @@ export function endTurn(world: World, state: GameState): void {
     }
   }
   const nextSide = enemyOf(state.side);
+  // The battle's very last move gets no reply, so cities taken in it go back to whoever held them before.
+  if (nextSide === scenario.firstSide && state.turn >= scenario.turns && state.halfStartOwners) {
+    for (const p of scenario.places) {
+      const k = hexKey(p.hex!), before = state.halfStartOwners[k];
+      if (before && state.owners[k] !== before) {
+        state.owners[k] = before;
+        log(state, `${p.name} was taken on the last move of the battle, with no chance for the enemy to answer, so it doesn't count.`);
+      }
+    }
+  }
   if (nextSide === scenario.firstSide) {
     checkObjectives(world, state, state.turn >= scenario.turns);
     state.turn++;
@@ -395,15 +406,21 @@ export interface Score {
 }
 
 // German points for Allied strength destroyed, capped where the scenario wants breakthroughs to matter more than attrition.
+// Destroyed strength scores in full up to maxStepPoints, then at half rate, so losses are never free.
+export function capSteps(world: World, raw: number): number {
+  const cap = world.scenario.scoring.maxStepPoints;
+  return cap === undefined || raw <= cap ? raw : cap + Math.floor((raw - cap) / 2);
+}
+
 export function stepPoints(world: World, state: GameState): number {
   const sc = world.scenario.scoring;
-  return Math.min(Math.floor(state.stepsLost.allied * (sc.germanPointsPerAlliedStep ?? 1)), sc.maxStepPoints ?? 999);
+  return capSteps(world, Math.floor(state.stepsLost.allied * (sc.germanPointsPerAlliedStep ?? 1)));
 }
 
 export function score(world: World, state: GameState): Score {
   // The Allies have about twice as many units, so each of their lost steps is worth less.
   let german = stepPoints(world, state);
-  let allied = Math.min(state.stepsLost.german, world.scenario.scoring.maxStepPoints ?? 999);
+  let allied = capSteps(world, state.stepsLost.german);
   for (const p of world.scenario.places) {
     const owner = state.owners[hexKey(p.hex!)];
     if (owner !== p.owner) {

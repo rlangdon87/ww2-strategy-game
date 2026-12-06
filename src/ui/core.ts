@@ -80,7 +80,7 @@ export interface UI {
   aiReport: AiReport | null;
   aiQueued: boolean;
   reviewing: boolean;
-  confirmSkip: boolean | 'idle' | 'cp';
+  confirmSkip: boolean | 'idle' | 'cp' | 'danger';
   tutorial: number | null; // step of the guided first battle
   panels: boolean; // side panels shown
   scoreOpen: boolean;
@@ -121,10 +121,10 @@ export function hexPoints(cx: number, cy: number, r: number): string {
 // ---------- save / load ----------
 export function save(ui: UI) {
   if (!ui.world || !ui.game) return;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: ui.world.scenario.id, game: ui.game, undo: ui.undo.slice(-5), lastOutcome: ui.lastOutcome, tutorial: ui.tutorial, aiReport: ui.aiReport })); } catch { /* blocked */ }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: ui.world.scenario.id, game: ui.game, undo: ui.undo.slice(-5), lastOutcome: ui.lastOutcome, tutorial: ui.tutorial, aiReport: ui.aiReport, planPick: ui.overlay === 'plan' })); } catch { /* blocked */ }
 }
 
-export function load(): { world: World; game: GameState; undo: GameState[]; lastOutcome: UI['lastOutcome']; tutorial: number | null; aiReport: AiReport | null } | null {
+export function load(): { world: World; game: GameState; undo: GameState[]; lastOutcome: UI['lastOutcome']; tutorial: number | null; aiReport: AiReport | null; planPick: boolean } | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
@@ -135,10 +135,10 @@ export function load(): { world: World; game: GameState; undo: GameState[]; last
       loadNotice = 'Your saved game was from an older version of the game and could not be loaded, so a new game starts. Sorry about that!';
       return null;
     }
-    const { undo, lastOutcome, tutorial, aiReport } = r.data;
+    const { undo, lastOutcome, tutorial, aiReport, planPick } = r.data;
     const v = typeof r.data.v === 'number' ? r.data.v : 2;
     const undos = Array.isArray(undo) ? undo.map((g: any) => migrateGame(g, v)).filter((g: GameState | null): g is GameState => !!g) : [];
-    return { world: r.entry.make(), game: r.game, undo: undos, lastOutcome: lastOutcome ?? null, tutorial: typeof tutorial === 'number' ? tutorial : null, aiReport: aiReport ?? null };
+    return { world: r.entry.make(), game: r.game, undo: undos, lastOutcome: lastOutcome ?? null, tutorial: typeof tutorial === 'number' ? tutorial : null, aiReport: aiReport ?? null, planPick: planPick === true };
   } catch {
     return null;
   }

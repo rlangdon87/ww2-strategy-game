@@ -177,6 +177,7 @@ export interface Objective {
   points: number;
   side?: Side; // who scores; defaults to the side whose plan or card it is
   maxPocketed?: { count: number; nations: string[] }; // and lose no more than this many units in pockets
+  supplied?: boolean; // each place needs one of your units in it, in supply (an isolated drop doesn't count)
 }
 
 export interface PlanDef {
@@ -194,6 +195,8 @@ export interface PlanDef {
   aiWeight: number;
   aiTargets?: string[]; // German computer: where the panzers aim first
   aiAdvance?: { places: string[]; untilTurn: number; radius: number } | null; // Allied computer: forward move (null: none)
+  advisor?: string; // the commander who gives this plan's advice
+  advice?: { from: number; to: number; text: string }[]; // dated tips, shown in the General's advice panel
   history?: string;
 }
 
@@ -298,6 +301,7 @@ export interface GameState {
   cardChoices?: { id: string; side: Side; option: number; turn: number }[];
   pendingCard?: string; // a card waiting for the side to move to choose
   pocketedIds?: string[];
+  halfStartOwners?: Record<string, Side>; // place owners when the side to move began its turn (last-move rule)
   forceSurrender?: string[]; // nations a card makes give up at once
   aiMemory?: Record<string, { hex: Hex; turn: number }>; // computer's last sightings of enemy units
   ai?: { side: Side; difficulty: 'easy' | 'normal' | 'hard' }; // the computer plays this side // one char per hex (row * cols + col): g german, a allied, - none
