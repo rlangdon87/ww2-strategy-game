@@ -6,7 +6,7 @@ import {
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
 import { unitMaxMoves } from '../engine/movement';
 import { cutByMove, cutOffReason, depotHexes, supplyPath, suppliedHexes } from '../engine/supply';
-import type { GameState, Initiative, Objective, Place, Side, Unit } from '../engine/types';
+import type { CardDef, GameState, Initiative, Objective, Place, Side, Unit } from '../engine/types';
 import { cardDef, planOf, resolveCard } from '../engine/plans';
 import {
   type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
@@ -44,7 +44,7 @@ export function renderStart(ui: UI, overlay: boolean): string {
 export function objText(world: World, o: Objective): string {
   const list = o.hold.length > 1 ? `${o.hold.slice(0, -1).join(', ')} ${o.any ? 'or' : 'and'} ${o.hold[o.hold.length - 1]}` : o.hold[0];
   const when = o.atEndOfTurn === 'end' ? 'at the end of the battle' : `at the end of turn ${o.atEndOfTurn} (${dateOf(world, o.atEndOfTurn)})`;
-  return `"${o.label}": hold ${list} ${when}${o.maxPocketed ? `, losing no more than ${o.maxPocketed.count} French or British unit in a pocket` : ''}: +${o.points} point${o.points > 1 ? 's' : ''}.`;
+  return `"${o.label}": hold ${list}${o.supplied ? ' with a unit in supply' : ''} ${when}${o.maxPocketed ? `, losing no more than ${o.maxPocketed.count} French or British unit in a pocket` : ''}: +${o.points} point${o.points > 1 ? 's' : ''}.`;
 }
 
 // Before turn 1: pick your secret opening plan.
@@ -63,6 +63,7 @@ export function renderPlanPick(ui: UI): string {
       <span class="pl"><i>You give up</i> ${p.give}</span>
       <span class="pl"><i>Watch for</i> ${p.watch}</span>
       <span class="pl goal"><i>Secret goal</i> ${objText(world, p.objective)}</span>
+      ${p.advisor ? `<span class="pl"><i>Advice from</i> ${p.advisor}</span>` : ''}
     </button>`).join('')}</div>
   </div></div>`;
 }
@@ -72,12 +73,24 @@ export function renderCard(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   const c = cardDef(world, game.pendingCard!)!;
   return `<div class="overlay"><div class="dialog tcard">
-    <span class="side-chip" style="--side:${sideColor(world, c.side)}">Turning point · ${c.date}</span>
+    <span class="side-chip" style="--side:${sideColor(world, c.side)}">Turning point · ${dateOf(world, game.turn)}</span>
     <h2>${c.title}</h2>
     <p>${c.situation}</p>
+    <p class="small muted">In 1940 this came on ${c.date}. In your battle it comes now.</p>
     <div class="tc-opts">${c.options.map((o, i) => `<button class="tc-opt" data-action="card-pick" data-opt="${i}"><b>${o.label}</b><span>${o.blurb}</span></button>`).join('')}</div>
+    ${cardGlossary(world, c)}
     <p class="small muted">One of these is what happened in 1940; you'll see which after the battle.</p>
   </div></div>`;
+}
+
+// Plain words for the terms a card uses: each order it names, and what "better odds" means.
+function cardGlossary(world: World, c: CardDef): string {
+  const text = c.options.map((o) => o.blurb).join(' ');
+  const lines: string[] = [];
+  for (const ini of world.rules.initiatives) if (text.includes(ini.name)) lines.push(`<b>${ini.name}</b>: ${ini.description}`);
+  if (/odds/.test(text)) lines.push('<b>Better odds</b>: each step moves an attack one column up the table, for example 2:1 becomes 3:1, so it wins noticeably more often. Worse odds work the other way.');
+  if (/dig in/i.test(text)) lines.push('<b>Dig in</b>: dug-in units are harder to attack (odds one step worse for the attacker).');
+  return lines.length ? `<div class="glossary small">${lines.map((l) => `<div>${l}</div>`).join('')}</div>` : '';
 }
 
 export function plansSummary(world: World, game: GameState): string {
@@ -127,7 +140,7 @@ export function renderHowTo(ui: UI): string {
           <li>Keep it flowing: move HQs up about 3 hexes behind your tanks, keep cities on the route occupied, and follow tanks with infantry so nobody slips in behind. Pink move hexes are out of supply, and the game warns you when a move would cut other units off.</li>
           <li>Cut-off units (red dot) have half attack and moves, lose a step after 2 turns and surrender after 3 (fortresses never surrender). Each unit that surrenders in a pocket gives the other side 2 bonus points on top of its strength, so encircling the enemy pays.</li>
         </ul></li>
-      <li><b>Points.</b> ${sc ? `Germany scores for every city it holds and for Allied strength destroyed. The Allies score for German strength destroyed. Cities marked ⏱ pay a tempo bonus if Germany takes them by a set date, and that bonus is kept even if the city is lost later.${sc.maxStepPoints !== undefined ? ` Destroyed strength counts for at most ${sc.maxStepPoints} points per side here, so breaking through matters more than grinding.` : ''} After each enemy turn, the report shows what each side's turn did to the score. Only the score after the last turn counts: Germany wins at +${sc.germanVictoryAt} or more, the Allies at +${sc.alliedVictoryAt} or less.` : 'Germany scores for cities and destroyed strength; the Allies for destroyed German strength.'}</li>
+      <li><b>Points.</b> ${sc ? `Germany scores for every city it holds and for Allied strength destroyed. The Allies score for German strength destroyed. Cities marked ⏱ pay a tempo bonus if Germany takes them by a set date, and that bonus is kept even if the city is lost later.${sc.maxStepPoints !== undefined ? ` Destroyed strength scores in full up to ${sc.maxStepPoints} steps per side here, then at half rate, so breaking through matters more than grinding.` : ''} After each enemy turn, the report shows what each side's turn did to the score. Cities taken on the very last move of the battle don't count, because the enemy has no chance to answer. Only the score after the last turn counts: Germany wins at +${sc.germanVictoryAt} or more, the Allies at +${sc.alliedVictoryAt} or less.` : 'Germany scores for cities and destroyed strength; the Allies for destroyed German strength.'}</li>
     </ul>
     <h3>Attacking</h3>
     <p>Click an enemy outlined in red. The attack planner shows the odds (like 3:1, your strength against theirs), every bonus and penalty, and the chance of each result, before you commit. Better odds mean better results.</p>

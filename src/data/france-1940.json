@@ -1218,7 +1218,40 @@
      "Sedan",
      "Abbeville"
     ],
-    "history": "Manstein's plan, issued 24 February 1940. It worked: the best Allied armies walked into Belgium and were cut off."
+    "history": "Manstein's plan, issued 24 February 1940. It worked: the best Allied armies walked into Belgium and were cut off.",
+    "advisor": "General Heinz Guderian, XIX Panzer Corps",
+    "advice": [
+     {
+      "from": 1,
+      "to": 1,
+      "text": "Push every panzer through the Ardennes. Use the free Blitz advance and get to the Meuse at Sedan now."
+     },
+     {
+      "from": 2,
+      "to": 2,
+      "text": "Cross at Sedan on 13 May. A Stuka strike, then attack: take Sedan this turn for the tempo bonus."
+     },
+     {
+      "from": 3,
+      "to": 4,
+      "text": "Don't wait for the infantry. Drive west for Abbeville by 22 May (tempo bonus) and leave infantry to hold the flank at Stonne."
+     },
+     {
+      "from": 5,
+      "to": 6,
+      "text": "Reach the sea by 25 May, then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."
+     },
+     {
+      "from": 7,
+      "to": 9,
+      "text": "Take Dunkirk by 3 June before they get away by sea. Every unit you trap counts double."
+     },
+     {
+      "from": 10,
+      "to": 15,
+      "text": "Turn south over the Somme. Paris by 12 June is worth a big tempo bonus, and it may end the war."
+     }
+    ]
    },
    {
     "id": "g2",
@@ -1320,7 +1353,30 @@
      "Brussels",
      "Antwerp"
     ],
-    "history": "Halder's first plan, October 1939. Over the winter Hitler and Manstein pushed the weight south."
+    "history": "Halder's first plan, October 1939. Over the winter Hitler and Manstein pushed the weight south.",
+    "advisor": "General Franz Halder, Chief of the General Staff",
+    "advice": [
+     {
+      "from": 1,
+      "to": 2,
+      "text": "Mass the panzers north of Namur. Schwerpunkt is free there: put it where the Belgians are weakest."
+     },
+     {
+      "from": 3,
+      "to": 4,
+      "text": "Brussels and Antwerp by 22 May knock Belgium out. Hit them before the French dig in on the Dyle."
+     },
+     {
+      "from": 5,
+      "to": 8,
+      "text": "With Belgium gone, swing south-west on Lille and Arras. Keep a corps watching your southern flank."
+     },
+     {
+      "from": 9,
+      "to": 15,
+      "text": "Now drive on Paris. The Somme and the Aisne are the last lines."
+     }
+    ]
    },
    {
     "id": "g3",
@@ -1372,7 +1428,30 @@
      "Sedan",
      "Brussels"
     ],
-    "history": "Hitler's own idea of November 1939: a thrust toward Sedan beside the main attack in Belgium."
+    "history": "Hitler's own idea of November 1939: a thrust toward Sedan beside the main attack in Belgium.",
+    "advisor": "General Gerd von Rundstedt, Army Group A",
+    "advice": [
+     {
+      "from": 1,
+      "to": 1,
+      "text": "Two blows: XIX Panzer at Sedan, the rest in Belgium. Use the free Schwerpunkt where the line looks thinnest."
+     },
+     {
+      "from": 2,
+      "to": 4,
+      "text": "Hold Sedan and Brussels by 19 May. Whichever door opens wider, send the reserves through it."
+     },
+     {
+      "from": 5,
+      "to": 9,
+      "text": "Join the two thrusts. Any Allied units caught between them can be cut off and made to surrender."
+     },
+     {
+      "from": 10,
+      "to": 15,
+      "text": "Finish the north, then go for Paris before 12 June."
+     }
+    ]
    }
   ],
   "allied": [
@@ -1420,7 +1499,30 @@
       "radius": 2
      }
     },
-    "history": "Plan D, adopted 9 November 1939, with the Breda variant of 12 March 1940."
+    "history": "Plan D, adopted 9 November 1939, with the Breda variant of 12 March 1940.",
+    "advisor": "General Gaston Billotte, 1st Army Group",
+    "advice": [
+     {
+      "from": 1,
+      "to": 2,
+      "text": "Move fast to the Dyle and Antwerp. Hold Antwerp, Brussels and Namur through 22 May."
+     },
+     {
+      "from": 3,
+      "to": 5,
+      "text": "Watch the south: if the Germans cross at Sedan, move the reserves and rail units to block the road west."
+     },
+     {
+      "from": 6,
+      "to": 9,
+      "text": "If you are being cut off, fall back to the coast and get units out of Dunkirk by sea."
+     },
+     {
+      "from": 10,
+      "to": 15,
+      "text": "Hold the Somme and the Aisne, and keep Paris covered."
+     }
+    ]
    },
    {
     "id": "a2",
@@ -1481,7 +1583,25 @@
     "reveal": {
      "endOfTurn": 3
     },
-    "history": "General Georges's alternative: he asked for the 7th Army to go back into the general reserve."
+    "history": "General Georges's alternative: he asked for the 7th Army to go back into the general reserve.",
+    "advisor": "General Alphonse Georges, North-East Front",
+    "advice": [
+     {
+      "from": 1,
+      "to": 3,
+      "text": "Hold the Dyle, but keep the 7th Army behind the Meuse and the Aisne. Rail moves are cheaper: use them."
+     },
+     {
+      "from": 4,
+      "to": 7,
+      "text": "Seal the hinge: hold Namur, Laon and Reims through 28 May. Counterattack any panzers that cross the Meuse."
+     },
+     {
+      "from": 8,
+      "to": 15,
+      "text": "Keep the line whole and Paris covered. Every turn the Germans lose costs them points."
+     }
+    ]
    },
    {
     "id": "a3",
@@ -1569,7 +1689,25 @@
      "endOfTurn": 1
     },
     "aiAdvance": null,
-    "history": "Gamelin allowed an Escaut deployment in late September 1939; it was never adopted as the formal plan."
+    "history": "Gamelin allowed an Escaut deployment in late September 1939; it was never adopted as the formal plan.",
+    "advisor": "General Maurice Gamelin, Commander-in-Chief",
+    "advice": [
+     {
+      "from": 1,
+      "to": 3,
+      "text": "Stay on the Escaut and let the Belgians fight alone. Don't throw your armies away in the open."
+     },
+     {
+      "from": 4,
+      "to": 9,
+      "text": "Keep Lille and Arras to the end and don't get units trapped in pockets. Dig in where you stand."
+     },
+     {
+      "from": 10,
+      "to": 15,
+      "text": "Fall back in good order. Keep Paris covered and make the Germans pay for every city."
+     }
+    ]
    }
   ]
  },
@@ -1646,7 +1784,7 @@
    "options": [
     {
      "label": "Hold the hinge",
-     "blurb": "Free Schwerpunkt at Stonne now; units near Stonne dig in. +2 if you hold Stonne at the end of turn 5.",
+     "blurb": "Free Schwerpunkt at Stonne now; units near Stonne dig in. +2 if a unit in supply holds Stonne at the end of turn 5.",
      "effects": [
       {
        "kind": "freeOrder",
@@ -1676,7 +1814,8 @@
          "Stonne"
         ],
         "atEndOfTurn": 5,
-        "points": 2
+        "points": 2,
+        "supplied": true
        }
       }
      ],

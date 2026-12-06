@@ -108,7 +108,8 @@ export function playInitiative(world: World, state: GameState, id: string, targe
   const ini = status.initiative;
   if (ini.target !== 'none') {
     if (!target || !initiativeTargets(world, state, ini).some((h) => h[0] === target[0] && h[1] === target[1])) {
-      return { ok: false, text: 'Pick a highlighted hex.' };
+      const what = ini.target === 'enemyUnit' ? 'an enemy unit you can see' : ini.target === 'hex' ? 'a highlighted hex next to an enemy you can see' : 'one of your highlighted units';
+      return { ok: false, text: `${ini.name} can't go there: pick ${what}. Nothing was spent.` };
     }
   }
   const side = state.side;

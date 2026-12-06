@@ -3,7 +3,7 @@
 // The approach is simple scoring: each order, move and attack is given a value and
 // the best ones are taken. Personalities come from the weights in AI_STYLE.
 import { attackStrength, defenseStrength, eligibleAttackers, previewCombat } from './combat';
-import { aiCardChoice, planOf, resolveCard } from './plans';
+import { aiCardChoice, cardDef, planOf, resolveCard } from './plans';
 import { advanceAfterCombat, attack, controlAt, endTurn, moveUnit, nextPhase, visibleEnemies } from './game';
 import { type Hex, distance, hexKey, neighbors } from './hex';
 import { availableInitiatives, initiativeTargets, playInitiative, pontoonEdges, riverEdgesOf } from './initiatives';
@@ -39,7 +39,7 @@ export interface AiReport { moves: AiMove[]; logFrom: number }
 // Plays the side to move from its Orders phase to the end of its turn.
 export function runAiTurn(world: World, state: GameState, difficulty: Difficulty = 'normal'): AiReport {
   const side = state.side;
-  if (state.pendingCard) resolveCard(world, state, aiCardChoice(world, state));
+  if (state.pendingCard && cardDef(world, state.pendingCard)?.side === state.side) resolveCard(world, state, aiCardChoice(world, state));
   const report: AiReport = { moves: [], logFrom: state.log.length };
   const d = DIFFICULTY[difficulty];
   let rng = state.rngSeed ^ 0x5bd1e995;

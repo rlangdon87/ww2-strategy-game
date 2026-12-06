@@ -520,10 +520,11 @@ describe('round 7', () => {
     expect(score(quick, s).german).toBe(base + sedan.early!.vp);
   });
 
-  it('points for destroyed Allied strength are capped in the quick battle', () => {
+  it('destroyed strength past the cap scores at half rate in the quick battle', () => {
     const s = newGame(quick, 1);
-    s.stepsLost.allied = 20;
-    expect(score(quick, s).german).toBe(quick.scenario.scoring.maxStepPoints);
+    const cap = quick.scenario.scoring.maxStepPoints!;
+    s.stepsLost.allied = cap + 6;
+    expect(score(quick, s).german).toBe(cap + 3);
   });
 
   it('cut-off fortresses do not surrender', () => {
@@ -598,5 +599,20 @@ describe('round 8: plans and cards', () => {
     const s = newGame(quick, 5, undefined, { german: 'auto', allied: 'auto' });
     playOut(quick, s);
     expect(s.gameOver).toBe(true);
+  });
+  it('a city taken on the last move of the battle, with no reply possible, does not count', () => {
+    const s = newGame(world, 3);
+    const sedan = world.scenario.places.find((p) => p.name === 'Sedan')!;
+    const k = `${sedan.hex![0]},${sedan.hex![1]}`;
+    let guard = 0;
+    while (!(s.turn === world.scenario.turns && s.side === world.scenario.firstSide) && guard++ < 100) endTurn(world, s);
+    s.owners[k] = 'german';
+    endTurn(world, s); // the last side's final turn begins
+    expect(s.gameOver).toBe(false);
+    s.owners[k] = 'allied'; // retaken on the very last move
+    endTurn(world, s);
+    expect(s.gameOver).toBe(true);
+    expect(s.owners[k]).toBe('german');
+    expect(s.log.some((l) => l.text.includes("doesn't count"))).toBe(true);
   });
 });

@@ -16,14 +16,14 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { UI, enterFullscreen, keepCenter, exportSave, load, loadNotice, minZoom, readSave, resetSelection, save, viewer, visibleIds } from './core';
-import { attackWarning, whyCantAttack } from './map';
+import { UI, enterFullscreen, humanSide, keepCenter, exportSave, load, loadNotice, minZoom, readSave, resetSelection, save, viewer, visibleIds } from './core';
+import { attackWarning, danger, whyCantAttack } from './map';
 import { ScoreRow, cardOpen, render, renderStatus, scoreDiff, scoreRows } from './panels';
 export function startApp(root: HTMLElement): void {
   const saved = load();
   const ui: UI = {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(),
-    lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved ? null : 'start', menu: false, log: false,
+    lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
     key: false, targeting: null, notice: loadNotice, hoverHex: null, zoom: (saved && SCENARIOS.find((s) => s.id === saved.world.scenario.id)?.zoom) || 3.2, scroll: null, confirmNew: false,
     pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: saved?.aiReport ?? null, aiQueued: false, reviewing: false, tutorial: saved?.tutorial ?? null, confirmSkip: false, ghosts: new Map(), panels: localStorage.getItem('ww2-panels') !== 'off', scoreOpen: false, cards: {}, europe: false, group: new Set(),
   };
@@ -253,13 +253,15 @@ export function selectFormation(ui: UI, hex: Hex) {
 }
 
 export function handleAction(ui: UI, action: string, el: Element) {
+  // Read data-* from the clicked element or the button around it (a click often lands on inner text).
+  const attr = (n: string) => el.closest(`[data-${n}]`)?.getAttribute(`data-${n}`) ?? null;
   if (action !== 'new') ui.confirmNew = false;
   if (action !== 'menu') ui.menu = false;
   const { world, game } = ui;
   switch (action) {
     case 'pick': ui.pick.scn = el.closest('[data-scn]')!.getAttribute('data-scn')!; return;
-    case 'pick-side': ui.pick.side = el.getAttribute('data-side') as Side | 'both'; return;
-    case 'pick-diff': ui.pick.difficulty = el.getAttribute('data-diff') as 'easy' | 'normal' | 'hard'; return;
+    case 'pick-side': ui.pick.side = attr('side') as Side | 'both'; return;
+    case 'pick-diff': ui.pick.difficulty = attr('diff') as 'easy' | 'normal' | 'hard'; return;
     case 'begin':
       if (ui.pick.scn) {
         enterFullscreen();
@@ -267,12 +269,17 @@ export function handleAction(ui: UI, action: string, el: Element) {
         if (ui.world?.scenario.plans && ui.pick.side !== 'both') ui.overlay = 'plan';
       }
       return;
-    case 'pick-plan':
-      if (ui.pick.scn) startScenario(ui, ui.pick.scn, undefined, el.getAttribute('data-plan')!);
+    case 'pick-plan': {
+      const plan = attr('plan');
+      if (!plan || !world || !game) return;
+      // Rebuild the pick from the game itself, so this still works after a reload.
+      ui.pick = { scn: world.scenario.id, side: game.ai ? humanSide(game) : 'both', difficulty: game.ai?.difficulty ?? ui.pick.difficulty };
+      startScenario(ui, world.scenario.id, undefined, plan);
       return;
+    }
     case 'card-pick': {
       if (!game?.pendingCard) return;
-      const opt = Number(el.getAttribute('data-opt'));
+      const opt = Number(attr('opt'));
       const c = cardDef(world!, game.pendingCard)!;
       ui.undo = [];
       resolveCard(world!, game, opt);
@@ -301,7 +308,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'score': ui.scoreOpen = !ui.scoreOpen; break;
     case 'europe': ui.europe = !ui.europe; break;
     case 'show-report': ui.overlay = 'report'; ui.menu = false; break;
-    case 'card': { const k = el.getAttribute('data-card')!; ui.cards[k] = !cardOpen(ui, k); break; }
+    case 'card': { const k = attr('card')!; ui.cards[k] = !cardOpen(ui, k); break; }
     case 'panels': ui.panels = !ui.panels; try { localStorage.setItem('ww2-panels', ui.panels ? 'on' : 'off'); } catch { /* blocked */ } break;
     case 'zoom-in': ui.zoom = Math.min(7, ui.zoom * 1.25); keepCenter(ui, 1.25); return;
     case 'zoom-out': { const z = Math.max(minZoom(ui), ui.zoom / 1.25); keepCenter(ui, z / ui.zoom); ui.zoom = z; return; }
@@ -332,6 +339,8 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'next':
       // The first press with the enemy report still open just closes it, so a turn is never skipped by accident.
       if (ui.overlay === 'report') { ui.overlay = null; break; }
+      // A turning point waiting for your choice must be answered first, never decided for you.
+      if (game.pendingCard && cardDef(world!, game.pendingCard)?.side === game.side && game.side === viewer(game)) { ui.overlay = null; ui.notice = 'Choose an option on the turning-point card first.'; break; }
       if (game.phase === 'move' && !ui.confirmSkip && !game.units.some((u) => u.side === game.side && u.moved)
         && liveUnits(game, game.side).some((u) => u.movesLeft > 0)) {
         ui.confirmSkip = true;
@@ -360,6 +369,14 @@ export function handleAction(ui: UI, action: string, el: Element) {
         ui.notice = `You haven't attacked yet${active ? ', and your orders this turn are waiting to be used' : ''}. Enemies outlined in red can be attacked. Press the button again to skip attacking.`;
         return;
       }
+      if (game.phase === 'exploit' && ui.confirmSkip !== 'danger' && game.side === viewer(game)) {
+        const risk = liveUnits(game, game.side).filter((u) => danger(world, game, u));
+        if (risk.length) {
+          ui.confirmSkip = 'danger';
+          ui.notice = `${risk.length === 1 ? `${risk[0].name} is` : `${risk.length} units are`} in danger (purple dot): the enemy could destroy ${risk.length === 1 ? 'it' : 'them'} next turn${risk.length > 1 ? ` (${risk.slice(0, 3).map((u) => u.name).join(', ')}${risk.length > 3 ? '…' : ''})` : ''}. Pull back, put a friend beside, or press the button again to end your turn anyway.`;
+          return;
+        }
+      }
       ui.confirmSkip = false;
       nextPhase(world, game);
       resetSelection(ui);
@@ -372,7 +389,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       }
       break;
     case 'group-type': {
-      const kind = el.getAttribute('data-kind');
+      const kind = attr('kind');
       ui.selected = null;
       const onScreen = unitsOnScreen(ui);
       ui.group = new Set(liveUnits(game, game.side).filter((u) => u.movesLeft > 0 && !world.rules.unitTypes[u.type].hq && onScreen.has(hexKey(u.hex))

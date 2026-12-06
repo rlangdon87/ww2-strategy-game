@@ -320,3 +320,5 @@ a.feedback { align-self: center; font-size: 13px; color: inherit; opacity: 0.75;
 a.feedback:hover { opacity: 1; }
 .menu a.menu-link { display: block; padding: 6px 10px; color: inherit; text-decoration: none; font-size: 14px; }
 .menu a.menu-link:hover { background: rgba(0,0,0,0.06); }
+.glossary { margin-top: 10px; padding: 8px 10px; background: rgba(0,0,0,0.04); border-radius: 6px; display: grid; gap: 4px; }
+.advice-tip { font-style: italic; margin: 4px 0 6px; }
