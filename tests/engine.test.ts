@@ -434,3 +434,12 @@ describe('computer opponent', () => {
     expect(commandIncome(quick, hard, 'allied').points).toBe(commandIncome(quick, easy, 'allied').points + 2);
   });
 });
+
+describe('guided battle', () => {
+  it('XIX Panzer Corps can be bridged on turn 1 of the quick battle, as the coach asks', () => {
+    const s = newGame(quick, 1, { side: 'allied', difficulty: 'easy' });
+    const pontoon = quick.rules.initiatives.find((i) => i.id === 'pontoon')!;
+    const xix = s.units.find((u) => u.id === 'g-xix')!;
+    expect(initiativeTargets(quick, s, pontoon).some((h) => h[0] === xix.hex[0] && h[1] === xix.hex[1])).toBe(true);
+  });
+});

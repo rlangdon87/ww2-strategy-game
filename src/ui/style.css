@@ -214,3 +214,23 @@ svg.map { flex: none; margin: auto; }
 .key .supply-sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; background: rgba(208, 87, 79, .45); vertical-align: -1px; margin: 0 3px; }
 .ghost-unit rect { fill: rgba(255, 255, 255, .35); stroke-width: .5; stroke-dasharray: 1 .6; }
 .ghost-unit text { font-size: 3.2px; font-weight: 800; text-anchor: middle; fill: rgba(40, 40, 40, .6); }
+.tut { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; margin-top: 12px; padding: 14px 16px; text-align: left; border-radius: 12px; background: linear-gradient(90deg, rgba(224,165,38,.18), rgba(224,165,38,.05)); border-color: var(--accent); }
+.tut b { font-size: 16px; color: var(--accent); }
+.tut span { font-size: 13px; color: var(--muted); }
+.card.coach { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(224,165,38,.35), 0 6px 20px rgba(0,0,0,.3); }
+.coach-title { font-weight: 800; font-size: 16px; margin-bottom: 4px; }
+.card.coach .primary { margin-top: 10px; }
+.unit.spot .chip { stroke: var(--accent); stroke-width: 1.4; animation: pulse 1s ease-in-out infinite; }
+@media (max-width: 1150px) {
+  .topbar { flex-wrap: wrap; row-gap: 4px; }
+  .goalbar { margin-left: 0; }
+  .goalbar .bar { display: none; }
+}
+@media (max-width: 900px) {
+  .left-col { width: 230px; }
+  .right-col { width: 260px; }
+  .order .small.muted { display: none; }
+  .order:hover .small.muted, .order:focus-within .small.muted { display: block; }
+  .actionbar { gap: 8px; padding: 8px 10px; }
+  .ab-sub { font-size: 12px; }
+}

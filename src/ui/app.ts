@@ -32,6 +32,7 @@ interface UI {
   aiReport: AiReport | null;
   aiQueued: boolean;
   reviewing: boolean;
+  tutorial: number | null; // step of the guided first battle
   ghosts: Map<string, { hex: Hex; turn: number }>; // where hidden enemy units were last seen
   menu: boolean;
   log: boolean;
@@ -88,15 +89,15 @@ export function startApp(root: HTMLElement): void {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(),
     lastOutcome: null, undo: [], fog: true, showSupply: false, overlay: saved ? null : 'start', menu: false, log: false,
     key: false, targeting: null, notice: null, hoverHex: null, zoom: 3.2, scroll: null, confirmNew: false,
-    pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: null, aiQueued: false, reviewing: false, ghosts: new Map(),
+    pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: null, aiQueued: false, reviewing: false, tutorial: null, ghosts: new Map(),
   };
   root.addEventListener('click', (e) => onClick(ui, e));
   root.addEventListener('change', (e) => onChange(ui, e));
   root.addEventListener('mousemove', (e) => {
     const el = root.querySelector('#status') as HTMLElement | null;
     if (!el) return;
-    const x = Math.min(e.clientX + 18, window.innerWidth - 400), y = e.clientY + 20 > window.innerHeight - 120 ? e.clientY - 80 : e.clientY + 20;
-    el.style.transform = `translate(${x}px, ${y}px)`;
+    mouse = { x: e.clientX, y: e.clientY };
+    placeStatus(el);
   });
   root.addEventListener('mouseover', (e) => {
     const el = (e.target as Element).closest('[data-hex]');
@@ -108,6 +109,12 @@ export function startApp(root: HTMLElement): void {
   setupPan(ui);
   render(ui);
   if (ui.game?.ai?.side === ui.game?.side && !ui.game?.gameOver && !ui.overlay) queueAi(ui);
+}
+
+let mouse = { x: -999, y: -999 };
+function placeStatus(el: HTMLElement) {
+  const x = Math.min(mouse.x + 18, window.innerWidth - 400), y = mouse.y + 20 > window.innerHeight - 140 ? mouse.y - 110 : mouse.y + 20;
+  el.style.transform = `translate(${x}px, ${y}px)`;
 }
 
 // Drag the map to pan; a short click still counts as a click.
@@ -150,6 +157,7 @@ function visibleIds(ui: UI): Set<string> {
 
 function startScenario(ui: UI, id: string) {
   ui.ghosts.clear();
+  ui.tutorial = null;
   const entry = SCENARIOS.find((s) => s.id === id)!;
   ui.world = entry.make();
   const p = ui.pick;
@@ -216,6 +224,14 @@ function handleAction(ui: UI, action: string, el: Element) {
     case 'pick-side': ui.pick.side = el.getAttribute('data-side') as Side | 'both'; return;
     case 'pick-diff': ui.pick.difficulty = el.getAttribute('data-diff') as 'easy' | 'normal' | 'hard'; return;
     case 'begin': if (ui.pick.scn) startScenario(ui, ui.pick.scn); return;
+    case 'tutorial':
+      ui.pick = { scn: 'sedan-1940', side: 'german', difficulty: 'easy' };
+      startScenario(ui, 'sedan-1940');
+      ui.tutorial = 0;
+      ui.overlay = null;
+      return;
+    case 'skip-tutorial': ui.tutorial = null; return;
+    case 'tutorial-next': if (ui.tutorial !== null) ui.tutorial++; return;
     case 'close-overlay':
       ui.overlay = null;
       if (game && game.ai?.side === game.side && game.phase === 'command' && !game.gameOver && !ui.aiQueued) queueAi(ui);
@@ -357,6 +373,44 @@ function clickHex(ui: UI, hex: Hex) {
   }
 }
 
+// ---------- guided first battle ----------
+interface CoachStep { title: string; text: string; done?: (g: GameState) => boolean; manual?: boolean; spot?: string }
+const COACH: CoachStep[] = [
+  { title: 'Welcome, General', manual: true,
+    text: 'It is 12 May 1940. Your panzers have come through the Ardennes forest and reached the Meuse river at Sedan. The French hold the far bank. Your job: get across and drive west toward Montcornet and Laon. The score at the top shows how you are doing.' },
+  { title: 'Step 1: Orders', spot: 'g-xix', done: (g) => g.bridgesBuilt.length > 0 || g.phase !== 'command',
+    text: 'Each turn starts with orders, paid for with command points. Tanks cannot cross a river without a bridge, so find <b>Pontoon bridge</b> in the Orders panel, press <b>Choose target</b>, then click <b>XIX Panzer Corps</b> (the glowing counter on the Meuse).' },
+  { title: 'Step 2: Finish orders', done: (g) => g.phase !== 'command',
+    text: 'Good: engineers have bridged the river next to XIX Panzer. You can save the rest of your points for later. Press <b>Done with orders</b> at the bottom.' },
+  { title: 'Step 3: Move', spot: 'g-xix', done: (g) => g.units.some((u) => u.side === 'german' && u.moved),
+    text: 'Click <b>XIX Panzer Corps</b>. The gold hexes show where it can go this turn. Click one across the river, next to a French unit. Moving next to an enemy stops a unit.' },
+  { title: 'Step 4: Line up', done: (g) => g.phase !== 'move',
+    text: 'Move a couple more units up beside the French, so several can attack the same enemy together. Tanks plus infantry together get a bonus. Then press <b>Done moving</b>.' },
+  { title: 'Step 5: Attack', done: (g) => g.units.some((u) => u.side === 'german' && u.hasAttacked) || g.phase !== 'combat',
+    text: 'Enemies outlined in <b style="color:#ff7a70">red</b> can be attacked. Click one: the planner shows the odds, every bonus and penalty, and the chance of each result. Untick units to keep them back. Then press <b>Attack</b>.' },
+  { title: 'Step 6: Push on', done: (g) => g.phase !== 'combat',
+    text: 'If the defender retreated you can advance into its hex. Make more attacks if the odds look good (aim for 2:1 or better), then press <b>Done attacking</b>.' },
+  { title: 'Step 7: Exploit', done: (g) => g.phase === 'command' && g.turn > 1,
+    text: 'Tanks and motorised units that did not attack can move again at half speed, to grab ground or close gaps. Watch your supply: units cut off from your lines get weaker. When you are done, press <b>End turn</b>.' },
+  { title: 'You are on your own now', manual: true,
+    text: 'The report shows what the French did. You need the score at +5 or better when turn 5 ends, and cities can be retaken, so hold what you take. Hover over anything for details, and open How to play any time. Good luck!' },
+];
+
+function advanceCoach(ui: UI) {
+  if (ui.tutorial === null || !ui.game) return;
+  while (ui.tutorial < COACH.length && COACH[ui.tutorial].done?.(ui.game)) ui.tutorial++;
+  if (ui.tutorial >= COACH.length) ui.tutorial = null;
+}
+
+function renderCoach(ui: UI): string {
+  if (ui.tutorial === null || !ui.game) return '';
+  const step = COACH[ui.tutorial];
+  const last = ui.tutorial === COACH.length - 1;
+  return `<div class="card coach"><div class="card-h">Guided battle · ${ui.tutorial + 1} of ${COACH.length} <button class="link" data-action="skip-tutorial">skip</button></div>
+    <div class="coach-title">${step.title}</div><div class="small">${step.text}</div>
+    ${step.manual ? `<button class="primary" data-action="${last ? 'skip-tutorial' : 'tutorial-next'}">${last ? 'Finish' : 'Next'}</button>` : ''}</div>`;
+}
+
 // Plain-words reason an enemy unit can't be attacked right now.
 function whyCantAttack(world: World, game: GameState, target: Unit): string {
   const adj = liveUnits(game, game.side).filter((u) => distance(u.hex, target.hex) === 1);
@@ -412,12 +466,13 @@ function render(ui: UI) {
     return;
   }
   const { world, game } = ui;
+  advanceCoach(ui);
   ui.root.innerHTML = `
     ${renderTopBar(ui)}
     <main class="stage">
       <div class="mapwrap">${renderMap(ui)}</div>
       <div class="left-col">${renderGoal(ui)}${renderOrders(ui)}${renderObjectives(ui)}</div>
-      <div class="right-col">${ui.lastOutcome ? renderOutcome(ui) : ''}${ui.target ? renderAttackPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
+      <div class="right-col">${renderCoach(ui)}${ui.lastOutcome ? renderOutcome(ui) : ''}${ui.target ? renderAttackPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
       <div class="zoom"><button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button></div>
       ${ui.key ? renderKey(ui) : '<button class="key-toggle" data-action="key">Key</button>'}
       <div class="status" id="status"></div>
@@ -670,7 +725,8 @@ function renderUnit(ui: UI, u: Unit, highlighted: boolean, attackable: boolean):
   const pips = Array.from({ length: type.maxSteps }, (_, i) =>
     `<circle cx="${x - (type.maxSteps - 1) * 0.75 + i * 1.5}" cy="${y + s / 2 - 1}" r=".5" fill="${i < u.steps ? '#fff' : 'rgba(255,255,255,.3)'}"/>`).join('');
   const badges = unitBadges(game, u);
-  return `<g data-hex="${hexKey(u.hex)}" class="unit ${mine ? 'mine' : 'foe'} ${spent ? 'spent' : ''}">
+  const spot = ui.tutorial !== null && COACH[ui.tutorial]?.spot === u.id;
+  return `<g data-hex="${hexKey(u.hex)}" class="unit ${mine ? 'mine' : 'foe'} ${spent ? 'spent' : ''} ${spot ? 'spot' : ''}">
     ${attackable ? `<polygon class="attackable" points="${hexPoints(x, y, g.R * 0.92)}"/>` : ''}
     ${!u.inSupply ? `<polygon class="pocket" points="${hexPoints(x, y, g.R * 0.97)}"/>` : ''}
     <rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" rx="1.4" fill="${sideColor(world, u.side)}" class="chip ${highlighted ? 'sel' : ''}"/>
@@ -803,6 +859,7 @@ function renderStatus(ui: UI) {
     }
   }
   el.textContent = parts.join('\n');
+  placeStatus(el as HTMLElement);
   el.classList.add('on');
 }
 
@@ -860,6 +917,7 @@ function renderStart(ui: UI, overlay: boolean): string {
   return `<div class="overlay ${overlay ? '' : 'solid'}"><div class="dialog start">
     <h2>Battle of France, 1940</h2>
     <p class="muted">A turn-based strategy game on a real map of 1940. Command either side against the computer, or play a friend on one screen.</p>
+    <button class="tut" data-action="tutorial"><b>New here? Play the guided first battle</b><span>A coach walks you through your first turn at Sedan, as Germany against an easy computer. About 5 minutes.</span></button>
     <div class="scn-grid">${SCENARIOS.map((s) => `<button class="scn ${ui.pick.scn === s.id ? 'on' : ''}" data-action="pick" data-scn="${s.id}"><b>${s.title}</b><span>${s.blurb}</span><span class="muted">${s.length}</span></button>`).join('')}</div>
     ${ui.pick.scn ? `<div class="setup">
       <div><div class="card-h">Your side</div><div class="seg">
