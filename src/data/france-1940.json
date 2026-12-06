@@ -45,7 +45,7 @@
    "name": "Germany",
    "supplyEdge": "east",
    "color": "#3c6e47",
-   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +50 to win."
+   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +52 to win."
   },
   "allied": {
    "name": "Allies",
@@ -73,12 +73,20 @@
   {
    "name": "Paris",
    "vp": 15,
-   "owner": "allied"
+   "owner": "allied",
+   "early": {
+    "by": 12,
+    "vp": 5
+   }
   },
   {
    "name": "Dunkirk",
    "vp": 4,
-   "owner": "allied"
+   "owner": "allied",
+   "early": {
+    "by": 9,
+    "vp": 3
+   }
   },
   {
    "name": "Calais",
@@ -93,7 +101,11 @@
   {
    "name": "Abbeville",
    "vp": 5,
-   "owner": "allied"
+   "owner": "allied",
+   "early": {
+    "by": 5,
+    "vp": 4
+   }
   },
   {
    "name": "Amiens",
@@ -148,7 +160,11 @@
   {
    "name": "Sedan",
    "vp": 1,
-   "owner": "allied"
+   "owner": "allied",
+   "early": {
+    "by": 2,
+    "vp": 2
+   }
   },
   {
    "name": "Reims",
@@ -1202,8 +1218,8 @@
  ],
  "scoring": {
   "germanPointsPerAlliedStep": 1,
-  "germanVictoryAt": 50,
-  "germanDecisiveAt": 70,
+  "germanVictoryAt": 52,
+  "germanDecisiveAt": 72,
   "alliedVictoryAt": 32,
   "alliedDecisiveAt": 12,
   "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."

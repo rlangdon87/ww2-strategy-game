@@ -36,7 +36,7 @@
     "Charleville"
    ],
    "color": "#2b59c3",
-   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +3 or less."
+   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +1 or less."
   }
  },
  "commandPoints": {
@@ -47,7 +47,11 @@
   {
    "name": "Sedan",
    "vp": 1,
-   "owner": "allied"
+   "owner": "allied",
+   "early": {
+    "by": 1,
+    "vp": 1
+   }
   },
   {
    "name": "Charleville",
@@ -62,12 +66,20 @@
   {
    "name": "Montcornet",
    "vp": 4,
-   "owner": "allied"
+   "owner": "allied",
+   "early": {
+    "by": 3,
+    "vp": 2
+   }
   },
   {
    "name": "Laon",
    "vp": 4,
-   "owner": "allied"
+   "owner": "allied",
+   "early": {
+    "by": 4,
+    "vp": 2
+   }
   },
   {
    "name": "Reims",
@@ -308,9 +320,10 @@
  ],
  "scoring": {
   "germanPointsPerAlliedStep": 1,
+  "maxStepPoints": 4,
   "germanVictoryAt": 6,
   "germanDecisiveAt": 11,
-  "alliedVictoryAt": 3,
-  "alliedDecisiveAt": -1
+  "alliedVictoryAt": 1,
+  "alliedDecisiveAt": -3
  }
 }

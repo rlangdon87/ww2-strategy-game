@@ -125,6 +125,9 @@ PLACES = [("Paris", 15), ("Dunkirk", 4), ("Calais", 3), ("Boulogne", 3), ("Abbev
           ("Brussels", 4), ("Antwerp", 3), ("Rotterdam", 2), ("The Hague", 2), ("Amsterdam", 2), ("Liege", 1), ("Namur", 1),
           ("Sedan", 1), ("Reims", 4), ("Laon", 2), ("Soissons", 3), ("Compiegne", 3), ("Verdun", 2), ("Metz", 2)]
 
+# Tempo bonuses: Germany scores extra, kept for good, for holding these by the end of its turn N (roughly the historical pace).
+EARLY_CAMPAIGN = {"Sedan": {"by": 2, "vp": 2}, "Abbeville": {"by": 5, "vp": 4}, "Dunkirk": {"by": 9, "vp": 3}, "Paris": {"by": 12, "vp": 5}}
+
 def dates(start_day, month_start, n, step=3):
     out = []; d, m = start_day, month_start
     for _ in range(n):
@@ -151,19 +154,19 @@ campaign = {
                 "_readme": "The Allied computer moves its northern armies up to the Dyle line (Antwerp-Brussels-Namur) in the first turns, as Plan D did."},
     "sides": {
         "german": {"name": "Germany", "supplyEdge": "east", "color": "#3c6e47",
-                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +50 to win."},
+                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +52 to win."},
         "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Dunkirk", "Calais", "Boulogne", "Antwerp", "Rotterdam", "Amsterdam"], "color": "#2b59c3",
                    "goal": "Hold the line and keep Germany at +32 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
     },
     "commandPoints": {"german": 3, "allied": 2},
-    "places": [{"name": n, "vp": v, "owner": "allied"} for n, v in PLACES],
+    "places": [dict({"name": n, "vp": v, "owner": "allied"}, **({"early": EARLY_CAMPAIGN[n]} if n in EARLY_CAMPAIGN else {})) for n, v in PLACES],
     "units": GERMAN + ALLIED,
     "ports": ["Dunkirk", "Calais", "Boulogne", "Antwerp"],
     "surrender": [
         {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 2, "vp": 3},
         {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4},
     ],
-    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 50, "germanDecisiveAt": 70, "alliedVictoryAt": 32, "alliedDecisiveAt": 12,
+    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 52, "germanDecisiveAt": 72, "alliedVictoryAt": 32, "alliedDecisiveAt": 12,
                 "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15
@@ -190,14 +193,14 @@ quick = {
         "german": {"name": "Germany", "supplyEdge": "east", "color": "#3c6e47",
                    "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +6 to win."},
         "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Reims", "Charleville"], "color": "#2b59c3",
-                   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +3 or less."},
+                   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +1 or less."},
     },
     "commandPoints": {"german": 3, "allied": 2},
-    "places": [{"name": "Sedan", "vp": 1, "owner": "allied"}, {"name": "Charleville", "vp": 1, "owner": "allied"}, {"name": "Stonne", "vp": 2, "owner": "allied"},
-               {"name": "Montcornet", "vp": 4, "owner": "allied"}, {"name": "Laon", "vp": 4, "owner": "allied"}, {"name": "Reims", "vp": 4, "owner": "allied"}],
+    "places": [{"name": "Sedan", "vp": 1, "owner": "allied", "early": {"by": 1, "vp": 1}}, {"name": "Charleville", "vp": 1, "owner": "allied"}, {"name": "Stonne", "vp": 2, "owner": "allied"},
+               {"name": "Montcornet", "vp": 4, "owner": "allied", "early": {"by": 3, "vp": 2}}, {"name": "Laon", "vp": 4, "owner": "allied", "early": {"by": 4, "vp": 2}}, {"name": "Reims", "vp": 4, "owner": "allied"}],
     "units": quick_units,
     "disabledInitiatives": ["paras", "evacuate"],
-    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 6, "germanDecisiveAt": 11, "alliedVictoryAt": 3, "alliedDecisiveAt": -1},
+    "scoring": {"germanPointsPerAlliedStep": 1, "maxStepPoints": 4, "germanVictoryAt": 6, "germanDecisiveAt": 11, "alliedVictoryAt": 1, "alliedDecisiveAt": -3},
 }
 check(campaign["units"]); check(quick["units"])
 for name, data in (("france-1940", campaign), ("sedan-1940", quick)):

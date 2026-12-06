@@ -290,6 +290,7 @@ export function nextPhase(world: World, state: GameState): void {
     for (const u of liveUnits(state, state.side)) u.movesLeft = unitMaxMoves(world, u, state);
   } else if (state.phase === 'move') {
     state.phase = 'combat';
+    updateSupply(world, state, state.side);
     for (const u of liveUnits(state, state.side)) u.movesLeft = 0;
   } else if (state.phase === 'combat') {
     state.phase = 'exploit';
@@ -310,6 +311,8 @@ export function endTurn(world: World, state: GameState): void {
       continue;
     }
     u.turnsCutOff++;
+    // Fortress troops have their own magazines: cut off, they fight at half strength but don't wither or surrender.
+    if (rules.unitTypes[u.type].movement === 0) continue;
     if (u.turnsCutOff >= (rules.supply.surrenderAfterTurns ?? 99)) {
       state.stepsLost[u.side] += u.steps;
       u.steps = 0;
@@ -328,6 +331,14 @@ export function endTurn(world: World, state: GameState): void {
   }
   markReserves(world, state);
   checkSurrenders(world, state);
+  if (state.side === 'german') {
+    // Tempo: objectives taken ahead of schedule pay a bonus that is kept even if the place is lost later.
+    for (const p of scenario.places) {
+      if (!p.early || state.turn > p.early.by || state.early?.includes(p.name) || state.owners[hexKey(p.hex!)] !== 'german') continue;
+      (state.early ??= []).push(p.name);
+      log(state, `Germany took ${p.name} ahead of schedule: +${p.early.vp} tempo bonus.`);
+    }
+  }
   if (state.side === 'german' && !state.gameOver) {
     const paris = scenario.places.find((p) => p.name === 'Paris');
     if (paris && state.owners[hexKey(paris.hex!)] === 'german' && score(world, state).total >= scenario.scoring.germanVictoryAt) {
@@ -359,9 +370,15 @@ export interface Score {
   gradeText: string;
 }
 
+// German points for Allied strength destroyed, capped where the scenario wants breakthroughs to matter more than attrition.
+export function stepPoints(world: World, state: GameState): number {
+  const sc = world.scenario.scoring;
+  return Math.min(Math.floor(state.stepsLost.allied * (sc.germanPointsPerAlliedStep ?? 1)), sc.maxStepPoints ?? 999);
+}
+
 export function score(world: World, state: GameState): Score {
   // The Allies have about twice as many units, so each of their lost steps is worth less.
-  let german = Math.floor(state.stepsLost.allied * (world.scenario.scoring.germanPointsPerAlliedStep ?? 1));
+  let german = stepPoints(world, state);
   let allied = state.stepsLost.german;
   for (const p of world.scenario.places) {
     const owner = state.owners[hexKey(p.hex!)];
@@ -371,6 +388,7 @@ export function score(world: World, state: GameState): Score {
     }
   }
   allied += Math.floor((state.evacuatedSteps ?? 0) / 2);
+  for (const p of world.scenario.places) if (p.early && state.early?.includes(p.name)) german += p.early.vp;
   // Encirclement pays: every unit that surrenders in a pocket is worth a bonus on top of its strength.
   const pb = world.scenario.scoring.pocketBonus ?? 2;
   german += (state.pocketed?.allied ?? 0) * pb;

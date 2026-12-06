@@ -98,12 +98,41 @@ for f in load("ne_10m_admin_0_boundary_lines_land"):
             if d:
                 borders.append(d)
 
+bordersAll = []
+for f in load("ne_10m_admin_0_boundary_lines_land"):
+    for l in lines(f["geometry"]):
+        if any(inside(q, BOX) for q in l):
+            d = d_of(l, False, 4)
+            if d:
+                bordersAll.append(d)
+
+# Sides on 10 May 1940, by modern country (close enough at this scale).
+SIDES_1940 = {
+    "axis": ["DEU", "AUT", "ITA", "SVK"],
+    "occupied": ["POL", "CZE", "DNK"],
+    "allied": ["FRA", "GBR", "BEL", "NLD", "LUX", "NOR"],
+    "soviet": ["RUS", "BLR", "UKR"],
+}
+countries = {k: [] for k in SIDES_1940}
+for f in load("ne_50m_admin_0_countries"):
+    a3 = f["properties"]["ADM0_A3"]
+    group = next((k for k, v in SIDES_1940.items() if a3 in v), None)
+    if not group:
+        continue
+    for p in polys(f["geometry"]):
+        ring = p[0]
+        if any(inside(q, BOX) for q in ring):
+            ring = [(min(max(q[0], BOX[0] - 3), BOX[2] + 3), min(max(q[1], BOX[1] - 3), BOX[3] + 3)) for q in ring]
+            d = d_of(ring, True, 4)
+            if d:
+                countries[group].append(d)
+
 # 1940 names, placed by hand (lon, lat, size: 3 big, 2 medium, 1 small).
 LABELS = [
-    ("GREAT BRITAIN", -0.9, 52.4, 3), ("IRELAND", -8.0, 53.2, 2), ("FRANCE", 2.6, 47.4, 3), ("SPAIN", -3.7, 40.2, 3),
-    ("PORTUGAL", -8.0, 39.6, 1), ("ITALY", 12.5, 42.8, 3), ("SWITZERLAND", 7.6, 47.0, 1), ("GERMANY", 8.6, 50.6, 3),
+    ("GREAT BRITAIN", -2.6, 54.3, 3), ("IRELAND", -8.0, 53.2, 2), ("FRANCE", 2.6, 47.4, 3), ("SPAIN", -3.7, 41.7, 3),
+    ("PORTUGAL", -8.0, 39.6, 1), ("ITALY", 12.5, 42.8, 3), ("SWITZERLAND", 7.6, 47.0, 1), ("GERMANY", 10.8, 51.2, 3),
     ("DENMARK", 9.2, 56.0, 1), ("NORWAY", 9.0, 61.0, 2), ("SWEDEN", 15.5, 60.5, 2), ("FINLAND", 26.0, 62.5, 2),
-    ("POLAND (occupied)", 19.5, 52.0, 2), ("SOVIET UNION", 33.0, 55.0, 3), ("HUNGARY", 19.3, 47.2, 1),
+    ("POLAND (occupied)", 20.3, 50.7, 2), ("SOVIET UNION", 33.0, 55.0, 3), ("HUNGARY", 19.3, 47.2, 1),
     ("YUGOSLAVIA", 18.5, 44.2, 2), ("ROMANIA", 25.0, 45.8, 2), ("BULGARIA", 25.3, 42.7, 1), ("GREECE", 22.0, 39.5, 1),
     ("TURKEY", 33.0, 39.0, 2), ("ALBANIA", 20.0, 41.1, 1), ("SLOVAKIA", 19.5, 48.7, 1),
     ("North Sea", 3.5, 56.0, 0), ("Atlantic Ocean", -9.5, 47.0, 0), ("Mediterranean Sea", 6.0, 38.5, 0),
@@ -118,7 +147,7 @@ CITIES = [
 ]
 # Other fronts of the war, shown on the Europe view as battles still to come.
 FRONTS = [
-    ("Norway", "Apr - Jun 1940", 10.4, 63.4), ("Battle of Britain", "Jul - Oct 1940", -0.5, 51.8),
+    ("Norway", "Apr - Jun 1940", 10.4, 63.4), ("Battle of Britain", "Jul - Oct 1940", -5.5, 51.0),
     ("North Africa", "1940 - 43", 13.0, 34.6), ("Balkans and Crete", "Apr - May 1941", 21.5, 40.2),
     ("Operation Barbarossa", "Jun 1941", 27.0, 53.5),
 ]
@@ -136,6 +165,8 @@ out = {
     "bounds": [round(x0), round(y0), round(x1 - x0), round(y1 - y0)],
     "land": " ".join(land),
     "borders": " ".join(borders),
+    "bordersAll": " ".join(bordersAll),
+    "countries": {k: " ".join(v) for k, v in countries.items()},
     "labels": [{"name": n, "at": pt(lo, la), "size": s} for n, lo, la, s in LABELS],
     "cities": [{"name": n, "at": pt(lo, la)} for n, lo, la in CITIES],
     "fronts": [{"name": n, "when": w, "at": pt(lo, la)} for n, w, lo, la in FRONTS],

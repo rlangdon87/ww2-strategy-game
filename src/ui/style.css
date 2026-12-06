@@ -71,6 +71,7 @@ svg.map { display: block; user-select: none; }
 .hex { stroke: rgba(80, 66, 40, .16); stroke-width: .25; cursor: pointer; }
 .hex:hover { filter: brightness(1.06); }
 .reach { fill: rgba(224, 165, 38, .38); stroke: #b98510; stroke-width: .35; pointer-events: none; }
+.reach.grp { fill: rgba(224, 165, 38, .24); stroke-dasharray: .6 .4; }
 .reach.ns { fill: rgba(217, 83, 79, .32); stroke: #b3261e; stroke-dasharray: .8 .5; }
 .tgt { fill: rgba(123, 97, 255, .55); stroke: #4b2fe0; stroke-width: 1; pointer-events: none; animation: pulse 1.4s ease-in-out infinite; }
 .nosup { fill: rgba(208, 87, 79, .22); pointer-events: none; }
@@ -157,11 +158,11 @@ details:not([open]) summary.card-h::after { content: '▸'; }
 .status.on { opacity: 1; }
 
 /* ---------- next-step bar ---------- */
-.actionbar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(760px, calc(100% - 24px)); display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: rgba(20, 26, 33, .96); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 6; }
+.actionbar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(980px, calc(100% - 24px)); max-height: 128px; display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: rgba(20, 26, 33, .96); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.4); z-index: 6; }
 .ab-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9px; flex: none; }
-.ab-text { flex: 1; min-width: 0; }
+.ab-text { flex: 1; min-width: 280px; }
 .ab-title { font-weight: 700; font-size: 15px; }
-.ab-sub { font-size: 13px; color: var(--muted); line-height: 1.35; }
+.ab-sub { font-size: 13px; color: var(--muted); line-height: 1.35; max-height: 5.4em; overflow-y: auto; }
 .ab-sub b { color: var(--accent); }
 .actionbar button.primary { padding: 10px 18px; font-size: 15px; white-space: nowrap; }
 
@@ -271,10 +272,18 @@ svg.map { flex: none; margin: auto; }
 .ctx-city circle { fill: #a39880; } .ctx-city text { font-size: 4px; fill: #8a7f6c; text-anchor: middle; }
 .ctx-frame { fill: none; stroke: #6e6252; stroke-width: 1.2; stroke-dasharray: 6 3; pointer-events: none; }
 
-.dialog.europe { width: min(1100px, 94vw); }
-.dialog.europe svg { width: 100%; height: auto; max-height: 72vh; display: block; border-radius: 8px; }
+.dialog.europe { width: auto; max-width: 94vw; }
+.dialog.europe svg { height: 72vh; width: auto; max-width: 100%; display: block; margin: 0 auto; border-radius: 8px; }
+.dialog.europe text { paint-order: stroke; stroke: rgba(240, 236, 224, .7); stroke-width: 5px; stroke-linejoin: round; }
 .eu-label { font-size: 46px; fill: #9a8f78; text-anchor: middle; font-weight: 700; letter-spacing: .2em; }
-.eu-city { font-size: 34px; fill: #6e6252; text-anchor: middle; }
+.eu-city { font-size: 34px; fill: #5a4f40; text-anchor: middle; }
+.eu-city.in { font-size: 30px; font-weight: 700; fill: #3b3125; }
+.eu-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+.eu-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.eu-sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; }
+.eu-sw.here { background: #f4eedc; border: 2px solid #b3261e; }
+.eu-sw.out { background: repeating-linear-gradient(45deg, #cfc8b6 0 3px, #a8a294 3px 5px); }
+.eu-sw.front { border-radius: 50%; background: rgba(123, 97, 255, .25); border: 2px dashed #7b61ff; }
 .eu-here { font-size: 34px; fill: #b3261e; font-weight: 800; text-anchor: middle; }
 .eu-front circle { fill: rgba(123, 97, 255, .25); stroke: #7b61ff; stroke-width: 4; stroke-dasharray: 8 5; }
 .eu-front text { font-size: 40px; fill: #4b3fa0; font-weight: 700; text-anchor: middle; }
@@ -286,3 +295,5 @@ svg.map { flex: none; margin: auto; }
 .river-block { stroke: #d32f2f; stroke-width: 1.8; stroke-linecap: round; }
 .rmark-riv circle { fill: rgba(255, 255, 255, .85); stroke: #1f5f8b; stroke-width: .5; }
 .rmark-riv path { stroke: #1f5f8b; stroke-width: .55; }
+.recap { margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: #26303b; border-left: 3px solid var(--accent); }
+.recap .small { margin-top: 3px; }

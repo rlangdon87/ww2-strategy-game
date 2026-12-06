@@ -94,6 +94,7 @@ export interface Place {
   hex?: Hex;
   vp: number;
   owner: Side;
+  early?: { by: number; vp: number }; // tempo bonus: Germany holds it at the end of its turn `by` or sooner
 }
 
 export type Edge = 'east' | 'west' | 'north' | 'south';
@@ -131,7 +132,7 @@ export interface Scenario {
   ports?: string[]; // places the Allies can evacuate from
   surrender?: Surrender[];
   aiHints?: { alliedAdvance?: { places: string[]; untilTurn: number; radius: number } };
-  scoring: { germanPointsPerAlliedStep?: number; pocketBonus?: number; germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
+  scoring: { germanPointsPerAlliedStep?: number; maxStepPoints?: number; pocketBonus?: number; germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
 }
 
 export interface Surrender {
@@ -179,6 +180,7 @@ export interface GameState {
   units: Unit[];
   owners: Record<string, Side>; // place hex key -> owner
   stepsLost: Record<Side, number>;
+  early?: string[]; // places Germany took ahead of schedule (bonus kept)
   pocketed?: Record<Side, number>; // units of each side that surrendered in a pocket
   log: LogEntry[];
   rngSeed: number;
