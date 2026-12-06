@@ -1,0 +1,200 @@
+// The Industry-points economy: income = industry held x mobilisation share, adjusted for
+// resources, imports and tribute; purchases and repairs spend from the same bank.
+import { seasonOf } from './calendar';
+import { enemyDominates, heldRegions, isLand, isNaval, regionSide, sideOf, unitById } from './state';
+import { suppliedRegions } from './supply';
+import type { Rules } from './rules';
+import type { Scenario } from './scenario';
+import type { CampaignState, Mobilisation, Purchase, StrategicMap, UnitKind } from './types';
+
+export interface ResourceAccess {
+  oil: boolean;
+  iron: boolean;
+}
+
+/** Can a nation reach a resource region: held by its own side, or by a neutral it trades with. */
+function canReach(state: CampaignState, nationId: string, regionId: string): boolean {
+  const side = sideOf(state, nationId);
+  const holder = state.regions[regionId].controller;
+  if (side !== 'neutral' && sideOf(state, holder) === side) return true;
+  return sideOf(state, holder) === 'neutral' && state.nations[nationId].tradeWith.includes(holder);
+}
+
+export function resourceAccess(state: CampaignState, map: StrategicMap, scenario: Scenario, nationId: string): ResourceAccess {
+  const { oil, iron } = scenario.resources;
+  const side = sideOf(state, nationId);
+  const hasOil = !oil.needs.includes(nationId) || oil.regions.some((r) => canReach(state, nationId, r));
+
+  let hasIron = true;
+  if (iron.needs.includes(nationId)) {
+    const source = iron.regions.some((r) => canReach(state, nationId, r));
+    // Winter: the Gulf of Bothnia freezes and ore goes by rail to Narvik, then down the Norwegian coast.
+    // Summer: by ship across the Baltic.
+    let route = true;
+    if (seasonOf(state.turn).season === 'winter') {
+      const narvik = regionSide(state, iron.winterRoute);
+      route = narvik === side || narvik === 'neutral';
+    } else if (side !== 'neutral') {
+      route = !enemyDominates(state, iron.summerRoute, side);
+    }
+    hasIron = source && route;
+  }
+  return { oil: hasOil, iron: hasIron };
+}
+
+export interface IncomeBreakdown {
+  homeIndustry: number;
+  occupiedIndustry: number;
+  share: number;
+  base: number;
+  ironPenalty: number;
+  imports: number;
+  tribute: number;
+  total: number;
+}
+
+/** Industry points a major power earns this season. */
+export function incomeFor(state: CampaignState, map: StrategicMap, rules: Rules, scenario: Scenario, nationId: string): IncomeBreakdown {
+  const nation = state.nations[nationId];
+  const { home, occupied } = heldRegions(state, map, nationId);
+  const homeIndustry = home.reduce((s, id) => s + map.regions[id].industry, 0);
+  const occupiedIndustry = occupied.reduce((s, id) => s + map.regions[id].industry, 0) * rules.occupiedIndustryShare;
+  let industry = homeIndustry + occupiedIndustry;
+  const res = resourceAccess(state, map, scenario, nationId);
+  let ironPenalty = 0;
+  if (!res.iron) {
+    ironPenalty = industry * (1 - rules.resources.ironCutIndustryFactor);
+    industry -= ironPenalty;
+  }
+  const share = rules.mobilisation[nation.mobilisation].share;
+  const base = Math.round(industry * share);
+
+  let imports = 0;
+  const bonus = rules.shipping.importBonus[nationId] ?? 0;
+  if (bonus > 0) {
+    if (state.shipping >= rules.shipping.fullAt) imports = bonus;
+    else if (state.shipping >= rules.shipping.halfAt) imports = Math.floor(bonus / 2);
+  }
+
+  // Surrendered nations pay a share of their remaining industry to the nation that beat them.
+  let tribute = 0;
+  for (const other of Object.values(state.nations)) {
+    if (other.status !== 'surrendered' || other.lastAttacker !== nationId) continue;
+    const kept = heldRegions(state, map, other.id).home.reduce((s, id) => s + map.regions[id].industry, 0);
+    tribute += Math.round(kept * rules.tributeShare * share);
+  }
+
+  return { homeIndustry, occupiedIndustry, share, base, ironPenalty, imports, tribute, total: base + imports + tribute };
+}
+
+export function canChangeMobilisation(from: Mobilisation, to: Mobilisation, wonBattleLastSeason: boolean): boolean {
+  if (from === to) return true;
+  // Total war can only be stepped down after a victory.
+  if (from === 'total' && !wonBattleLastSeason) return false;
+  return true;
+}
+
+export interface PurchaseResult {
+  ok: boolean;
+  cost: number;
+  reason?: string;
+}
+
+/** Where a nation may place a new unit: home regions it holds that are in supply (coastal zones for fleets). */
+export function placementOk(state: CampaignState, map: StrategicMap, nationId: string, kind: UnitKind | 'fort', location: string, supplied: Set<string>): boolean {
+  if (kind === 'fleet' || kind === 'uboat') {
+    const zone = map.seaZones[location];
+    return !!zone && zone.coast.some((c) => map.regions[c].nation === nationId && state.regions[c].controller === nationId && supplied.has(c));
+  }
+  const region = map.regions[location];
+  if (!region || !supplied.has(location)) return false;
+  if (kind === 'fort') return sideOf(state, state.regions[location].controller) === sideOf(state, nationId);
+  return region.nation === nationId && state.regions[location].controller === nationId;
+}
+
+/** Validate and pay for one purchase. Repairs apply at once; builds join the queue. */
+export function applyPurchase(state: CampaignState, map: StrategicMap, rules: Rules, p: Purchase, supplied?: Set<string>): PurchaseResult {
+  const nation = state.nations[p.nation];
+  if (!nation || !nation.major || nation.status !== 'active') return { ok: false, cost: 0, reason: `${p.nation} cannot buy` };
+  const side = sideOf(state, p.nation);
+  const inSupply = supplied ?? (side === 'neutral' ? new Set(heldRegions(state, map, p.nation).home) : suppliedRegions(state, map, side));
+
+  if (p.kind === 'repair') {
+    const unit = p.target ? unitById(state, p.target) : undefined;
+    if (!unit || unit.nation !== p.nation) return { ok: false, cost: 0, reason: 'no such unit to repair' };
+    const where = isNaval(unit) ? null : unit.location;
+    if (where && !inSupply.has(where)) return { ok: false, cost: 0, reason: `${unit.id} is out of supply` };
+    const amount = Math.min(p.amount ?? unit.full - unit.strength, unit.full - unit.strength);
+    if (amount <= 0) return { ok: false, cost: 0, reason: `${unit.id} is at full strength` };
+    const cost = amount * rules.costs.repair;
+    if (cost > nation.bank) return { ok: false, cost, reason: 'not enough IP' };
+    nation.bank -= cost;
+    unit.strength += amount;
+    return { ok: true, cost };
+  }
+
+  const cost = rules.costs[p.kind];
+  if (cost > nation.bank) return { ok: false, cost, reason: 'not enough IP' };
+  const ready = state.turn + rules.buildDelay[p.kind];
+
+  if (p.kind === 'fort') {
+    if (!p.location || !placementOk(state, map, p.nation, 'fort', p.location, inSupply)) return { ok: false, cost, reason: 'fort must go in a friendly region in supply' };
+    const queued = state.builds.filter((b) => b.kind === 'fort' && b.location === p.location).length;
+    if (state.regions[p.location].fortLevel + queued >= rules.maxFortLevel) return { ok: false, cost, reason: 'fort already at the top level' };
+    nation.bank -= cost;
+    state.builds.push({ nation: p.nation, kind: 'fort', location: p.location, readyTurn: ready });
+    return { ok: true, cost };
+  }
+
+  // A strength point added to an existing unit, or a new unit of strength 1.
+  if (p.target) {
+    const unit = unitById(state, p.target);
+    if (!unit || unit.nation !== p.nation || unit.kind !== p.kind) return { ok: false, cost, reason: 'target unit does not match' };
+    const queued = state.builds.filter((b) => b.target === unit.id).length;
+    if (unit.full + queued >= rules.maxStrength[unit.kind]) return { ok: false, cost, reason: `${unit.id} is at maximum size` };
+    if (isLand(unit) || unit.kind === 'air') {
+      if (!inSupply.has(unit.location)) return { ok: false, cost, reason: `${unit.id} is out of supply` };
+    }
+    nation.bank -= cost;
+    state.builds.push({ nation: p.nation, kind: p.kind, location: unit.location, target: unit.id, readyTurn: ready });
+    return { ok: true, cost };
+  }
+  if (!p.location || !placementOk(state, map, p.nation, p.kind, p.location, inSupply)) {
+    return { ok: false, cost, reason: `new ${p.kind} must appear in a home region (or home coast) in supply` };
+  }
+  nation.bank -= cost;
+  state.builds.push({ nation: p.nation, kind: p.kind, location: p.location, readyTurn: ready });
+  return { ok: true, cost };
+}
+
+/** Builds whose time has come join the map. */
+export function deployBuilds(state: CampaignState): string[] {
+  const notes: string[] = [];
+  const waiting = [];
+  for (const b of state.builds) {
+    if (b.readyTurn > state.turn) { waiting.push(b); continue; }
+    const nation = state.nations[b.nation];
+    if (nation.status !== 'active') continue;
+    if (b.kind === 'fort') {
+      state.regions[b.location].fortLevel += 1;
+      notes.push(`${nation.name} finished a fort in ${b.location}`);
+      continue;
+    }
+    const target = b.target ? unitById(state, b.target) : undefined;
+    if (target) {
+      target.full += 1;
+      target.strength += 1;
+    } else {
+      // New unit, or the target unit was lost: the strength point forms a new unit where it was ordered,
+      // as long as that place is still friendly (sea zones always are).
+      const region = state.regions[b.location];
+      if (region && sideOf(state, region.controller) !== sideOf(state, b.nation)) {
+        notes.push(`${nation.name} lost a build: ${b.location} fell before it was ready`);
+        continue;
+      }
+      state.units.push({ id: `u${state.nextUnitId++}`, nation: b.nation, kind: b.kind, strength: 1, full: 1, location: b.location });
+    }
+  }
+  state.builds = waiting;
+  return [...new Set(notes)];
+}

@@ -1,0 +1,467 @@
+// The season loop. One call plays one season (three months) for both sides:
+//   1 events  2 mobilisation  3 income  4 new units arrive  5 spending
+//   6 operations (initiative side first: moves, then attacks)  7 resolve (supply, will, surrender, victory)
+// It never touches the UI, so whole campaigns can run headless in tests and sims.
+import { nextRandom } from '../engine/rng';
+import { seasonOf, turnOf } from './calendar';
+import { applyLosses, battleOdds, defenceMultiplier, forcePower, isWin, resultBand } from './combat';
+import { applyPurchase, canChangeMobilisation, deployBuilds, incomeFor, resourceAccess } from './economy';
+import { landNeighbours } from './map';
+import { activeMajors, enemyOf, heldRegions, isLand, landUnitsAt, regionSide, sideOf, unitById } from './state';
+import { suppliedRegions } from './supply';
+import type { Rules } from './rules';
+import type { EventCondition, Scenario } from './scenario';
+import type {
+  Attack, BattleReport, CampaignState, Move, SeasonReport, Side, SideOrders, StrategicMap, Unit,
+} from './types';
+
+export interface World {
+  map: StrategicMap;
+  rules: Rules;
+  scenario: Scenario;
+}
+
+export type Orders = Partial<Record<Side, SideOrders>>;
+
+/** Plays one season and returns the new state. The input state is not changed. */
+export function runSeason(world: World, input: CampaignState, orders: Orders): CampaignState {
+  if (input.over) return input;
+  const state: CampaignState = structuredClone(input);
+  const ctx = new SeasonContext(world, state);
+  ctx.run(orders);
+  return state;
+}
+
+class SeasonContext {
+  readonly report: SeasonReport;
+  /** Nations that won / lost a battle or a region this season. */
+  private won = new Set<string>();
+  private losing = new Set<string>();
+  private acted = new Set<string>();
+
+  constructor(private world: World, private state: CampaignState) {
+    const info = seasonOf(state.turn);
+    this.report = {
+      turn: state.turn, label: info.label, income: {}, spent: {}, battles: [], events: [], rejected: [], will: {}, resources: {},
+    };
+  }
+
+  private random(): number {
+    const r = nextRandom(this.state.seed);
+    this.state.seed = r.seed;
+    return r.value;
+  }
+
+  run(orders: Orders): void {
+    const { scenario } = this.world;
+    this.fireEvents();
+    for (const side of ['axis', 'allies'] as Side[]) this.setMobilisation(side, orders[side]?.mobilisation);
+    this.collectIncome();
+    this.report.events.push(...deployBuilds(this.state));
+    for (const side of ['axis', 'allies'] as Side[]) this.spend(side, orders[side]);
+    const first = scenario.initiative;
+    for (const side of [first, enemyOf(first)]) {
+      this.moveAll(side, orders[side]?.moves ?? []);
+      this.attackAll(side, orders[side]?.attacks ?? []);
+    }
+    this.resolve();
+    this.state.reports.push(this.report);
+    if (!this.state.over) this.state.turn += 1;
+  }
+
+  // ---------- 1 events ----------
+
+  private conditionMet(c: EventCondition | undefined): boolean {
+    if (!c) return true;
+    const s = this.state;
+    if (c.anyOf && !c.anyOf.some((x) => this.conditionMet(x))) return false;
+    for (const [n, max] of Object.entries(c.willAtMost ?? {})) {
+      const w = s.nations[n].will;
+      if (w === null || w > max) return false;
+    }
+    for (const [n, status] of Object.entries(c.status ?? {})) if (s.nations[n].status !== status) return false;
+    for (const [r, side] of Object.entries(c.controls ?? {})) if (regionSide(s, r) !== side) return false;
+    return true;
+  }
+
+  private fireEvents(): void {
+    const s = this.state;
+    for (const e of this.world.scenario.events) {
+      if (s.eventsFired.includes(e.id)) continue;
+      if (e.from && s.turn < turnOf(e.from)) continue;
+      if (e.to && s.turn > turnOf(e.to)) continue;
+      if (!this.conditionMet(e.if)) continue;
+      s.eventsFired.push(e.id);
+      for (const [n, side] of Object.entries(e.then.join ?? {})) if (s.nations[n].status === 'active') s.nations[n].alignment = side;
+      for (const [n, m] of Object.entries(e.then.mobilise ?? {})) s.nations[n].mobilisation = m as CampaignState['nations'][string]['mobilisation'];
+      for (const [n, d] of Object.entries(e.then.will ?? {})) this.changeWill(n, d);
+      Object.assign(s.flags, e.then.flags ?? {});
+      this.report.events.push(e.text);
+    }
+  }
+
+  // ---------- 2 mobilisation, 3 income, 5 spending ----------
+
+  private setMobilisation(side: Side, wanted: SideOrders['mobilisation']): void {
+    for (const [id, level] of Object.entries(wanted ?? {})) {
+      const n = this.state.nations[id];
+      if (!n?.major || sideOf(this.state, id) !== side) { this.reject(`${id}: not yours to mobilise`); continue; }
+      if (!canChangeMobilisation(n.mobilisation, level, !!this.state.flags[`won:${id}`])) {
+        this.reject(`${n.name} can only step down from total war after a victory`);
+        continue;
+      }
+      n.mobilisation = level;
+    }
+  }
+
+  private collectIncome(): void {
+    const { map, rules, scenario } = this.world;
+    for (const id of activeMajors(this.state)) {
+      const n = this.state.nations[id];
+      const inc = incomeFor(this.state, map, rules, scenario, id);
+      n.lastIncome = inc.total;
+      n.bank = (rules.carryOverIP ? n.bank : 0) + inc.total;
+      this.report.income[id] = inc.total;
+      this.report.resources[id] = resourceAccess(this.state, map, scenario, id);
+    }
+  }
+
+  private spend(side: Side, orders: SideOrders | undefined): void {
+    const supplied = suppliedRegions(this.state, this.world.map, side);
+    for (const p of orders?.purchases ?? []) {
+      if (sideOf(this.state, p.nation) !== side) { this.reject(`${p.nation}: not yours to spend`); continue; }
+      const r = applyPurchase(this.state, this.world.map, this.world.rules, p, supplied);
+      if (r.ok) this.report.spent[p.nation] = (this.report.spent[p.nation] ?? 0) + r.cost;
+      else this.reject(`${p.nation} ${p.kind}: ${r.reason}`);
+    }
+  }
+
+  // ---------- 6 operations ----------
+
+  private ownsUnit(side: Side, u: Unit | undefined): u is Unit {
+    return !!u && sideOf(this.state, u.nation) === side;
+  }
+
+  /** Regions reachable within `steps` moves through regions the side holds. */
+  private reach(side: Side, from: string, steps: number, viaSea: boolean): Set<string> {
+    const { map } = this.world;
+    const seen = new Set([from]);
+    let frontier = [from];
+    for (let i = 0; i < steps; i++) {
+      const next: string[] = [];
+      for (const id of frontier) {
+        const around = [...landNeighbours(map, id)];
+        if (viaSea) for (const z of map.regions[id].sea) around.push(...map.seaZones[z].coast);
+        for (const n of around) {
+          if (seen.has(n) || regionSide(this.state, n) !== side) continue;
+          seen.add(n);
+          next.push(n);
+        }
+      }
+      frontier = next;
+    }
+    return seen;
+  }
+
+  private zoneReach(from: string, steps: number): Set<string> {
+    const { map } = this.world;
+    const seen = new Set([from]);
+    let frontier = [from];
+    for (let i = 0; i < steps; i++) {
+      frontier = frontier.flatMap((z) => map.seaZones[z].sea).filter((z) => !seen.has(z));
+      frontier.forEach((z) => seen.add(z));
+    }
+    return seen;
+  }
+
+  private moveAll(side: Side, moves: Move[]): void {
+    const { rules } = this.world;
+    const moved = new Set<string>();
+    for (const m of moves) {
+      const u = unitById(this.state, m.unit);
+      if (!this.ownsUnit(side, u)) { this.reject(`move ${m.unit}: not your unit`); continue; }
+      if (moved.has(u.id)) { this.reject(`move ${u.id}: already moved`); continue; }
+      const steps = rules.movement[u.kind];
+      let ok: boolean;
+      if (u.kind === 'fleet' || u.kind === 'uboat') ok = m.to in this.world.map.seaZones && this.zoneReach(u.location, steps).has(m.to);
+      else ok = m.to in this.world.map.regions && this.reach(side, u.location, steps, u.kind === 'air').has(m.to);
+      if (!ok) { this.reject(`move ${u.id} to ${m.to}: out of reach or not friendly`); continue; }
+      u.location = m.to;
+      moved.add(u.id);
+    }
+  }
+
+  private majorSlots(side: Side): number {
+    const { rules } = this.world;
+    let slots = rules.majorOffensives.perSide;
+    for (const x of rules.majorOffensives.extra) {
+      if (this.state.turn >= turnOf(x.from) && sideOf(this.state, x.nation) === side) slots += x.count;
+    }
+    return slots;
+  }
+
+  private attackAll(side: Side, attacks: Attack[]): void {
+    let majorsLeft = this.majorSlots(side);
+    for (const a of attacks) {
+      if (this.state.over) return;
+      let major = a.major;
+      if (major && majorsLeft <= 0) { this.reject(`major offensive on ${a.target}: no major offensives left, fought as a minor attack`); major = false; }
+      const lead = a.units.map((id) => unitById(this.state, id)).find((u) => this.ownsUnit(side, u));
+      if (major && lead && this.state.bans.some((b) => b.nation === lead.nation && b.region === a.target && b.untilTurn >= this.state.turn)) {
+        this.reject(`major offensive on ${a.target}: not allowed after last season's defeat, fought as a minor attack`);
+        major = false;
+      }
+      const done = this.attack(side, { ...a, major });
+      if (done && major) majorsLeft -= 1;
+    }
+  }
+
+  /** Validates and fights one attack. Returns false if the attack was refused. */
+  private attack(side: Side, a: Attack): boolean {
+    const { map, rules, scenario } = this.world;
+    const s = this.state;
+    if (!(a.from in map.regions) || !(a.target in map.regions)) return this.reject(`attack ${a.from}->${a.target}: unknown region`);
+    if (regionSide(s, a.from) !== side) return this.reject(`attack from ${a.from}: you do not hold it`);
+    if (!landNeighbours(map, a.from).includes(a.target)) return this.reject(`attack ${a.from}->${a.target}: not adjacent`);
+    const targetSide = regionSide(s, a.target);
+    if (targetSide === side) return this.reject(`attack on ${a.target}: already yours`);
+    const attackers = a.units
+      .map((id) => unitById(s, id))
+      .filter((u): u is Unit => this.ownsUnit(side, u) && isLand(u) && u.location === a.from && !this.acted.has(u.id) && u.strength > 0);
+    if (!attackers.length) return this.reject(`attack on ${a.target}: no fresh army groups in ${a.from}`);
+
+    const defenderNation = s.regions[a.target].controller;
+    // Attacking a neutral brings it into the war on the other side.
+    if (targetSide === 'neutral') {
+      const n = s.nations[defenderNation];
+      n.alignment = enemyOf(side);
+      if (n.major && n.mobilisation === 'peace') n.mobilisation = 'war';
+      if (defenderNation === 'ussr') s.flags.pact = false;
+      this.report.events.push(`${n.name} is attacked and joins the ${enemyOf(side) === 'axis' ? 'Axis' : 'Allies'}.`);
+    }
+    const defSide = enemyOf(side);
+    attackers.forEach((u) => this.acted.add(u.id));
+    const attackerNation = attackers[0].nation;
+
+    const attSupplied = suppliedRegions(s, map, side);
+    const defSupplied = suppliedRegions(s, map, defSide);
+    const airOf = (where: string, sd: Side) => s.units.filter((u) => u.kind === 'air' && u.location === where && sideOf(s, u.nation) === sd);
+    const defenders = landUnitsAt(s, a.target).filter((u) => sideOf(s, u.nation) === defSide);
+    const att = { units: attackers, air: airOf(a.from, side), supplied: attSupplied.has(a.from), oil: resourceAccess(s, map, scenario, attackerNation).oil };
+    const defOil = resourceAccess(s, map, scenario, defenderNation).oil;
+    const neutralHome = map.regions[a.target].nation === defenderNation && !s.nations[defenderNation].major;
+    const def = { units: defenders, air: airOf(a.target, defSide), supplied: neutralHome || defSupplied.has(a.target), oil: defOil };
+    const { attack, defence } = battleOdds(att, def, map.regions[a.target].terrain, s.regions[a.target].fortLevel, rules);
+
+    let band = resultBand(attack, defence, this.random(), rules);
+    if (!a.major && band === 'decisiveWin') band = 'win';
+    const win = isWin(band);
+    const loss = rules.combat.losses[band];
+    const attackerLosses = applyLosses(attackers, loss.attacker, win ? 0 : 1);
+    const defenderLosses = defenders.length ? applyLosses(defenders, loss.defender, win ? 1 : 0) : 0;
+    this.removeDead();
+
+    const report: BattleReport = {
+      attacker: attackerNation, defender: defenderNation, from: a.from, target: a.target, major: a.major,
+      attack: round1(attack), defence: round1(defence), band, captured: [], attackerLosses, defenderLosses, notes: [],
+    };
+
+    if (win) {
+      this.won.add(attackerNation);
+      this.losing.add(defenderNation);
+      this.capture(a.target, attackerNation, side, report);
+      for (const u of attackers) if (u.strength > 0) u.location = a.target;
+      if (band === 'decisiveWin') {
+        // Exploitation: the weakest neighbouring enemy region also falls, if its defence is
+        // under half of what the attackers have left.
+        const left = forcePower({ ...att, units: attackers.filter((u) => u.strength > 0), air: [] }, rules);
+        const extra = landNeighbours(map, a.target)
+          .filter((r) => regionSide(s, r) === defSide)
+          .map((r) => ({
+            r,
+            d: forcePower({ units: landUnitsAt(s, r).filter((u) => sideOf(s, u.nation) === defSide), air: [], supplied: true, oil: true }, rules)
+              * defenceMultiplier(map.regions[r].terrain, s.regions[r].fortLevel, rules),
+          }))
+          .sort((x, y) => x.d - y.d || x.r.localeCompare(y.r))[0];
+        if (extra && extra.d < left / 2) this.capture(extra.r, attackerNation, side, report);
+      }
+    } else {
+      this.losing.add(attackerNation);
+      this.won.add(defenderNation);
+      if (band === 'decisiveLoss' && a.major) s.bans.push({ nation: attackerNation, region: a.target, untilTurn: s.turn + 1 });
+    }
+    if (a.major) {
+      const w = rules.combat.willLoss[band];
+      if (w.attacker) this.changeWill(attackerNation, -w.attacker);
+      if (w.defender) this.changeWill(defenderNation, -w.defender);
+    }
+    this.report.battles.push(report);
+    return true;
+  }
+
+  /** Hand a region to the winner. Defenders fall back to a friendly neighbour or are destroyed. */
+  private capture(regionId: string, winner: string, side: Side, report: BattleReport): void {
+    const { map, rules } = this.world;
+    const s = this.state;
+    const region = s.regions[regionId];
+    const loser = region.controller;
+    const loserSide = enemyOf(side);
+    const home = map.regions[regionId].nation;
+
+    // Retreat or encirclement.
+    const encircled = new Set<string>();
+    for (const u of landUnitsAt(s, regionId)) {
+      if (sideOf(s, u.nation) !== loserSide) continue;
+      const exits = landNeighbours(map, regionId).filter((r) => regionSide(s, r) === loserSide);
+      if (!exits.length) {
+        u.strength = 0;
+        encircled.add(u.nation);
+        continue;
+      }
+      exits.sort((x, y) => landUnitsAt(s, y).length - landUnitsAt(s, x).length || x.localeCompare(y));
+      u.location = exits[0];
+    }
+    for (const u of s.units) if (u.kind === 'air' && u.location === regionId && sideOf(s, u.nation) === loserSide) {
+      const exits = landNeighbours(map, regionId).filter((r) => regionSide(s, r) === loserSide);
+      if (exits.length) u.location = exits[0]; else u.strength = 0;
+    }
+    for (const n of encircled) {
+      report.notes.push(`${s.nations[n].name} army group encircled in ${regionId}`);
+      this.changeWill(n, -rules.combat.encircledWillLoss);
+    }
+    this.removeDead();
+
+    // Capital lost.
+    const loserNation = s.nations[loser];
+    if (loserNation.capital === regionId) {
+      report.notes.push(`${loserNation.name} loses its capital`);
+      this.changeWill(loser, -loserNation.capitalLostWill);
+    }
+
+    // Liberating a friend's region hands it back to them.
+    const homeNation = s.nations[home];
+    region.controller = homeNation.status === 'active' && sideOf(s, home) === side ? home : winner;
+    s.nations[loser].lastAttacker = winner;
+    if (home !== loser) s.nations[home].lastAttacker = winner;
+    this.losing.add(loser);
+    report.captured.push(regionId);
+  }
+
+  // ---------- 7 resolve ----------
+
+  private resolve(): void {
+    const { map, rules, scenario } = this.world;
+    const s = this.state;
+
+    // Out-of-supply attrition for armies at war.
+    for (const side of ['axis', 'allies'] as Side[]) {
+      const supplied = suppliedRegions(s, map, side);
+      const cutOff = new Set<string>();
+      for (const u of s.units) {
+        if (!isLand(u) || sideOf(s, u.nation) !== side || supplied.has(u.location)) continue;
+        if (!s.nations[u.nation].major) continue;
+        u.strength -= rules.supply.attrition;
+        cutOff.add(`${s.nations[u.nation].name} forces in ${map.regions[u.location].name} are out of supply`);
+      }
+      this.report.events.push(...cutOff);
+    }
+    this.removeDead();
+
+    // Will cost of a war economy.
+    for (const id of activeMajors(s)) {
+      const n = s.nations[id];
+      if (n.alignment === 'neutral') continue;
+      const m = rules.mobilisation[n.mobilisation];
+      if (m.willCost) this.changeWill(id, -m.willCost);
+      if (m.willCostIfLosing && this.losing.has(id) && !this.won.has(id)) this.changeWill(id, -m.willCostIfLosing);
+    }
+
+    // Surrender and conquest.
+    for (const n of Object.values(s.nations)) {
+      if (n.status !== 'active') continue;
+      if (n.will !== null && n.will <= 0) { this.surrender(n.id); continue; }
+      const held = heldRegions(s, map, n.id);
+      if (held.home.length === 0 && held.occupied.length === 0) {
+        n.status = 'conquered';
+        s.units = s.units.filter((u) => u.nation !== n.id);
+        this.report.events.push(`${n.name} is conquered.`);
+      }
+    }
+
+    for (const id of Object.keys(s.nations)) s.flags[`won:${id}`] = this.won.has(id);
+    for (const id of Object.keys(s.nations)) if (s.nations[id].major) this.report.will[id] = s.nations[id].will;
+    s.bans = s.bans.filter((b) => b.untilTurn > s.turn);
+
+    // End of the campaign.
+    const fallen = (id: string) => s.nations[id] && s.nations[id].status !== 'active';
+    const axisIndustry = industryOfSide(s, map, 'axis');
+    const historical = scenario.historicalAxisRegions1941.reduce((t, r) => t + (map.regions[r]?.industry ?? 0), 0);
+    if (fallen('uk')) s.result = { winner: 'axis', reason: 'Britain makes peace', axisIndustry, historicalAxisIndustry: historical };
+    else if (fallen('germany')) s.result = { winner: 'allies', reason: 'Germany collapses', axisIndustry, historicalAxisIndustry: historical };
+    else if (s.turn >= rules.campaign.turns) {
+      const diff = axisIndustry - historical;
+      const winner = diff > rules.victory.drawMargin ? 'axis' : diff < -rules.victory.drawMargin ? 'allies' : 'draw';
+      s.result = { winner, reason: `Winter 1941: Axis holds ${axisIndustry} industry against ${historical} in history`, axisIndustry, historicalAxisIndustry: historical };
+    }
+    if (s.result) s.over = true;
+  }
+
+  private surrender(id: string): void {
+    const s = this.state;
+    const { map, scenario } = this.world;
+    const n = s.nations[id];
+    n.status = 'surrendered';
+    n.alignment = 'neutral';
+    n.will = 0;
+    s.units = s.units.filter((u) => u.nation !== id);
+    s.builds = s.builds.filter((b) => b.nation !== id);
+    const occupier = n.lastAttacker;
+    const terms = scenario.surrender?.[id];
+    for (const rid of map.regionIds) {
+      const r = s.regions[rid];
+      if (r.controller !== id) continue;
+      const home = map.regions[rid].nation;
+      if (home !== id) {
+        // Regions it had taken go back to their owner, or to the occupier.
+        r.controller = s.nations[home].status === 'active' ? home : occupier ?? home;
+      } else if (occupier && terms?.occupy.includes(rid)) {
+        r.controller = occupier;
+        landUnitsAt(s, rid).forEach((u) => { if (u.nation !== occupier) u.strength = 0; });
+      }
+    }
+    // Foreign troops left in what is now neutral ground are interned.
+    for (const u of s.units) {
+      if (u.location in map.regions && sideOf(s, u.nation) !== 'neutral' && regionSide(s, u.location) === 'neutral') {
+        u.strength = 0;
+        this.report.events.push(`${s.nations[u.nation].name} troops in ${u.location} are interned`);
+      }
+    }
+    this.removeDead();
+    this.report.events.push(terms?.text ?? `${n.name} surrenders.`);
+  }
+
+  // ---------- helpers ----------
+
+  private changeWill(id: string, delta: number): void {
+    const n = this.state.nations[id];
+    if (!n || n.will === null || n.status !== 'active') return;
+    n.will = Math.max(0, Math.min(10, n.will + delta));
+  }
+
+  private removeDead(): void {
+    this.state.units = this.state.units.filter((u) => u.strength > 0);
+  }
+
+  private reject(msg: string): false {
+    this.report.rejected.push(msg);
+    return false;
+  }
+}
+
+export function industryOfSide(state: CampaignState, map: StrategicMap, side: Side): number {
+  return map.regionIds.filter((id) => regionSide(state, id) === side).reduce((t, id) => t + map.regions[id].industry, 0);
+}
+
+function round1(x: number): number {
+  return Math.round(x * 10) / 10;
+}
