@@ -49,6 +49,7 @@ export function availableInitiatives(world: World, state: GameState): Initiative
       if (state.phase !== 'command') reason = 'Only in the Orders phase';
       else if (initiative.oncePerGame && state.usedOnce.includes(initiative.id)) reason = 'Already used this game';
       else if (state.playedThisTurn.includes(initiative.id)) reason = 'Already played this turn';
+      else if (initiative.turns && (state.turn < initiative.turns[0] || state.turn > initiative.turns[1])) reason = initiative.turns[0] === initiative.turns[1] ? `Only on turn ${initiative.turns[0]}` : `Only on turns ${initiative.turns[0]} to ${initiative.turns[1]}`;
       else if (orderBlocked(state, initiative)) reason = `Not this turn (${orderBlocked(state, initiative)!.label})`;
       else if (state.commandPoints[state.side] < orderCost(state, initiative)) reason = 'Not enough command points';
       else if (initiative.target !== 'none' && initiativeTargets(world, state, initiative).length === 0) reason = 'No valid target';
@@ -86,7 +87,14 @@ export function initiativeTargets(world: World, state: GameState, initiative: In
       // Paratroopers drop behind the enemy's lines (not on your own ground), even next to enemy units.
       if (initiative.effect === 'paratroopers') {
         const ownCode = state.side === 'german' ? 'g' : 'a';
-        return all.filter((h) => !unitAt(state, h) && !terrainAt(world, h).impassable && mine.some((m) => distance(m.hex, h) <= range)
+        // With zones (and a map), only in those countries, each with its own reach (Fortress Holland on 10 May).
+        const zones = world.map ? initiative.zones : undefined;
+        const reach = (h: Hex) => {
+          if (!zones) return range;
+          const z = zones.find((x) => world.map!.country[h[1]]?.[h[0]] === x.country);
+          return z ? z.range : -1;
+        };
+        return all.filter((h) => !unitAt(state, h) && !terrainAt(world, h).impassable && mine.some((m) => distance(m.hex, h) <= reach(h))
           && state.control?.[h[1] * world.cols + h[0]] !== ownCode);
       }
       return all.filter((h) => !unitAt(state, h) && !terrainAt(world, h).impassable && mine.some((m) => distance(m.hex, h) <= range)
