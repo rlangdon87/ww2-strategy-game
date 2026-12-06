@@ -400,7 +400,7 @@ b.chip.down, span.chip.down { background: #fee2e2; color: #991b1b; }
 .ucard-t { margin: 2px 0; }
 .ucard .trait { background: #374151; border-color: #4b5563; color: #e5e7eb; }
 
-.tip { background: #fef9c3; border-radius: 6px; padding: 3px 6px; margin: 4px 0; }
+.tip { background: #fef9c3; color: #422006; border-radius: 6px; padding: 3px 6px; margin: 4px 0; }
 .ladder .lad { display: inline-block; min-width: 2.6em; font-weight: 700; }
 .ladder div { padding: 1px 0; }
 

@@ -381,6 +381,9 @@ export function handleAction(ui: UI, action: string, el: Element) {
   if (action !== 'show-move') ui.showHex = null;
   switch (action) {
     case 'next':
+      // A double-click must not answer a "press again" warning it never let you read.
+      if (Date.now() - (ui.nextAt ?? 0) < 600) return;
+      ui.nextAt = Date.now();
       // The first press with the enemy report still open just closes it, so a turn is never skipped by accident.
       if (ui.overlay === 'report') { ui.overlay = null; break; }
       // A turning point waiting for your choice must be answered first, never decided for you.
@@ -685,7 +688,7 @@ export function queueAi(ui: UI) {
     ui.showStep = 0;
     ui.showHex = null;
     if (!game.gameOver && reportHasNews(ui)) { ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'report'; }
-    if (!ui.overlay && !game.gameOver) ui.toast = `Enemy turn over: you saw no enemy moves. Your turn: ${dateOf(world, game.turn)}.`;
+    if (!ui.overlay && !game.gameOver && !reportHasNews(ui)) ui.toast = `Enemy turn over: you saw no enemy moves. Your turn: ${dateOf(world, game.turn)}.`;
     save(ui);
     render(ui);
   }, 60);
