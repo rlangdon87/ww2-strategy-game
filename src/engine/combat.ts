@@ -1,0 +1,151 @@
+import { type Hex, areAdjacent, hexKey, neighbors } from './hex';
+import { nextRandom } from './rng';
+import type { CombatResult, GameState, Unit } from './types';
+import { type World, enemyOf, enemyZone, isSupplyEdge, liveUnits, terrainAt, unitAt } from './world';
+
+export interface Modifier {
+  text: string;
+}
+
+export interface CombatPreview {
+  attack: number;
+  defense: number;
+  baseColumn: number;
+  column: number;
+  columnLabel: string;
+  modifiers: Modifier[];
+  // Chance of each result, out of 6.
+  outcomes: { result: CombatResult; chance: number }[];
+}
+
+export const RESULT_TEXT: Record<CombatResult, string> = {
+  AL: 'Attacker loses a step',
+  NE: 'No effect',
+  DR: 'Defender retreats',
+  DL: 'Defender loses a step',
+  DLR: 'Defender loses a step and retreats',
+  DB: 'Defender broken: loses two steps and retreats',
+};
+
+export function attackStrength(world: World, u: Unit): number {
+  const type = world.rules.unitTypes[u.type];
+  let s = type.attackPerStep * u.steps * (world.rules.quality[u.quality] ?? 1);
+  if (!u.inSupply) s *= world.rules.supply.outOfSupplyAttackMultiplier;
+  return Math.round(s * 10) / 10;
+}
+
+export function defenseStrength(world: World, u: Unit): number {
+  const type = world.rules.unitTypes[u.type];
+  return Math.round(type.defensePerStep * u.steps * (world.rules.quality[u.quality] ?? 1) * 10) / 10;
+}
+
+export function eligibleAttackers(world: World, state: GameState, target: Unit): Unit[] {
+  return liveUnits(state, enemyOf(target.side)).filter(
+    (u) => !u.hasAttacked && areAdjacent(u.hex, target.hex) && world.rules.unitTypes[u.type].attackPerStep > 0,
+  );
+}
+
+export function previewCombat(world: World, attackers: Unit[], defender: Unit): CombatPreview {
+  const modifiers: Modifier[] = [];
+  const attack = Math.round(attackers.reduce((s, u) => s + attackStrength(world, u), 0) * 10) / 10;
+  const defense = Math.max(0.5, defenseStrength(world, defender));
+  const cols = world.rules.combat.columns;
+  const ratio = attack / defense;
+  let baseColumn = 0;
+  cols.forEach((c, i) => { if (ratio >= c.minRatio) baseColumn = i; });
+
+  let shift = 0;
+  const terrain = terrainAt(world, defender.hex);
+  if (terrain.defenseShift) {
+    shift -= terrain.defenseShift;
+    modifiers.push({ text: `Defender in ${terrain.name.toLowerCase()}: ${terrain.defenseShift} column${terrain.defenseShift > 1 ? 's' : ''} left` });
+  }
+  if (!defender.inSupply) {
+    shift += world.rules.supply.defenderOutOfSupplyShift;
+    modifiers.push({ text: 'Defender out of supply: 1 column right' });
+  }
+  for (const a of attackers) {
+    if (!a.inSupply) modifiers.push({ text: `${a.name} out of supply: half strength` });
+    if (a.quality !== 'regular') modifiers.push({ text: `${a.name} is ${a.quality}` });
+  }
+  if (defender.quality !== 'regular') modifiers.push({ text: `Defender is ${defender.quality}` });
+
+  const column = Math.max(0, Math.min(cols.length - 1, baseColumn + shift));
+  const row = world.rules.combat.table[column];
+  const counts = new Map<CombatResult, number>();
+  for (const r of row) counts.set(r, (counts.get(r) ?? 0) + 1);
+  const order: CombatResult[] = ['AL', 'NE', 'DR', 'DL', 'DLR', 'DB'];
+  const outcomes = order.filter((r) => counts.has(r)).map((r) => ({ result: r, chance: counts.get(r)! }));
+  return { attack, defense, baseColumn, column, columnLabel: cols[column].label, modifiers, outcomes };
+}
+
+function loseStep(state: GameState, u: Unit, n = 1): void {
+  const lost = Math.min(n, u.steps);
+  u.steps -= lost;
+  state.stepsLost[u.side] += lost;
+  if (u.steps <= 0) u.onMap = false;
+}
+
+// Moves the defender one hex away from the attackers. Returns false if there is nowhere to go.
+function retreat(world: World, state: GameState, defender: Unit, attackers: Unit[]): boolean {
+  if (world.rules.unitTypes[defender.type].movement === 0) return false;
+  const zone = enemyZone(world, state, defender.side);
+  const options = neighbors(defender.hex, world.cols, world.rows).filter(
+    (h) => !unitAt(state, h) && !zone.has(hexKey(h)) && !attackers.some((a) => areAdjacent(a.hex, h)),
+  );
+  if (!options.length) return false;
+  const score = (h: Hex) =>
+    (isSupplyEdge(world, defender.side, h) ? 10 : 0) +
+    (world.scenario.sides[defender.side].supplyEdge === 'west' ? -h[0] : h[0]) -
+    terrainAt(world, h).moveCost * 0.1;
+  options.sort((a, b) => score(b) - score(a));
+  defender.hex = options[0];
+  return true;
+}
+
+export interface CombatOutcome {
+  roll: number;
+  result: CombatResult;
+  preview: CombatPreview;
+  hexVacated: Hex | null;
+  text: string;
+}
+
+export function resolveCombat(world: World, state: GameState, attackers: Unit[], defender: Unit): CombatOutcome {
+  const preview = previewCombat(world, attackers, defender);
+  const r = nextRandom(state.rngSeed);
+  state.rngSeed = r.seed;
+  const roll = Math.floor(r.value * 6) + 1;
+  const result = world.rules.combat.table[preview.column][roll - 1];
+  const startHex: Hex = [...defender.hex] as Hex;
+  for (const a of attackers) a.hasAttacked = true;
+
+  const extra: string[] = [];
+  switch (result) {
+    case 'AL': {
+      const strongest = [...attackers].sort((a, b) => b.steps - a.steps)[0];
+      loseStep(state, strongest);
+      extra.push(`${strongest.name} loses a step`);
+      break;
+    }
+    case 'DL':
+      loseStep(state, defender);
+      break;
+    case 'DR':
+    case 'DLR':
+    case 'DB':
+      if (result === 'DLR') loseStep(state, defender);
+      if (result === 'DB') loseStep(state, defender, 2);
+      if (defender.onMap && !retreat(world, state, defender, attackers)) {
+        loseStep(state, defender);
+        extra.push('no room to retreat, so it loses another step');
+      }
+      break;
+  }
+  if (!defender.onMap) extra.push(`${defender.name} is destroyed`);
+  const vacated = !unitAt(state, startHex) ? startHex : null;
+  const text =
+    `${attackers.map((a) => a.name).join(' and ')} attack ${defender.name} at ${preview.columnLabel}. ` +
+    `Rolled ${roll}: ${RESULT_TEXT[result]}${extra.length ? ` (${extra.join('; ')})` : ''}.`;
+  return { roll, result, preview, hexVacated: vacated, text };
+}

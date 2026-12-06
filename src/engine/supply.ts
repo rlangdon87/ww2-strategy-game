@@ -1,0 +1,50 @@
+import { hexKey, neighbors } from './hex';
+import type { GameState, Side } from './types';
+import { type World, enemyZone, isSupplyEdge, liveUnits, unitAt } from './world';
+
+// Hexes within supply range of the side's map edge, traced through hexes free of enemy units.
+// An enemy zone blocks the trace unless a friendly unit stands in that hex.
+export function suppliedHexes(world: World, state: GameState, side: Side): Set<string> {
+  const zone = enemyZone(world, state, side);
+  const range = world.rules.supply.rangeHexes;
+  const dist = new Map<string, number>();
+  const queue: [number, number][] = [];
+
+  const passable = (col: number, row: number) => {
+    const occupant = unitAt(state, [col, row]);
+    if (occupant && occupant.side !== side) return false;
+    if (zone.has(hexKey([col, row])) && !occupant) return false;
+    return true;
+  };
+
+  for (let row = 0; row < world.rows; row++) {
+    for (let col = 0; col < world.cols; col++) {
+      if (isSupplyEdge(world, side, [col, row]) && passable(col, row)) {
+        dist.set(hexKey([col, row]), 0);
+        queue.push([col, row]);
+      }
+    }
+  }
+  // Hexes in an enemy zone can still receive supply; they just don't pass it on.
+  const reached = new Set(dist.keys());
+  while (queue.length) {
+    const hex = queue.shift()!;
+    const d = dist.get(hexKey(hex))!;
+    if (d >= range) continue;
+    for (const n of neighbors(hex, world.cols, world.rows)) {
+      const key = hexKey(n);
+      if (dist.has(key)) continue;
+      const occupant = unitAt(state, n);
+      if (occupant && occupant.side !== side) continue;
+      reached.add(key);
+      dist.set(key, d + 1);
+      if (passable(n[0], n[1])) queue.push(n);
+    }
+  }
+  return reached;
+}
+
+export function updateSupply(world: World, state: GameState, side: Side): void {
+  const supplied = suppliedHexes(world, state, side);
+  for (const u of liveUnits(state, side)) u.inSupply = supplied.has(hexKey(u.hex));
+}

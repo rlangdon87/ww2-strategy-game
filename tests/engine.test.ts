@@ -1,0 +1,144 @@
+import { describe, expect, it } from 'vitest';
+import rulesJson from '../src/data/rules.json';
+import scenarioJson from '../src/data/test-scenario.json';
+import { distance, neighbors } from '../src/engine/hex';
+import { previewCombat, resolveCombat } from '../src/engine/combat';
+import { attack, endTurn, moveUnit, newGame, nextPhase, reachableHexes, score } from '../src/engine/game';
+import { suppliedHexes } from '../src/engine/supply';
+import type { GameState, Rules, Scenario, Unit } from '../src/engine/types';
+import { makeWorld } from '../src/engine/world';
+
+const world = makeWorld(rulesJson as unknown as Rules, scenarioJson as unknown as Scenario);
+const unit = (s: GameState, id: string): Unit => s.units.find((u) => u.id === id)!;
+
+describe('hex grid', () => {
+  it('measures distance on offset rows', () => {
+    expect(distance([0, 0], [1, 0])).toBe(1);
+    expect(distance([0, 0], [0, 1])).toBe(1);
+    expect(distance([0, 0], [3, 3])).toBe(5);
+  });
+  it('has six neighbours away from the edge', () => {
+    expect(neighbors([4, 4], 10, 10)).toHaveLength(6);
+    expect(neighbors([0, 0], 10, 10).length).toBeLessThan(6);
+  });
+});
+
+describe('data files', () => {
+  it('every map character is a known terrain', () => {
+    const chars = new Set(Object.values(world.rules.terrain).map((t) => t.char));
+    for (const row of world.scenario.map) for (const ch of row) expect(chars.has(ch)).toBe(true);
+  });
+  it('every unit has a known type and quality and sits on the map', () => {
+    for (const u of world.scenario.units) {
+      expect(world.rules.unitTypes[u.type]).toBeDefined();
+      expect(world.rules.quality[u.quality]).toBeDefined();
+      expect(u.hex[0]).toBeLessThan(world.cols);
+      expect(u.hex[1]).toBeLessThan(world.rows);
+    }
+  });
+  it('combat table has a row per column and six results per row', () => {
+    expect(world.rules.combat.table).toHaveLength(world.rules.combat.columns.length);
+    for (const row of world.rules.combat.table) expect(row).toHaveLength(6);
+  });
+});
+
+describe('movement', () => {
+  it('panzers move further than infantry', () => {
+    const s = newGame(world, 1);
+    const pz = reachableHexes(world, s, unit(s, 'g-1pz')).size;
+    const inf = reachableHexes(world, s, unit(s, 'g-inf1')).size;
+    expect(pz).toBeGreaterThan(inf);
+  });
+  it('a unit cannot move into an occupied hex', () => {
+    const s = newGame(world, 1);
+    expect(moveUnit(world, s, 'g-1pz', [8, 5])).toBe(false);
+  });
+  it('entering an enemy zone ends movement', () => {
+    const s = newGame(world, 1);
+    const pz = unit(s, 'g-1pz');
+    pz.hex = [6, 3]; // next to II Corps? place it beside the river line
+    pz.movesLeft = 6;
+    expect(moveUnit(world, s, 'g-1pz', [6, 4])).toBe(true); // adjacent to Sedan defender
+    const reach = reachableHexes(world, s, pz);
+    // From inside an enemy zone it may still move, but never through another zone hex and beyond.
+    for (const { cost } of reach.values()) expect(cost).toBeLessThanOrEqual(pz.movesLeft);
+  });
+});
+
+describe('supply', () => {
+  it('units start in supply', () => {
+    const s = newGame(world, 1);
+    expect(s.units.filter((u) => u.onMap).every((u) => u.inSupply)).toBe(true);
+  });
+  it('a unit surrounded by enemies is cut off', () => {
+    const s = newGame(world, 1);
+    const target = unit(s, 'a-x'); // at Sedan [5,5]
+    const ring = neighbors(target.hex, world.cols, world.rows);
+    const germans = s.units.filter((u) => u.side === 'german');
+    ring.forEach((h, i) => {
+      if (germans[i]) germans[i].hex = h;
+    });
+    // Six neighbours, six German units: the defender cannot trace supply.
+    expect(suppliedHexes(world, s, 'allied').has('5,5')).toBe(false);
+  });
+});
+
+describe('combat', () => {
+  it('more attackers give better odds', () => {
+    const s = newGame(world, 1);
+    const def = unit(s, 'a-x');
+    const one = previewCombat(world, [unit(s, 'g-1pz')], def);
+    const two = previewCombat(world, [unit(s, 'g-1pz'), unit(s, 'g-mot')], def);
+    expect(two.column).toBeGreaterThan(one.column);
+  });
+  it('terrain shifts the odds toward the defender', () => {
+    const s = newGame(world, 1);
+    const def = unit(s, 'a-x'); // Sedan is a city
+    const p = previewCombat(world, [unit(s, 'g-1pz')], def);
+    expect(p.column).toBeLessThan(p.baseColumn);
+    expect(p.outcomes.reduce((n, o) => n + o.chance, 0)).toBe(6);
+  });
+  it('the same seed gives the same result', () => {
+    const run = () => {
+      const s = newGame(world, 42);
+      const pz = unit(s, 'g-1pz');
+      pz.hex = [6, 5];
+      return resolveCombat(world, s, [pz], unit(s, 'a-x')).roll;
+    };
+    expect(run()).toBe(run());
+  });
+  it('attacks only happen in the combat phase and only once per unit', () => {
+    const s = newGame(world, 7);
+    unit(s, 'g-1pz').hex = [6, 5];
+    expect(attack(world, s, ['g-1pz'], 'a-x')).toBeNull();
+    nextPhase(world, s);
+    expect(attack(world, s, ['g-1pz'], 'a-x')).not.toBeNull();
+    expect(attack(world, s, ['g-1pz'], 'a-x')).toBeNull();
+  });
+});
+
+describe('turns and scoring', () => {
+  it('turns alternate and the game ends after the last turn', () => {
+    const s = newGame(world, 3);
+    expect(s.side).toBe('german');
+    endTurn(world, s);
+    expect(s.side).toBe('allied');
+    endTurn(world, s);
+    expect(s.turn).toBe(2);
+    for (let i = 0; i < 40 && !s.gameOver; i++) endTurn(world, s);
+    expect(s.gameOver).toBe(true);
+  });
+  it('reinforcements arrive on their turn', () => {
+    const s = newGame(world, 3);
+    expect(unit(s, 'a-res').onMap).toBe(false);
+    for (let i = 0; i < 5; i++) endTurn(world, s); // to Allied turn 3
+    expect(s.turn).toBe(3);
+    expect(unit(s, 'a-res').onMap).toBe(true);
+  });
+  it('starts as a draw and capturing a city scores for Germany', () => {
+    const s = newGame(world, 3);
+    expect(score(world, s).total).toBe(0);
+    s.owners['5,5'] = 'german';
+    expect(score(world, s).total).toBe(3);
+  });
+});
