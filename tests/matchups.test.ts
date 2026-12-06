@@ -9,7 +9,7 @@ import { newGame, score } from '../src/engine/game';
 import type { MapData, Rules, Scenario } from '../src/engine/types';
 import { makeWorld } from '../src/engine/world';
 
-// Every opening-plan pairing, played AI vs AI: MATCH=<games per cell> ONLY=quick|campaign
+// Every opening-plan pairing, played AI vs AI: MATCH=<games per cell> ONLY=quick|campaign G=<german plan id>
 it.skipIf(!process.env.MATCH)('plan matchups', () => {
   const which = process.env.ONLY;
   for (const [name, sc] of [['quick', quickJson], ['campaign', campaignJson]] as const) {
@@ -17,7 +17,7 @@ it.skipIf(!process.env.MATCH)('plan matchups', () => {
     const w = makeWorld(rulesJson as unknown as Rules, sc as unknown as Scenario, mapJson as unknown as MapData);
     const out: string[] = [];
     const all: number[] = [];
-    for (const g of w.scenario.plans!.german) for (const a of w.scenario.plans!.allied) {
+    for (const g of w.scenario.plans!.german.filter((p) => !process.env.G || p.id === process.env.G)) for (const a of w.scenario.plans!.allied) {
       const scores: number[] = [];
       for (let seed = 1; seed <= Number(process.env.MATCH); seed++) {
         const s = newGame(w, seed * 101, undefined, { german: g.id, allied: a.id });
