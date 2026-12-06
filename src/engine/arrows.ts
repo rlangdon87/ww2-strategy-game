@@ -7,11 +7,11 @@
 //           (enemy attacks on them one column worse); arrow attacks go in only at 2:1 or better.
 import { type CombatOutcome, eligibleAttackers, previewCombat } from './combat';
 import { advanceAfterCombat, attack, moveUnit, visibleEnemies } from './game';
-import { type Hex, distance, hexKey } from './hex';
+import { type Hex, distance, hexKey, neighbors } from './hex';
 import { reachableHexes, unitMaxMoves } from './movement';
 import { suppliedHexes } from './supply';
 import type { Arrow, GameState, Intent, Side, Unit } from './types';
-import { type World, enemyOf, hasEffect, liveUnits, placeAt, terrainAt } from './world';
+import { type World, enemyOf, hasEffect, liveUnits, placeAt, terrainAt, unbridgedRiver } from './world';
 
 export const INTENT = {
   bold: { label: 'Bold', minColumn: '3:2', moveBonus: 1,
@@ -75,7 +75,9 @@ export function runArrowMoves(world: World, state: GameState): ArrowMove[] {
   const supplied = suppliedHexes(world, state, state.side);
   const seenIds = visibleEnemies(world, state, state.side);
   const seen = liveUnits(state, enemyOf(state.side)).filter((e) => seenIds.has(e.id));
+  tidyArrows(world, state);
   for (const a of (state.arrows ?? []).filter((x) => x.side === state.side)) {
+    let movedAny = false;
     // A unit holding a city stays put unless it is the only unit on the arrow.
     const units = a.unitIds.map((id) => state.units.find((u) => u.id === id && u.onMap && u.movesLeft > 0)).filter((u): u is Unit => !!u)
       .filter((u) => !(a.unitIds.length > 1 && placeAt(world, u.hex) && state.owners[hexKey(u.hex)] === state.side && !a.unitIds.some((o) => o !== u.id && distance(state.units.find((x) => x.id === o)!.hex, u.hex) === 0)))
@@ -85,18 +87,40 @@ export function runArrowMoves(world: World, state: GameState): ArrowMove[] {
       const cost = (h: Hex) => distance(h, a.target) + (supplied.has(hexKey(h)) ? 0 : 1.5) - terrainAt(world, h).defenseShift * 0.1
         + (a.intent === 'bold' ? Math.max(0, near(h) - 1) * 0.8 : near(h) * 0.6);
       let best = { hex: u.hex as Hex, v: cost(u.hex) };
+      const hq = !!world.rules.unitTypes[u.type].hq;
       for (const { hex } of reachableHexes(world, state, u).values()) {
         if (a.intent === 'cautious' && near(hex) >= 2) continue;
+        // Never off the end of the supply line (unless already cut off), and headquarters never next to the enemy.
+        if (!supplied.has(hexKey(hex)) && u.inSupply) continue;
+        if (hq && near(hex) > 0) continue;
         const v = cost(hex);
         if (v < best.v - 0.01) best = { hex, v };
       }
       if (hexKey(best.hex) === hexKey(u.hex)) continue;
       const from: Hex = [...u.hex] as Hex;
-      if (moveUnit(world, state, u.id, best.hex)) moves.push({ unitId: u.id, from, to: [...best.hex] as Hex });
+      if (moveUnit(world, state, u.id, best.hex)) { moves.push({ unitId: u.id, from, to: [...best.hex] as Hex }); movedAny = true; }
     }
+    if (state.phase === 'move') a.stalled = movedAny || !units.length ? undefined : stallReason(world, state, a, seen, supplied);
   }
   if (state.phase === 'move') digInCautious(world, state);
   return moves;
+}
+
+// Why an arrow made no progress this turn, in plain words.
+function stallReason(world: World, state: GameState, a: Arrow, seen: Unit[], supplied: Set<string>): string {
+  const units = a.unitIds.map((id) => state.units.find((u) => u.id === id)).filter((u): u is Unit => !!u && u.onMap);
+  const lead = [...units].sort((x, y) => distance(x.hex, a.target) - distance(y.hex, a.target))[0];
+  if (!lead) return 'no units left';
+  if (!lead.inSupply) return 'out of supply';
+  if (seen.some((e) => distance(e.hex, lead.hex) <= 1)) return 'enemy in the way: attack or go round';
+  if (world.rules.unitTypes[lead.type].exploits && unbridgedRiverAhead(world, state, lead, a.target)) return 'river without a bridge: play Pontoon bridge';
+  if (!supplied.size) return 'no supply';
+  return a.intent === 'cautious' ? 'Cautious: every hex closer is too exposed' : 'no hex closer it can reach';
+}
+
+function unbridgedRiverAhead(world: World, state: GameState, u: Unit, target: Hex): boolean {
+  const d = distance(u.hex, target);
+  return neighbors(u.hex, world.cols, world.rows).some((h) => distance(h, target) < d && unbridgedRiver(world, state, u.hex, h));
 }
 
 // Cautious units that have not moved this turn dig in, until the side's next turn.
@@ -135,7 +159,8 @@ export function runArrowAttacks(world: World, state: GameState): ArrowAttack[] {
     out.push({ attackerIds: best.attackers.map((u) => u.id), defenderId: best.defender.id, outcome });
     // Bold units take ground they win; Cautious units stay where they are.
     if (outcome.hexVacated) {
-      const mover = best.attackers.filter((u) => u.onMap && arrowOf(state, u.id)?.intent === 'bold' && world.rules.unitTypes[u.type].movement > 0)
+      const mover = best.attackers.filter((u) => u.onMap && arrowOf(state, u.id)?.intent === 'bold' && world.rules.unitTypes[u.type].movement > 0
+        && !(placeAt(world, u.hex) && state.owners[hexKey(u.hex)] === state.side))
         .sort((x, y) => distance(x.hex, best!.defender.hex) - distance(y.hex, best!.defender.hex))[0];
       if (mover) advanceAfterCombat(world, state, mover.id, outcome.hexVacated);
     }

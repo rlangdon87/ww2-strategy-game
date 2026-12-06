@@ -349,7 +349,8 @@
      "points": 1
     },
     "aiTargets": [
-     "Sedan"
+     "Sedan",
+     "Montcornet"
     ],
     "history": "13 May: some 1,200 aircraft sorties hit the Sedan sector in one day.",
     "advisor": "General Heinz Guderian, XIX Panzer Corps",
@@ -404,12 +405,14 @@
       "Sedan",
       "Charleville"
      ],
-     "atEndOfTurn": 2,
-     "points": 1
+     "atEndOfTurn": 3,
+     "points": 1,
+     "supplied": true
     },
     "aiTargets": [
      "Charleville",
-     "Sedan"
+     "Sedan",
+     "Montcornet"
     ],
     "history": "Reinhardt's XLI Corps crossed at Montherm\u00e9 on 13 May but was pinned for two days.",
     "advisor": "General Georg-Hans Reinhardt, XLI Panzer Corps",
@@ -421,11 +424,11 @@
      },
      {
       "from": 2,
-      "to": 2,
-      "text": "Hold both Sedan and Charleville at the end of this turn for the Two bridgeheads goal."
+      "to": 3,
+      "text": "Hold both Sedan and Charleville, each with a unit in supply, at the end of 18 May for the Two bridgeheads goal."
      },
      {
-      "from": 3,
+      "from": 4,
       "to": 4,
       "text": "Break out west to Montcornet by 21 May, then threaten Laon."
      },

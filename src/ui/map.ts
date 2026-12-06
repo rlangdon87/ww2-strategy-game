@@ -250,7 +250,8 @@ export function renderMap(ui: UI): string {
       const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - L * 0.08;
       o.push(`<path class="intent ${a.intent}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#arrow-${a.intent})"><title>${tip}</title></path>`);
     }
-    o.push(`<circle class="intent-dest ${a.intent}" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(g.R * 0.55).toFixed(1)}" pointer-events="none"/>`);
+    o.push(`<circle class="intent-dest ${a.intent}${a.stalled ? ' stalled' : ''}" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(g.R * 0.55).toFixed(1)}" pointer-events="none"/>`);
+    if (a.stalled) o.push(`<text class="intent-flag" x="${x1.toFixed(1)}" y="${(y1 - g.R * 0.9).toFixed(1)}" text-anchor="middle">stalled</text>`);
   }
   // Arrows for the enemy moves you could see during its last turn.
   if (ui.aiReport && (game.phase === 'command' || game.phase === 'move')) {

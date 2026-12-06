@@ -16,7 +16,7 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { PHASES, UI, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, viewer, visibleIds } from './core';
+import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, viewer, visibleIds } from './core';
 import { scoreRows } from './panels';
 // ---------- overlays ----------
 export function renderStart(ui: UI, overlay: boolean): string {
@@ -37,6 +37,7 @@ export function renderStart(ui: UI, overlay: boolean): string {
     </div>` : '<p class="small muted">Pick a battle to start.</p>'}
     <div class="row">${resume ? '<button data-action="close-overlay">Back to my game</button>' : ''}<button data-action="import">Load a saved game</button><a class="feedback" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Send feedback</a></div>
     ${ui.notice && !ui.game ? `<p class="small"><b>${ui.notice}</b></p>` : ''}
+    <div class="version">${VERSION_LABEL}</div>
     <input type="file" id="import-file" accept=".json" hidden />
   </div></div>`;
 }
@@ -126,6 +127,7 @@ export function renderHowTo(ui: UI): string {
   const world = ui.world;
   const sc = world?.scenario.scoring;
   return `<div class="overlay"><div class="dialog wide howto">
+    <button class="close-x" data-action="close-overlay" aria-label="Close">✕</button>
     <h2>How to play</h2>
     <h3>Each turn has four steps</h3>
     <ol>${PHASES.map((p) => `<li><b>${p.label}.</b> ${p.help}</li>`).join('')}</ol>

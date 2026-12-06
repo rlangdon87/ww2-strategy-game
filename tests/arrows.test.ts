@@ -63,3 +63,24 @@ describe('arrow orders', () => {
     expect(runArrowAttacks(world, s).length).toBe(0);
   });
 });
+
+import mapJson from '../src/data/france-1940-map.json';
+import campaignJson from '../src/data/france-1940.json';
+import { tempoInReach } from '../src/engine/game';
+import type { MapData } from '../src/engine/types';
+
+describe('dated goals are reachable', () => {
+  const campaign = makeWorld(rulesJson as unknown as Rules, campaignJson as unknown as Scenario, mapJson as unknown as MapData);
+  it('the Sedan tempo hint shows for Sichelschnitt but not for Gelb I, whose panzers start far north', () => {
+    expect(tempoInReach(campaign, newGame(campaign, 1, undefined, { german: 'g1', allied: 'a1' }), 'Sedan')).toBe(true);
+    expect(tempoInReach(campaign, newGame(campaign, 1, undefined, { german: 'g2', allied: 'a1' }), 'Sedan')).toBe(false);
+  });
+  it('every tempo place is in reach of some German armour at the start, under the historical plan', () => {
+    const s = newGame(campaign, 1, undefined, { german: 'g1', allied: 'a1' });
+    // Later tempo places are judged from where the armour starts: at most 2 hexes short per turn of play allowed.
+    for (const p of campaign.scenario.places.filter((x) => x.early)) {
+      const ok = tempoInReach(campaign, s, p.name);
+      if (!ok) expect(p.early!.by).toBeGreaterThan(2);
+    }
+  });
+});

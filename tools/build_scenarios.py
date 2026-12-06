@@ -231,14 +231,14 @@ QUICK_PLANS = {
          "effects": [{"kind": "orderCost", "id": "stuka", "delta": -1, "from": 1, "to": 1},
                      {"kind": "freeOrder", "id": "schwerpunkt", "from": 1, "to": 2, "area": area("Sedan", 2)}],
          "objective": {"label": "Bridgehead at Sedan", "hold": ["Sedan"], "atEndOfTurn": 2, "points": 1},
-         "aiTargets": ["Sedan"], "history": "13 May: some 1,200 aircraft sorties hit the Sedan sector in one day."},
+         "aiTargets": ["Sedan", "Montcornet"], "history": "13 May: some 1,200 aircraft sorties hit the Sedan sector in one day."},
         {"id": "gq2", "name": "Spread it across Sedan and Monthermé", "aiWeight": 50,
          "blurb": "Cross at Sedan and Charleville-Monthermé together, with air cover split between them.",
          "gain": "Pontoon bridge is free on turns 1 and 2; Schwerpunkt is free on turn 1.", "give": "Each crossing gets less air support.",
          "watch": "A defender dug in on the riverbank everywhere.",
          "effects": [{"kind": "freeOrder", "id": "pontoon", "from": 1, "to": 2}, {"kind": "freeOrder", "id": "schwerpunkt", "from": 1, "to": 1}],
-         "objective": {"label": "Two bridgeheads", "hold": ["Sedan", "Charleville"], "atEndOfTurn": 2, "points": 1},
-         "aiTargets": ["Charleville", "Sedan"], "history": "Reinhardt's XLI Corps crossed at Monthermé on 13 May but was pinned for two days."},
+         "objective": {"label": "Two bridgeheads", "hold": ["Sedan", "Charleville"], "atEndOfTurn": 3, "points": 1, "supplied": True},
+         "aiTargets": ["Charleville", "Sedan", "Montcornet"], "history": "Reinhardt's XLI Corps crossed at Monthermé on 13 May but was pinned for two days."},
     ],
     "allied": [
         {"id": "aq1", "name": "Hold the river line", "historical": True, "aiWeight": 50,
@@ -263,8 +263,8 @@ QUICK_PLANS = {
 def A(f, t, text): return {"from": f, "to": t, "text": text}
 ADVICE = {
     "g1": ("General Heinz Guderian, XIX Panzer Corps", [
-        A(1, 1, "Push every panzer through the Ardennes. Use the free Blitz advance and get to the Meuse at Sedan now."),
-        A(2, 2, "Cross at Sedan on 13 May. A Stuka strike, then attack: take Sedan this turn for the tempo bonus."),
+        A(1, 1, "Play the free Blitz advance first, then drive XIX Panzer down the Ardennes roads to within two hexes of Sedan. It is a long way: every move counts."),
+        A(2, 2, "Cross at Sedan on 13 May: Pontoon bridge on XIX, Stuka strike on the Sedan defender, then attack and advance in. Holding Sedan at the end of this turn pays +2."),
         A(3, 4, "Don't wait for the infantry. Drive west for Abbeville by 22 May (tempo bonus) and leave infantry to hold the flank at Stonne."),
         A(5, 6, "Reach the sea by 25 May, then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."),
         A(7, 9, "Take Dunkirk by 3 June before they get away by sea. Every unit you trap counts double."),
@@ -306,8 +306,8 @@ ADVICE = {
     ]),
     "gq2": ("General Georg-Hans Reinhardt, XLI Panzer Corps", [
         A(1, 1, "Cross at Sedan and at Charleville together. Pontoon bridges are free: put one at each crossing."),
-        A(2, 2, "Hold both Sedan and Charleville at the end of this turn for the Two bridgeheads goal."),
-        A(3, 4, "Break out west to Montcornet by 21 May, then threaten Laon."),
+        A(2, 3, "Hold both Sedan and Charleville, each with a unit in supply, at the end of 18 May for the Two bridgeheads goal."),
+        A(4, 4, "Break out west to Montcornet by 21 May, then threaten Laon."),
         A(5, 5, "Last turn: hold what you have. Cities taken on the very last move don't count."),
     ]),
     "aq1": ("General Charles Huntziger, 2nd Army", [
