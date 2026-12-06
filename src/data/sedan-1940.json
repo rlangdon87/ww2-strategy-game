@@ -173,7 +173,7 @@
   },
   {
    "id": "a-2-x",
-   "name": "French X Corps (2nd Army)",
+   "name": "X Corps (71e DI, 3e DINA)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -200,7 +200,7 @@
   },
   {
    "id": "a-2-col",
-   "name": "Colonial Corps (2nd Army)",
+   "name": "Colonial Corps (3rd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -232,24 +232,6 @@
    "at": [
     4.55,
     49.3
-   ],
-   "steps": 2,
-   "arrivesTurn": 1,
-   "traits": [
-    "thickArmour",
-    "fuelHungry"
-   ],
-   "nation": "fr"
-  },
-  {
-   "id": "a-1dcr",
-   "name": "1re DCR",
-   "side": "allied",
-   "type": "armor",
-   "quality": "regular",
-   "at": [
-    4.2,
-    50.0
    ],
    "steps": 2,
    "arrivesTurn": 1,
@@ -303,7 +285,7 @@
   },
   {
    "id": "a-55di",
-   "name": "55e DI (Sedan)",
+   "name": "55e DI (X Corps, Sedan)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -328,6 +310,23 @@
     49.77
    ],
    "steps": 2,
+   "nation": "fr"
+  },
+  {
+   "id": "a-lafontaine",
+   "name": "Lafontaine group (213e RI, 7e BCC)",
+   "side": "allied",
+   "type": "armor",
+   "quality": "regular",
+   "at": [
+    4.75,
+    49.58
+   ],
+   "steps": 2,
+   "arrivesTurn": 1,
+   "traits": [
+    "thickArmour"
+   ],
    "nation": "fr"
   }
  ],
@@ -562,7 +561,7 @@
      "points": 1,
      "supplied": true
     },
-    "history": "A what-if: Huntziger kept to the bank.",
+    "history": "A what-if: in fact Huntziger kept his troops on the bank, and the 55e DI broke there on 13 May.",
     "advisor": "General Charles Huntziger, 2nd Army",
     "advice": [
      {
@@ -643,7 +642,7 @@
      "aiWeight": 1
     }
    ],
-   "history": "Lafontaine's counterattack went in on 14 May and was smashed near Bulson. 3e DCR never attacked."
+   "history": "Lafontaine's counterattack went in on 14 May and was smashed near Bulson. 3e DCR's massed attack was called off; its tanks fought piecemeal at Stonne on 15-17 May."
   },
   {
    "id": "huntziger",
@@ -658,7 +657,7 @@
    "options": [
     {
      "label": "Guard the Maginot flank",
-     "blurb": "Units near Stonne defend at 1 better odds for the rest of the battle; Laon is worth 2 more to Germany.",
+     "blurb": "Units on Stonne and next to it defend at 1 better odds for the rest of the battle; Laon is worth 2 more to Germany.",
      "effects": [
       {
        "kind": "columnShift",
@@ -666,7 +665,7 @@
        "shift": 1,
        "area": {
         "near": "Stonne",
-        "radius": 3
+        "radius": 1
        },
        "defence": true,
        "from": 1,
@@ -749,7 +748,7 @@
     },
     {
      "label": "Screen it, panzers west",
-     "blurb": "Armour near Stonne gets +2 movement now; for 2 turns Allied attacks near Stonne get 1 better odds.",
+     "blurb": "Armour near Stonne gets +2 movement now; for 2 turns Allied attacks on Stonne and the hexes next to it get 1 better odds.",
      "effects": [
       {
        "kind": "moveBonus",
@@ -770,7 +769,7 @@
        "shift": 1,
        "area": {
         "near": "Stonne",
-        "radius": 3
+        "radius": 1
        },
        "turns": 2
       }

@@ -306,7 +306,21 @@
         "type": "airborne",
         "quality": "veteran"
       },
-      "description": "Drop an airborne unit on an empty hex of enemy-held ground within 3 hexes of your forces, to seize a crossing or city just behind the lines. It may land next to enemy units. Once per game."
+      "description": "Turn 1 only. Drop an airborne unit on an empty hex of enemy-held ground in the Netherlands (anywhere within 14 hexes of your forces, as at Rotterdam and The Hague on 10 May) or in Belgium within 3 hexes, to seize a city or crossing behind the lines. It may land next to enemy units. Once per game.",
+      "turns": [
+        1,
+        1
+      ],
+      "zones": [
+        {
+          "country": "N",
+          "range": 14
+        },
+        {
+          "country": "B",
+          "range": 3
+        }
+      ]
     },
     {
       "id": "pontoon",

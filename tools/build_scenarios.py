@@ -18,7 +18,7 @@ def to_hex(lon, lat):
 TRAITS = {
     "a-1dcr": ["thickArmour", "fuelHungry"], "a-2dcr": ["thickArmour", "fuelHungry"],
     "a-3dcr": ["thickArmour", "fuelHungry"], "a-4dcr": ["thickArmour", "fuelHungry"],
-    "a-cc": ["thickArmour", "radio"], "a-1dlm": ["thickArmour", "radio"],
+    "a-cc": ["thickArmour", "radio"], "a-lafontaine": ["thickArmour"], "a-1dlm": ["thickArmour", "radio"],
     "a-bef-arm": ["radio"],
     "a-2-x": ["brittle"], "a-9-xi": ["brittle"], "a-55di": ["brittle"],
 }
@@ -101,7 +101,7 @@ ALLIED = [
     # French 2nd Army at Sedan
     U("a-2-x", "French X Corps (2nd Army)", "allied", "infantry", (4.95, 49.63), "green"),
     U("a-2-xviii", "French XVIII Corps (2nd Army)", "allied", "infantry", (5.22, 49.58)),
-    U("a-2-col", "Colonial Corps (2nd Army)", "allied", "infantry", (5.40, 49.44)),
+    U("a-2-col", "Colonial Corps (3rd Army)", "allied", "infantry", (5.40, 49.44)),
     # Maginot Line
     U("a-mag1", "Maginot sector Montmedy", "allied", "fortress", (5.62, 49.47)),
     U("a-mag2", "Maginot sector Thionville", "allied", "fortress", (6.15, 49.42)),
@@ -267,7 +267,7 @@ QUICK_PLANS = {
          "watch": "Two cheap crossings that you can't hit everywhere.",
          "setup": {"at": {"a-55di": H(4.93, 49.55), "a-xxi": H(4.82, 49.50), "a-3dcr": H(5.00, 49.48)}, "arrive": {"a-2dcr": 1}},
          "objective": {"label": "Hold the heights", "hold": ["Stonne", "Montcornet", "Laon", "Reims"], "atEndOfTurn": "end", "points": 1, "supplied": True},
-         "history": "A what-if: Huntziger kept to the bank."},
+         "history": "A what-if: in fact Huntziger kept his troops on the bank, and the 55e DI broke there on 13 May."},
     ],
 }
 
@@ -355,9 +355,9 @@ CARD_STONNE = lambda window, campaign: C("stonne", DE, "Stonne heights", "15-17 
       [{"kind": "freeOrder", "id": "schwerpunkt", "turns": 1, "area": area("Stonne", 2)},
        {"kind": "dig", "filter": {"side": DE, "area": area("Stonne", 2)}, "turns": 1}]
       + ([{"kind": "objective", "objective": {"label": "Hold Stonne", "hold": ["Stonne"], "atEndOfTurn": 5, "points": 2, "supplied": True}}] if campaign else []), ai=1),
-    O("Screen it, panzers west", "Armour near Stonne gets +2 movement now; for 2 turns Allied attacks near Stonne get 1 better odds.",
+    O("Screen it, panzers west", "Armour near Stonne gets +2 movement now; for 2 turns Allied attacks on Stonne and the hexes next to it get 1 better odds.",
       [{"kind": "moveBonus", "filter": {"side": DE, "mech": True, "area": area("Stonne", 4)}, "amount": 2, "turns": 1},
-       {"kind": "columnShift", "side": AL, "shift": 1, "area": area("Stonne", 3), "turns": 2}], historical=True, ai=1),
+       {"kind": "columnShift", "side": AL, "shift": 1, "area": area("Stonne", 1), "turns": 2}], historical=True, ai=1),
     "Grossdeutschland and 10th Panzer held the flank while the other panzers drove west. The village changed hands 17 times in three days.")
 CARD_HALT1 = lambda window: C("halt1", DE, "The first halt", "17 May", window,
     "The panzers are far ahead of the infantry and the flank is open. Kleist orders Guderian to stop.",
@@ -430,7 +430,7 @@ CAMPAIGN_CARDS = [
          {"kind": "blockOrder", "id": "blitz", "side": DE, "skip": 1, "turns": 1}], historical=True, ai=1),
       O("Hold Arras", "Units in or next to Arras dig in until your next turn.",
         [{"kind": "dig", "filter": {"side": AL, "area": area("Arras", 1)}, "turns": 1}], ai=1),
-      "About 80 British tanks hit Rommel, who reported five divisions. The panzers were halted for a day."),
+      "Between 74 and 88 British tanks hit Rommel, who reported five divisions. The panzers were halted for a day."),
     C("haltorder", DE, "The halt order", "24 May", [5, 9],
       "The panzers are close to Dunkirk, worn out after two weeks. Goering promises the Luftwaffe will finish the pocket.",
       O("Halt and refit", "Armour near Dunkirk can't move for 2 turns but regains 1 step. Stukas cost 1 less, and so does Allied evacuation, for 2 turns.",
@@ -450,8 +450,8 @@ CAMPAIGN_CARDS = [
         [{"kind": "columnShift", "side": AL, "shift": 1, "turns": 2, "attacker": UK},
          {"kind": "orderCost", "id": "evacuate", "delta": 1, "turns": 2}], ai=1),
       "Gort sent the 5th Division north on 25 May. The evacuation saved about 338,000 men."),
-    C("leopold", AL, "Leopold's decision", "28 May", [1, 15],
-      "One more city and Belgium will fall. King Leopold can surrender the army or fight on to the Yser.",
+    C("leopold", AL, "Leopold's decision", "28 May", [6, 15],
+      "Brussels has fallen, and one more city will finish Belgium. King Leopold can surrender the army or fight on to the Yser.",
       O("Capitulate", "Belgium surrenders now and Germany scores its points.", [{"kind": "surrenderNow", "nation": "be"}], historical=True, ai=1),
       O("Fight on to the Yser", "Belgium needs one more city to surrender and its units dig in for 2 turns; when it falls, Germany scores 3 extra.",
         [{"kind": "surrenderNeed", "nation": "be", "delta": 1}, {"kind": "surrenderBonus", "nation": "be", "points": 3},
@@ -474,11 +474,11 @@ QUICK_CARDS = [
       O("Wait and mass the armour", "No free attack now, and Germany gets a free Pontoon bridge. Next turn, a free Counterattack worth 2 odds.",
         [{"kind": "freeOrder", "id": "pontoon", "side": DE, "turns": 1},
          {"kind": "later", "delay": 1, "effects": [{"kind": "freeOrder", "id": "counter", "turns": 1}, {"kind": "focusBonus", "shift": 1, "turns": 1}]}], ai=1),
-      "Lafontaine's counterattack went in on 14 May and was smashed near Bulson. 3e DCR never attacked."),
+      "Lafontaine's counterattack went in on 14 May and was smashed near Bulson. 3e DCR's massed attack was called off; its tanks fought piecemeal at Stonne on 15-17 May."),
     C("huntziger", AL, "Huntziger's choice", "14-15 May", [1, 4],
       "The 2nd Army can turn south-east to guard the Maginot Line, or swing west to cover the road to Montcornet.",
-      O("Guard the Maginot flank", "Units near Stonne defend at 1 better odds for the rest of the battle; Laon is worth 2 more to Germany.",
-        [{"kind": "columnShift", "side": AL, "shift": 1, "area": area("Stonne", 3), "defence": True, "from": 1, "to": 99},
+      O("Guard the Maginot flank", "Units on Stonne and next to it defend at 1 better odds for the rest of the battle; Laon is worth 2 more to Germany.",
+        [{"kind": "columnShift", "side": AL, "shift": 1, "area": area("Stonne", 1), "defence": True, "from": 1, "to": 99},
          {"kind": "placeVp", "place": "Laon", "delta": 2}], historical=True, ai=1),
       O("Swing west to cover Montcornet", "Your units get +2 movement this turn; Germany gets a free Schwerpunkt at Stonne.",
         [{"kind": "moveBonus", "filter": {"side": AL}, "amount": 2, "turns": 1},
@@ -515,19 +515,26 @@ campaign = {
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15
 quick_units = [u for u in GERMAN if u["id"] in {"g-xix", "g-xli", "g-xiv", "g-vi", "g-xviii"}] + \
-              [u for u in ALLIED if u["id"] in {"a-2-x", "a-9-xli", "a-9-xi", "a-2-xviii", "a-xxi", "a-3dcr", "a-1dcr", "a-2dcr", "a-2-col"}]
+              [u for u in ALLIED if u["id"] in {"a-2-x", "a-9-xli", "a-9-xi", "a-2-xviii", "a-xxi", "a-3dcr", "a-2dcr", "a-2-col"}]
 quick_units = [dict(u) for u in quick_units] + [
     U("g-hq-kleist", "Panzergruppe Kleist HQ", "german", "hq", (5.60, 49.95)),
     U("a-hq-2a", "2nd Army HQ (Huntziger)", "allied", "hq", (4.95, 49.25)),
     U("a-55di", "55e DI (Sedan)", "allied", "infantry", (4.94, 49.70), "green", steps=2),
     U("a-102dif", "102e DIF (fortress infantry)", "allied", "infantry", (4.72, 49.77), "green", steps=2),
+    # 1re DCR was in Belgium (destroyed at Flavion on 15 May). Sedan's own armoured reserve was Lafontaine's group:
+    # the 213e RI with the FCM 36 tanks of the 4e and 7e BCC, which counterattacked toward Bulson on 14 May.
+    U("a-lafontaine", "Lafontaine group (213e RI, 7e BCC)", "allied", "armor", (4.75, 49.58), steps=2, turn=1),
 ]
+# X Corps' own front-line division at Sedan is the 55e DI, its own counter here: the X Corps counter is the rest of the corps.
+for u in quick_units:
+    if u["id"] == "a-2-x": u["name"] = "X Corps (71e DI, 3e DINA)"
+    if u["id"] == "a-55di": u["name"] = "55e DI (X Corps, Sedan)"
 # On 12 May the panzers are already through the Ardennes and at the Meuse.
 moves = {"g-xix": (5.10, 49.74), "g-xli": (4.85, 49.92), "g-xiv": (5.45, 49.80), "g-vi": (5.40, 49.95), "g-xviii": (5.20, 50.05)}
 for u in quick_units:
     if u["id"] in moves: u["at"] = list(moves[u["id"]])
     if u["id"] == "a-2dcr": u["arrivesTurn"] = 2
-    if u["id"] in ("a-xxi", "a-3dcr", "a-1dcr"): u["arrivesTurn"] = 1
+    if u["id"] in ("a-xxi", "a-3dcr"): u["arrivesTurn"] = 1
 quick = {
     "_readme": "Quick battle: the Meuse crossing at Sedan, 12 to 24 May 1940. Generated by tools/build_scenarios.py.",
     "id": "sedan-1940", "name": "Quick battle: Sedan", "mapId": "france-1940",
