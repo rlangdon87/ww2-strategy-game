@@ -28,12 +28,24 @@
   5.0,
   50.2
  ],
+ "aiHints": {
+  "alliedAdvance": {
+   "places": [
+    "Brussels",
+    "Antwerp",
+    "Namur"
+   ],
+   "untilTurn": 3,
+   "radius": 9
+  },
+  "_readme": "The Allied computer moves its northern armies up to the Dyle line (Antwerp-Brussels-Namur) in the first turns, as Plan D did."
+ },
  "sides": {
   "german": {
    "name": "Germany",
    "supplyEdge": "east",
    "color": "#3c6e47",
-   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +38 to win."
+   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +53 to win."
   },
   "allied": {
    "name": "Allies",
@@ -50,7 +62,7 @@
     "Amsterdam"
    ],
    "color": "#2b59c3",
-   "goal": "Hold the line and keep Germany at +18 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
+   "goal": "Hold the line and keep Germany at +40 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
   }
  },
  "commandPoints": {
@@ -1190,10 +1202,10 @@
  ],
  "scoring": {
   "germanPointsPerAlliedStep": 1,
-  "germanVictoryAt": 38,
-  "germanDecisiveAt": 56,
-  "alliedVictoryAt": 18,
-  "alliedDecisiveAt": 6,
+  "germanVictoryAt": 53,
+  "germanDecisiveAt": 66,
+  "alliedVictoryAt": 40,
+  "alliedDecisiveAt": 15,
   "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."
  }
 }

@@ -307,6 +307,20 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
   const goals = world.scenario.places.map((p) => ({ hex: p.hex!, vp: p.vp, ours: state.owners[hexKey(p.hex!)] === side,
     lure: forts.some((f) => distance(f.hex, p.hex!) <= 3) ? 0.35 : 1 }));
   const planPlace = side === 'german' && state.aiPlan ? world.scenario.places.find((p) => p.name === state.aiPlan!.target) : undefined;
+  // Allied theatre plan: early on, the northern armies advance to the Dyle line (Plan D); after that,
+  // units with no enemy close by head for the breach: Allied cities lost or threatened, wherever they are.
+  const adv = side === 'allied' ? world.scenario.aiHints?.alliedAdvance : undefined;
+  const advHexes = adv && state.turn <= adv.untilTurn ? adv.places.map((n) => world.scenario.places.find((p) => p.name === n)?.hex).filter((h): h is Hex => !!h) : [];
+  const breach: { hex: Hex; w: number }[] = [];
+  if (side === 'allied') {
+    const enemyHeld = enemyGround(world, state);
+    for (const p of world.scenario.places) {
+      if (p.owner !== side) continue;
+      const lost = state.owners[hexKey(p.hex!)] !== side;
+      const threatened = !lost && nearestHex(p.hex!, enemyHeld) <= 4;
+      if (lost || threatened) breach.push({ hex: p.hex!, w: Math.sqrt(p.vp) * (lost ? 1.3 : 1) });
+    }
+  }
   // German spearheads the Allied tanks could pounce on.
   const exposedFoes = side === 'allied' ? seen.filter((e) => isExposed(world, state, e) || !e.inSupply) : [];
   // Our side of the front line, and how thinly each stretch is held.
@@ -389,6 +403,12 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
           const df = nearestHex(hex, myFront);
           v -= Math.abs(df - 3) * 0.6;
         }
+      }
+      // Theatre plan for Allied units with no enemy close by.
+      if (side === 'allied' && type.attackPerStep > 0 && type.movement > 0 && nearest(u.hex, seen) > 3) {
+        const near = advHexes.filter((h) => distance(h, u.hex) <= (adv?.radius ?? 0));
+        if (near.length) v += 4 / (1 + Math.min(...near.map((h) => distance(h, hex))) / 2);
+        else if (breach.length) v += Math.max(...breach.map((b) => (3 * b.w) / (1 + distance(hex, b.hex) / 6)));
       }
       // Defenders plug thin stretches of the front.
       if (side === 'allied' && type.attackPerStep > 0 && myFront.some((f) => distance(f, hex) <= 1)) {

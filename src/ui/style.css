@@ -251,3 +251,16 @@ svg.map { flex: none; margin: auto; }
 .planner .check.off { padding: 2px 0; }
 .ln.front { border-top: 3px solid #4a3b2a !important; }
 .cost.up { background: #e07a26; }
+
+.supline { fill: none; stroke-width: .9; stroke-dasharray: 1.6 1; stroke-linecap: round; stroke-linejoin: round; }
+.supline.ok { stroke: #2e8b57; }
+.supline.cut { stroke: #c62828; }
+.supsrc { fill: #2e8b57; stroke: #fff; stroke-width: .4; }
+.supblock { fill: #c62828; font-size: 5px; font-weight: 900; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: .8px; }
+.fold-h { display: flex; justify-content: space-between; align-items: center; width: 100%; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; }
+.card.fold .fold-h + * { margin-top: 6px; }
+.verdict { margin: 8px 0 4px; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
+.verdict.good { background: rgba(63, 166, 107, .18); }
+.verdict.risky { background: rgba(224, 165, 38, .18); }
+.verdict.bad { background: rgba(217, 83, 79, .2); }
+.mods-d summary { cursor: pointer; color: var(--muted); margin: 4px 0; }

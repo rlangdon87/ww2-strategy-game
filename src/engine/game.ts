@@ -142,7 +142,8 @@ function markReserves(world: World, state: GameState): void {
   const enemies = liveUnits(state, enemyOf(state.side));
   for (const u of liveUnits(state, state.side)) {
     const t = world.rules.unitTypes[u.type];
-    u.reserve = !u.moved && !u.hasAttacked && u.inSupply && t.movement > 0 && !t.hq && t.attackPerStep > 0
+    // Only tanks and motorised units can rush to help a neighbour in time.
+    u.reserve = !u.moved && !u.hasAttacked && u.inSupply && t.movement > 0 && !t.hq && t.attackPerStep > 0 && !!t.exploits
       && !enemies.some((e) => distance(e.hex, u.hex) === 1);
   }
 }
