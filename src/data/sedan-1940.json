@@ -23,7 +23,7 @@
    "name": "Germany",
    "supplyEdge": "east",
    "color": "#5b6b5a",
-   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +7 to win."
+   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +6 to win."
   },
   "allied": {
    "name": "Allies",
@@ -36,7 +36,7 @@
     "Charleville"
    ],
    "color": "#16306b",
-   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +3 or less."
+   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +2 or less."
   }
  },
  "commandPoints": {
@@ -154,6 +154,9 @@
     4.52,
     50.05
    ],
+   "traits": [
+    "brittle"
+   ],
    "nation": "fr"
   },
   {
@@ -177,6 +180,9 @@
    "at": [
     4.95,
     49.63
+   ],
+   "traits": [
+    "brittle"
    ],
    "nation": "fr"
   },
@@ -229,6 +235,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 1,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -243,6 +253,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 1,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -257,6 +271,10 @@
    ],
    "steps": 2,
    "arrivesTurn": 2,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
    "nation": "fr"
   },
   {
@@ -294,6 +312,9 @@
     49.7
    ],
    "steps": 2,
+   "traits": [
+    "brittle"
+   ],
    "nation": "fr"
   },
   {
@@ -831,9 +852,9 @@
  "scoring": {
   "germanPointsPerAlliedStep": 1,
   "maxStepPoints": 4,
-  "germanVictoryAt": 7,
-  "germanDecisiveAt": 11,
-  "alliedVictoryAt": 3,
-  "alliedDecisiveAt": -1
+  "germanVictoryAt": 6,
+  "germanDecisiveAt": 10,
+  "alliedVictoryAt": 2,
+  "alliedDecisiveAt": -2
  }
 }

@@ -1,4 +1,5 @@
 import { type Hex, distance, hexKey } from './hex';
+import { shakeAround } from './tactics';
 import { modOrderCost, orderBlocked } from './plans';
 import { nextRandom } from './rng';
 import { suppliedHexes } from './supply';
@@ -139,6 +140,11 @@ export function playInitiative(world: World, state: GameState, id: string, targe
         if (u.steps <= 0) u.onMap = false;
       }
       text = `${ini.name} on ${u.name}: disrupted${hit ? (u.onMap ? ' and loses a step' : ' and destroyed') : ''}.`;
+      // German air strikes spread panic among Brittle reservists.
+      if (side === 'german') {
+        const shaken = shakeAround(world, state, u, u.hex, `Panic after ${ini.name}`);
+        if (shaken.length) text += ` ${shaken.join(' and ')} ${shaken.length > 1 ? 'are' : 'is'} shaken.`;
+      }
       break;
     }
     case 'fighterCover':

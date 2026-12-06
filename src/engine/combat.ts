@@ -1,12 +1,20 @@
 import { type Hex, areAdjacent, hexKey, neighbors } from './hex';
 import { cannotAttack, columnMods, focusBonus } from './plans';
 import { nextRandom } from './rng';
-import type { CombatResult, GameState, Unit } from './types';
+import type { AttackStyle, CombatResult, GameState, Side, Unit } from './types';
+import { type ArmsSlots, wornOut, armsSlots, canStandFast, closeTerrain, delayedAttacker, fuelSpent, hasFirePlan, hasTrait, orderKnown, preparedBy, reveal, shakeAround, tr, traitsKnown } from './tactics';
 import { distance } from './hex';
-import { type World, edgeKey, enemyOf, enemyZone, hasEffect, isSupplyEdge, liveUnits, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
+import { type World, placeAt, edgeKey, enemyOf, enemyZone, hasEffect, isSupplyEdge, liveUnits, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
+export type ModKind = 'terrain' | 'river' | 'supply' | 'air' | 'order' | 'plan' | 'arms' | 'reserve' | 'trait' | 'doctrine' | 'style' | 'cap' | 'note';
+
+// One reason the odds moved. shift is in odds steps (columns): + helps the attacker.
+// chosen: something a player decided (an order, a style, which units joined), not the ground.
 export interface Modifier {
   text: string;
+  shift: number;
+  kind: ModKind;
+  chosen: boolean;
 }
 
 export interface CombatPreview {
@@ -16,6 +24,12 @@ export interface CombatPreview {
   column: number;
   columnLabel: string;
   modifiers: Modifier[];
+  style: AttackStyle;
+  arms: ArmsSlots;
+  standFast: boolean; // the defender's Stand fast order holds (as far as the viewer knows)
+  standFastBroken: boolean; // full combined arms ignores it
+  hidden: string[]; // what the viewer can't see yet, with the true range
+  faces: CombatResult[]; // the result for each roll of the die, 1 to 6
   // Chance of each result, out of 6.
   outcomes: { result: CombatResult; chance: number }[];
 }
@@ -26,6 +40,7 @@ export const RESULT_TEXT: Record<CombatResult, string> = {
   DR: 'Defender retreats',
   DL: 'Defender loses a step',
   DLR: 'Defender loses a step and retreats',
+  DL2: 'Defender stands fast: loses two steps',
   DB: 'Defender broken: loses two steps and retreats',
 };
 
@@ -34,6 +49,7 @@ export function attackStrength(world: World, u: Unit, state?: GameState): number
   let s = type.attackPerStep * u.steps * (world.rules.quality[u.quality] ?? 1);
   if (!u.inSupply) s *= world.rules.supply.outOfSupplyAttackMultiplier;
   if (hasEffect(state, 'disrupt', u.id)) s *= 0.5;
+  if (wornOut(world, u)) s *= tr(world).wornAttackMultiplier;
   return Math.round(s * 10) / 10;
 }
 
@@ -48,13 +64,37 @@ export function eligibleAttackers(world: World, state: GameState, target: Unit):
       !u.hasAttacked &&
       areAdjacent(u.hex, target.hex) &&
       !cannotAttack(world, state, u) &&
+      !fuelSpent(world, u) &&
+      !u.garrison &&
       world.rules.unitTypes[u.type].attackPerStep > 0 &&
       // Tanks can't attack across a river with no bridge.
       !(world.rules.river.mechanizedNeedBridge && world.rules.unitTypes[u.type].exploits && unbridgedRiver(world, state, u.hex, target.hex)),
   );
 }
 
-export function previewCombat(world: World, attackers: Unit[], defender: Unit, state?: GameState): CombatPreview {
+export const HIDDEN_TRAITS = 'Traits unknown: odds could be 1 step worse (thick armour). Probe it, attack it, or stay next to it for a turn to find out.';
+export const HIDDEN_ORDER = 'Defence order unknown: it may stand fast and lose steps instead of retreating.';
+
+export interface StyleOpts { style?: AttackStyle; viewer?: Side }
+
+// Prepared when one of the attackers prepared against this hex last turn, otherwise Hasty.
+export const defaultStyle = (state: GameState | undefined, attackers: Unit[], defender: Unit): AttackStyle =>
+  preparedBy(state, attackers, defender) ? 'prepared' : 'hasty';
+
+export const canProbe = (attackers: Unit[]) => attackers.some((a) => a.steps >= 2);
+
+// Stand fast turns a retreat into a step loss: retreats become losses, losses-and-retreat become two losses.
+export function standFastResult(r: CombatResult): CombatResult {
+  return r === 'DR' ? 'DL' : r === 'DLR' ? 'DL2' : r;
+}
+
+export function previewCombat(world: World, attackers: Unit[], defender: Unit, state?: GameState, opts: StyleOpts = {}): CombatPreview {
+  const prepared = preparedBy(state, attackers, defender);
+  let style: AttackStyle = opts.style ?? defaultStyle(state, attackers, defender);
+  if (style === 'prepared' && !prepared) style = 'hasty';
+  if (style === 'probe' && !canProbe(attackers)) style = 'hasty';
+  const viewer = opts.viewer;
+  const hidden: string[] = [];
   const modifiers: Modifier[] = [];
   const attack = Math.round(attackers.reduce((s, u) => s + attackStrength(world, u, state), 0) * 10) / 10;
   const defense = Math.max(0.5, defenseStrength(world, defender));
@@ -63,13 +103,10 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   let baseColumn = 0;
   cols.forEach((c, i) => { if (ratio >= c.minRatio) baseColumn = i; });
 
-  let shift = 0;
-  let neg = 0; // total of the penalties, capped below
+  const add = (text: string, sh: number, kind: ModKind, chosen = false) => { modifiers.push({ text, shift: sh, kind, chosen }); };
+  const steps = (n: number) => `${Math.abs(n)} step${Math.abs(n) > 1 ? 's' : ''} ${n > 0 ? 'better' : 'worse'}`;
   const terrain = terrainAt(world, defender.hex);
-  if (terrain.defenseShift) {
-    shift -= terrain.defenseShift; neg += terrain.defenseShift;
-    modifiers.push({ text: `Defender in ${terrain.name.toLowerCase()}: odds ${terrain.defenseShift} step${terrain.defenseShift > 1 ? 's' : ''} worse` });
-  }
+  if (terrain.defenseShift) add(`Defender in ${terrain.name.toLowerCase()}: odds ${steps(-terrain.defenseShift)}`, -terrain.defenseShift, 'terrain');
   if (state && attackers.length && attackers.every((a) => riverBetween(world, a.hex, defender.hex))) {
     const open = attackers.some((a) => unbridgedRiver(world, state, a.hex, defender.hex));
     // A pontoon laid by engineers is built for the assault: no penalty. An old road bridge is a bottleneck.
@@ -77,68 +114,83 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
     const pontoon = !open && attackers.some((a) => state.bridgesBuilt.includes(edgeKey(a.hex, defender.hex))
       || state.bridgesBuilt.some((k) => k.split('|').includes(`${a.hex[0]},${a.hex[1]}`)));
     const s = open ? world.rules.river.attackShift : pontoon ? 0 : world.rules.river.bridgedAttackShift;
-    if (s) {
-      shift -= s; neg += s;
-      modifiers.push({ text: `Attacking across the ${riverBetween(world, attackers[0].hex, defender.hex)}${open ? '' : ' by bridge'}: odds ${s} step${s > 1 ? 's' : ''} worse` });
-    }
+    if (s) add(`Attacking across the ${riverBetween(world, attackers[0].hex, defender.hex)}${open ? '' : ' by bridge'}: odds ${steps(-s)}`, -s, 'river');
   }
-  if (!defender.inSupply) {
-    shift += world.rules.supply.defenderOutOfSupplyShift;
-    modifiers.push({ text: 'Defender out of supply: odds 1 step better' });
-  }
-  if (hasEffect(state, 'disrupt', defender.id)) {
-    shift += 1;
-    modifiers.push({ text: 'Defender disrupted by air attack: odds 1 step better' });
-  }
-  if (hasEffect(state, 'digIn', defender.id)) {
-    shift -= 1; neg += 1;
-    modifiers.push({ text: 'Defender dug in: odds 1 step worse' });
-  }
+  if (!defender.inSupply) add(`Defender out of supply: odds ${steps(world.rules.supply.defenderOutOfSupplyShift)}`, world.rules.supply.defenderOutOfSupplyShift, 'supply');
+  if (hasEffect(state, 'disrupt', defender.id)) add('Defender disrupted by air attack: odds 1 step better', 1, 'air', true);
+  if (hasEffect(state, 'digIn', defender.id)) add('Defender dug in: odds 1 step worse', -1, 'order', true);
   const attackerSide = attackers[0]?.side;
   const focus = state?.effects.find((e) => e.kind === 'focus' && e.owner === attackerSide && e.hex && distance(e.hex, defender.hex) <= 1);
   if (focus) {
     const extra = state ? focusBonus(state, attackerSide) : 0;
-    shift += 1 + extra;
-    modifiers.push({ text: `${focus.name}: odds ${1 + extra} step${extra ? 's' : ''} better` });
+    add(`${focus.name}: odds ${steps(1 + extra)}`, 1 + extra, 'order', true);
   }
   // Opening plans and turning points.
-  if (state) for (const m of columnMods(world, state, attackers, defender)) {
-    shift += m.shift;
-    if (m.shift < 0) neg -= m.shift;
-    modifiers.push({ text: m.text });
-  }
-  const types = attackers.map((a) => world.rules.unitTypes[a.type]);
+  if (state) for (const m of columnMods(world, state, attackers, defender)) add(m.text, m.shift, 'plan', true);
   const ca = world.rules.combat.combinedArmsShift ?? 0;
-  if (ca && types.some((t) => t.armour) && types.some((t) => !t.armour && !t.hq && t.attackPerStep > 0)) {
-    shift += ca;
-    modifiers.push({ text: `Combined arms (tanks with infantry): odds ${ca} step better` });
+  const slots0 = armsSlots(world, attackers, defender, state, 'hasty', false);
+  if (ca && slots0.tanks && slots0.infantry) {
+    add(`Combined arms (tanks with infantry): odds ${steps(ca)}`, ca, 'arms', true);
   }
   const reserve = state ? reserveFor(world, state, defender) : undefined;
-  if (reserve) {
+  if (reserve && style !== 'probe') {
     const rs = world.rules.combat.reserveShift ?? 1;
-    shift -= rs; neg += rs;
-    modifiers.push({ text: `${reserve.name} waits in reserve right behind: odds ${rs} step worse (attack a unit with no reserve beside it to avoid this)` });
+    add(`${reserve.name} waits in reserve right behind: odds ${steps(-rs)} (attack a unit with no reserve beside it to avoid this)`, -rs, 'reserve', true);
+  }
+  const T = tr(world);
+  const hasty = style === 'hasty';
+  if (style === 'prepared') add(`Prepared attack (${prepared!.name} got ready last turn): odds ${steps(T.preparedShift)}`, T.preparedShift, 'style', true);
+  if (hasTrait(defender, 'thickArmour')) {
+    if (!traitsKnown(state, viewer, defender)) hidden.push(HIDDEN_TRAITS);
+    else if (hasty) add(`${defender.name} has thick armour: odds ${steps(-T.thickArmourShift)} (a Prepared attack ignores this)`, -T.thickArmourShift, 'trait');
+    else if (style === 'prepared') add('Thick armour ignored: the big guns were brought up', 0, 'note');
+  } else if (viewer && defender.side !== viewer && !traitsKnown(state, viewer, defender)) {
+    hidden.push(HIDDEN_TRAITS);
+  }
+  if (hasEffect(state, 'shaken', defender.id) && !hasEffect(state, 'disrupt', defender.id)) add(`${defender.name} is shaken: odds ${steps(T.shakenShift)}`, T.shakenShift, 'trait');
+  if (hasty) {
+    const late = delayedAttacker(world, attackers);
+    if (late) add(`Command delay: ${late.name} moved this turn and has no radio, so the attack is rushed: odds ${steps(-T.commandDelayShift)} (attack without moving first, or prepare it)`, -T.commandDelayShift, 'doctrine');
+    if (hasFirePlan(world, state, defender)) add(`${defender.name} held its ground last turn and has a fire plan ready: odds ${steps(-T.firePlanShift)} (an air strike first cancels it)`, -T.firePlanShift, 'doctrine');
+  }
+  const arms = armsSlots(world, attackers, defender, state, style, !!prepared);
+  if (arms.tanks && !arms.infantry && closeTerrain(world, defender.hex) && T.tanksAloneShift) {
+    add(`Tanks alone in the ${terrain.name.toLowerCase()}: odds ${steps(-T.tanksAloneShift)} (add infantry to remove this)`, -T.tanksAloneShift, 'arms');
   }
   for (const a of attackers) {
-    if (hasEffect(state, 'disrupt', a.id)) modifiers.push({ text: `${a.name} disrupted: half strength` });
-    if (!a.inSupply) modifiers.push({ text: `${a.name} out of supply: half strength` });
-    if (a.quality !== 'regular') modifiers.push({ text: `${a.name} is ${a.quality}: strength ×${world.rules.quality[a.quality]} (already in its numbers)` });
+    if (hasEffect(state, 'disrupt', a.id)) add(`${a.name} disrupted: half strength`, 0, 'note');
+    if (!a.inSupply) add(`${a.name} out of supply: half strength`, 0, 'note');
+    if (wornOut(world, a)) add(`${a.name} is worn out from fighting without a rest: strength ×${tr(world).wornAttackMultiplier}`, 0, 'note');
+    if (a.quality !== 'regular') add(`${a.name} is ${a.quality}: strength ×${world.rules.quality[a.quality]} (already in its numbers)`, 0, 'note');
   }
-  if (defender.quality !== 'regular') modifiers.push({ text: `Defender is ${defender.quality}: strength ×${world.rules.quality[defender.quality]} (already in its numbers)` });
+  if (defender.quality !== 'regular') add(`Defender is ${defender.quality}: strength ×${world.rules.quality[defender.quality]} (already in its numbers)`, 0, 'note');
 
-    // However many penalties pile up, they never cost more than 3 steps of odds.
-  const cap = world.rules.combat.maxPenaltyShift ?? 3;
-  if (neg > cap) {
-    shift += neg - cap;
-    modifiers.push({ text: `Penalties capped: at most ${cap} steps worse in total (${neg - cap} ignored)` });
-  }
-const column = Math.max(0, Math.min(cols.length - 1, baseColumn + shift));
-  const row = world.rules.combat.table[column];
+  // However many penalties or bonuses pile up, they never move the odds more than a few steps each way.
+  const neg = -modifiers.filter((m) => m.shift < 0).reduce((t, m) => t + m.shift, 0);
+  const pos = modifiers.filter((m) => m.shift > 0).reduce((t, m) => t + m.shift, 0);
+  const negCap = world.rules.combat.maxPenaltyShift ?? 3;
+  const posCap = world.rules.combat.maxBonusShift ?? 99;
+  if (neg > negCap) add(`Penalties capped: at most ${negCap} steps worse in total (${neg - negCap} ignored)`, neg - negCap, 'cap');
+  if (pos > posCap) add(`Bonuses capped: at most ${posCap} steps better in total (${pos - posCap} ignored)`, posCap - pos, 'cap');
+  const shift = modifiers.reduce((t, m) => t + m.shift, 0);
+  const column = Math.max(0, Math.min(cols.length - 1, baseColumn + shift));
+  const full = arms.tanks && arms.infantry && arms.support;
+  const sfOrder = defender.defenceOrder === 'standFast' && canStandFast(defender);
+  const sfVisible = sfOrder && orderKnown(state, viewer, defender);
+  if (viewer && defender.side !== viewer && !orderKnown(state, viewer, defender)) hidden.push(HIDDEN_ORDER);
+  const standFast = sfVisible && !full;
+  const row: CombatResult[] = style === 'probe' ? [...T.probeTable] : world.rules.combat.table[column];
   const counts = new Map<CombatResult, number>();
-  for (const r of row) counts.set(r, (counts.get(r) ?? 0) + 1);
-  const order: CombatResult[] = ['AL', 'NE', 'DR', 'DL', 'DLR', 'DB'];
+  const faces: CombatResult[] = [];
+  for (const r0 of row) {
+    let r = r0;
+    if (style === 'probe') { if (r === 'DR' && sfVisible) r = 'NE'; } else if (standFast) r = standFastResult(r);
+    counts.set(r, (counts.get(r) ?? 0) + 1);
+    faces.push(r);
+  }
+  const order: CombatResult[] = ['AL', 'NE', 'DR', 'DL', 'DLR', 'DL2', 'DB'];
   const outcomes = order.filter((r) => counts.has(r)).map((r) => ({ result: r, chance: counts.get(r)! }));
-  return { attack, defense, baseColumn, column, columnLabel: cols[column].label, modifiers, outcomes };
+  return { attack, defense, baseColumn, column, columnLabel: style === 'probe' ? 'Probe' : cols[column].label, modifiers, outcomes, faces, style, arms, standFast, standFastBroken: sfVisible && full, hidden };
 }
 
 // A friendly unit held in reserve close enough to back up the defender.
@@ -197,20 +249,78 @@ export interface CombatOutcome {
   preview: CombatPreview;
   hexVacated: Hex | null;
   text: string;
+  headline: string;
+  why: string;
+  style: AttackStyle;
 }
 
-export function resolveCombat(world: World, state: GameState, attackers: Unit[], defender: Unit): CombatOutcome {
-  const preview = previewCombat(world, attackers, defender, state);
+// The two or three factors that moved the odds most, biggest first; ties go to what a player chose.
+export function whyLine(mods: Modifier[]): string {
+  const top = mods.filter((m) => m.shift !== 0 && m.kind !== 'cap')
+    .sort((a, b) => Math.abs(b.shift) - Math.abs(a.shift) || Number(b.chosen) - Number(a.chosen)).slice(0, 3);
+  return top.map((m) => `${shortMod(m.text)} (${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)})`).join(', ');
+}
+export const shortMod = (text: string) => text.split(':')[0].replace(/ \(.*\)$/, '');
+// Each row of the table runs from worst to best roll.
+export const rollVerdict = (roll: number) => roll <= 2 ? 'a bad roll' : roll <= 4 ? 'about average' : 'a good roll';
+
+function headlineFor(place: string | undefined, who: string, d: Unit, r: CombatResult, attackers: Unit[]): string {
+  const at = place ? `${place}: ` : '';
+  if (!d.onMap) return `${at}${d.name} is destroyed.`;
+  switch (r) {
+    case 'AL': return `${place ? `${place} holds: ` : ''}${who} ${attackers.length > 1 ? 'are' : 'is'} thrown back and lose${attackers.length > 1 ? '' : 's'} a step.`;
+    case 'NE': return `${place ? `${place} holds: ` : ''}the attack on ${d.name} stalls.`;
+    case 'DR': return `${at}${d.name} pulls back.`;
+    case 'DL': return `${at}${d.name} loses a step but holds.`;
+    case 'DLR': return `${at}${d.name} loses a step and retreats.`;
+    case 'DL2': return `${at}${d.name} stands fast and loses two steps.`;
+    case 'DB': return `${at}${d.name} breaks and retreats.`;
+  }
+}
+
+// Running record of how each side fought, for the turn recap and the end screen.
+function recordBattle(state: GameState, side: Side, style: AttackStyle, mods: Modifier[], roll: number): void {
+  state.fought ??= {};
+  const f = state.fought[side] ??= { hasty: 0, prepared: 0, probe: 0, luck: 0, n: 0, kinds: {}, turn: {} };
+  f[style]++;
+  f.n++;
+  f.luck += roll - 3.5;
+  const t = f.turn[state.turn] ??= { n: 0, up: 0, down: 0, luck: 0 };
+  t.n++; t.luck += roll - 3.5;
+  for (const m of mods) {
+    if (!m.shift || m.kind === 'cap') continue;
+    f.kinds[m.kind] = (f.kinds[m.kind] ?? 0) + m.shift;
+    if (m.shift > 0) t.up += m.shift; else t.down -= m.shift;
+  }
+}
+
+export function resolveCombat(world: World, state: GameState, attackers: Unit[], defender: Unit, style0?: AttackStyle): CombatOutcome {
+  const preview = previewCombat(world, attackers, defender, state, { style: style0 });
+  const style = preview.style;
   const r = nextRandom(state.rngSeed);
   state.rngSeed = r.seed;
   const roll = Math.floor(r.value * 6) + 1;
-  const result = world.rules.combat.table[preview.column][roll - 1];
+  const T = tr(world);
+  const raw: CombatResult = style === 'probe' ? T.probeTable[roll - 1] : world.rules.combat.table[preview.column][roll - 1];
   const startHex: Hex = [...defender.hex] as Hex;
-  for (const a of attackers) { a.hasAttacked = true; a.moved = true; }
-  const reserve = reserveFor(world, state, defender);
+  for (const a of attackers) { a.hasAttacked = true; a.moved = true; delete a.preparing; }
+  // The attack shows the defender's character and orders. A probe doesn't trigger the reserve.
+  const reserve = style === 'probe' ? undefined : reserveFor(world, state, defender);
   if (reserve) reserve.reserve = false; // committed
-
+  const sfOrder = defender.defenceOrder === 'standFast' && canStandFast(defender);
+  const full = preview.arms.tanks && preview.arms.infantry && preview.arms.support;
+  // Conversion order: the probe table, then Stand fast, then no room to retreat.
+  let result: CombatResult = raw;
   const extra: string[] = [];
+  if (style === 'probe') {
+    if (raw === 'DR' && sfOrder) { result = 'NE'; extra.push('it is ordered to stand fast, so it stays'); }
+  } else if (sfOrder && !full) {
+    result = standFastResult(raw);
+    if (result !== raw) extra.push(`${defender.name} stands fast instead of retreating`);
+  } else if (sfOrder && full && raw !== standFastResult(raw)) {
+    extra.push('full combined arms: its Stand fast order was ignored');
+  }
+  const wasBroken = result === 'DB';
   switch (result) {
     case 'AL': {
       const strongest = [...attackers].sort((a, b) => b.steps - a.steps)[0];
@@ -220,6 +330,9 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
     }
     case 'DL':
       loseStep(state, defender);
+      break;
+    case 'DL2':
+      loseStep(state, defender, 2);
       break;
     case 'DR':
     case 'DLR':
@@ -232,11 +345,45 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
       }
       break;
   }
+  // Rout: a Shaken unit that is driven back runs, and loses another step.
+  if (defender.onMap && hasEffect(state, 'shaken', defender.id) && (result === 'DR' || result === 'DLR' || result === 'DB')) {
+    loseStep(state, defender);
+    extra.push(`${defender.name} was shaken and routs, losing another step`);
+  }
   if (!defender.onMap) extra.push(`${defender.name} is destroyed`);
-  const vacated = !unitAt(state, startHex) ? startHex : null;
+  // Blooded: winning at even odds or worse promotes green or regular attackers, once each.
+  if (result !== 'AL' && result !== 'NE' && style !== 'probe' && preview.column <= 2) {
+    for (const a of attackers) {
+      if (a.blooded || !a.onMap || a.quality === 'veteran' || a.garrison) continue;
+      a.quality = a.quality === 'green' ? 'regular' : 'veteran';
+      a.blooded = true;
+      extra.push(`${a.name} is blooded: now ${a.quality}`);
+    }
+  }
+  if (defender.side === 'allied' && (wasBroken || !defender.onMap)) {
+    const shaken = shakeAround(world, state, defender, startHex, `Panic after ${defender.name} ${defender.onMap ? 'broke' : 'was destroyed'}`);
+    if (shaken.length) extra.push(`${shaken.join(' and ')} ${shaken.length > 1 ? 'are' : 'is'} shaken`);
+  }
+  if (defender.onMap) reveal(state, defender);
+  // A Prepared attack is a set-piece: no advance into the hex afterwards.
+  const vacated = !unitAt(state, startHex) && style !== 'prepared' && style !== 'probe' ? startHex : null;
   if (reserve) extra.push(`${reserve.name}, waiting in reserve next door, joined the defence and is now used up`);
-  const text =
-    `${attackers.map((a) => a.name).join(' and ')} attack ${defender.name} at ${preview.columnLabel}. ` +
-    `Rolled ${roll}: ${RESULT_TEXT[result]}${extra.length ? ` (${extra.join('; ')})` : ''}.`;
-  return { roll, result, preview, hexVacated: vacated, text };
+  let found = '';
+  if (style === 'probe' && defender.onMap) {
+    const traits = (defender.traits ?? []).map((t) => t.replace(/[A-Z]/g, (c) => ' ' + c.toLowerCase()));
+    const res = reserveFor(world, state, defender);
+    found = ` Found: ${defender.name} has ${traits.length ? traits.join(' and ') : 'no special traits'}, is ${sfOrder ? 'ordered to stand fast' : 'on normal orders'}, and ${res ? `${res.name} waits in reserve beside it` : 'has no reserve beside it'}.`;
+  }
+  const place = placeAt(world, startHex)?.name;
+  const who = attackers.map((a) => a.name).join(' and ');
+  const headline = style === 'probe'
+    ? `Probe${place ? ` at ${place}` : ''}: ${who} ${result === 'AL' ? 'are caught and lose a step' : result === 'DR' ? `push ${defender.name} back` : 'find out without losses'}.`
+    : headlineFor(place, who, defender, result, attackers);
+  const why = whyLine(preview.modifiers);
+  const after = extra.filter((e) => !/ loses a step$/.test(e) || result !== 'AL');
+  const rollText = style === 'probe' ? `Roll: ${roll}.` : `Roll: ${roll}, ${rollVerdict(roll)}.`;
+  const text = [headline, why ? `Why: ${why}${after.length ? `; ${after.join('; ')}` : ''}.` : after.length ? `${after.join('; ')}.` : '', `${rollText}${style === 'probe' ? found : ''}`]
+    .filter(Boolean).join(' ');
+  recordBattle(state, attackers[0].side, style, preview.modifiers, roll);
+  return { roll, result, preview, hexVacated: vacated, text, headline, why, style };
 }

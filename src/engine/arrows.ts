@@ -149,7 +149,7 @@ export function runArrowAttacks(world: World, state: GameState): ArrowAttack[] {
       // Group by intent: a Bold unit and a Cautious unit only join the same attack if it meets the Cautious bar.
       const intents = new Set(elig.map((u) => arrowOf(state, u.id)!.intent));
       const need = Math.max(...[...intents].map((i) => colIndex(world, INTENT[i].minColumn)));
-      const p = previewCombat(world, elig, e, state);
+      const p = previewCombat(world, elig, e, state, { viewer: state.side });
       if (p.column < need) continue;
       if (!best || p.column > best.column) best = { attackers: elig, defender: e, column: p.column };
     }

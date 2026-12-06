@@ -14,10 +14,22 @@ def to_hex(lon, lat):
     col = max(0, min(MAP["cols"] - 1, round((x - MAP["hexKm"] / 2) / MAP["hexKm"] - 0.5 * (row & 1))))
     return col, row
 
+# Round 10 unit character: equipment traits and the combined-arms slots a unit lights by itself.
+TRAITS = {
+    "a-1dcr": ["thickArmour", "fuelHungry"], "a-2dcr": ["thickArmour", "fuelHungry"],
+    "a-3dcr": ["thickArmour", "fuelHungry"], "a-4dcr": ["thickArmour", "fuelHungry"],
+    "a-cc": ["thickArmour", "radio"], "a-1dlm": ["thickArmour", "radio"],
+    "a-bef-arm": ["radio"],
+    "a-2-x": ["brittle"], "a-9-xi": ["brittle"], "a-55di": ["brittle"],
+}
+ARMS = {"a-cc": ["tanks", "infantry"], "a-1dlm": ["tanks", "infantry"]}
+
 def U(id, name, side, type, at, quality="regular", steps=None, turn=None):
     u = {"id": id, "name": name, "side": side, "type": type, "quality": quality, "at": list(at)}
     if steps: u["steps"] = steps
     if turn: u["arrivesTurn"] = turn
+    if id in TRAITS: u["traits"] = TRAITS[id]
+    if id in ARMS: u["arms"] = ARMS[id]
     u["nation"] = "de" if side == "german" else "nl" if id.startswith("a-nl") else "be" if id.startswith("a-be-") or id[:5] in ("a-be1", "a-be2", "a-be3", "a-be4", "a-be5", "a-be6", "a-be7") else "uk" if id.startswith("a-bef") else "fr"
     return u
 
@@ -163,7 +175,7 @@ CAMPAIGN_PLANS = {
          "effects": [{"kind": "freeOrder", "id": "blitz", "from": 1, "to": 1}],
          "objective": {"label": "Reach the sea", "hold": ["Abbeville", "Boulogne", "Calais", "Dunkirk"], "any": True, "atEndOfTurn": 6, "points": 5},
          "reveal": {"unitsNear": {"places": ["Sedan", "Dinant", "Charleville"], "radius": 1, "mech": True}},
-         "aiTargets": ["Sedan", "Abbeville"],
+         "aiTargets": ["Sedan", "Abbeville"], "aiRoutes": {"g-xix": "Sedan", "g-xli": "Sedan", "g-xiv": "Sedan", "g-xv": "Namur"},
          "history": "Manstein's plan, issued 24 February 1940. It worked: the best Allied armies walked into Belgium and were cut off."},
         {"id": "g2", "name": "Gelb I", "aiWeight": 30,
          "blurb": "The 1914 road: all four panzer corps through central Belgium.",
@@ -186,7 +198,7 @@ CAMPAIGN_PLANS = {
          "effects": [{"kind": "freeOrder", "id": "schwerpunkt", "from": 1, "to": 2}],
          "objective": {"label": "Both doors", "hold": ["Sedan", "Brussels"], "atEndOfTurn": 4, "points": 4},
          "reveal": {"unitsNear": {"places": ["Gembloux"], "radius": 3, "mech": True}},
-         "aiTargets": ["Sedan", "Brussels"],
+         "aiTargets": ["Sedan", "Brussels"], "aiRoutes": {"g-xix": "Sedan", "g-xli": "Sedan", "g-xvi": "Brussels", "g-9pz": "Antwerp"},
          "history": "Hitler's own idea of November 1939: a thrust toward Sedan beside the main attack in Belgium."},
     ],
     "allied": [
@@ -485,9 +497,9 @@ campaign = {
                 "_readme": "The Allied computer moves its northern armies up to the Dyle line (Antwerp-Brussels-Namur) in the first turns, as Plan D did."},
     "sides": {
         "german": {"name": "Germany", "supplyEdge": "east", "color": "#5b6b5a",
-                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +50 to win."},
+                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +32 to win."},
         "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Dunkirk", "Calais", "Boulogne", "Antwerp", "Rotterdam", "Amsterdam"], "color": "#16306b",
-                   "goal": "Hold the line and keep Germany at +30 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
+                   "goal": "Hold the line and keep Germany at +0 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
     },
     "commandPoints": {"german": 3, "allied": 2},
     "places": [dict({"name": n, "vp": v, "owner": "allied"}, **({"early": EARLY_CAMPAIGN[n]} if n in EARLY_CAMPAIGN else {})) for n, v in PLACES],
@@ -498,7 +510,7 @@ campaign = {
         {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 2, "vp": 3},
         {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4},
     ],
-    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 50, "germanDecisiveAt": 70, "alliedVictoryAt": 30, "alliedDecisiveAt": 10,
+    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 32, "germanDecisiveAt": 55, "alliedVictoryAt": 0, "alliedDecisiveAt": -25,
                 "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15
@@ -523,9 +535,9 @@ quick = {
     "turns": 5, "dates": dates(12, 5, 5), "firstSide": "allied", "supplyRange": 14, "focus": [4.9, 49.7],
     "sides": {
         "german": {"name": "Germany", "supplyEdge": "east", "color": "#5b6b5a",
-                   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +7 to win."},
+                   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +6 to win."},
         "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Reims", "Charleville"], "color": "#16306b",
-                   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +3 or less."},
+                   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +2 or less."},
     },
     "commandPoints": {"german": 3, "allied": 2},
     "places": [{"name": "Sedan", "vp": 1, "owner": "allied", "early": {"by": 2, "vp": 1}}, {"name": "Charleville", "vp": 1, "owner": "allied"}, {"name": "Stonne", "vp": 2, "owner": "allied"},
@@ -533,7 +545,7 @@ quick = {
     "units": quick_units,
     "plans": QUICK_PLANS, "cards": QUICK_CARDS,
     "disabledInitiatives": ["paras", "evacuate"],
-    "scoring": {"germanPointsPerAlliedStep": 1, "maxStepPoints": 4, "germanVictoryAt": 7, "germanDecisiveAt": 11, "alliedVictoryAt": 3, "alliedDecisiveAt": -1},
+    "scoring": {"germanPointsPerAlliedStep": 1, "maxStepPoints": 4, "germanVictoryAt": 6, "germanDecisiveAt": 10, "alliedVictoryAt": 2, "alliedDecisiveAt": -2},
 }
 check(campaign["units"]); check(quick["units"])
 for name, data in (("france-1940", campaign), ("sedan-1940", quick)):
