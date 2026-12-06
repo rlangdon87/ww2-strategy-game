@@ -121,19 +121,24 @@ export function render(ui: UI) {
 // The unit card sits beside the selected counter: to its left, or to its right near the left edge.
 export function placeUnitCard(ui: UI): void {
   const card = ui.root.querySelector('.ucard') as HTMLElement | null;
-  const chip = ui.root.querySelector('.unit .chip.sel') as SVGElement | null;
+  const bar = ui.root.querySelector('.actionbar') as HTMLElement | null;
   const stage = ui.root.querySelector('.stage') as HTMLElement | null;
-  if (!card || !stage) return;
-  if (!chip) { card.classList.add('docked'); return; }
-  const r = chip.getBoundingClientRect(), st = stage.getBoundingClientRect();
-  const w = card.offsetWidth, h = card.offsetHeight;
-  // Left of the counter (the hover note opens to the right of the pointer), else to its right.
-  let left = r.left - st.left - w - 10;
-  if (left < 10) left = r.right - st.left + 10;
-  let top = r.top - st.top - 4;
-  top = Math.max(60, Math.min(top, st.height - h - 120));
-  card.style.left = `${Math.max(10, left)}px`;
-  card.style.top = `${top}px`;
+  if (!card || !stage || !bar) return;
+  const b = bar.getBoundingClientRect(), st = stage.getBoundingClientRect();
+  card.style.left = `${b.left - st.left}px`;
+  card.style.bottom = `${st.bottom - b.top + 8}px`;
+  // Once per selection: if any gold hex sits under the plate, pan the map up so it doesn't.
+  const key = `${ui.selected}|${ui.game?.phase}|${ui.game?.turn}`;
+  if (ui.plateFor === key) return;
+  ui.plateFor = key;
+  const c = card.getBoundingClientRect();
+  const wrap = ui.root.querySelector('.mapwrap') as HTMLElement | null;
+  let worst = 0;
+  ui.root.querySelectorAll('polygon.reach, .unit .chip.sel').forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.right > c.left && r.left < c.right && r.bottom > c.top - 4) worst = Math.max(worst, r.bottom - c.top + 12);
+  });
+  if (wrap && worst > 0) wrap.scrollTop += worst;
 }
 
 export function renderTopBar(ui: UI): string {
@@ -395,11 +400,12 @@ export function renderActionBar(ui: UI): string {
       : game.phase === 'combat' ? (sel.hasAttacked ? 'already attacked' : 'click an enemy outlined in red to attack') : 'orders step: units move next';
     title = `${sel.name}: ${tip}`;
     // Everything else goes in a small card beside the counter.
-    ui.unitCard = `<div class="ucard-h">${sel.name}</div>
+    // The unit plate: four short lines in a fixed spot above the bottom bar, never over the map's gold hexes.
+    const note = !sel.inSupply ? '' : fx.filter(Boolean)[0] ?? (far ? "Can't reach an enemy this turn" : hqNote(world, sel) ? 'Headquarters: a moving supply depot' : '');
+    ui.unitCard = `<div class="ucard-h">${sel.name} <span class="muted">${type.name.toLowerCase()} · ${sel.quality} · ${sel.steps}/${type.maxSteps}</span></div>
       <div class="ucard-n"><span><b>${n.a}</b> attack</span><span><b>${n.d}</b> defence</span><span><b>${n.m}</b> moves <i>${movesNote(world, game, sel, n.m)}</i></span></div>
-      <div>${type.name}, ${sel.quality}, strength ${sel.steps} of ${type.maxSteps}</div>
-      <div>${sel.inSupply ? 'In supply <span class="muted">(green dashed line: its route)</span>' : supply}</div>
-      ${[hqNote(world, sel), ...fx.filter(Boolean), far.trim(), type.exploits ? 'Needs a bridge to cross rivers.' : ''].filter(Boolean).map((t) => `<div class="muted">${t}</div>`).join('')}`;
+      <div class="uc-line">${sel.inSupply ? `<span class="ok">In supply</span>${type.exploits && !type.hq ? '<span class="muted"> · needs bridges to cross rivers</span>' : ''}` : `<b class="warn">Out of supply</b>${sel.turnsCutOff ? `, cut off ${sel.turnsCutOff} turn${sel.turnsCutOff > 1 ? 's' : ''}` : ''}: half attack and moves`}</div>
+      <div class="uc-hover muted" data-note="${note.replace(/"/g, '&quot;')}">${note}</div>`;
   } else if (ui.arrowMode) {
     title = `${INTENT[ui.arrowMode].label} arrow order: click its destination`;
     text = `${INTENT[ui.arrowMode].text} The units carry the order out every turn until they arrive or you cancel it.`;
@@ -493,7 +499,7 @@ export function renderStatus(ui: UI) {
   }
   if (rivers.size) parts.push(`River ${[...rivers].join(' and river ')}: ${open ? `${open} edge${open > 1 ? 's' : ''} of this hex with no bridge` : 'bridged here'}`);
   const u = unitAt(game, h);
-  if (u && visibleIds(ui).has(u.id)) {
+  if (u && visibleIds(ui).has(u.id) && !(u.id === ui.selected && ui.root.querySelector('.ucard .uc-hover'))) {
     const n = unitNums(world, game, u);
     parts.unshift(`${u.name}: attack ${n.a}, defence ${n.d}, moves ${n.m} (${movesNote(world, game, u, n.m)})${unitBadges(world, game, u).map((b) => ` · ${b.text.split('.')[0]}`).join('')}`);
   }
@@ -524,6 +530,14 @@ export function renderStatus(ui: UI) {
       const good = p.outcomes.filter((o) => o.result !== 'AL' && o.result !== 'NE').reduce((s, o) => s + o.chance, 0);
       parts.push(`attack at ${p.columnLabel}, ${good} in 6 chance of success`);
     }
+  }
+  // With a unit selected, the hover note goes into the plate's last line instead of a box over the map.
+  const plateLine = ui.root.querySelector('.ucard .uc-hover') as HTMLElement | null;
+  if (plateLine) {
+    const warn = parts.find((p) => p.startsWith('⚠'));
+    plateLine.textContent = (warn ?? (parts.join(' · ') || plateLine.dataset.note || '')).slice(0, 90);
+    el.textContent = ''; el.classList.remove('on');
+    return;
   }
   el.textContent = parts.join('\n');
   placeStatus(el as HTMLElement);
