@@ -149,7 +149,7 @@ campaign = {
     "sides": {
         "german": {"name": "Germany", "supplyEdge": "east", "color": "#3c6e47",
                    "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +28 to win."},
-        "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Dunkirk", "Calais", "Boulogne", "Antwerp", "Rotterdam", "Amsterdam", "Brussels", "Lille", "Reims", "Namur", "Liege"], "color": "#2b59c3",
+        "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Dunkirk", "Calais", "Boulogne", "Antwerp", "Rotterdam", "Amsterdam"], "color": "#2b59c3",
                    "goal": "Hold the line and keep Germany at +22 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
     },
     "commandPoints": {"german": 3, "allied": 2},

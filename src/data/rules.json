@@ -278,7 +278,7 @@
       "cost": 1,
       "effect": "focus",
       "target": "hex",
-      "description": "Pick the point of main effort. This turn, your attacks on enemy units in or next to that hex get 1 column better odds."
+      "description": "Pick the point of main effort. This turn, your attacks on enemy units in or next to that hex get odds one step better."
     },
     {
       "id": "blitz",
@@ -343,7 +343,7 @@
       "cost": 1,
       "effect": "digIn",
       "target": "ownUnit",
-      "description": "One of your units prepares its position. Enemy attacks on it get 1 column worse odds until your next turn."
+      "description": "One of your units prepares its position. Enemy attacks on it get odds one step worse until your next turn."
     },
     {
       "id": "rail",
@@ -362,7 +362,7 @@
       "cost": 1,
       "effect": "focus",
       "target": "hex",
-      "description": "Concentrate artillery and reserves. This turn, your attacks on enemy units in or next to that hex get 1 column better odds."
+      "description": "Concentrate artillery and reserves. This turn, your attacks on enemy units in or next to that hex get odds one step better."
     },
     {
       "id": "blow",

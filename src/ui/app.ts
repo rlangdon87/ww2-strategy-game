@@ -32,6 +32,7 @@ interface UI {
   aiReport: AiReport | null;
   aiQueued: boolean;
   reviewing: boolean;
+  confirmSkip: boolean;
   tutorial: number | null; // step of the guided first battle
   ghosts: Map<string, { hex: Hex; turn: number }>; // where hidden enemy units were last seen
   menu: boolean;
@@ -89,10 +90,11 @@ export function startApp(root: HTMLElement): void {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(),
     lastOutcome: null, undo: [], fog: true, showSupply: false, overlay: saved ? null : 'start', menu: false, log: false,
     key: false, targeting: null, notice: null, hoverHex: null, zoom: 3.2, scroll: null, confirmNew: false,
-    pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: null, aiQueued: false, reviewing: false, tutorial: null, ghosts: new Map(),
+    pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: null, aiQueued: false, reviewing: false, tutorial: null, confirmSkip: false, ghosts: new Map(),
   };
   root.addEventListener('click', (e) => onClick(ui, e));
   root.addEventListener('change', (e) => onChange(ui, e));
+  root.addEventListener('mousedown', () => { root.querySelector('#status')?.classList.remove('on'); });
   root.addEventListener('mousemove', (e) => {
     const el = root.querySelector('#status') as HTMLElement | null;
     if (!el) return;
@@ -264,6 +266,13 @@ function handleAction(ui: UI, action: string, el: Element) {
   ui.notice = null;
   switch (action) {
     case 'next':
+      if (game.phase === 'move' && !ui.confirmSkip && !game.units.some((u) => u.side === game.side && u.moved)
+        && liveUnits(game, game.side).some((u) => u.movesLeft > 0)) {
+        ui.confirmSkip = true;
+        ui.notice = "You haven't moved any units this turn. Press the button again to skip moving.";
+        return;
+      }
+      ui.confirmSkip = false;
       nextPhase(world, game);
       resetSelection(ui);
       ui.lastOutcome = null;
@@ -326,6 +335,7 @@ function clickHex(ui: UI, hex: Hex) {
   const clicked = unitAt(game, hex);
   const visible = visibleIds(ui);
   if (game.side !== viewer(game) || game.gameOver) return;
+  ui.confirmSkip = false;
   if (ui.targeting) {
     const before = cloneState(game);
     const r = playInitiative(world, game, ui.targeting, hex);
@@ -385,13 +395,13 @@ const COACH: CoachStep[] = [
   { title: 'Step 3: Move', spot: 'g-xix', done: (g) => g.units.some((u) => u.side === 'german' && u.moved),
     text: 'Click <b>XIX Panzer Corps</b>. The gold hexes show where it can go this turn. Click one across the river, next to a French unit. Moving next to an enemy stops a unit.' },
   { title: 'Step 4: Line up', done: (g) => g.phase !== 'move',
-    text: 'Move a couple more units up beside the French, so several can attack the same enemy together. Tanks plus infantry together get a bonus. Then press <b>Done moving</b>.' },
+    text: 'Move a couple more units up beside the French, so several can attack the same enemy together. Tanks attacking together with infantry or motorised troops get a bonus, if they can get there in time. Then press <b>Done moving</b>.' },
   { title: 'Step 5: Attack', done: (g) => g.units.some((u) => u.side === 'german' && u.hasAttacked) || g.phase !== 'combat',
     text: 'Enemies outlined in <b style="color:#ff7a70">red</b> can be attacked. Click one: the planner shows the odds, every bonus and penalty, and the chance of each result. Untick units to keep them back. Then press <b>Attack</b>.' },
   { title: 'Step 6: Push on', done: (g) => g.phase !== 'combat',
     text: 'If the defender retreated you can advance into its hex. Make more attacks if the odds look good (aim for 2:1 or better), then press <b>Done attacking</b>.' },
   { title: 'Step 7: Exploit', done: (g) => g.phase === 'command' && g.turn > 1,
-    text: 'Tanks and motorised units that did not attack can move again at half speed, to grab ground or close gaps. Watch your supply: units cut off from your lines get weaker. When you are done, press <b>End turn</b>.' },
+    text: 'Tanks and motorised units that did not attack (or that advanced into a gap) can move again at half speed, to grab ground or close gaps. Watch your supply: units cut off from your lines get weaker. When you are done, press <b>End turn</b>.' },
   { title: 'You are on your own now', manual: true,
     text: 'The report shows what the French did. You need the score at +5 or better when turn 5 ends, and cities can be retaken, so hold what you take. Hover over anything for details, and open How to play any time. Good luck!' },
 ];
@@ -679,7 +689,7 @@ const BADGES = {
   disrupt: { color: '#e0a526', text: 'Yellow dot: disrupted by an air strike. Half attack and moves until its side\'s next turn.' },
   digIn: { color: '#3fa66b', text: 'Green dot: dug in. Harder to attack this turn.' },
   rail: { color: '#7b61ff', text: 'Purple dot: can move by rail this turn.' },
-  reserve: { color: '#5bc0eb', text: 'Light blue dot: in reserve. It held back last turn, so friendly units within 2 hexes defend 1 column better until it is used.' },
+  reserve: { color: '#5bc0eb', text: 'Light blue dot: in reserve. It held back last turn, so friendly units within 2 hexes defend at odds one step better until it is used.' },
 };
 
 function unitBadges(game: GameState, u: Unit) {
@@ -763,7 +773,7 @@ function renderOrders(ui: UI): string {
     ${list.map(({ initiative: i, canPlay, reason }) => canPlay
       ? `<div class="order" data-ini="${i.id}"><div class="order-h"><b>${i.name}</b><span class="cost">${i.cost}</span></div><div class="small muted">${i.description}</div>
          <button data-action="play">${i.target === 'none' ? 'Play' : 'Choose target'}</button></div>`
-      : `<div class="order off" title="${reason}"><div class="order-h"><span>${i.name}</span><span class="cost">${i.cost}</span></div></div>`).join('')}
+      : `<div class="order off" title="${reason}"><div class="order-h"><span>${i.name} <em>· ${(reason ?? '').toLowerCase()}</em></span><span class="cost">${i.cost}</span></div></div>`).join('')}
   </div>`;
 }
 
@@ -775,7 +785,7 @@ function renderObjectives(ui: UI): string {
       const owner = game.owners[hexKey(p.hex!)];
       return `<tr><td>${p.name}</td><td class="num">${p.vp}</td><td><i class="dot" style="background:${sideColor(world, owner)}"></i>${sideName(world, owner)}</td></tr>`;
     }).join('')}</table>
-    <div class="small muted">Steps destroyed: Allied ${game.stepsLost.allied}, German ${game.stepsLost.german}.${game.evacuatedSteps ? ` Evacuated by sea: ${game.evacuatedSteps} Allied strength (+${Math.floor(game.evacuatedSteps / 2)} Allies).` : ''}</div>
+    <div class="small muted">Strength destroyed: Allied ${game.stepsLost.allied}, German ${game.stepsLost.german}.${game.evacuatedSteps ? ` Evacuated by sea: ${game.evacuatedSteps} Allied strength (+${Math.floor(game.evacuatedSteps / 2)} Allies).` : ''}</div>
     ${(world.scenario.surrender ?? []).map((s) => {
       const out = game.surrendered?.includes(s.nation);
       const held = s.cities.filter((n) => { const p = world.scenario.places.find((x) => x.name === n); return p && game.owners[hexKey(p.hex!)] === 'german'; }).length;
@@ -809,7 +819,7 @@ function renderActionBar(ui: UI): string {
     ${icon}<div class="ab-text"><div class="ab-title">${title}</div><div class="ab-sub">${ui.notice ? `<b>${ui.notice}</b> ` : ''}${text}</div></div>
     ${(game.phase === 'move' || game.phase === 'exploit') && !sel ? (() => { const n = quietUnits(world, game).length; return n ? `<button class="ghost-btn" data-action="auto" title="The computer moves your units that are more than 4 hexes from any enemy you can see. You can undo it.">Auto-move ${n} quiet unit${n > 1 ? 's' : ''}</button>` : ''; })() : ''}
     ${ui.undo.length ? '<button data-action="undo">Undo</button>' : ''}
-    <button class="primary" data-action="next" ${game.gameOver ? 'disabled' : ''}>${nextLabel(game)}</button>
+    <button class="primary" data-action="next" ${game.gameOver ? 'disabled' : ''}>${ui.confirmSkip ? 'Skip moving' : nextLabel(game)}</button>
   </div>`;
 }
 
@@ -823,6 +833,13 @@ function hint(ui: UI): string {
   }
   const t = liveUnits(game, enemyOf(viewer(game))).filter((e) => visibleIds(ui).has(e.id) && eligibleAttackers(world, game, e).length).length;
   return t ? `${PHASES[2].help} ${t} enemy unit${t > 1 ? 's are' : ' is'} in reach.` : 'No enemy units are in reach.';
+}
+
+let supplyCache: { key: string; set: Set<string> } | null = null;
+function supplied0(world: World, game: GameState, side: Side): Set<string> {
+  const key = `${side}|${game.turn}|${game.phase}|${game.units.map((u) => u.hex.join(',')).join(';')}`;
+  if (supplyCache?.key !== key) supplyCache = { key, set: suppliedHexes(world, game, side) };
+  return supplyCache.set;
 }
 
 function renderStatus(ui: UI) {
@@ -848,6 +865,16 @@ function renderStatus(ui: UI) {
     parts.unshift(`${u.name}: attack ${n.a}, defence ${n.d}, moves ${n.m} (${movesNote(world, game, u, n.m)})${unitBadges(game, u).map((b) => ` · ${b.text.split('.')[0]}`).join('')}`);
   }
   if (place && depotHexes(world, game, game.owners[hexKey(place.hex!)]).has(hexKey(place.hex!))) parts.push(`supply depot for ${sideName(world, game.owners[hexKey(place.hex!)])}`);
+  // Before a move: say what happens if the selected unit goes here.
+  const sel = ui.selected ? game.units.find((x) => x.id === ui.selected) : undefined;
+  if (sel && !u && (game.phase === 'move' || game.phase === 'exploit') && sel.movesLeft > 0 && reachableHexes(world, game, sel).has(hexKey(h))) {
+    const foes = liveUnits(game, enemyOf(sel.side)).filter((e) => visibleIds(ui).has(e.id) && distance(e.hex, h) === 1);
+    if (foes.length) {
+      const blocked = world.rules.unitTypes[sel.type].exploits && foes.every((e) => unbridgedRiver(world, game, h, e.hex));
+      parts.unshift(blocked ? `⚠ From here ${sel.name} could NOT attack: river with no bridge.` : `Moving here puts ${sel.name} next to the enemy: its move ends there, and it can attack in the Attack step.`);
+    }
+    if (supplied0(world, game, sel.side).has(hexKey(h)) === false) parts.unshift(`⚠ Out of supply here: half attack and moves.`);
+  }
   const ctl = controlAt(world, game, h);
   if (ctl) parts.push(`held by ${sideName(world, ctl)}`);
   if (u && game.phase === 'combat' && u.side !== viewer(game) && visibleIds(ui).has(u.id)) {
@@ -872,12 +899,29 @@ function renderAttackPlanner(ui: UI): string {
   return `<div class="card planner"><div class="card-h">Attack ${target.name}</div>
     <div class="small muted">Choose which adjacent units join in.</div>
     ${eligible.map((u) => `<label class="check"><input type="checkbox" data-attacker="${u.id}" ${ui.attackers.has(u.id) ? 'checked' : ''}/> ${u.name} <span class="muted">${Math.round(attackStrength(world, u, game))}</span></label>`).join('')}
-    ${p ? `<div class="odds"><span class="big">${p.columnLabel}</span><span class="muted small">${p.attack} attack vs ${p.defense} defence</span></div>
+    ${liveUnits(game, game.side).filter((u) => distance(u.hex, target.hex) === 1 && !eligible.includes(u)).map((u) => `<div class="check off small muted">${u.name}: ${cantJoinReason(world, game, u, target)}</div>`).join('')}
+    ${p ? `<div class="odds"><span class="big">${p.columnLabel}</span><span class="muted small">${oddsInWords(world, p)}</span></div>
       ${p.modifiers.length ? `<ul class="mods">${p.modifiers.map((m) => `<li>${m.text}</li>`).join('')}</ul>` : ''}
       <div class="outcomes">${p.outcomes.map((o) => `<div class="outcome ${o.result === 'AL' || o.result === 'NE' ? 'bad' : 'good'}"><i style="width:${(o.chance / 6) * 100}%"></i><span>${RESULT_TEXT[o.result]}</span><b>${o.chance} in 6</b></div>`).join('')}</div>
       <div class="row"><button class="primary" data-action="attack">Attack</button><button data-action="cancel-attack">Cancel</button></div>`
       : '<button data-action="cancel-attack">Cancel</button>'}
   </div>`;
+}
+
+// "Strength 11 against 3 is 3:1; the city and river make it 3:2."
+function oddsInWords(world: World, p: ReturnType<typeof previewCombat>): string {
+  const raw = world.rules.combat.columns[p.baseColumn].label;
+  const a = Math.round(p.attack), d = Math.round(p.defense * 10) / 10;
+  if (p.column === p.baseColumn) return `Strength ${a} against ${d}: odds ${raw}.`;
+  return `Strength ${a} against ${d} is ${raw}; the bonuses and penalties below make it ${p.columnLabel} (${p.column > p.baseColumn ? 'better' : 'worse'}).`;
+}
+
+function cantJoinReason(world: World, game: GameState, u: Unit, target: Unit): string {
+  const t = world.rules.unitTypes[u.type];
+  if (t.attackPerStep === 0) return 'only defends';
+  if (u.hasAttacked) return 'already attacked this turn';
+  if (unbridgedRiver(world, game, u.hex, target.hex)) return `can't attack across the ${riverBetween(world, u.hex, target.hex)} without a bridge`;
+  return "can't join";
 }
 
 function renderOutcome(ui: UI): string {
@@ -1008,10 +1052,10 @@ function renderReport(ui: UI): string {
   const myNames = game.units.filter((u) => u.side === viewer(game)).map((u) => u.name);
   const shown = lines.filter((l) => !ui.fog || /captures|retake|surrender|armistice|Evacuation|paratroop|Air Division/i.test(l.text) || myNames.some((n) => l.text.includes(n)));
   const moved = rep.moves.filter((m) => seen.has(m.unitId)).length;
-  return `<div class="overlay"><div class="dialog wide">
+  return `<div class="overlay side-panel"><div class="dialog">
     <span class="side-chip" style="--side:${sideColor(world, enemy)}">${sideName(world, enemy)}</span>
     <h2>What the enemy did</h2>
-    <p class="muted">${moved ? `${moved} enemy move${moved > 1 ? 's' : ''} you can see are marked with arrows on the map.` : 'You saw no enemy units move.'} Now it is your turn: ${dateOf(world, game.turn)}.</p>
+    <p class="muted">${moved ? `${moved} enemy move${moved > 1 ? 's' : ''} you could see ${moved > 1 ? 'are' : 'is'} marked with red arrows on the map.` : 'You saw no enemy units move.'} Now it is your turn: ${dateOf(world, game.turn)}.</p>
     <div class="report">${shown.length ? shown.map((l) => `<div class="log-line">${l.text}</div>`).join('') : '<div class="log-line muted">No attacks on your units.</div>'}</div>
     <div class="row"><button class="primary" data-action="close-overlay">Start my turn</button></div>
   </div></div>`;

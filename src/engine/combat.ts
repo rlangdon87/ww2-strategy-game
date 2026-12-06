@@ -65,45 +65,45 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   const terrain = terrainAt(world, defender.hex);
   if (terrain.defenseShift) {
     shift -= terrain.defenseShift;
-    modifiers.push({ text: `Defender in ${terrain.name.toLowerCase()}: ${terrain.defenseShift} column${terrain.defenseShift > 1 ? 's' : ''} left` });
+    modifiers.push({ text: `Defender in ${terrain.name.toLowerCase()}: odds ${terrain.defenseShift} step${terrain.defenseShift > 1 ? 's' : ''} worse` });
   }
   if (state && attackers.length && attackers.every((a) => riverBetween(world, a.hex, defender.hex))) {
     const open = attackers.some((a) => unbridgedRiver(world, state, a.hex, defender.hex));
     const s = open ? world.rules.river.attackShift : world.rules.river.bridgedAttackShift;
     if (s) {
       shift -= s;
-      modifiers.push({ text: `Attacking across the ${riverBetween(world, attackers[0].hex, defender.hex)}${open ? '' : ' by bridge'}: ${s} column${s > 1 ? 's' : ''} left` });
+      modifiers.push({ text: `Attacking across the ${riverBetween(world, attackers[0].hex, defender.hex)}${open ? '' : ' by bridge'}: odds ${s} step${s > 1 ? 's' : ''} worse` });
     }
   }
   if (!defender.inSupply) {
     shift += world.rules.supply.defenderOutOfSupplyShift;
-    modifiers.push({ text: 'Defender out of supply: 1 column right' });
+    modifiers.push({ text: 'Defender out of supply: odds 1 step better' });
   }
   if (hasEffect(state, 'disrupt', defender.id)) {
     shift += 1;
-    modifiers.push({ text: 'Defender disrupted by air attack: 1 column right' });
+    modifiers.push({ text: 'Defender disrupted by air attack: odds 1 step better' });
   }
   if (hasEffect(state, 'digIn', defender.id)) {
     shift -= 1;
-    modifiers.push({ text: 'Defender dug in: 1 column left' });
+    modifiers.push({ text: 'Defender dug in: odds 1 step worse' });
   }
   const attackerSide = attackers[0]?.side;
   const focus = state?.effects.find((e) => e.kind === 'focus' && e.owner === attackerSide && e.hex && distance(e.hex, defender.hex) <= 1);
   if (focus) {
     shift += 1;
-    modifiers.push({ text: `${focus.name}: 1 column right` });
+    modifiers.push({ text: `${focus.name}: odds 1 step better` });
   }
   const types = attackers.map((a) => world.rules.unitTypes[a.type]);
   const ca = world.rules.combat.combinedArmsShift ?? 0;
   if (ca && types.some((t) => t.armour) && types.some((t) => !t.armour && !t.hq && t.attackPerStep > 0)) {
     shift += ca;
-    modifiers.push({ text: `Combined arms (tanks with infantry): ${ca} column right` });
+    modifiers.push({ text: `Combined arms (tanks with infantry): odds ${ca} step better` });
   }
   const reserve = state ? reserveFor(world, state, defender) : undefined;
   if (reserve) {
     const rs = world.rules.combat.reserveShift ?? 1;
     shift -= rs;
-    modifiers.push({ text: `${reserve.name} in reserve nearby: ${rs} column left` });
+    modifiers.push({ text: `${reserve.name} in reserve nearby: odds ${rs} step worse` });
   }
   for (const a of attackers) {
     if (hasEffect(state, 'disrupt', a.id)) modifiers.push({ text: `${a.name} disrupted: half strength` });
