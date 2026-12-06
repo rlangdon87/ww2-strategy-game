@@ -6,13 +6,14 @@ import {
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
 import { unitMaxMoves } from '../engine/movement';
 import { cutByMove, cutOffReason, depotHexes, supplyPath, suppliedHexes } from '../engine/supply';
-import type { GameState, Initiative, Objective, Place, Side, Unit } from '../engine/types';
+import type { GameState, Intent, Initiative, Objective, Place, Side, Unit } from '../engine/types';
 import { cardDef, planOf, resolveCard } from '../engine/plans';
 import {
   type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
 } from '../engine/world';
 import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
+import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } from '../engine/arrows';
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
@@ -25,7 +26,7 @@ export function startApp(root: HTMLElement): void {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(),
     lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
     key: false, targeting: null, notice: loadNotice, hoverHex: null, zoom: (saved && SCENARIOS.find((s) => s.id === saved.world.scenario.id)?.zoom) || 3.2, scroll: null, confirmNew: false,
-    pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: saved?.aiReport ?? null, aiQueued: false, reviewing: false, tutorial: saved?.tutorial ?? null, confirmSkip: false, ghosts: new Map(), panels: localStorage.getItem('ww2-panels') !== 'off', scoreOpen: false, cards: {}, europe: false, group: new Set(),
+    pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: saved?.aiReport ?? null, aiQueued: false, reviewing: false, tutorial: saved?.tutorial ?? null, confirmSkip: false, ghosts: new Map(), panels: localStorage.getItem('ww2-panels') !== 'off', scoreOpen: false, cards: {}, europe: false, group: new Set(), arrowMode: null,
   };
   root.addEventListener('click', (e) => onClick(ui, e));
   root.addEventListener('change', (e) => onChange(ui, e));
@@ -383,6 +384,18 @@ export function handleAction(ui: UI, action: string, el: Element) {
       ui.lastOutcome = null;
       ui.undo = [];
       ui.targeting = null;
+      ui.arrowMode = null;
+      // Arrow orders carry themselves out at the start of your movement and exploit phases.
+      if ((game.phase === 'move' || game.phase === 'exploit') && game.side === viewer(game) && game.arrows?.some((a) => a.side === game.side)) {
+        tidyArrows(world, game);
+        const before = cloneState(game);
+        const seenBefore = visibleIds(ui).size;
+        const moves = runArrowMoves(world, game);
+        if (moves.length) {
+          ui.notice = `Arrow orders: ${moves.length} unit${moves.length > 1 ? 's' : ''} moved toward their destinations.`;
+          if (visibleIds(ui).size === seenBefore) { ui.undo.push(before); ui.notice += ' Undo if you want to move them yourself.'; }
+        }
+      }
       if (game.phase === 'command' && !game.gameOver) {
         if (game.ai?.side === game.side) queueAi(ui);
         else if (!game.ai && ui.fog) ui.overlay = 'handoff';
@@ -398,6 +411,24 @@ export function handleAction(ui: UI, action: string, el: Element) {
       break;
     }
     case 'group-clear': ui.group.clear(); break;
+    case 'arrow-mode': ui.arrowMode = (attr('intent') as Intent | null) ?? null; ui.targeting = null; break;
+    case 'arrow-cancel': ui.arrowMode = null; break;
+    case 'arrow-delete': { const id = attr('arrow'); if (id) { cancelArrow(world, game, id); ui.notice = 'Arrow order cancelled. Those units are yours to move again.'; } break; }
+    case 'arrow-run': {
+      ui.undo.push(cloneState(game));
+      const seenBefore = visibleIds(ui).size;
+      const moves = runArrowMoves(world, game);
+      if (visibleIds(ui).size > seenBefore) ui.undo = [];
+      if (!moves.length) ui.undo.pop();
+      ui.notice = moves.length ? `Arrow orders: ${moves.length} unit${moves.length > 1 ? 's' : ''} moved.${ui.undo.length ? ' Undo if you don\'t like it.' : ''}` : 'No arrow unit could get closer this turn.';
+      break;
+    }
+    case 'arrow-attack': {
+      const fights = runArrowAttacks(world, game);
+      ui.undo = [];
+      ui.notice = fights.length ? `Arrow attacks: ${fights.map((f) => `${game.units.find((u) => u.id === f.defenderId)?.name}: ${f.outcome.text}`).join(' ')}` : 'No arrow attack met its intent: Bold needs 3:2, Cautious 2:1. Attack by hand if you want to.';
+      break;
+    }
     case 'group-hold': {
       ui.undo.push(cloneState(game));
       const seenBefore = visibleIds(ui).size;
@@ -457,6 +488,28 @@ export function clickHex(ui: UI, hex: Hex) {
   const clicked = unitAt(game, hex);
   const visible = visibleIds(ui);
   if (game.side !== viewer(game) || game.gameOver) return;
+  if (ui.arrowMode) {
+    const ids = ui.group.size ? [...ui.group] : ui.selected ? [ui.selected] : [];
+    const before = cloneState(game);
+    const a = addArrow(world, game, game.side, ids, hex, ui.arrowMode);
+    ui.arrowMode = null;
+    if (!a) { ui.notice = 'Pick units first, then give the arrow order.'; return; }
+    ui.undo.push(before);
+    const where = placeAt(world, hex)?.name;
+    let moved = 0;
+    if (game.phase === 'move' || game.phase === 'exploit') {
+      const seenBefore = visibleIds(ui).size;
+      // Only the new arrow moves now.
+      const others = (game.arrows ?? []).filter((x) => x.id !== a.id);
+      game.arrows = [a];
+      moved = runArrowMoves(world, game).length;
+      game.arrows = [...others, a];
+      if (visibleIds(ui).size > seenBefore) ui.undo = [];
+    }
+    ui.notice = `${a.intent === 'bold' ? 'Bold' : 'Cautious'} arrow order${where ? ` to ${where}` : ''} for ${a.unitIds.length} unit${a.unitIds.length > 1 ? 's' : ''}. They carry it out every turn until they arrive.${moved ? ` ${moved} moved now.` : ''}`;
+    resetSelection(ui);
+    return;
+  }
   if (ui.targeting) {
     const before = cloneState(game);
     const ini = world.rules.initiatives.find((i) => i.id === ui.targeting)!;

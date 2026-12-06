@@ -145,6 +145,7 @@ export function renderMap(ui: UI): string {
   const o: string[] = [];
   o.push(`<svg class="map" width="${((g.width + 2 * PAD) * z).toFixed(0)}" height="${((g.height + 2 * PAD) * z).toFixed(0)}" viewBox="${-PAD} ${-PAD} ${(g.width + 2 * PAD).toFixed(1)} ${(g.height + 2 * PAD).toFixed(1)}" xmlns="http://www.w3.org/2000/svg">`);
   o.push(`<defs><pattern id="outhatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="rgba(120,120,120,.10)"/><line x1="0" y1="0" x2="0" y2="6" stroke="rgba(90,90,90,.16)" stroke-width="1.6"/></pattern></defs>`);
+ o.push(`<defs><marker id="arrow-bold" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker><marker id="arrow-cautious" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1d4ed8"/></marker></defs>`);
   o.push(`<defs><marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b3261e"/></marker></defs>`);
   o.push(renderContext(g.width, g.height));
   o.push(`<rect width="${g.width}" height="${g.height}" fill="#b9d4df"/>`);
@@ -234,6 +235,22 @@ export function renderMap(ui: UI): string {
     if (e.kind !== 'focus' || !e.hex || e.owner !== viewer(game)) continue;
     const [x, y] = g.center(e.hex);
     o.push(`<g class="focus" pointer-events="none"><circle cx="${x}" cy="${y}" r="${g.km * 1.6}"/></g>`);
+  }
+  // Your arrow orders: a broad arrow from the units to their destination, red for Bold, blue for Cautious.
+  for (const a of game.arrows ?? []) {
+    if (a.side !== viewer(game)) continue;
+    const units = a.unitIds.map((id) => game.units.find((u) => u.id === id && u.onMap)).filter((u): u is Unit => !!u);
+    if (!units.length) continue;
+    const pts = units.map((u) => g.center(u.hex));
+    const x1 = pts.reduce((s2, p) => s2 + p[0], 0) / pts.length, y1 = pts.reduce((s2, p) => s2 + p[1], 0) / pts.length;
+    const [x2, y2] = g.center(a.target);
+    const L = Math.hypot(x2 - x1, y2 - y1);
+    const tip = `${a.intent === 'bold' ? 'Bold' : 'Cautious'} arrow order: ${units.map((u) => u.name).join(', ')}`;
+    if (L > g.R) {
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - L * 0.08;
+      o.push(`<path class="intent ${a.intent}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#arrow-${a.intent})"><title>${tip}</title></path>`);
+    }
+    o.push(`<circle class="intent-dest ${a.intent}" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(g.R * 0.55).toFixed(1)}" pointer-events="none"/>`);
   }
   // Arrows for the enemy moves you could see during its last turn.
   if (ui.aiReport && (game.phase === 'command' || game.phase === 'move')) {

@@ -6,7 +6,7 @@ import {
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
 import { unitMaxMoves } from '../engine/movement';
 import { cutByMove, cutOffReason, depotHexes, supplyPath, suppliedHexes } from '../engine/supply';
-import type { GameState, Initiative, Objective, Place, Side, Unit } from '../engine/types';
+import type { Intent, GameState, Initiative, Objective, Place, Side, Unit } from '../engine/types';
 import { cardDef, planOf, resolveCard } from '../engine/plans';
 import {
   type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
@@ -85,6 +85,7 @@ export interface UI {
   panels: boolean; // side panels shown
   scoreOpen: boolean;
   europe: boolean; // the Europe overview is open
+  arrowMode: Intent | null; // picking the destination of a new arrow order
   group: Set<string>; // several of the player's units chosen together
   cards: Record<string, boolean>; // panels the player opened or closed by hand
   ghosts: Map<string, { hex: Hex; turn: number }>; // where hidden enemy units were last seen
