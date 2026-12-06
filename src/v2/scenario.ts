@@ -1,0 +1,63 @@
+// Typed access to scenario files such as src/v2/data/v2-start-1939.json.
+import startJson from './data/v2-start-1939.json';
+
+export interface MajorSetup {
+  capital: string;
+  mobilisation: string;
+  will: number | null;
+  capitalLostWill?: number;
+  tradeWith?: string[];
+}
+
+export interface EventCondition {
+  willAtMost?: Record<string, number>;
+  status?: Record<string, 'active' | 'surrendered' | 'conquered'>;
+  controls?: Record<string, string>;
+  anyOf?: EventCondition[];
+}
+
+export interface CampaignEvent {
+  id: string;
+  text: string;
+  from?: string;
+  to?: string;
+  if?: EventCondition;
+  then: {
+    join?: Record<string, 'axis' | 'allies'>;
+    mobilise?: Record<string, string>;
+    will?: Record<string, number>;
+    flags?: Record<string, boolean>;
+  };
+}
+
+export interface Scenario {
+  id: string;
+  name: string;
+  initiative: 'axis' | 'allies';
+  majors: Record<string, MajorSetup>;
+  nationStatus?: Record<string, 'active' | 'surrendered' | 'conquered'>;
+  alignment?: Record<string, string>;
+  control: Record<string, string>;
+  /** Fort levels that differ from the map's fortress flag (e.g. the Westwall in the south). */
+  forts?: Record<string, number>;
+  flags?: Record<string, boolean>;
+  /** What happens to regions when a nation surrenders. */
+  surrender?: Record<string, { occupy: string[]; text: string }>;
+  /** [nation, kind, strength, location] */
+  units: [string, string, number, string][];
+  garrisonDefault: number;
+  garrisons: Record<string, number>;
+  resources: {
+    oil: { needs: string[]; regions: string[] };
+    iron: { needs: string[]; regions: string[]; winterRoute: string; summerRoute: string };
+  };
+  events: CampaignEvent[];
+  ai: {
+    neutralTargets: Record<string, { from: string; nations: string[] }[]>;
+    /** Doctrine: AI nations that sit tight until a season (the Phoney War). */
+    noAttacksBefore?: Record<string, string>;
+  };
+  historicalAxisRegions1941: string[];
+}
+
+export const start1939 = startJson as unknown as Scenario;
