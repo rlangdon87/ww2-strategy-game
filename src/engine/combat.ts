@@ -103,14 +103,14 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   if (reserve) {
     const rs = world.rules.combat.reserveShift ?? 1;
     shift -= rs;
-    modifiers.push({ text: `${reserve.name} in reserve nearby: odds ${rs} step worse` });
+    modifiers.push({ text: `${reserve.name} waits in reserve right behind: odds ${rs} step worse (attack a unit with no reserve beside it to avoid this)` });
   }
   for (const a of attackers) {
     if (hasEffect(state, 'disrupt', a.id)) modifiers.push({ text: `${a.name} disrupted: half strength` });
     if (!a.inSupply) modifiers.push({ text: `${a.name} out of supply: half strength` });
-    if (a.quality !== 'regular') modifiers.push({ text: `${a.name} is ${a.quality}` });
+    if (a.quality !== 'regular') modifiers.push({ text: `${a.name} is ${a.quality}: strength ×${world.rules.quality[a.quality]} (already in its numbers)` });
   }
-  if (defender.quality !== 'regular') modifiers.push({ text: `Defender is ${defender.quality}` });
+  if (defender.quality !== 'regular') modifiers.push({ text: `Defender is ${defender.quality}: strength ×${world.rules.quality[defender.quality]} (already in its numbers)` });
 
   const column = Math.max(0, Math.min(cols.length - 1, baseColumn + shift));
   const row = world.rules.combat.table[column];

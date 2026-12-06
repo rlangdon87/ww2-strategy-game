@@ -50,7 +50,7 @@
     "Amsterdam"
    ],
    "color": "#2b59c3",
-   "goal": "Hold the line and keep Germany at +24 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
+   "goal": "Hold the line and keep Germany at +18 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
   }
  },
  "commandPoints": {
@@ -709,7 +709,7 @@
   },
   {
    "id": "a-7-i",
-   "name": "I CA (7th Army)",
+   "name": "French I Corps (7th Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -721,7 +721,7 @@
   },
   {
    "id": "a-7-xvi",
-   "name": "XVI CA (7th Army)",
+   "name": "French XVI Corps (7th Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -781,7 +781,7 @@
   },
   {
    "id": "a-1-iii",
-   "name": "III CA (1st Army)",
+   "name": "French III Corps (1st Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -793,7 +793,7 @@
   },
   {
    "id": "a-1-iv",
-   "name": "IV CA (1st Army)",
+   "name": "French IV Corps (1st Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -805,7 +805,7 @@
   },
   {
    "id": "a-1-v",
-   "name": "V CA (1st Army)",
+   "name": "French V Corps (1st Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -817,7 +817,7 @@
   },
   {
    "id": "a-9-ii",
-   "name": "II CA (9th Army)",
+   "name": "French II Corps (9th Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -829,7 +829,7 @@
   },
   {
    "id": "a-9-xi",
-   "name": "XI CA (9th Army)",
+   "name": "French XI Corps (9th Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -841,7 +841,7 @@
   },
   {
    "id": "a-9-xli",
-   "name": "XLI CA (9th Army)",
+   "name": "French XLI Corps (9th Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -853,7 +853,7 @@
   },
   {
    "id": "a-2-x",
-   "name": "X CA (2nd Army)",
+   "name": "French X Corps (2nd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -865,7 +865,7 @@
   },
   {
    "id": "a-2-xviii",
-   "name": "XVIII CA (2nd Army)",
+   "name": "French XVIII Corps (2nd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -925,7 +925,7 @@
   },
   {
    "id": "a-3-xxiv",
-   "name": "XXIV CA (3rd Army)",
+   "name": "French XXIV Corps (3rd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -937,7 +937,7 @@
   },
   {
    "id": "a-3-xlii",
-   "name": "XLII CA (3rd Army)",
+   "name": "French XLII Corps (3rd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -949,7 +949,7 @@
   },
   {
    "id": "a-3-vi",
-   "name": "VI CA (3rd Army)",
+   "name": "French VI Corps (3rd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -961,7 +961,7 @@
   },
   {
    "id": "a-4-xx",
-   "name": "XX CA (4th Army)",
+   "name": "French XX Corps (4th Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -973,7 +973,7 @@
   },
   {
    "id": "a-xxi",
-   "name": "XXI CA (3e DIM)",
+   "name": "French XXI Corps (3e DIM)",
    "side": "allied",
    "type": "motorized",
    "quality": "regular",
@@ -1055,7 +1055,7 @@
   },
   {
    "id": "a-6a-vii",
-   "name": "VII CA (6th Army)",
+   "name": "French VII Corps (6th Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -1081,7 +1081,7 @@
   },
   {
    "id": "a-7-xxiii",
-   "name": "XXIII CA (Somme)",
+   "name": "French XXIII Corps (Somme)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -1192,8 +1192,8 @@
   "germanPointsPerAlliedStep": 1,
   "germanVictoryAt": 38,
   "germanDecisiveAt": 56,
-  "alliedVictoryAt": 24,
-  "alliedDecisiveAt": 8,
+  "alliedVictoryAt": 18,
+  "alliedDecisiveAt": 6,
   "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."
  }
 }

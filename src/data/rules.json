@@ -253,7 +253,7 @@
     ],
     "combinedArmsShift": 1,
     "reserveShift": 1,
-    "reserveRange": 2,
+    "reserveRange": 1,
     "_modifiers": "combinedArmsShift: attacks with armour plus infantry or motorised units get this many columns right. reserveShift: a defender with a friendly reserve unit within reserveRange hexes gets this many columns left; the reserve is then committed."
   },
   "command": {
@@ -269,7 +269,7 @@
       "effect": "airStrike",
       "target": "enemyUnit",
       "stepLossChance": 0.34,
-      "description": "Dive bombers hit one enemy unit you can see. It is disrupted until your next turn (half attack and movement, easier to hit) and may lose a step."
+      "description": "Dive bombers hit one enemy unit you can see. It is disrupted until your next turn (half attack, easier to hit) and may lose a step."
     },
     {
       "id": "schwerpunkt",
@@ -313,7 +313,7 @@
       "cost": 1,
       "effect": "buildBridge",
       "target": "ownUnit",
-      "description": "Engineers bridge every river next to one of your units, so tanks can cross and attack there."
+      "description": "Engineers bridge every river next to one of your units and the units beside it, so tanks can cross and attack there. The bridges stay."
     },
     {
       "id": "luftwaffe-cover",
@@ -334,7 +334,7 @@
       "effect": "airStrike",
       "target": "enemyUnit",
       "stepLossChance": 0.25,
-      "description": "Allied bombers hit one enemy unit you can see. It is disrupted until your next turn (half attack and movement, easier to hit) and may lose a step."
+      "description": "Allied bombers hit one enemy unit you can see. It is disrupted until your next turn (half attack, easier to hit) and may lose a step."
     },
     {
       "id": "digin",

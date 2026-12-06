@@ -160,6 +160,8 @@ export interface Unit {
   moved?: boolean; // moved or attacked during its side's current turn
   reserve?: boolean; // held back last turn: supports nearby defenders
   evacuated?: boolean;
+  lostTurn?: number; // headquarters: turn it was found destroyed
+  rebuilt?: boolean; // headquarters: already rebuilt once
 }
 
 export interface LogEntry {
@@ -191,7 +193,7 @@ export interface GameState {
   surrendered?: string[]; // nations out of the war
   armistice?: boolean; // France has asked for terms
   orderHeat?: Record<string, { level: number; turn: number }>; // repeated orders cost more
-  aiPlan?: { target: string; since: number }; // the German computer's main objective
+  aiPlan?: { target: string; since: number; dist?: number; failed?: string[] }; // the German computer's main objective
   aiMemory?: Record<string, { hex: Hex; turn: number }>; // computer's last sightings of enemy units
   ai?: { side: Side; difficulty: 'easy' | 'normal' | 'hard' }; // the computer plays this side // one char per hex (row * cols + col): g german, a allied, - none
 }

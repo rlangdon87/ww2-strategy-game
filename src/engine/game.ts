@@ -1,7 +1,7 @@
 import { type Hex, distance, hexKey, neighbors, sameHex } from './hex';
 import { type CombatOutcome, resolveCombat } from './combat';
 import { reachableHexes, unitMaxMoves } from './movement';
-import { updateSupply } from './supply';
+import { suppliedHexes, updateSupply } from './supply';
 import { coolOrders } from './initiatives';
 import type { GameState, Side, Unit } from './types';
 import { type World, enemyOf, liveUnits, placeAt, terrainAt, unitAt } from './world';
@@ -46,7 +46,8 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
   updateControl(world, state);
   updateSupply(world, state, 'german');
   updateSupply(world, state, 'allied');
-  log(state, `${scenario.name} begins. ${scenario.sides[state.side].name} moves first.`);
+  const first = scenario.sides[state.side].name;
+  log(state, `${scenario.name} begins. ${first} ${/s$/.test(first) ? 'move' : 'moves'} first.`);
   startSideTurn(world, state);
   return state;
 }
@@ -84,6 +85,7 @@ function startSideTurn(world: World, state: GameState): void {
       }
     }
   }
+  returnHqs(world, state);
   // Effects a side created last turn end as its new turn starts.
   state.effects = state.effects.filter((e) => e.owner !== state.side);
   coolOrders(world, state);
@@ -104,6 +106,29 @@ function startSideTurn(world: World, state: GameState): void {
 }
 
 // Command points each turn: the scenario's figure, minus one for each headquarters destroyed or out of supply.
+// A destroyed headquarters is rebuilt once, two turns later, at a held city in supply away from the enemy.
+function returnHqs(world: World, state: GameState): void {
+  for (const u of state.units) {
+    if (u.side !== state.side || !world.rules.unitTypes[u.type].hq || u.onMap || u.evacuated || u.arrivesTurn > state.turn) continue;
+    if (u.steps > 0 || u.rebuilt) continue;
+    if (u.lostTurn === undefined) { u.lostTurn = state.turn; continue; }
+    if (state.turn - u.lostTurn < 2) continue;
+    const supplied = suppliedHexes(world, state, state.side);
+    const enemies = liveUnits(state, enemyOf(state.side));
+    const spots = world.scenario.places.filter((p) => state.owners[hexKey(p.hex!)] === state.side && supplied.has(hexKey(p.hex!)) && !unitAt(state, p.hex!)
+      && !enemies.some((e) => distance(e.hex, p.hex!) <= 3))
+      .sort((a, b) => Math.min(...enemies.map((e) => distance(e.hex, a.hex!))) - Math.min(...enemies.map((e) => distance(e.hex, b.hex!))));
+    if (!spots.length) continue;
+    u.hex = [...spots[0].hex!] as Hex;
+    u.steps = world.rules.unitTypes[u.type].maxSteps;
+    u.onMap = true;
+    u.inSupply = true;
+    u.turnsCutOff = 0;
+    u.rebuilt = true;
+    log(state, `${u.name} is rebuilt at ${spots[0].name}.`);
+  }
+}
+
 export function commandIncome(world: World, state: GameState, side: Side) {
   const bonus = state.ai?.side === side ? ({ easy: -1, normal: 0, hard: 1 })[state.ai.difficulty] : 0;
   const base = Math.max(1, (world.scenario.commandPoints?.[side] ?? 0) + bonus);
@@ -143,7 +168,9 @@ function updateOwnership(world: World, state: GameState, u: Unit): void {
   if (place && state.owners[hexKey(place.hex!)] !== u.side) {
     state.owners[hexKey(place.hex!)] = u.side;
     (state.captured ??= {})[hexKey(place.hex!)] = state.turn;
-    log(state, `${world.scenario.sides[u.side].name} ${u.side === 'allied' ? 'retake' : 'captures'} ${place.name}.`);
+    const back = place.owner === u.side;
+    const who = world.scenario.sides[u.side].name, plural = /s$/.test(who);
+    log(state, `${who} ${back ? (plural ? 'retake' : 'retakes') : (plural ? 'capture' : 'captures')} ${place.name}.`);
   }
 }
 
@@ -364,4 +391,4 @@ export function visibleEnemies(world: World, state: GameState, viewer: Side, sig
 }
 
 export { reachableHexes, sameHex };
-export { playInitiative, initiativeTargets, availableInitiatives, orderCost } from './initiatives';
+export { playInitiative, initiativeTargets, availableInitiatives, orderCost, pontoonEdges } from './initiatives';

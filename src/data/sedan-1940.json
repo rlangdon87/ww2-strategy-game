@@ -138,7 +138,7 @@
   },
   {
    "id": "a-9-xi",
-   "name": "XI CA (9th Army)",
+   "name": "French XI Corps (9th Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -150,7 +150,7 @@
   },
   {
    "id": "a-9-xli",
-   "name": "XLI CA (9th Army)",
+   "name": "French XLI Corps (9th Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -162,7 +162,7 @@
   },
   {
    "id": "a-2-x",
-   "name": "X CA (2nd Army)",
+   "name": "French X Corps (2nd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -174,7 +174,7 @@
   },
   {
    "id": "a-2-xviii",
-   "name": "XVIII CA (2nd Army)",
+   "name": "French XVIII Corps (2nd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -198,7 +198,7 @@
   },
   {
    "id": "a-xxi",
-   "name": "XXI CA (3e DIM)",
+   "name": "French XXI Corps (3e DIM)",
    "side": "allied",
    "type": "motorized",
    "quality": "regular",

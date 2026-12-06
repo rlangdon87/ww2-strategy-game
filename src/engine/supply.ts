@@ -15,7 +15,8 @@ export function depotHexes(world: World, state: GameState, side: Side): Set<stri
     out.add(key);
   }
   // Headquarters are mobile depots.
-  for (const u of liveUnits(state, side)) if (world.rules.unitTypes[u.type].hq) out.add(hexKey(u.hex));
+  // A cut-off headquarters relays nothing (and counts as lost for command points).
+  for (const u of liveUnits(state, side)) if (world.rules.unitTypes[u.type].hq && u.inSupply) out.add(hexKey(u.hex));
   return out;
 }
 

@@ -1,7 +1,7 @@
 import { type Hex, distance, hexKey, neighbors } from './hex';
 import type { GameState, Unit } from './types';
 import { suppliedHexes } from './supply';
-import { type World, enemyZone, hasEffect, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
+import { type World, enemyZone, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
 // Every hex a unit can reach this phase, with the movement points it would cost.
 export function reachableHexes(world: World, state: GameState, unit: Unit): Map<string, { hex: Hex; cost: number }> {
@@ -66,6 +66,5 @@ export function unitMaxMoves(world: World, unit: Unit, state: GameState): number
   const march = state.effects?.find((e) => e.kind === 'forcedMarch' && e.owner === unit.side);
   if (march && type.exploits && state.phase === 'move') moves += march.bonus ?? 0;
   if (!unit.inSupply) moves = Math.floor(moves * world.rules.supply.outOfSupplyMovementMultiplier);
-  if (hasEffect(state, 'disrupt', unit.id)) moves = Math.floor(moves * 0.5);
   return moves;
 }
