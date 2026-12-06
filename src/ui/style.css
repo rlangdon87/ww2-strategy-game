@@ -206,3 +206,4 @@ svg.map { flex: none; margin: auto; }
 .thinking { width: auto; display: flex; align-items: center; gap: 12px; font-size: 16px; }
 .spinner { width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.actionbar .ghost-btn { white-space: nowrap; font-size: 13px; }

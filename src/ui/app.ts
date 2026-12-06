@@ -10,7 +10,7 @@ import type { GameState, Side, Unit } from '../engine/types';
 import {
   type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
 } from '../engine/world';
-import { type AiReport, runAiTurn } from '../engine/ai';
+import { type AiReport, autoMoveQuiet, quietUnits, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
 
@@ -247,6 +247,14 @@ function handleAction(ui: UI, action: string, el: Element) {
         else if (!game.ai && ui.fog) ui.overlay = 'handoff';
       }
       break;
+    case 'auto': {
+      ui.undo.push(cloneState(game));
+      const moves = autoMoveQuiet(world, game);
+      ui.notice = moves.length ? `Moved ${moves.length} unit${moves.length > 1 ? 's' : ''} away from the fighting. Undo if you don't like it.` : 'Nothing worth moving on the quiet fronts.';
+      if (!moves.length) ui.undo.pop();
+      resetSelection(ui);
+      break;
+    }
     case 'undo':
       if (ui.undo.length) ui.game = ui.undo.pop()!;
       resetSelection(ui);
@@ -405,7 +413,7 @@ function renderTopBar(ui: UI): string {
   const idx = PHASES.findIndex((p) => p.id === game.phase);
   const goalText = game.side === 'german'
     ? `Germany ${sc.total >= 0 ? '+' : ''}${sc.total} of +${need} needed`
-    : `Germany ${sc.total >= 0 ? '+' : ''}${sc.total} · keep it under +${need}`;
+    : `Germany ${sc.total >= 0 ? '+' : ''}${sc.total} · keep it at +${world.scenario.scoring.alliedVictoryAt} or less`;
   return `<header class="topbar">
     <h1>${world.scenario.name}</h1>
     <div class="track">${track}<span class="muted">· turn ${game.turn} of ${turns}</span></div>
@@ -680,6 +688,7 @@ function renderActionBar(ui: UI): string {
   }
   return `<div class="actionbar">
     ${icon}<div class="ab-text"><div class="ab-title">${title}</div><div class="ab-sub">${ui.notice ? `<b>${ui.notice}</b> ` : ''}${text}</div></div>
+    ${(game.phase === 'move' || game.phase === 'exploit') && !sel ? (() => { const n = quietUnits(world, game).length; return n ? `<button class="ghost-btn" data-action="auto" title="The computer moves your units that are more than 4 hexes from any enemy you can see. You can undo it.">Auto-move ${n} quiet unit${n > 1 ? 's' : ''}</button>` : ''; })() : ''}
     ${ui.undo.length ? '<button data-action="undo">Undo move</button>' : ''}
     <button class="primary" data-action="next" ${game.gameOver ? 'disabled' : ''}>${nextLabel(game)}</button>
   </div>`;

@@ -21,7 +21,7 @@ interface Style {
 
 const AI_STYLE: Record<Side, Style> = {
   german: { aggression: 1.4, caution: 0.6, minSuccess: 3 },
-  allied: { aggression: 0.6, caution: 1.2, minSuccess: 4 },
+  allied: { aggression: 0.7, caution: 1.2, minSuccess: 3 },
 };
 
 const DIFFICULTY: Record<Difficulty, { attackBonus: number; noise: number; ordersPerTurn: number }> = {
@@ -87,8 +87,16 @@ function playOrders(world: World, state: GameState, limit: number): void {
         case 'focus': {
           // Where the most of our units touch the enemy.
           for (const h of targets) {
-            const n = mine.filter((m) => seen.some((e) => distance(e.hex, h) <= 1 && distance(m.hex, e.hex) === 1)).length;
-            consider(ini.id, n >= 2 ? n * 1.2 : 0, h);
+            const victims = seen.filter((e) => distance(e.hex, h) <= 1);
+            let best = 0;
+            for (const e of victims) {
+              const g = eligibleAttackers(world, state, e);
+              if (!g.length) continue;
+              const p = previewCombat(world, g, e, state);
+              const good = p.outcomes.filter((o) => o.result !== 'AL' && o.result !== 'NE').reduce((s, o) => s + o.chance, 0);
+              if (good >= 2 && good <= 5) best += 1; // the shift turns a doubtful attack into a good one
+            }
+            consider(ini.id, best * 1.5, h);
           }
           break;
         }
@@ -164,7 +172,21 @@ function seenEnemyUnits(world: World, state: GameState): Unit[] {
   return liveUnits(state, enemyOf(state.side)).filter((u) => ids.has(u.id));
 }
 
-function moveAll(world: World, state: GameState, report: AiReport, noise: number, rand: () => number, exploit: boolean): void {
+// For a person's side: move the units that are nowhere near the fighting, the way the computer would.
+export function autoMoveQuiet(world: World, state: GameState, quietRange = 4): AiMove[] {
+  if (state.phase !== 'move' && state.phase !== 'exploit') return [];
+  const seen = seenEnemyUnits(world, state);
+  const report: AiReport = { moves: [], logFrom: state.log.length };
+  moveAll(world, state, report, 0, () => 0.5, state.phase === 'exploit', (u) => nearest(u.hex, seen) > quietRange);
+  return report.moves;
+}
+
+export function quietUnits(world: World, state: GameState, quietRange = 4): Unit[] {
+  const seen = seenEnemyUnits(world, state);
+  return liveUnits(state, state.side).filter((u) => u.movesLeft > 0 && nearest(u.hex, seen) > quietRange);
+}
+
+function moveAll(world: World, state: GameState, report: AiReport, noise: number, rand: () => number, exploit: boolean, only?: (u: Unit) => boolean): void {
   const side = state.side;
   const style = AI_STYLE[side];
   const seen = seenEnemyUnits(world, state);
@@ -172,7 +194,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
   const goals = world.scenario.places.map((p) => ({ hex: p.hex!, vp: p.vp, ours: state.owners[hexKey(p.hex!)] === side }));
   // Units nearest the enemy or the goals move first, so the front is set before the rear fills in.
   const order = liveUnits(state, side)
-    .filter((u) => u.movesLeft > 0)
+    .filter((u) => u.movesLeft > 0 && (!only || only(u)))
     .sort((a, b) => nearest(a.hex, seen) - nearest(b.hex, seen));
   for (const u of order) {
     if (u.movesLeft <= 0) continue;
@@ -206,8 +228,13 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         const dist = distance(hex, g.hex);
         if (!g.ours) v += (g.vp * 3 * style.aggression) / (1 + dist) + (dist === 0 ? g.vp * 4 : 0);
         else {
-          const threat = seen.filter((e) => distance(e.hex, g.hex) <= 3).length;
-          if (threat) v += (g.vp * 2 * style.caution * Math.min(threat, 3)) / (1 + dist) + (dist === 0 ? g.vp * 2 : 0);
+          const near = seen.filter((e) => distance(e.hex, g.hex) <= 4);
+          if (near.length) {
+            v += (g.vp * 2 * style.caution * Math.min(near.length, 3)) / (1 + dist) + (dist === 0 ? g.vp * 3 : 0);
+            // Stand between the enemy and the objective.
+            const ed = Math.min(...near.map((e) => distance(e.hex, g.hex)));
+            if (dist < ed && nearest(hex, near) <= 3) v += g.vp * 0.6 * style.caution;
+          }
         }
       }
       // Enemies: the attacker wants to touch weak ones; everyone fears strong stacks next to them.

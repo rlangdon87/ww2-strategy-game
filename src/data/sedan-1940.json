@@ -23,7 +23,7 @@
    "name": "Germany",
    "supplyEdge": "east",
    "color": "#3c6e47",
-   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +6 to win."
+   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +8 to win."
   },
   "allied": {
    "name": "Allies",
@@ -36,7 +36,7 @@
     "Charleville"
    ],
    "color": "#2b59c3",
-   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany under +6."
+   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +5 or less."
   }
  },
  "commandPoints": {
@@ -281,9 +281,9 @@
   "evacuate"
  ],
  "scoring": {
-  "germanVictoryAt": 6,
-  "germanDecisiveAt": 10,
-  "alliedVictoryAt": 0,
-  "alliedDecisiveAt": -3
+  "germanVictoryAt": 8,
+  "germanDecisiveAt": 12,
+  "alliedVictoryAt": 5,
+  "alliedDecisiveAt": 2
  }
 }

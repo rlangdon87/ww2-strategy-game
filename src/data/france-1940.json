@@ -33,7 +33,7 @@
    "name": "Germany",
    "supplyEdge": "east",
    "color": "#3c6e47",
-   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points."
+   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +28 to win."
   },
   "allied": {
    "name": "Allies",
@@ -55,7 +55,7 @@
     "Liege"
    ],
    "color": "#2b59c3",
-   "goal": "Hold the line and keep Germany below +25 points. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
+   "goal": "Hold the line and keep Germany at +22 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
   }
  },
  "commandPoints": {
@@ -1194,10 +1194,10 @@
   }
  ],
  "scoring": {
-  "germanVictoryAt": 25,
+  "germanVictoryAt": 28,
   "germanDecisiveAt": 40,
-  "alliedVictoryAt": 12,
-  "alliedDecisiveAt": 4,
+  "alliedVictoryAt": 22,
+  "alliedDecisiveAt": 12,
   "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."
  }
 }
