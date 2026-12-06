@@ -1,0 +1,198 @@
+import { type Hex, distance, hexKey } from './hex';
+import { nextRandom } from './rng';
+import { suppliedHexes } from './supply';
+import type { GameState, Initiative, Unit } from './types';
+import { type World, edgeKey, enemyOf, liveUnits, riverBetween, terrainAt, unitAt } from './world';
+import { neighbors } from './hex';
+
+// Which enemies the side can see; kept here to avoid a circular import with game.ts.
+function seenEnemies(world: World, state: GameState): Unit[] {
+  const mine = liveUnits(state, state.side);
+  return liveUnits(state, enemyOf(state.side)).filter((e) => {
+    const forest = terrainAt(world, e.hex).blocksSight;
+    return mine.some((m) => distance(m.hex, e.hex) <= (forest ? 1 : 2));
+  });
+}
+
+export interface InitiativeStatus {
+  initiative: Initiative;
+  canPlay: boolean;
+  reason?: string;
+}
+
+export function availableInitiatives(world: World, state: GameState): InitiativeStatus[] {
+  return world.rules.initiatives
+    .filter((i) => i.side === state.side && !world.scenario.disabledInitiatives?.includes(i.id))
+    .map((initiative) => {
+      let reason: string | undefined;
+      if (state.phase !== 'command') reason = 'Only in the Orders phase';
+      else if (initiative.oncePerGame && state.usedOnce.includes(initiative.id)) reason = 'Already used this game';
+      else if (state.playedThisTurn.includes(initiative.id)) reason = 'Already played this turn';
+      else if (state.commandPoints[state.side] < initiative.cost) reason = 'Not enough command points';
+      else if (initiative.target !== 'none' && initiativeTargets(world, state, initiative).length === 0) reason = 'No valid target';
+      return { initiative, canPlay: !reason, reason };
+    });
+}
+
+// Hexes that are a legal target for the initiative.
+export function initiativeTargets(world: World, state: GameState, initiative: Initiative): Hex[] {
+  const all: Hex[] = [];
+  for (let row = 0; row < world.rows; row++) for (let col = 0; col < world.cols; col++) all.push([col, row]);
+  switch (initiative.target) {
+    case 'enemyUnit':
+      return seenEnemies(world, state).map((u) => u.hex);
+    case 'ownUnit': {
+      const own = liveUnits(state, state.side).filter((u) => world.rules.unitTypes[u.type].movement > 0 || initiative.effect !== 'rail');
+      if (initiative.effect === 'rail') {
+        const supplied = suppliedHexes(world, state, state.side);
+        return own.filter((u) => supplied.has(hexKey(u.hex))).map((u) => u.hex);
+      }
+      if (initiative.effect === 'buildBridge') return own.filter((u) => riverEdgesOf(world, state, u.hex, 'unbridged').length).map((u) => u.hex);
+      if (initiative.effect === 'blowBridges') return own.filter((u) => riverEdgesOf(world, state, u.hex, 'bridged').length).map((u) => u.hex);
+      if (initiative.effect === 'evacuate') return own.filter((u) => u.inSupply && portNear(world, state, u.hex)).map((u) => u.hex);
+      return own.map((u) => u.hex);
+    }
+    case 'hex': {
+      // A point of main effort only makes sense where the enemy has been seen.
+      const seen = seenEnemies(world, state);
+      return all.filter((h) => seen.some((e) => distance(e.hex, h) <= 1));
+    }
+    case 'emptyHex': {
+      const mine = liveUnits(state, state.side);
+      const range = initiative.range ?? 3;
+      const enemies = liveUnits(state, enemyOf(state.side));
+      return all.filter((h) => !unitAt(state, h) && !terrainAt(world, h).impassable && mine.some((m) => distance(m.hex, h) <= range)
+        && !enemies.some((e) => distance(e.hex, h) <= 1));
+    }
+    case 'none':
+      return [];
+  }
+}
+
+export interface PlayResult {
+  ok: boolean;
+  text: string;
+}
+
+export function playInitiative(world: World, state: GameState, id: string, target?: Hex): PlayResult {
+  const status = availableInitiatives(world, state).find((s) => s.initiative.id === id);
+  if (!status) return { ok: false, text: 'Unknown order.' };
+  if (!status.canPlay) return { ok: false, text: status.reason! };
+  const ini = status.initiative;
+  if (ini.target !== 'none') {
+    if (!target || !initiativeTargets(world, state, ini).some((h) => h[0] === target[0] && h[1] === target[1])) {
+      return { ok: false, text: 'Pick a highlighted hex.' };
+    }
+  }
+  const side = state.side;
+  const targetUnit = target ? unitAt(state, target) : undefined;
+  let text = '';
+  switch (ini.effect) {
+    case 'airStrike': {
+      const u = targetUnit!;
+      const cover = state.effects.find((e) => e.kind === 'fighterCover' && e.owner === u.side && e.hex && distance(e.hex, u.hex) <= (e.bonus ?? 3));
+      if (cover) {
+        const c = nextRandom(state.rngSeed);
+        state.rngSeed = c.seed;
+        if (c.value < (cover.chance ?? 0.5)) {
+          text = `${ini.name} on ${u.name} is turned back by enemy fighters (${cover.name}).`;
+          break;
+        }
+      }
+      state.effects.push({ kind: 'disrupt', owner: side, name: ini.name, unitId: u.id });
+      const r = nextRandom(state.rngSeed);
+      state.rngSeed = r.seed;
+      const hit = r.value < (ini.stepLossChance ?? 0);
+      if (hit) {
+        u.steps--;
+        state.stepsLost[u.side]++;
+        if (u.steps <= 0) u.onMap = false;
+      }
+      text = `${ini.name} on ${u.name}: disrupted${hit ? (u.onMap ? ' and loses a step' : ' and destroyed') : ''}.`;
+      break;
+    }
+    case 'fighterCover':
+      state.effects.push({ kind: 'fighterCover', owner: side, name: ini.name, hex: [...target!] as Hex, bonus: ini.range ?? 3, chance: ini.interceptChance ?? 0.5 });
+      text = `${ini.name} over ${targetUnit!.name}: enemy air strikes within ${ini.range ?? 3} hexes may be turned back until your next turn.`;
+      break;
+    case 'evacuate': {
+      const port = portNear(world, state, targetUnit!.hex)!;
+      const saved = liveUnits(state, side).filter((u) => u.inSupply && distance(u.hex, port.hex!) <= 1 && world.rules.unitTypes[u.type].movement > 0);
+      let steps = 0;
+      for (const u of saved) {
+        steps += u.steps;
+        u.onMap = false;
+        u.evacuated = true;
+      }
+      state.evacuatedSteps = (state.evacuatedSteps ?? 0) + steps;
+      text = `Evacuation from ${port.name}: ${saved.map((u) => u.name).join(', ')} taken off by sea (${steps} strength saved).`;
+      break;
+    }
+    case 'focus':
+      state.effects.push({ kind: 'focus', owner: side, name: ini.name, hex: target });
+      text = `${ini.name}: attacks around the marked hex get better odds this turn.`;
+      break;
+    case 'forcedMarch':
+      state.effects.push({ kind: 'forcedMarch', owner: side, name: ini.name, bonus: ini.bonus ?? 2 });
+      text = `${ini.name}: armour and motorised units get +${ini.bonus ?? 2} movement this turn.`;
+      break;
+    case 'digIn':
+      state.effects.push({ kind: 'digIn', owner: side, name: ini.name, unitId: targetUnit!.id });
+      text = `${targetUnit!.name} digs in.`;
+      break;
+    case 'rail':
+      state.effects.push({ kind: 'rail', owner: side, name: ini.name, unitId: targetUnit!.id, bonus: ini.range ?? 99 });
+      text = `${targetUnit!.name} boards trains: it can move to any safe hex in supply this turn.`;
+      break;
+    case 'buildBridge': {
+      const keys = riverEdgesOf(world, state, targetUnit!.hex, 'unbridged');
+      state.bridgesBuilt.push(...keys);
+      state.bridgesBlown = state.bridgesBlown.filter((k) => !keys.includes(k));
+      text = `Engineers bridge the river at ${targetUnit!.name}'s position. Tanks can now cross there.`;
+      break;
+    }
+    case 'blowBridges': {
+      const keys = riverEdgesOf(world, state, targetUnit!.hex, 'bridged');
+      state.bridgesBlown.push(...keys);
+      state.bridgesBuilt = state.bridgesBuilt.filter((k) => !keys.includes(k));
+      text = `${targetUnit!.name} blows ${keys.length} bridge${keys.length > 1 ? 's' : ''}.`;
+      break;
+    }
+    case 'paratroopers': {
+      const t = ini.unit!;
+      const uid = `${side}-${ini.id}-${state.turn}`;
+      state.units.push({
+        id: uid, name: t.name, side, type: t.type, quality: t.quality, hex: [...target!] as Hex,
+        steps: world.rules.unitTypes[t.type].maxSteps, onMap: true, arrivesTurn: state.turn,
+        movesLeft: 0, hasAttacked: false, inSupply: true, turnsCutOff: 0,
+      });
+      const place = world.scenario.places.find((p) => p.hex![0] === target![0] && p.hex![1] === target![1]);
+      if (place) state.owners[hexKey(place.hex!)] = side;
+      text = `${t.name} drops behind the lines${place ? ` and seizes ${place.name}` : ''}.`;
+      break;
+    }
+  }
+  state.commandPoints[side] -= ini.cost;
+  state.playedThisTurn.push(ini.id);
+  if (ini.oncePerGame) state.usedOnce.push(ini.id);
+  state.log.push({ turn: state.turn, side, text: `Order: ${text}` });
+  return { ok: true, text };
+}
+
+// River edges around a hex, either those with a working bridge or those without.
+export function riverEdgesOf(world: World, state: GameState, hex: Hex, which: 'bridged' | 'unbridged'): string[] {
+  const out: string[] = [];
+  for (const n of neighbors(hex, world.cols, world.rows)) {
+    if (!riverBetween(world, hex, n)) continue;
+    const key = edgeKey(hex, n);
+    const bridged = state.bridgesBuilt.includes(key) || (world.bridges.has(key) && !state.bridgesBlown.includes(key));
+    if ((which === 'bridged') === bridged) out.push(key);
+  }
+  return out;
+}
+
+// A port the side holds, in or next to the hex.
+export function portNear(world: World, state: GameState, hex: Hex) {
+  return world.scenario.places.find((p) => (world.scenario.ports ?? []).includes(p.name) && p.hex
+    && state.owners[hexKey(p.hex)] === state.side && distance(p.hex, hex) <= 1);
+}

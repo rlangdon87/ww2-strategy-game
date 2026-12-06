@@ -1,0 +1,158 @@
+{
+  "_readme": "Test battle. Map rows use the terrain characters from rules.json. Hex positions are [column, row], counted from 0 at the top left.",
+  "id": "meuse-test",
+  "name": "Meuse Crossing (test battle)",
+  "description": "German forces must force the river line and push west toward Reims before Allied reserves arrive.",
+  "turns": 8,
+  "firstSide": "german",
+  "sides": {
+    "german": {
+      "name": "Germany",
+      "supplyEdge": "east",
+      "color": "#59636b",
+      "goal": "Break across the river and push west. Capture Sedan, Charleville and Reims and destroy Allied units. Every captured place and destroyed Allied step scores points."
+    },
+    "allied": {
+      "name": "Allies",
+      "supplyEdge": "west",
+      "color": "#3d6fb6",
+      "goal": "Hold the river line and make every German attack costly. Germany must score at least +4 to win; keep them below that by holding cities and destroying German steps. Reserves arrive on turn 3."
+    }
+  },
+  "map": [".H...~.FF.", ".....C.F..", "..F..~..FF", "..F..~.FFF", ".C...~..F.", ".....C.FF.", "..H..~..F.", "..H..~....", "...X.~.FF.", ".....~...."],
+  "places": [
+    {
+      "name": "Charleville",
+      "hex": [5, 1],
+      "vp": 2,
+      "owner": "allied"
+    },
+    {
+      "name": "Sedan",
+      "hex": [5, 5],
+      "vp": 3,
+      "owner": "allied"
+    },
+    {
+      "name": "Reims",
+      "hex": [1, 4],
+      "vp": 5,
+      "owner": "allied"
+    }
+  ],
+  "units": [
+    {
+      "id": "g-1pz",
+      "name": "XIX Panzer Corps",
+      "side": "german",
+      "type": "armor",
+      "quality": "veteran",
+      "hex": [7, 4]
+    },
+    {
+      "id": "g-2pz",
+      "name": "XLI Panzer Corps",
+      "side": "german",
+      "type": "armor",
+      "quality": "veteran",
+      "hex": [7, 2]
+    },
+    {
+      "id": "g-mot",
+      "name": "XIV Motorised Corps",
+      "side": "german",
+      "type": "motorized",
+      "quality": "regular",
+      "hex": [8, 5]
+    },
+    {
+      "id": "g-inf1",
+      "name": "III Corps",
+      "side": "german",
+      "type": "infantry",
+      "quality": "regular",
+      "hex": [7, 6]
+    },
+    {
+      "id": "g-inf2",
+      "name": "VI Corps",
+      "side": "german",
+      "type": "infantry",
+      "quality": "regular",
+      "hex": [7, 0]
+    },
+    {
+      "id": "g-inf3",
+      "name": "XVIII Corps",
+      "side": "german",
+      "type": "infantry",
+      "quality": "regular",
+      "hex": [8, 7]
+    },
+    {
+      "id": "a-x",
+      "name": "X Corps",
+      "side": "allied",
+      "type": "infantry",
+      "quality": "green",
+      "hex": [5, 5]
+    },
+    {
+      "id": "a-xli",
+      "name": "XLI Corps",
+      "side": "allied",
+      "type": "infantry",
+      "quality": "regular",
+      "hex": [5, 1]
+    },
+    {
+      "id": "a-ii",
+      "name": "II Corps",
+      "side": "allied",
+      "type": "infantry",
+      "quality": "regular",
+      "hex": [4, 3]
+    },
+    {
+      "id": "a-xviii",
+      "name": "XVIII Corps",
+      "side": "allied",
+      "type": "infantry",
+      "quality": "green",
+      "hex": [4, 7]
+    },
+    {
+      "id": "a-3dcr",
+      "name": "3rd Armoured Div.",
+      "side": "allied",
+      "type": "armor",
+      "quality": "regular",
+      "hex": [2, 5]
+    },
+    {
+      "id": "a-fort",
+      "name": "Fortress Sector",
+      "side": "allied",
+      "type": "fortress",
+      "quality": "regular",
+      "hex": [3, 8]
+    },
+    {
+      "id": "a-res",
+      "name": "XXI Corps (reserve)",
+      "side": "allied",
+      "type": "motorized",
+      "quality": "regular",
+      "hex": [0, 4],
+      "arrivesTurn": 3
+    }
+  ],
+  "scoring": {
+    "_readme": "Score = German points minus Allied points. Germans earn the VP of each place they have captured plus 1 per Allied step destroyed. Allies earn 1 per German step destroyed. A score of 0 matches a stalemate; history is roughly +5.",
+    "germanVictoryAt": 4,
+    "germanDecisiveAt": 10,
+    "alliedVictoryAt": -4,
+    "alliedDecisiveAt": -10
+  },
+  "commandPoints": {"german": 3, "allied": 2}
+}

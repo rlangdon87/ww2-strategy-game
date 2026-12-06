@@ -1,0 +1,365 @@
+import { type Hex, distance, hexKey, neighbors, sameHex } from './hex';
+import { type CombatOutcome, resolveCombat } from './combat';
+import { reachableHexes, unitMaxMoves } from './movement';
+import { updateSupply } from './supply';
+import type { GameState, Side, Unit } from './types';
+import { type World, enemyOf, liveUnits, placeAt, terrainAt, unitAt } from './world';
+
+export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameState['ai']): GameState {
+  const { scenario, rules } = world;
+  const state: GameState = {
+    scenarioId: scenario.id,
+    turn: 1,
+    side: scenario.firstSide,
+    phase: 'move',
+    units: scenario.units.map((u) => ({
+      id: u.id,
+      name: u.name,
+      side: u.side,
+      type: u.type,
+      quality: u.quality,
+      hex: [...u.hex!] as Hex,
+      steps: u.steps ?? rules.unitTypes[u.type].maxSteps,
+      arrivesTurn: u.arrivesTurn ?? 1,
+      onMap: (u.arrivesTurn ?? 1) <= 1,
+      movesLeft: 0,
+      hasAttacked: false,
+      inSupply: true,
+      turnsCutOff: 0,
+      nation: u.nation,
+    })),
+    owners: Object.fromEntries(scenario.places.map((p) => [hexKey(p.hex!), p.owner])),
+    stepsLost: { german: 0, allied: 0 },
+    log: [],
+    rngSeed: seed,
+    gameOver: false,
+    commandPoints: { german: 0, allied: 0 },
+    effects: [],
+    usedOnce: [],
+    playedThisTurn: [],
+    bridgesBlown: [],
+    bridgesBuilt: [],
+    ai,
+  };
+  state.control = initialControl(world, state);
+  updateControl(world, state);
+  updateSupply(world, state, 'german');
+  updateSupply(world, state, 'allied');
+  log(state, `${scenario.name} begins. ${scenario.sides[state.side].name} moves first.`);
+  startSideTurn(world, state);
+  return state;
+}
+
+export const cloneState = (s: GameState): GameState => JSON.parse(JSON.stringify(s));
+
+function log(state: GameState, text: string): void {
+  state.log.push({ turn: state.turn, side: state.side, text });
+}
+
+function nearestFreeHex(world: World, state: GameState, hex: Hex): Hex | null {
+  if (!unitAt(state, hex)) return hex;
+  const seen = new Set([hexKey(hex)]);
+  const queue: Hex[] = [hex];
+  while (queue.length) {
+    const h = queue.shift()!;
+    for (const n of neighbors(h, world.cols, world.rows)) {
+      if (seen.has(hexKey(n))) continue;
+      seen.add(hexKey(n));
+      if (!unitAt(state, n)) return n;
+      queue.push(n);
+    }
+  }
+  return null;
+}
+
+function startSideTurn(world: World, state: GameState): void {
+  for (const u of state.units) {
+    if (!u.onMap && !u.evacuated && u.steps > 0 && u.side === state.side && u.arrivesTurn <= state.turn && !state.surrendered?.includes(u.nation ?? '')) {
+      const hex = nearestFreeHex(world, state, u.hex);
+      if (hex) {
+        u.hex = hex;
+        u.onMap = true;
+        log(state, `Reinforcements: ${u.name} arrives.`);
+      }
+    }
+  }
+  // Effects a side created last turn end as its new turn starts.
+  state.effects = state.effects.filter((e) => e.owner !== state.side);
+  updateControl(world, state);
+  state.playedThisTurn = [];
+  updateSupply(world, state, state.side);
+  const cp = commandIncome(world, state, state.side);
+  state.commandPoints[state.side] = Math.min(world.rules.command.maxBanked, state.commandPoints[state.side] + cp.points);
+  if (cp.lostHqs) log(state, `${cp.lostHqs} headquarters lost or cut off: ${cp.points} command point${cp.points === 1 ? '' : 's'} this turn instead of ${cp.base}.`);
+  state.phase = 'command';
+  for (const u of liveUnits(state, state.side)) {
+    u.hasAttacked = false;
+    u.movesLeft = 0;
+    u.moved = false;
+    u.advanced = false;
+    u.reserve = false;
+  }
+}
+
+// Command points each turn: the scenario's figure, minus one for each headquarters destroyed or out of supply.
+export function commandIncome(world: World, state: GameState, side: Side) {
+  const bonus = state.ai?.side === side ? ({ easy: -1, normal: 0, hard: 1 })[state.ai.difficulty] : 0;
+  const base = Math.max(1, (world.scenario.commandPoints?.[side] ?? 0) + bonus);
+  const hqs = state.units.filter((u) => u.side === side && world.rules.unitTypes[u.type].hq && u.arrivesTurn <= state.turn);
+  const lostHqs = hqs.filter((u) => !u.onMap || !u.inSupply).length;
+  return { base, lostHqs, points: Math.max(1, base - lostHqs) };
+}
+
+// Units that stood still last turn, in supply and away from the enemy, back up nearby defenders.
+function markReserves(world: World, state: GameState): void {
+  const enemies = liveUnits(state, enemyOf(state.side));
+  for (const u of liveUnits(state, state.side)) {
+    const t = world.rules.unitTypes[u.type];
+    u.reserve = !u.moved && !u.hasAttacked && u.inSupply && t.movement > 0 && !t.hq && t.attackPerStep > 0
+      && !enemies.some((e) => distance(e.hex, u.hex) === 1);
+  }
+}
+
+// The Netherlands and Belgium give up when enough of their cities fall.
+function checkSurrenders(world: World, state: GameState): void {
+  for (const s of world.scenario.surrender ?? []) {
+    if (state.surrendered?.includes(s.nation)) continue;
+    const held = s.cities.filter((name) => {
+      const p = world.scenario.places.find((x) => x.name === name);
+      return p && state.owners[hexKey(p.hex!)] === 'german';
+    }).length;
+    if (held < s.need) continue;
+    (state.surrendered ??= []).push(s.nation);
+    const gone = state.units.filter((u) => u.nation === s.nation && u.onMap);
+    for (const u of gone) u.onMap = false;
+    log(state, `${s.name} surrenders. ${gone.length ? `${gone.map((u) => u.name).join(', ')} lay down their arms. ` : ''}Germany gains ${s.vp} points.`);
+  }
+}
+
+function updateOwnership(world: World, state: GameState, u: Unit): void {
+  const place = placeAt(world, u.hex);
+  if (place && state.owners[hexKey(place.hex!)] !== u.side) {
+    state.owners[hexKey(place.hex!)] = u.side;
+    (state.captured ??= {})[hexKey(place.hex!)] = state.turn;
+    log(state, `${world.scenario.sides[u.side].name} ${u.side === 'allied' ? 'retake' : 'captures'} ${place.name}.`);
+  }
+}
+
+// ---------- territory ----------
+// Start: hexes in Germany are German, everything else Allied (test maps: the side whose units are nearer).
+function initialControl(world: World, state: GameState): string {
+  const out: string[] = [];
+  const live = state.units.filter((u) => u.onMap);
+  for (let row = 0; row < world.rows; row++) {
+    for (let col = 0; col < world.cols; col++) {
+      if (terrainAt(world, [col, row]).impassable) { out.push('-'); continue; }
+      if (world.map) { out.push(world.map.country[row]?.[col] === 'G' ? 'g' : 'a'); continue; }
+      let best = Infinity, side: Side = 'allied';
+      for (const u of live) { const d = distance(u.hex, [col, row]); if (d < best) { best = d; side = u.side; } }
+      out.push(side === 'german' ? 'g' : 'a');
+    }
+  }
+  return out.join('');
+}
+
+const CTRL: Record<Side, string> = { german: 'g', allied: 'a' };
+
+// Units hold their hex and the empty hexes around them that no enemy unit also touches.
+// Small pockets fully surrounded by one side's ground go to that side.
+export function updateControl(world: World, state: GameState): void {
+  if (!state.control || state.control.length !== world.cols * world.rows) state.control = initialControl(world, state);
+  const c = state.control.split('');
+  const idx = (h: Hex) => h[1] * world.cols + h[0];
+  const touch = new Map<number, Set<Side>>();
+  for (const u of state.units) {
+    if (!u.onMap) continue;
+    c[idx(u.hex)] = CTRL[u.side];
+    for (const n of neighbors(u.hex, world.cols, world.rows)) {
+      const i = idx(n);
+      if (!touch.has(i)) touch.set(i, new Set());
+      touch.get(i)!.add(u.side);
+    }
+  }
+  for (const [i, sides] of touch) {
+    const col = i % world.cols, row = Math.floor(i / world.cols);
+    if (c[i] === '-' || unitAt(state, [col, row])) continue;
+    if (sides.size === 1) c[i] = CTRL[[...sides][0]];
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    for (let row = 0; row < world.rows; row++) {
+      for (let col = 0; col < world.cols; col++) {
+        const i = row * world.cols + col;
+        if (c[i] === '-' || unitAt(state, [col, row])) continue;
+        const ns = neighbors([col, row], world.cols, world.rows).map((n) => c[idx(n)]).filter((x) => x !== '-');
+        if (ns.length >= 3 && ns.every((x) => x === ns[0]) && ns[0] !== c[i]) c[i] = ns[0];
+      }
+    }
+  }
+  state.control = c.join('');
+}
+
+export function controlAt(world: World, state: GameState, hex: Hex): Side | null {
+  const ch = state.control?.[hex[1] * world.cols + hex[0]];
+  return ch === 'g' ? 'german' : ch === 'a' ? 'allied' : null;
+}
+
+function enemyZoneHas(world: World, state: GameState, u: Unit): boolean {
+  return liveUnits(state, enemyOf(u.side)).some((e) => distance(e.hex, u.hex) === 1);
+}
+
+export function canMove(state: GameState, u: Unit): boolean {
+  return !state.gameOver && u.side === state.side && u.onMap && u.movesLeft > 0 && (state.phase === 'move' || state.phase === 'exploit');
+}
+
+export function moveUnit(world: World, state: GameState, unitId: string, to: Hex): boolean {
+  const u = state.units.find((x) => x.id === unitId);
+  if (!u || !canMove(state, u)) return false;
+  const target = reachableHexes(world, state, u).get(hexKey(to));
+  if (!target) return false;
+  u.hex = [...to] as Hex;
+  u.movesLeft = Math.max(0, u.movesLeft - target.cost);
+  // Entering an enemy zone of control ends the unit's movement.
+  if (enemyZoneHas(world, state, u)) u.movesLeft = 0;
+  u.moved = true;
+  updateOwnership(world, state, u);
+  updateControl(world, state);
+  // A rail move uses the whole turn's movement and the order.
+  state.effects = state.effects.filter((e) => !(e.kind === 'rail' && e.unitId === u.id));
+  return true;
+}
+
+export function attack(world: World, state: GameState, attackerIds: string[], defenderId: string): CombatOutcome | null {
+  if (state.phase !== 'combat' || state.gameOver) return null;
+  const defender = state.units.find((u) => u.id === defenderId && u.onMap && u.side !== state.side);
+  const attackers = state.units.filter((u) => attackerIds.includes(u.id) && u.side === state.side && u.onMap && !u.hasAttacked);
+  if (!defender || !attackers.length || attackers.some((a) => distance(a.hex, defender.hex) !== 1)) return null;
+  const outcome = resolveCombat(world, state, attackers, defender);
+  updateControl(world, state);
+  log(state, outcome.text);
+  return outcome;
+}
+
+// After a successful attack, one attacker may move into the hex the defender left.
+export function advanceAfterCombat(world: World, state: GameState, unitId: string, hex: Hex): boolean {
+  const u = state.units.find((x) => x.id === unitId);
+  if (!u || u.side !== state.side || unitAt(state, hex) || distance(u.hex, hex) !== 1) return false;
+  if (world.rules.unitTypes[u.type].movement === 0) return false;
+  u.hex = [...hex] as Hex;
+  u.moved = true;
+  u.advanced = true;
+  updateOwnership(world, state, u);
+  updateControl(world, state);
+  log(state, `${u.name} advances into ${placeAt(world, hex)?.name ?? terrainAt(world, hex).name.toLowerCase()}.`);
+  return true;
+}
+
+export function nextPhase(world: World, state: GameState): void {
+  if (state.gameOver) return;
+  if (state.phase === 'command') {
+    state.phase = 'move';
+    for (const u of liveUnits(state, state.side)) u.movesLeft = unitMaxMoves(world, u, state);
+  } else if (state.phase === 'move') {
+    state.phase = 'combat';
+    for (const u of liveUnits(state, state.side)) u.movesLeft = 0;
+  } else if (state.phase === 'combat') {
+    state.phase = 'exploit';
+    updateSupply(world, state, state.side);
+    // Only units that did not attack, or that advanced into a gap they opened, can exploit.
+    for (const u of liveUnits(state, state.side)) u.movesLeft = u.hasAttacked && !u.advanced ? 0 : unitMaxMoves(world, u, state);
+  } else {
+    endTurn(world, state);
+  }
+}
+
+export function endTurn(world: World, state: GameState): void {
+  const { rules, scenario } = world;
+  updateSupply(world, state, state.side);
+  for (const u of liveUnits(state, state.side)) {
+    if (u.inSupply) {
+      u.turnsCutOff = 0;
+      continue;
+    }
+    u.turnsCutOff++;
+    if (u.turnsCutOff >= (rules.supply.surrenderAfterTurns ?? 99)) {
+      state.stepsLost[u.side] += u.steps;
+      u.steps = 0;
+      u.onMap = false;
+      log(state, `${u.name} has been encircled for ${u.turnsCutOff} turns and surrenders.`);
+      continue;
+    }
+    if (u.turnsCutOff >= rules.supply.turnsCutOffBeforeStepLoss) {
+      u.steps--;
+      state.stepsLost[u.side]++;
+      if (u.steps <= 0) u.onMap = false;
+      log(state, `${u.name} has been cut off from supply and loses a step${u.onMap ? '' : ', and is destroyed'}.`);
+    }
+  }
+  markReserves(world, state);
+  checkSurrenders(world, state);
+  if (state.side === 'german' && !state.gameOver) {
+    const paris = scenario.places.find((p) => p.name === 'Paris');
+    if (paris && state.owners[hexKey(paris.hex!)] === 'german' && score(world, state).total >= scenario.scoring.germanVictoryAt) {
+      state.armistice = true;
+      state.gameOver = true;
+      log(state, `With Paris lost and the armies broken, France asks for an armistice. ${score(world, state).gradeText}`);
+      return;
+    }
+  }
+  const nextSide = enemyOf(state.side);
+  if (nextSide === scenario.firstSide) state.turn++;
+  if (state.turn > scenario.turns) {
+    state.turn = scenario.turns;
+    state.gameOver = true;
+    const s = score(world, state);
+    log(state, `The battle is over. ${s.gradeText}`);
+    return;
+  }
+  state.side = nextSide;
+  startSideTurn(world, state);
+  updateSupply(world, state, enemyOf(state.side));
+}
+
+export interface Score {
+  german: number;
+  allied: number;
+  total: number;
+  grade: string;
+  gradeText: string;
+}
+
+export function score(world: World, state: GameState): Score {
+  // The Allies have about twice as many units, so each of their lost steps is worth less.
+  let german = Math.floor(state.stepsLost.allied * (world.scenario.scoring.germanPointsPerAlliedStep ?? 1));
+  let allied = state.stepsLost.german;
+  for (const p of world.scenario.places) {
+    const owner = state.owners[hexKey(p.hex!)];
+    if (owner !== p.owner) {
+      if (owner === 'german') german += p.vp;
+      else allied += p.vp;
+    }
+  }
+  allied += Math.floor((state.evacuatedSteps ?? 0) / 2);
+  for (const s of world.scenario.surrender ?? []) if (state.surrendered?.includes(s.nation)) german += s.vp;
+  const total = german - allied;
+  const sc = world.scenario.scoring;
+  let grade = 'Draw';
+  if (total >= sc.germanDecisiveAt) grade = 'Decisive German victory';
+  else if (total >= sc.germanVictoryAt) grade = 'German victory';
+  else if (total <= sc.alliedDecisiveAt) grade = 'Decisive Allied victory';
+  else if (total <= sc.alliedVictoryAt) grade = 'Allied victory';
+  return { german, allied, total, grade, gradeText: `${grade} (score ${total >= 0 ? '+' : ''}${total}).` };
+}
+
+// Which enemy units the given side can currently see. Units in forest are only seen up close.
+export function visibleEnemies(world: World, state: GameState, viewer: Side, sightRange = 2): Set<string> {
+  const seen = new Set<string>();
+  const mine = liveUnits(state, viewer);
+  for (const e of liveUnits(state, enemyOf(viewer))) {
+    const range = terrainAt(world, e.hex).blocksSight ? 1 : sightRange;
+    if (mine.some((m) => distance(m.hex, e.hex) <= range)) seen.add(e.id);
+  }
+  return seen;
+}
+
+export { reachableHexes, sameHex };
+export { playInitiative, initiativeTargets, availableInitiatives } from './initiatives';

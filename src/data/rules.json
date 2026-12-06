@@ -1,0 +1,404 @@
+{
+  "_readme": "Game balance numbers. Edit these to change how the game plays; no code changes needed.",
+  "terrain": {
+    "clear": {
+      "char": ".",
+      "name": "Clear",
+      "moveCost": 1,
+      "defenseShift": 0,
+      "blocksSight": false,
+      "color": "#d9dfc0"
+    },
+    "forest": {
+      "char": "F",
+      "name": "Forest",
+      "moveCost": 2,
+      "defenseShift": 1,
+      "blocksSight": true,
+      "color": "#8fae7e"
+    },
+    "hills": {
+      "char": "H",
+      "name": "Hills",
+      "moveCost": 2,
+      "defenseShift": 1,
+      "blocksSight": false,
+      "color": "#c3b48c"
+    },
+    "river": {
+      "char": "~",
+      "name": "River",
+      "moveCost": 3,
+      "defenseShift": 2,
+      "blocksSight": false,
+      "color": "#8db8d8"
+    },
+    "city": {
+      "char": "C",
+      "name": "City",
+      "moveCost": 1,
+      "defenseShift": 1,
+      "blocksSight": false,
+      "color": "#c9c3bb"
+    },
+    "fort": {
+      "char": "X",
+      "name": "Fortress line",
+      "moveCost": 1,
+      "defenseShift": 3,
+      "blocksSight": false,
+      "color": "#a9a29a"
+    },
+    "polder": {
+      "char": "P",
+      "name": "Polder",
+      "moveCost": 2,
+      "defenseShift": 1,
+      "blocksSight": false,
+      "color": "#d3e3d6"
+    },
+    "sea": {
+      "char": "S",
+      "name": "Sea",
+      "moveCost": 99,
+      "defenseShift": 0,
+      "blocksSight": false,
+      "color": "#b9d4df",
+      "impassable": true
+    }
+  },
+  "unitTypes": {
+    "armor": {
+      "name": "Armour",
+      "attackPerStep": 3,
+      "defensePerStep": 2,
+      "movement": 7,
+      "maxSteps": 3,
+      "exploits": true,
+      "armour": true
+    },
+    "motorized": {
+      "name": "Motorised infantry",
+      "attackPerStep": 2,
+      "defensePerStep": 2,
+      "movement": 6,
+      "maxSteps": 3,
+      "exploits": true
+    },
+    "infantry": {
+      "name": "Infantry",
+      "attackPerStep": 2,
+      "defensePerStep": 2,
+      "movement": 4,
+      "maxSteps": 3,
+      "exploits": false
+    },
+    "fortress": {
+      "name": "Fortress",
+      "attackPerStep": 0,
+      "defensePerStep": 4,
+      "movement": 0,
+      "maxSteps": 2,
+      "exploits": false
+    },
+    "airborne": {
+      "name": "Airborne",
+      "attackPerStep": 2,
+      "defensePerStep": 2,
+      "movement": 4,
+      "maxSteps": 2,
+      "exploits": false
+    },
+    "hq": {
+      "name": "Headquarters",
+      "attackPerStep": 0,
+      "defensePerStep": 1,
+      "movement": 6,
+      "maxSteps": 1,
+      "exploits": true,
+      "hq": true
+    }
+  },
+  "quality": {
+    "veteran": 1.25,
+    "regular": 1.0,
+    "green": 0.75
+  },
+  "supply": {
+    "rangeHexes": 5,
+    "outOfSupplyAttackMultiplier": 0.5,
+    "outOfSupplyMovementMultiplier": 0.5,
+    "turnsCutOffBeforeStepLoss": 2,
+    "defenderOutOfSupplyShift": 1,
+    "depotAfterTurns": 1,
+    "surrenderAfterTurns": 3
+  },
+  "movement": {
+    "exploitMovementMultiplier": 0.5,
+    "leaveEnemyZoneExtraCost": 1
+  },
+  "combat": {
+    "_results": "AL attacker loses a step, NE no effect, DR defender retreats, DL defender loses a step, DLR loses a step and retreats, DB defender broken: loses two steps and retreats.",
+    "columns": [
+      {
+        "label": "1:3",
+        "minRatio": 0
+      },
+      {
+        "label": "1:2",
+        "minRatio": 0.5
+      },
+      {
+        "label": "1:1",
+        "minRatio": 1
+      },
+      {
+        "label": "3:2",
+        "minRatio": 1.5
+      },
+      {
+        "label": "2:1",
+        "minRatio": 2
+      },
+      {
+        "label": "3:1",
+        "minRatio": 3
+      },
+      {
+        "label": "4:1",
+        "minRatio": 4
+      },
+      {
+        "label": "5:1",
+        "minRatio": 5
+      },
+      {
+        "label": "6:1",
+        "minRatio": 6
+      }
+    ],
+    "table": [
+      [
+        "AL",
+        "AL",
+        "AL",
+        "AL",
+        "NE",
+        "DR"
+      ],
+      [
+        "AL",
+        "AL",
+        "AL",
+        "NE",
+        "DR",
+        "DR"
+      ],
+      [
+        "AL",
+        "AL",
+        "NE",
+        "DR",
+        "DR",
+        "DL"
+      ],
+      [
+        "AL",
+        "NE",
+        "DR",
+        "DR",
+        "DL",
+        "DLR"
+      ],
+      [
+        "AL",
+        "DR",
+        "DR",
+        "DL",
+        "DLR",
+        "DLR"
+      ],
+      [
+        "NE",
+        "DR",
+        "DL",
+        "DLR",
+        "DLR",
+        "DB"
+      ],
+      [
+        "DR",
+        "DL",
+        "DLR",
+        "DLR",
+        "DB",
+        "DB"
+      ],
+      [
+        "DL",
+        "DLR",
+        "DLR",
+        "DB",
+        "DB",
+        "DB"
+      ],
+      [
+        "DLR",
+        "DLR",
+        "DB",
+        "DB",
+        "DB",
+        "DB"
+      ]
+    ],
+    "combinedArmsShift": 1,
+    "reserveShift": 1,
+    "reserveRange": 2,
+    "_modifiers": "combinedArmsShift: attacks with armour plus infantry or motorised units get this many columns right. reserveShift: a defender with a friendly reserve unit within reserveRange hexes gets this many columns left; the reserve is then committed."
+  },
+  "command": {
+    "_readme": "Command points buy initiatives in the Orders phase. Unspent points carry over up to maxBanked.",
+    "maxBanked": 6
+  },
+  "initiatives": [
+    {
+      "id": "stuka",
+      "side": "german",
+      "name": "Stuka strike",
+      "cost": 2,
+      "effect": "airStrike",
+      "target": "enemyUnit",
+      "stepLossChance": 0.34,
+      "description": "Dive bombers hit one enemy unit you can see. It is disrupted until your next turn (half attack and movement, easier to hit) and may lose a step."
+    },
+    {
+      "id": "schwerpunkt",
+      "side": "german",
+      "name": "Schwerpunkt",
+      "cost": 1,
+      "effect": "focus",
+      "target": "hex",
+      "description": "Pick the point of main effort. This turn, your attacks on enemy units in or next to that hex get odds one step better."
+    },
+    {
+      "id": "blitz",
+      "side": "german",
+      "name": "Blitz advance",
+      "cost": 2,
+      "effect": "forcedMarch",
+      "target": "none",
+      "bonus": 2,
+      "description": "Your armour and motorised units get 2 extra movement this turn."
+    },
+    {
+      "id": "paras",
+      "side": "german",
+      "name": "Paratroopers",
+      "cost": 3,
+      "effect": "paratroopers",
+      "target": "emptyHex",
+      "range": 3,
+      "oncePerGame": true,
+      "unit": {
+        "name": "7th Air Division",
+        "type": "airborne",
+        "quality": "veteran"
+      },
+      "description": "Drop an airborne unit on an empty hex within 3 hexes of your forces and not next to an enemy unit, to seize a crossing or city just behind the lines. Once per game."
+    },
+    {
+      "id": "pontoon",
+      "side": "german",
+      "name": "Pontoon bridge",
+      "cost": 1,
+      "effect": "buildBridge",
+      "target": "ownUnit",
+      "description": "Engineers bridge every river next to one of your units, so tanks can cross and attack there."
+    },
+    {
+      "id": "luftwaffe-cover",
+      "side": "german",
+      "name": "Fighter umbrella",
+      "cost": 1,
+      "effect": "fighterCover",
+      "target": "ownUnit",
+      "range": 3,
+      "interceptChance": 0.5,
+      "description": "Messerschmitts patrol over one of your units. Until your next turn, enemy air strikes on your units within 3 hexes of it are turned back half the time."
+    },
+    {
+      "id": "raf",
+      "side": "allied",
+      "name": "Air strike",
+      "cost": 2,
+      "effect": "airStrike",
+      "target": "enemyUnit",
+      "stepLossChance": 0.25,
+      "description": "Allied bombers hit one enemy unit you can see. It is disrupted until your next turn (half attack and movement, easier to hit) and may lose a step."
+    },
+    {
+      "id": "digin",
+      "side": "allied",
+      "name": "Dig in",
+      "cost": 1,
+      "effect": "digIn",
+      "target": "ownUnit",
+      "description": "One of your units prepares its position. Enemy attacks on it get odds one step worse until your next turn."
+    },
+    {
+      "id": "rail",
+      "side": "allied",
+      "name": "Rail reserves",
+      "cost": 2,
+      "effect": "rail",
+      "target": "ownUnit",
+      "description": "Pick one unit that is in supply. This turn it can move by rail up to 8 hexes to an empty hex in supply that is not next to the enemy.",
+      "range": 8
+    },
+    {
+      "id": "counter",
+      "side": "allied",
+      "name": "Counterattack",
+      "cost": 1,
+      "effect": "focus",
+      "target": "hex",
+      "description": "Concentrate artillery and reserves. This turn, your attacks on enemy units in or next to that hex get odds one step better."
+    },
+    {
+      "id": "blow",
+      "side": "allied",
+      "name": "Blow bridges",
+      "cost": 1,
+      "effect": "blowBridges",
+      "target": "ownUnit",
+      "description": "Demolish every bridge next to one of your units. German tanks can't cross there until engineers rebuild."
+    },
+    {
+      "id": "raf-cover",
+      "side": "allied",
+      "name": "Fighter cover",
+      "cost": 1,
+      "effect": "fighterCover",
+      "target": "ownUnit",
+      "range": 3,
+      "interceptChance": 0.5,
+      "description": "Hurricanes and Moranes patrol over one of your units. Until your next turn, Stuka strikes on your units within 3 hexes of it are turned back half the time."
+    },
+    {
+      "id": "evacuate",
+      "side": "allied",
+      "name": "Evacuate by sea",
+      "cost": 2,
+      "effect": "evacuate",
+      "target": "ownUnit",
+      "description": "Ships take off every Allied unit in or next to a port you hold and that is in supply. They leave the battle, but their strength is saved: no points to Germany for them, and 1 point to the Allies for every 2 strength evacuated."
+    }
+  ],
+  "river": {
+    "_readme": "Rivers run along hex edges. Tanks and motorised units need a bridge to cross or attack across one.",
+    "crossCost": 2,
+    "attackShift": 2,
+    "bridgedAttackShift": 1,
+    "mechanizedNeedBridge": true
+  }
+}
