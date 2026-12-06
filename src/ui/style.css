@@ -440,3 +440,4 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 }
 /* The map scrolls past the bottom bar and the dock, so no unit is stuck under them. */
 .mapwrap > svg { margin-right: 120px; margin-bottom: 140px; }
+.unit .gar { font-size: 1.8px; font-weight: 800; fill: #facc15; }

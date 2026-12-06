@@ -273,6 +273,9 @@ export interface Unit {
   hexesMoved?: number; // hexes moved during its side's current turn (Fuel-hungry, command delay)
   heldLastTurn?: boolean; // did not move during its side's last turn (fire plans)
   preparing?: { hex: Hex; turn: number }; // declared a Prepared attack on this hex, on this turn
+  wear?: number; // tanks and motorised: turns of attacking without a rest (worn out at the limit)
+  blooded?: boolean; // already promoted once for winning against the odds
+  garrison?: string; // a holding force detached from this unit: holds ground, can't attack
   lostTurn?: number; // headquarters: turn it was found destroyed
   rebuilt?: boolean; // headquarters: already rebuilt once
 }

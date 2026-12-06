@@ -5,7 +5,7 @@ import { reachableHexes, unitMaxMoves } from './movement';
 import { suppliedHexes, updateSupply } from './supply';
 import { coolOrders } from './initiatives';
 import type { AttackStyle, GameState, Side, Unit } from './types';
-import { revealContacts } from './tactics';
+import { revealContacts, wearAndRefit } from './tactics';
 import { type World, enemyOf, liveUnits, placeAt, terrainAt, unitAt } from './world';
 
 // plans: each side's opening plan id, or 'auto' for the computer's pick. Missing: the historical plan.
@@ -338,6 +338,8 @@ export function endTurn(world: World, state: GameState): void {
   updateSupply(world, state, state.side);
   // Units that stayed put this turn have their fire plans ready for the enemy's turn.
   for (const u of liveUnits(state, state.side)) u.heldLastTurn = !u.hexesMoved;
+  const worn = wearAndRefit(world, state, state.side);
+  if (worn.length) log(state, `${worn.join('; ')}.`);
   for (const u of liveUnits(state, state.side)) {
     if (u.inSupply) {
       u.turnsCutOff = 0;

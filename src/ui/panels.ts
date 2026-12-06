@@ -1,5 +1,5 @@
 import { type CombatOutcome, type Modifier, RESULT_TEXT, attackStrength, canProbe, shortMod, defenseStrength, eligibleAttackers, previewCombat } from '../engine/combat';
-import { TRAIT_TEXT, canPrepare, canStandFast, orderKnown, preparedBy, traitsKnown } from '../engine/tactics';
+import { TRAIT_TEXT, canDetach, rejoinTarget, wornOut, canPrepare, canStandFast, orderKnown, preparedBy, traitsKnown } from '../engine/tactics';
 import {
   advanceAfterCombat, attack, capSteps, tempoInReach, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
   controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, stepPoints, visibleEnemies,
@@ -400,6 +400,9 @@ export function renderActionBar(ui: UI): string {
     ui.unitCard = `<div class="ucard-h">${sel.name}</div>
       <div class="ucard-n"><span><b>${n.a}</b> attack</span><span><b>${n.d}</b> defence</span><span><b>${n.m}</b> moves <i>${movesNote(world, game, sel, n.m)}</i></span></div>
       <div>${type.name}, ${sel.quality}, strength ${sel.steps} of ${type.maxSteps}</div>
+      ${sel.garrison ? '<div>Garrison: holds ground, can\'t attack</div>' : ''}
+      ${wornOut(world, sel) ? '<div class="warn-soft">Worn out: attack ×0.75 until it spends a quiet turn in supply</div>' : (sel.wear ? `<div class="muted">Wear ${sel.wear} of ${world.rules.tactics?.wearLimit ?? 3}: a quiet turn in supply refits it</div>` : '')}
+      ${sel.blooded ? '<div class="muted">Blooded: promoted once for winning against the odds</div>' : ''}
       ${traitLine(game, sel, viewer(game)) ? `<div class="ucard-t">${traitLine(game, sel, viewer(game))}</div>` : ''}
       <div>${sel.inSupply ? 'In supply <span class="muted">(green dashed line: its route)</span>' : supply}</div>
       ${[hqNote(world, sel), ...fx.filter(Boolean), far.trim(), type.exploits ? 'Needs a bridge to cross rivers.' : ''].filter(Boolean).map((t) => `<div class="muted">${t}</div>`).join('')}`;
@@ -422,6 +425,8 @@ export function renderActionBar(ui: UI): string {
   return `<div class="actionbar">
     ${icon}<div class="ab-text"><div class="ab-title">${title}</div>${ui.notice || text ? `<div class="ab-sub" title="${(`${ui.notice ?? ''} ${text}`).replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}">${ui.notice ? `<b>${ui.notice}</b> ` : ''}${text}</div>` : ''}</div>
     ${sfBtn}
+    ${sel && canDetach(world, game, sel) && sel.side === viewer(game) ? `<button class="ghost-btn" data-action="detach" title="Leave 1 step of ${sel.name} on an empty hex next to it, to hold ground (a captured city, a bridge). The garrison can't attack and can rejoin later.">Detach garrison</button>` : ''}
+    ${sel && sel.garrison && sel.side === viewer(game) && rejoinTarget(world, game, sel) ? `<button class="ghost-btn" data-action="rejoin" title="Merge this garrison back into ${rejoinTarget(world, game, sel)!.name} next to it.">Rejoin</button>` : ''}
     ${arrowButtons(ui, sel)}
     ${ui.group.size ? '<button class="ghost-btn" data-action="group-hold" title="Units in cities, dug in or already at the front stay put. The rest move up to fill gaps just behind the front, in supply, out of reach of enemy units, never crossing a river toward the enemy.">Hold the line</button><button class="ghost-btn" data-action="group-clear">Clear</button>' : ''}
     ${(game.phase === 'move' || game.phase === 'exploit') && !sel && !ui.group.size && game.side === viewer(game) ? `<span class="selbtns"><button class="ghost-btn" data-action="group-type" data-kind="tanks" title="Select every tank and motorised unit on screen that can still move. Zoom or scroll to choose which front. Then click a hex to send them all there.">Tanks on screen</button><button class="ghost-btn" data-action="group-type" data-kind="foot" title="Select every infantry unit on screen that can still move. Zoom or scroll to choose which front. Then click a hex to send them, or Hold the line.">Infantry on screen</button></span>` : ''}
@@ -495,6 +500,8 @@ export function renderStatus(ui: UI) {
   const place = placeAt(world, h);
   const u = unitAt(game, h);
   const seenU = u && visibleIds(ui).has(u.id) ? u : undefined;
+  // The selected unit already has its card beside it.
+  if (seenU && seenU.id === ui.selected && ui.unitCard) { el.textContent = ''; el.classList.remove('on'); return; }
   const rivers = new Set<string>();
   let open = 0;
   for (const n of neighbors(h, world.cols, world.rows)) {

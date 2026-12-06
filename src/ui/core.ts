@@ -106,6 +106,7 @@ export interface UI {
   scroll: { left: number; top: number } | null;
   centerOn?: Hex | null; // centre the map here on the next render (start of a game)
   unitCard?: string; // details of the selected unit, shown beside its counter
+  detachMode?: string | null; // unit whose garrison is being placed
   toast?: string | null; // a one-line note that fades by itself
   showStep?: number; // which seen enemy move "Show me" is on
   showHex?: Hex | null; // hex highlighted by "Show me"

@@ -3,7 +3,7 @@ import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
   controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, stepPoints, visibleEnemies,
 } from '../engine/game';
-import { markPreparing } from '../engine/tactics';
+import { detachGarrison, markPreparing, rejoin } from '../engine/tactics';
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
 import { unitMaxMoves } from '../engine/movement';
 import { cutByMove, cutOffReason, depotHexes, supplyPath, suppliedHexes } from '../engine/supply';
@@ -516,6 +516,13 @@ export function handleAction(ui: UI, action: string, el: Element) {
       break;
     }
     case 'cancel-attack': ui.target = null; ui.attackers.clear(); ui.attackStyle = null; break;
+    case 'detach': ui.detachMode = ui.selected; ui.notice = 'Click an empty hex next to the unit for its garrison.'; return;
+    case 'rejoin': {
+      const g = game.units.find((x) => x.id === ui.selected);
+      const t = g ? rejoin(world, game, g) : undefined;
+      if (t) { ui.notice = `The garrison rejoins ${t.name}.`; ui.selected = t.id; }
+      break;
+    }
     case 'stand-fast': {
       const u = game.units.find((x) => x.id === el.closest('[data-unit]')!.getAttribute('data-unit'));
       if (u && u.side === game.side) u.defenceOrder = u.defenceOrder === 'standFast' ? 'normal' : 'standFast';
@@ -550,6 +557,17 @@ export function clickHex(ui: UI, hex: Hex) {
   const clicked = unitAt(game, hex);
   const visible = visibleIds(ui);
   if (game.side !== viewer(game) || game.gameOver) return;
+  if (ui.detachMode) {
+    const u = game.units.find((x) => x.id === ui.detachMode);
+    ui.detachMode = null;
+    const before = cloneState(game);
+    const g = u ? detachGarrison(world, game, u, hex) : null;
+    if (!g) { ui.notice = 'A garrison goes on an empty hex next to the unit.'; return; }
+    ui.undo.push(before);
+    ui.notice = `${g.name} holds this hex with 1 step. It can't attack; move it next to its unit and press Rejoin to merge them again.`;
+    game.log.push({ turn: game.turn, side: game.side, text: `${u!.name} leaves a garrison.` });
+    return;
+  }
   if (ui.arrowMode) {
     const ids = ui.group.size ? [...ui.group] : ui.selected ? [ui.selected] : [];
     const before = cloneState(game);

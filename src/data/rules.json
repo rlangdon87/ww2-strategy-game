@@ -430,6 +430,9 @@
       "uk",
       "be",
       "nl"
-    ]
+    ],
+    "wearLimit": 3,
+    "wornAttackMultiplier": 0.75,
+    "_about2": "wearLimit: tanks and motorised units that attack this many turns without a quiet turn in supply are worn out (attack x wornAttackMultiplier). Blooded: winning an attack at 1:1 or worse raises a green or regular attacker one level, once. Rout: a Shaken unit given a retreat result loses one more step. Garrisons: 1 step detached from a 2+ step unit, can't attack, can rejoin."
   }
 }

@@ -15,6 +15,8 @@ export interface TacticsRules {
   tanksAloneShift: number;
   firePlanNations: string[];
   commandDelayNations: string[];
+  wearLimit: number;
+  wornAttackMultiplier: number;
 }
 
 export const TRAIT_TEXT: Record<Trait, { name: string; icon: string; text: string }> = {
@@ -117,4 +119,56 @@ export function revealContacts(state: GameState, side: Side): void {
   }
   // Orders the side itself showed are hidden again: it may change them now.
   state.orderSeen = (state.orderSeen ?? []).filter((id) => state.units.find((u) => u.id === id)?.side !== side);
+}
+
+// Panzer wear: tanks and motorised units that attack turn after turn wear out; a quiet turn in supply refits them.
+export const wears = (world: World, u: Unit) => { const t = world.rules.unitTypes[u.type]; return !!t.exploits && !t.hq; };
+export const wornOut = (world: World, u: Unit) => wears(world, u) && (u.wear ?? 0) >= tr(world).wearLimit;
+
+export function wearAndRefit(world: World, state: GameState, side: Side): string[] {
+  const out: string[] = [];
+  for (const u of liveUnits(state, side)) {
+    if (!wears(world, u)) continue;
+    const before = u.wear ?? 0;
+    if (u.hasAttacked && !u.preparing) u.wear = Math.min(tr(world).wearLimit, before + 1);
+    else if (!u.hexesMoved && !u.hasAttacked && u.inSupply && before > 0) { u.wear = 0; out.push(`${u.name} refits`); }
+    if ((u.wear ?? 0) >= tr(world).wearLimit && before < tr(world).wearLimit) out.push(`${u.name} is worn out`);
+  }
+  return out;
+}
+
+// Detach a garrison: a unit of 2+ steps leaves 1 step to hold a hex next to it. The garrison can't attack.
+export function canDetach(world: World, state: GameState, u: Unit): boolean {
+  const t = world.rules.unitTypes[u.type];
+  return u.side === state.side && u.onMap && !u.garrison && u.steps >= 2 && !t.hq && t.movement > 0 && t.attackPerStep > 0
+    && !u.hasAttacked && (state.phase === 'move' || state.phase === 'exploit');
+}
+
+export function detachGarrison(world: World, state: GameState, u: Unit, to: Hex): Unit | null {
+  if (!canDetach(world, state, u) || !areAdjacent(u.hex, to) || state.units.some((x) => x.onMap && x.hex[0] === to[0] && x.hex[1] === to[1])) return null;
+  if (terrainAt(world, to).impassable) return null;
+  const n = state.units.filter((x) => x.garrison === u.id).length + 1;
+  const g: Unit = { ...u, id: `${u.id}-g${n}`, name: `${u.name} (garrison)`, hex: [...to] as Hex, steps: 1, movesLeft: 0, hasAttacked: true, garrison: u.id,
+    traits: u.traits ? [...u.traits] : undefined, arms: u.arms ? [...u.arms] : undefined, preparing: undefined, reserve: false, arrivesTurn: state.turn };
+  u.steps -= 1;
+  state.units.push(g);
+  return g;
+}
+
+// A garrison next to its parent (or any unit of the same type with room) rejoins it. Steps are kept.
+export function rejoinTarget(world: World, state: GameState, g: Unit): Unit | undefined {
+  if (!g.garrison || g.side !== state.side) return undefined;
+  const max = world.rules.unitTypes[g.type].maxSteps;
+  return liveUnits(state, g.side).filter((u) => !u.garrison && u.type === g.type && u.steps < max && areAdjacent(u.hex, g.hex))
+    .sort((a, b) => Number(b.id === g.garrison) - Number(a.id === g.garrison))[0];
+}
+
+export function rejoin(world: World, state: GameState, g: Unit): Unit | undefined {
+  const t = rejoinTarget(world, state, g);
+  if (!t) return undefined;
+  t.steps += g.steps;
+  g.steps = 0;
+  g.onMap = false;
+  g.evacuated = true; // gone without counting as a loss
+  return t;
 }

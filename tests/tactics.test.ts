@@ -5,7 +5,8 @@ import campaignJson from '../src/data/france-1940.json';
 import { type Hex, neighbors } from '../src/engine/hex';
 import { eligibleAttackers, previewCombat, resolveCombat, whyLine } from '../src/engine/combat';
 import { endTurn, newGame } from '../src/engine/game';
-import { markPreparing, revealContacts, shakeAround } from '../src/engine/tactics';
+import { detachGarrison, markPreparing, rejoin, revealContacts, shakeAround, wearAndRefit } from '../src/engine/tactics';
+import { attackStrength } from '../src/engine/combat';
 import type { GameState, MapData, Rules, Scenario, Unit } from '../src/engine/types';
 import { makeWorld, riverBetween } from '../src/engine/world';
 
@@ -174,5 +175,43 @@ describe('round 10: attack styles and Stand fast', () => {
     u.hexesMoved = 2;
     endTurn(W, s);
     expect(u.heldLastTurn).toBe(false);
+  });
+});
+
+describe('round 10 extras', () => {
+  it('detach a garrison: steps conserved, it can\'t attack, and it rejoins', () => {
+    const { s, d, att, centre } = fight('g-x', ['a-2-xviii']);
+    s.side = 'allied'; s.phase = 'move';
+    const u = att[0];
+    const spot = neighbors(u.hex, W.cols, W.rows).find((h) => !occupied(s, h) && W.terrain[h[1]][h[0]] !== 'S' && !(h[0] === centre[0] && h[1] === centre[1]))!;
+    const g = detachGarrison(W, s, u, spot)!;
+    expect(g.steps + u.steps).toBe(3);
+    s.phase = 'combat'; g.hasAttacked = false;
+    if (Math.abs(g.hex[0] - d.hex[0]) + Math.abs(g.hex[1] - d.hex[1]) <= 1) expect(eligibleAttackers(W, s, d).map((x) => x.id)).not.toContain(g.id);
+    s.phase = 'move';
+    expect(rejoin(W, s, g)?.id).toBe(u.id);
+    expect(u.steps).toBe(3);
+    expect(s.stepsLost.allied).toBe(0);
+  });
+  it('panzers that attack three turns running are worn out until a quiet turn refits them', () => {
+    const { s, att } = fight('a-2-xviii', ['g-xix']);
+    const pz = att[0];
+    const fresh = attackStrength(W, pz, s);
+    for (let i = 0; i < 3; i++) { pz.hasAttacked = true; pz.hexesMoved = 0; wearAndRefit(W, s, 'german'); }
+    expect(attackStrength(W, pz, s)).toBeLessThan(fresh);
+    pz.hasAttacked = false; pz.hexesMoved = 0;
+    wearAndRefit(W, s, 'german');
+    expect(attackStrength(W, pz, s)).toBe(fresh);
+  });
+  it('a shaken unit given a retreat result routs and loses another step', () => {
+    let routed = false;
+    for (let seed = 1; seed < 40 && !routed; seed++) {
+      const { s, d, att } = fight('a-2-x', ['g-xix', 'g-x']);
+      s.rngSeed = seed;
+      s.effects.push({ kind: 'shaken', owner: 'allied', name: 'test', unitId: d.id });
+      const out = resolveCombat(W, s, att, d);
+      if (/routs/.test(out.text)) routed = true;
+    }
+    expect(routed).toBe(true);
   });
 });

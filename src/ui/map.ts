@@ -469,6 +469,7 @@ export function renderUnit(ui: UI, u: Unit, highlighted: boolean, attackable: bo
     <svg x="${x - 1.5}" y="${y - s / 2 + 0.9}" width="3" height="3" viewBox="0 0 24 24" color="#fff" style="--chip:${sideColor(world, u.side)}">${UNIT_ICONS[u.type] ?? ''}</svg>
     <text class="nums${att > 0 ? '' : ' def'}" x="${x}" y="${y + 2.15}">${big}</text>
     ${pips}
+    ${u.garrison ? `<text class="gar" x="${x - s / 2 + 0.6}" y="${y + s / 2 - 0.6}">G</text>` : ''}
     ${spent ? `<g class="done-tick"><circle cx="${x + s / 2 - 0.2}" cy="${y - s / 2 + 0.2}" r="1.15"/><path d="M${x + s / 2 - 0.75} ${y - s / 2 + 0.2}l.4 .45l.75 -.9"/><title>Done for this step</title></g>` : ''}
     ${badges.filter((b) => b !== BADGES.disrupt).map((b, i) => `<circle cx="${x + s / 2 - 0.1}" cy="${y - s / 2 + 2 + i * 1.6}" r=".75" fill="${b.color}" stroke="#fff" stroke-width=".3"><title>${b.text}</title></circle>`).join('')}
     ${chevrons(u.quality, x - s / 2 + 0.5, y - s / 2 + 1.2)}

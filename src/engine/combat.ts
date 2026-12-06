@@ -2,7 +2,7 @@ import { type Hex, areAdjacent, hexKey, neighbors } from './hex';
 import { cannotAttack, columnMods, focusBonus } from './plans';
 import { nextRandom } from './rng';
 import type { AttackStyle, CombatResult, GameState, Side, Unit } from './types';
-import { type ArmsSlots, armsSlots, canStandFast, closeTerrain, delayedAttacker, fuelSpent, hasFirePlan, hasTrait, orderKnown, preparedBy, reveal, shakeAround, tr, traitsKnown } from './tactics';
+import { type ArmsSlots, wornOut, armsSlots, canStandFast, closeTerrain, delayedAttacker, fuelSpent, hasFirePlan, hasTrait, orderKnown, preparedBy, reveal, shakeAround, tr, traitsKnown } from './tactics';
 import { distance } from './hex';
 import { type World, placeAt, edgeKey, enemyOf, enemyZone, hasEffect, isSupplyEdge, liveUnits, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
@@ -49,6 +49,7 @@ export function attackStrength(world: World, u: Unit, state?: GameState): number
   let s = type.attackPerStep * u.steps * (world.rules.quality[u.quality] ?? 1);
   if (!u.inSupply) s *= world.rules.supply.outOfSupplyAttackMultiplier;
   if (hasEffect(state, 'disrupt', u.id)) s *= 0.5;
+  if (wornOut(world, u)) s *= tr(world).wornAttackMultiplier;
   return Math.round(s * 10) / 10;
 }
 
@@ -64,6 +65,7 @@ export function eligibleAttackers(world: World, state: GameState, target: Unit):
       areAdjacent(u.hex, target.hex) &&
       !cannotAttack(world, state, u) &&
       !fuelSpent(world, u) &&
+      !u.garrison &&
       world.rules.unitTypes[u.type].attackPerStep > 0 &&
       // Tanks can't attack across a river with no bridge.
       !(world.rules.river.mechanizedNeedBridge && world.rules.unitTypes[u.type].exploits && unbridgedRiver(world, state, u.hex, target.hex)),
@@ -158,6 +160,7 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   for (const a of attackers) {
     if (hasEffect(state, 'disrupt', a.id)) add(`${a.name} disrupted: half strength`, 0, 'note');
     if (!a.inSupply) add(`${a.name} out of supply: half strength`, 0, 'note');
+    if (wornOut(world, a)) add(`${a.name} is worn out from fighting without a rest: strength ×${tr(world).wornAttackMultiplier}`, 0, 'note');
     if (a.quality !== 'regular') add(`${a.name} is ${a.quality}: strength ×${world.rules.quality[a.quality]} (already in its numbers)`, 0, 'note');
   }
   if (defender.quality !== 'regular') add(`Defender is ${defender.quality}: strength ×${world.rules.quality[defender.quality]} (already in its numbers)`, 0, 'note');
@@ -342,7 +345,21 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
       }
       break;
   }
+  // Rout: a Shaken unit that is driven back runs, and loses another step.
+  if (defender.onMap && hasEffect(state, 'shaken', defender.id) && (result === 'DR' || result === 'DLR' || result === 'DB')) {
+    loseStep(state, defender);
+    extra.push(`${defender.name} was shaken and routs, losing another step`);
+  }
   if (!defender.onMap) extra.push(`${defender.name} is destroyed`);
+  // Blooded: winning at even odds or worse promotes green or regular attackers, once each.
+  if (result !== 'AL' && result !== 'NE' && style !== 'probe' && preview.column <= 2) {
+    for (const a of attackers) {
+      if (a.blooded || !a.onMap || a.quality === 'veteran' || a.garrison) continue;
+      a.quality = a.quality === 'green' ? 'regular' : 'veteran';
+      a.blooded = true;
+      extra.push(`${a.name} is blooded: now ${a.quality}`);
+    }
+  }
   if (defender.side === 'allied' && (wasBroken || !defender.onMap)) {
     const shaken = shakeAround(world, state, defender, startHex, `Panic after ${defender.name} ${defender.onMap ? 'broke' : 'was destroyed'}`);
     if (shaken.length) extra.push(`${shaken.join(' and ')} ${shaken.length > 1 ? 'are' : 'is'} shaken`);
