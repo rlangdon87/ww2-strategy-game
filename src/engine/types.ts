@@ -11,6 +11,7 @@ export interface TerrainRule {
   defenseShift: number;
   blocksSight: boolean;
   color: string;
+  impassable?: boolean;
 }
 
 export interface UnitTypeRule {
@@ -36,10 +37,11 @@ export interface Rules {
   movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number };
   combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][] };
   command: { maxBanked: number };
+  river: { crossCost: number; attackShift: number; bridgedAttackShift: number; mechanizedNeedBridge: boolean };
   initiatives: Initiative[];
 }
 
-export type InitiativeEffect = 'airStrike' | 'focus' | 'forcedMarch' | 'paratroopers' | 'digIn' | 'rail';
+export type InitiativeEffect = 'airStrike' | 'focus' | 'forcedMarch' | 'paratroopers' | 'digIn' | 'rail' | 'buildBridge' | 'blowBridges';
 export type InitiativeTarget = 'enemyUnit' | 'ownUnit' | 'hex' | 'emptyHex' | 'none';
 
 export interface Initiative {
@@ -73,15 +75,34 @@ export interface ScenarioUnit {
   side: Side;
   type: string;
   quality: string;
-  hex: Hex;
+  hex?: Hex;
+  at?: [number, number]; // longitude, latitude
+  city?: string;
+  steps?: number;
   arrivesTurn?: number;
 }
 
 export interface Place {
   name: string;
-  hex: Hex;
+  hex?: Hex;
   vp: number;
   owner: Side;
+}
+
+export type Edge = 'east' | 'west' | 'north' | 'south';
+
+export interface MapData {
+  name: string;
+  hexKm: number;
+  cols: number;
+  rows: number;
+  bounds: { lonMin: number; lonMax: number; latMin: number; latMax: number; kmPerDegLon: number; kmPerDegLat: number };
+  terrain: string[];
+  country: string[];
+  cities: { name: string; hex: [number, number] }[];
+  riverEdges: [string, string][];
+  bridges: string[];
+  art: { land: string; borders: string; rivers: { name: string; d: string }[] };
 }
 
 export interface Scenario {
@@ -90,9 +111,13 @@ export interface Scenario {
   description: string;
   turns: number;
   firstSide: Side;
-  sides: Record<Side, { name: string; supplyEdge: 'east' | 'west' | 'north' | 'south'; color: string; goal: string }>;
+  sides: Record<Side, { name: string; supplyEdge: Edge | Edge[]; supplyCities?: string[]; color: string; goal: string }>;
+  supplyRange?: number;
+  focus?: [number, number]; // longitude, latitude the map opens on
   commandPoints: Record<Side, number>;
-  map: string[];
+  map?: string[]; // terrain rows, for scenarios with their own small map
+  mapId?: string; // or the id of a shared map file
+  dates?: string[]; // label for each turn
   places: Place[];
   units: ScenarioUnit[];
   scoring: { germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
@@ -135,4 +160,6 @@ export interface GameState {
   effects: Effect[];
   usedOnce: string[]; // ids of once-per-game initiatives already played
   playedThisTurn: string[]; // initiative ids played by the side whose turn it is
+  bridgesBlown: string[];
+  bridgesBuilt: string[];
 }

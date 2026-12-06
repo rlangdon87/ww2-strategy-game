@@ -13,4 +13,7 @@ export const UNIT_ICONS: Record<string, string> = {
     <path d="M8 18l8-0" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>`,
   fortress: `<path d="M4 19V9h3v2.5h2.5V9h5V11.5H17V9h3v10z" fill="currentColor"/>
     <rect x="10.5" y="14" width="3" height="5" rx="1.5" fill="var(--chip)"/>`,
+  airborne: `<path d="M3.5 11a8.5 7 0 0 1 17 0z" fill="currentColor"/>
+    <path d="M4 11l8 8 8-8M8.5 11l3.5 8 3.5-8" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <circle cx="12" cy="19.5" r="1.6" fill="currentColor"/>`,
 };

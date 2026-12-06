@@ -2,7 +2,7 @@ import { type Hex, areAdjacent, hexKey, neighbors } from './hex';
 import { nextRandom } from './rng';
 import type { CombatResult, GameState, Unit } from './types';
 import { distance } from './hex';
-import { type World, enemyOf, enemyZone, hasEffect, isSupplyEdge, liveUnits, terrainAt, unitAt } from './world';
+import { type World, enemyOf, enemyZone, hasEffect, isSupplyEdge, liveUnits, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
 export interface Modifier {
   text: string;
@@ -43,7 +43,12 @@ export function defenseStrength(world: World, u: Unit): number {
 
 export function eligibleAttackers(world: World, state: GameState, target: Unit): Unit[] {
   return liveUnits(state, enemyOf(target.side)).filter(
-    (u) => !u.hasAttacked && areAdjacent(u.hex, target.hex) && world.rules.unitTypes[u.type].attackPerStep > 0,
+    (u) =>
+      !u.hasAttacked &&
+      areAdjacent(u.hex, target.hex) &&
+      world.rules.unitTypes[u.type].attackPerStep > 0 &&
+      // Tanks can't attack across a river with no bridge.
+      !(world.rules.river.mechanizedNeedBridge && world.rules.unitTypes[u.type].exploits && unbridgedRiver(world, state, u.hex, target.hex)),
   );
 }
 
@@ -61,6 +66,14 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   if (terrain.defenseShift) {
     shift -= terrain.defenseShift;
     modifiers.push({ text: `Defender in ${terrain.name.toLowerCase()}: ${terrain.defenseShift} column${terrain.defenseShift > 1 ? 's' : ''} left` });
+  }
+  if (state && attackers.length && attackers.every((a) => riverBetween(world, a.hex, defender.hex))) {
+    const open = attackers.some((a) => unbridgedRiver(world, state, a.hex, defender.hex));
+    const s = open ? world.rules.river.attackShift : world.rules.river.bridgedAttackShift;
+    if (s) {
+      shift -= s;
+      modifiers.push({ text: `Attacking across the ${riverBetween(world, attackers[0].hex, defender.hex)}${open ? '' : ' by bridge'}: ${s} column${s > 1 ? 's' : ''} left` });
+    }
   }
   if (!defender.inSupply) {
     shift += world.rules.supply.defenderOutOfSupplyShift;
@@ -108,7 +121,12 @@ function retreat(world: World, state: GameState, defender: Unit, attackers: Unit
   if (world.rules.unitTypes[defender.type].movement === 0) return false;
   const zone = enemyZone(world, state, defender.side);
   const options = neighbors(defender.hex, world.cols, world.rows).filter(
-    (h) => !unitAt(state, h) && !zone.has(hexKey(h)) && !attackers.some((a) => areAdjacent(a.hex, h)),
+    (h) =>
+      !unitAt(state, h) &&
+      !terrainAt(world, h).impassable &&
+      !zone.has(hexKey(h)) &&
+      !attackers.some((a) => areAdjacent(a.hex, h)) &&
+      !(world.rules.unitTypes[defender.type].exploits && unbridgedRiver(world, state, defender.hex, h)),
   );
   if (!options.length) return false;
   const score = (h: Hex) =>

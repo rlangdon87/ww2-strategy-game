@@ -3,104 +3,120 @@ import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
   playInitiative, reachableHexes, score, visibleEnemies,
 } from '../engine/game';
-import { type Hex, distance, hexKey, sameHex } from '../engine/hex';
+import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
+import { unitMaxMoves } from '../engine/movement';
 import { suppliedHexes } from '../engine/supply';
 import type { GameState, Side, Unit } from '../engine/types';
-import { type World, enemyOf, hasEffect, liveUnits, placeAt, terrainAt, unitAt } from '../engine/world';
+import {
+  type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
+} from '../engine/world';
 import { UNIT_ICONS } from './icons';
+import { SCENARIOS } from './scenarios';
 
-const R = 34; // hex radius in pixels
-const W = Math.sqrt(3) * R;
-const PAD = 8;
+const SAVE_KEY = 'ww2-save-v2';
 
 interface UI {
-  world: World;
-  game: GameState;
+  root: HTMLElement;
+  world: World | null;
+  game: GameState | null;
   selected: string | null;
-  target: string | null; // enemy unit chosen for an attack
+  target: string | null;
   attackers: Set<string>;
   lastOutcome: (CombatOutcome & { attackerIds: string[] }) | null;
   undo: GameState[];
   fog: boolean;
   showSupply: boolean;
-  handoff: boolean;
-  hoverHex: Hex | null;
-  confirmNew: boolean;
-  briefing: boolean;
-  targeting: string | null; // initiative waiting for a target hex
+  overlay: 'start' | 'briefing' | 'howto' | 'handoff' | null;
+  menu: boolean;
+  log: boolean;
+  key: boolean;
+  targeting: string | null;
   notice: string | null;
+  hoverHex: Hex | null;
+  zoom: number;
+  scroll: { left: number; top: number } | null;
+  confirmNew: boolean;
 }
 
-const saveKey = (world: World) => `ww2-save-${world.scenario.id}`;
-
-function hexCenter([col, row]: Hex): [number, number] {
-  return [PAD + W / 2 + W * (col + 0.5 * (row & 1)), PAD + R + R * 1.5 * row];
+// ---------- geometry (kilometres) ----------
+function geo(world: World) {
+  const km = world.map?.hexKm ?? 10;
+  const R = km / Math.sqrt(3);
+  const center = ([c, r]: Hex): [number, number] => [km * (c + 0.5 * (r & 1)) + km / 2, R + 1.5 * R * r];
+  const width = km * (world.cols + 0.5);
+  const height = 2 * R + 1.5 * R * (world.rows - 1);
+  return { km, R, center, width, height };
 }
 
-function hexPoints(cx: number, cy: number, r = R): string {
-  const pts: string[] = [];
+function hexPoints(cx: number, cy: number, r: number): string {
+  let s = '';
   for (let i = 0; i < 6; i++) {
     const a = (Math.PI / 180) * (60 * i - 30);
-    pts.push(`${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`);
+    s += `${(cx + r * Math.cos(a)).toFixed(2)},${(cy + r * Math.sin(a)).toFixed(2)} `;
   }
-  return pts.join(' ');
+  return s;
 }
 
-export function startApp(root: HTMLElement, world: World): void {
-  let game: GameState;
+// ---------- save / load ----------
+function save(ui: UI) {
+  if (!ui.world || !ui.game) return;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ scenarioId: ui.world.scenario.id, game: ui.game })); } catch { /* blocked */ }
+}
+
+function load(): { world: World; game: GameState } | null {
   try {
-    const saved = localStorage.getItem(saveKey(world));
-    const parsed = saved ? JSON.parse(saved) : null;
-    // Saves from older versions of the game are missing newer fields; start fresh instead.
-    game = parsed && Array.isArray(parsed.effects) ? parsed : newGame(world);
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const { scenarioId, game } = JSON.parse(raw);
+    const entry = SCENARIOS.find((s) => s.id === scenarioId);
+    if (!entry || !Array.isArray(game?.effects) || !Array.isArray(game?.bridgesBlown)) return null;
+    return { world: entry.make(), game };
   } catch {
-    game = newGame(world);
+    return null;
   }
+}
+
+export function startApp(root: HTMLElement): void {
+  const saved = load();
   const ui: UI = {
-    world, game, selected: null, target: null, attackers: new Set(), lastOutcome: null,
-    undo: [], fog: true, showSupply: false, handoff: false, hoverHex: null, confirmNew: false,
-    briefing: false, targeting: null, notice: null,
+    root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(),
+    lastOutcome: null, undo: [], fog: true, showSupply: false, overlay: saved ? null : 'start', menu: false, log: false,
+    key: false, targeting: null, notice: null, hoverHex: null, zoom: 3.2, scroll: null, confirmNew: false,
   };
-  ui.briefing = game.turn === 1 && game.phase === 'command' && game.side === world.scenario.firstSide;
-  root.addEventListener('click', (e) => onClick(ui, e, root));
+  root.addEventListener('click', (e) => onClick(ui, e));
+  root.addEventListener('change', (e) => onChange(ui, e));
   root.addEventListener('mouseover', (e) => {
     const el = (e.target as Element).closest('[data-hex]');
     const hex = el ? (el.getAttribute('data-hex')!.split(',').map(Number) as Hex) : null;
     if ((hex && ui.hoverHex && sameHex(hex, ui.hoverHex)) || (!hex && !ui.hoverHex)) return;
     ui.hoverHex = hex;
-    renderStatus(ui, root);
+    renderStatus(ui);
   });
-  root.addEventListener('change', (e) => {
-    const input = e.target as HTMLInputElement;
-    if (input.dataset.attacker) {
-      if (input.checked) ui.attackers.add(input.dataset.attacker);
-      else ui.attackers.delete(input.dataset.attacker);
-      render(ui, root);
-    }
-    if (input.id === 'import-file' && input.files?.[0]) {
-      input.files[0].text().then((text) => {
-        try {
-          ui.game = JSON.parse(text);
-          resetSelection(ui);
-          ui.undo = [];
-          save(ui);
-          render(ui, root);
-        } catch {
-          alertLog(ui, 'That file is not a saved game.');
-          render(ui, root);
-        }
-      });
-    }
-  });
-  render(ui, root);
+  setupPan(ui);
+  render(ui);
 }
 
-function alertLog(ui: UI, text: string) {
-  ui.game.log.push({ turn: ui.game.turn, side: ui.game.side, text });
-}
-
-function save(ui: UI) {
-  try { localStorage.setItem(saveKey(ui.world), JSON.stringify(ui.game)); } catch { /* storage full or blocked */ }
+// Drag the map to pan; a short click still counts as a click.
+let dragged = false;
+function setupPan(ui: UI) {
+  let start: { x: number; y: number; left: number; top: number } | null = null;
+  ui.root.addEventListener('pointerdown', (e) => {
+    const wrap = (e.target as Element).closest('.mapwrap') as HTMLElement | null;
+    if (!wrap || e.button !== 0) return;
+    start = { x: e.clientX, y: e.clientY, left: wrap.scrollLeft, top: wrap.scrollTop };
+    dragged = false;
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!start) return;
+    const wrap = ui.root.querySelector('.mapwrap') as HTMLElement | null;
+    if (!wrap) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    if (!dragged && Math.hypot(dx, dy) < 6) return;
+    dragged = true;
+    wrap.scrollLeft = start.left - dx;
+    wrap.scrollTop = start.top - dy;
+  });
+  window.addEventListener('pointerup', () => { start = null; });
 }
 
 function resetSelection(ui: UI) {
@@ -109,526 +125,617 @@ function resetSelection(ui: UI) {
   ui.attackers.clear();
 }
 
-function viewer(ui: UI): Side {
-  return ui.game.side;
-}
-
 function visibleIds(ui: UI): Set<string> {
-  if (!ui.fog || ui.game.gameOver) return new Set(ui.game.units.map((u) => u.id));
-  const ids = visibleEnemies(ui.world, ui.game, viewer(ui));
-  for (const u of liveUnits(ui.game, viewer(ui))) ids.add(u.id);
+  const { world, game } = ui;
+  if (!world || !game) return new Set();
+  if (!ui.fog || game.gameOver) return new Set(game.units.map((u) => u.id));
+  const ids = visibleEnemies(world, game, game.side);
+  for (const u of liveUnits(game, game.side)) ids.add(u.id);
   return ids;
 }
 
-function onClick(ui: UI, e: MouseEvent, root: HTMLElement) {
+function startScenario(ui: UI, id: string) {
+  const entry = SCENARIOS.find((s) => s.id === id)!;
+  ui.world = entry.make();
+  ui.game = newGame(ui.world);
+  ui.undo = [];
+  ui.lastOutcome = null;
+  ui.targeting = null;
+  ui.scroll = null;
+  ui.zoom = entry.zoom;
+  resetSelection(ui);
+  ui.overlay = 'briefing';
+}
+
+function onChange(ui: UI, e: Event) {
+  const input = e.target as HTMLInputElement;
+  if (input.dataset.attacker) {
+    if (input.checked) ui.attackers.add(input.dataset.attacker);
+    else ui.attackers.delete(input.dataset.attacker);
+    render(ui);
+  }
+  if (input.id === 'import-file' && input.files?.[0]) {
+    input.files[0].text().then((text) => {
+      try {
+        const { scenarioId, game } = JSON.parse(text);
+        const entry = SCENARIOS.find((s) => s.id === scenarioId)!;
+        ui.world = entry.make();
+        ui.game = game;
+        ui.overlay = null;
+        resetSelection(ui);
+        save(ui);
+      } catch {
+        ui.notice = 'That file is not a saved game.';
+      }
+      render(ui);
+    });
+  }
+}
+
+function onClick(ui: UI, e: MouseEvent) {
   const el = e.target as Element;
   const action = el.closest('[data-action]')?.getAttribute('data-action');
-  const { world, game } = ui;
-
   if (action) {
-    if (action !== 'new') ui.confirmNew = false;
-    ui.notice = null;
-    switch (action) {
-      case 'play': {
-        const id = el.closest('[data-ini]')!.getAttribute('data-ini')!;
-        const ini = world.rules.initiatives.find((i) => i.id === id)!;
-        if (ini.target === 'none') {
-          const r = playInitiative(world, game, id);
-          ui.notice = r.text;
-        } else {
-          ui.targeting = id;
-          resetSelection(ui);
-        }
-        break;
-      }
-      case 'cancel-target':
-        ui.targeting = null;
-        break;
-      case 'briefing':
-        ui.briefing = true;
-        break;
-      case 'close-briefing':
-        ui.briefing = false;
-        break;
-      case 'next':
-        nextPhase(world, game);
-        resetSelection(ui);
-        ui.lastOutcome = null;
-        ui.undo = [];
-        ui.targeting = null;
-        if (game.phase === 'command' && ui.fog && !game.gameOver) ui.handoff = true;
-        break;
-      case 'undo':
-        if (ui.undo.length) ui.game = ui.undo.pop()!;
-        resetSelection(ui);
-        break;
-      case 'attack': {
-        if (!ui.target) break;
-        const ids = [...ui.attackers];
-        const out = attack(world, game, ids, ui.target);
-        if (out) {
-          ui.lastOutcome = { ...out, attackerIds: ids };
-          ui.undo = []; // dice have been rolled; no taking moves back now
-        }
-        ui.target = null;
-        ui.attackers.clear();
-        break;
-      }
-      case 'cancel-attack':
-        ui.target = null;
-        ui.attackers.clear();
-        break;
-      case 'advance': {
-        const id = el.closest('[data-unit]')!.getAttribute('data-unit')!;
-        if (ui.lastOutcome?.hexVacated) advanceAfterCombat(world, game, id, ui.lastOutcome.hexVacated);
-        ui.lastOutcome = null;
-        break;
-      }
-      case 'dismiss':
-        ui.lastOutcome = null;
-        break;
-      case 'handoff':
-        ui.handoff = false;
-        break;
-      case 'fog':
-        ui.fog = !ui.fog;
-        break;
-      case 'supply':
-        ui.showSupply = !ui.showSupply;
-        break;
-      case 'new':
-        // Two clicks instead of a browser dialog, which some hosts block.
-        if (!ui.confirmNew && !game.gameOver) {
-          ui.confirmNew = true;
-          break;
-        }
-        ui.game = newGame(world);
-        ui.undo = [];
-        ui.lastOutcome = null;
-        ui.handoff = false;
-        ui.briefing = true;
-        resetSelection(ui);
-        break;
-      case 'export': {
-        const blob = new Blob([JSON.stringify(ui.game)], { type: 'application/json' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `${world.scenario.id}-turn${ui.game.turn}.json`;
-        a.click();
-        break;
-      }
-      case 'import':
-        (root.querySelector('#import-file') as HTMLInputElement).click();
-        return;
-    }
+    handleAction(ui, action, el);
     save(ui);
-    render(ui, root);
+    render(ui);
     return;
   }
-
   const hexEl = el.closest('[data-hex]');
-  if (!hexEl || game.gameOver || ui.handoff) return;
+  if (!hexEl || dragged || !ui.world || !ui.game || ui.game.gameOver || ui.overlay) return;
   const hex = hexEl.getAttribute('data-hex')!.split(',').map(Number) as Hex;
+  clickHex(ui, hex);
+  save(ui);
+  render(ui);
+}
+
+function handleAction(ui: UI, action: string, el: Element) {
+  if (action !== 'new') ui.confirmNew = false;
+  if (action !== 'menu') ui.menu = false;
+  const { world, game } = ui;
+  switch (action) {
+    case 'pick': startScenario(ui, el.closest('[data-scn]')!.getAttribute('data-scn')!); return;
+    case 'close-overlay': ui.overlay = null; return;
+    case 'howto': ui.overlay = 'howto'; return;
+    case 'menu': ui.menu = !ui.menu; return;
+    case 'log': ui.log = !ui.log; return;
+    case 'key': ui.key = !ui.key; return;
+    case 'zoom-in': ui.zoom = Math.min(7, ui.zoom * 1.25); keepCenter(ui, 1.25); return;
+    case 'zoom-out': ui.zoom = Math.max(1.2, ui.zoom / 1.25); keepCenter(ui, 1 / 1.25); return;
+    case 'new':
+      if (!ui.confirmNew && game && !game.gameOver) { ui.confirmNew = true; ui.menu = true; return; }
+      ui.overlay = 'start';
+      return;
+    case 'export': {
+      if (!world || !game) return;
+      const blob = new Blob([JSON.stringify({ scenarioId: world.scenario.id, game })], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${world.scenario.id}-turn${game.turn}.json`;
+      a.click();
+      return;
+    }
+    case 'import': (ui.root.querySelector('#import-file') as HTMLInputElement).click(); return;
+    case 'fog': ui.fog = !ui.fog; return;
+    case 'supply': ui.showSupply = !ui.showSupply; return;
+  }
+  if (!world || !game) return;
+  ui.notice = null;
+  switch (action) {
+    case 'next':
+      nextPhase(world, game);
+      resetSelection(ui);
+      ui.lastOutcome = null;
+      ui.undo = [];
+      ui.targeting = null;
+      if (game.phase === 'command' && ui.fog && !game.gameOver) ui.overlay = 'handoff';
+      break;
+    case 'undo':
+      if (ui.undo.length) ui.game = ui.undo.pop()!;
+      resetSelection(ui);
+      break;
+    case 'play': {
+      const id = el.closest('[data-ini]')!.getAttribute('data-ini')!;
+      const ini = world.rules.initiatives.find((i) => i.id === id)!;
+      if (ini.target === 'none') ui.notice = playInitiative(world, game, id).text;
+      else { ui.targeting = id; resetSelection(ui); }
+      break;
+    }
+    case 'cancel-target': ui.targeting = null; break;
+    case 'attack': {
+      if (!ui.target) break;
+      const ids = [...ui.attackers];
+      const out = attack(world, game, ids, ui.target);
+      if (out) { ui.lastOutcome = { ...out, attackerIds: ids }; ui.undo = []; }
+      ui.target = null;
+      ui.attackers.clear();
+      break;
+    }
+    case 'cancel-attack': ui.target = null; ui.attackers.clear(); break;
+    case 'advance': {
+      const id = el.closest('[data-unit]')!.getAttribute('data-unit')!;
+      if (ui.lastOutcome?.hexVacated) advanceAfterCombat(world, game, id, ui.lastOutcome.hexVacated);
+      ui.lastOutcome = null;
+      break;
+    }
+    case 'dismiss': ui.lastOutcome = null; break;
+  }
+}
+
+function keepCenter(ui: UI, factor: number) {
+  const wrap = ui.root.querySelector('.mapwrap') as HTMLElement | null;
+  if (!wrap) return;
+  const cx = wrap.scrollLeft + wrap.clientWidth / 2, cy = wrap.scrollTop + wrap.clientHeight / 2;
+  ui.scroll = { left: cx * factor - wrap.clientWidth / 2, top: cy * factor - wrap.clientHeight / 2 };
+}
+
+function clickHex(ui: UI, hex: Hex) {
+  const world = ui.world!, game = ui.game!;
   const clicked = unitAt(game, hex);
   const visible = visibleIds(ui);
-
   if (ui.targeting) {
     const r = playInitiative(world, game, ui.targeting, hex);
     ui.notice = r.text;
     if (r.ok) ui.targeting = null;
-    save(ui);
-    render(ui, root);
     return;
   }
-
   if (game.phase === 'command') {
     if (clicked && clicked.side === game.side) ui.selected = clicked.id === ui.selected ? null : clicked.id;
-  } else if (game.phase === 'combat') {
-    if (clicked && clicked.side === game.side) {
-      ui.selected = clicked.id;
-    } else if (clicked && visible.has(clicked.id)) {
+    return;
+  }
+  if (game.phase === 'combat') {
+    if (clicked && clicked.side === game.side) { ui.selected = clicked.id; return; }
+    if (clicked && visible.has(clicked.id)) {
       const eligible = eligibleAttackers(world, game, clicked);
       if (eligible.length) {
         ui.target = clicked.id;
-        ui.attackers = new Set(
-          ui.selected && eligible.some((u) => u.id === ui.selected) ? [ui.selected] : eligible.map((u) => u.id),
-        );
+        ui.attackers = new Set(ui.selected && eligible.some((u) => u.id === ui.selected) ? [ui.selected] : eligible.map((u) => u.id));
         ui.lastOutcome = null;
       }
     }
+    return;
+  }
+  const sel = ui.selected ? game.units.find((u) => u.id === ui.selected) : undefined;
+  if (clicked && clicked.side === game.side) {
+    ui.selected = clicked.id === ui.selected ? null : clicked.id;
+  } else if (sel && !clicked) {
+    const before = cloneState(game);
+    if (moveUnit(world, game, sel.id, hex)) {
+      ui.undo.push(before);
+      if (game.units.find((u) => u.id === sel.id)!.movesLeft === 0) ui.selected = null;
+    }
   } else {
-    const sel = ui.selected ? game.units.find((u) => u.id === ui.selected) : undefined;
-    if (clicked && clicked.side === game.side) {
-      ui.selected = clicked.id === ui.selected ? null : clicked.id;
-    } else if (sel && !clicked) {
-      const before = cloneState(game);
-      if (moveUnit(world, game, sel.id, hex)) {
-        ui.undo.push(before);
-        if (game.units.find((u) => u.id === sel.id)!.movesLeft === 0) ui.selected = null;
-      }
-    } else {
-      ui.selected = null;
-    }
+    ui.selected = null;
   }
-  save(ui);
-  render(ui, root);
 }
 
+// ---------- text helpers ----------
 const PHASES: { id: GameState['phase']; label: string; help: string }[] = [
-  { id: 'command', label: 'Orders', help: 'Spend command points on orders: air strikes, a point of main effort, digging in, rail moves. Orders shape everything that follows this turn.' },
-  { id: 'move', label: 'Move', help: 'Select a unit, then click a highlighted hex. A unit that moves next to an enemy must stop. Keep units within reach of supply.' },
-  { id: 'combat', label: 'Attack', help: 'Click an enemy unit next to your forces to plan an attack and see the odds. Each unit attacks once per turn.' },
-  { id: 'exploit', label: 'Exploit', help: 'Armour and motorised units move again at half speed to push through gaps the attacks opened.' },
+  { id: 'command', label: 'Orders', help: 'Spend command points on orders that shape this turn, or save them.' },
+  { id: 'move', label: 'Move', help: 'Click one of your units, then a gold hex. Moving next to an enemy stops a unit.' },
+  { id: 'combat', label: 'Attack', help: 'Click an enemy outlined in red to plan an attack and see the odds.' },
+  { id: 'exploit', label: 'Exploit', help: 'Tanks and motorised units move again at half speed through the gaps.' },
 ];
+const nextLabel = (g: GameState) => ({ command: 'Done with orders', move: 'Done moving', combat: 'Done attacking', exploit: 'End turn' })[g.phase];
+const sideName = (w: World, s: Side) => w.scenario.sides[s].name;
+const sideColor = (w: World, s: Side) => w.scenario.sides[s].color;
+const dateOf = (w: World, turn: number) => w.scenario.dates?.[turn - 1] ?? `Turn ${turn}`;
 
-function phaseLabel(game: GameState): string {
-  return PHASES.find((p) => p.id === game.phase)!.label;
+function unitNums(world: World, game: GameState, u: Unit) {
+  return {
+    a: Math.round(attackStrength(world, u, game)),
+    d: Math.round(defenseStrength(world, u)),
+    m: u.side === game.side && game.phase !== 'command' ? u.movesLeft : unitMaxMoves(world, u, { ...game, phase: 'move' }),
+  };
 }
 
-function nextLabel(game: GameState): string {
-  return { command: 'Done with orders: move', move: 'Done moving: attack', combat: 'Done attacking: exploit', exploit: 'End turn' }[game.phase];
-}
-
-function phaseHelp(game: GameState): string {
-  return PHASES.find((p) => p.id === game.phase)!.help;
-}
-
-function phaseStepper(game: GameState): string {
-  const idx = PHASES.findIndex((p) => p.id === game.phase);
-  return `<ol class="stepper">${PHASES.map((p, i) =>
-    `<li class="${i < idx ? 'done' : i === idx ? 'now' : ''}" title="${p.help}"><span>${i + 1}</span>${p.label}</li>`).join('')}</ol>`;
-}
-
-function render(ui: UI, root: HTMLElement) {
-  const { world, game } = ui;
-  const sc = score(world, game);
-  const sideInfo = world.scenario.sides[game.side];
-  root.innerHTML = `
-    <header class="topbar">
-      <div class="title">${world.scenario.name}</div>
-      <div class="pill">Turn ${game.turn} of ${world.scenario.turns}</div>
-      <div class="pill side" style="--side:${sideInfo.color}">${sideInfo.name}</div>
-      ${phaseStepper(game)}
-      <button class="ghost" data-action="briefing">How to play</button>
-      <div class="pill score" title="German points minus Allied points">Score ${sc.total >= 0 ? '+' : ''}${sc.total} · ${sc.grade}</div>
-    </header>
-    <main class="layout">
-      <section class="board">${renderMap(ui)}<div class="status" id="status"></div></section>
-      <aside class="panel">${renderPanel(ui)}</aside>
-    </main>
-    ${ui.handoff ? renderHandoff(ui) : ui.briefing ? renderBriefing(ui) : ''}
-    ${game.gameOver ? renderGameOver(ui) : ''}
-    <input type="file" id="import-file" accept=".json" hidden />
-  `;
-  renderStatus(ui, root);
-}
-
-function renderStatus(ui: UI, root: HTMLElement) {
-  const el = root.querySelector('#status');
-  if (!el) return;
-  const h = ui.hoverHex;
-  if (!h) { el.textContent = ''; return; }
-  const t = terrainAt(ui.world, h);
-  const place = placeAt(ui.world, h);
-  const parts = [`${t.name}: costs ${t.moveCost} to enter`, t.defenseShift ? `defender +${t.defenseShift}` : 'no defence bonus'];
-  if (place) parts.unshift(`${place.name} (${place.vp} VP, held by ${ui.world.scenario.sides[ui.game.owners[hexKey(place.hex)]].name})`);
-  const u = unitAt(ui.game, h);
-  if (u && ui.game.phase === 'combat' && u.side !== ui.game.side && visibleIds(ui).has(u.id)) {
-    const att = eligibleAttackers(ui.world, ui.game, u);
-    if (att.length) {
-      const p = previewCombat(ui.world, att, u, ui.game);
-      const good = p.outcomes.filter((o) => o.result !== 'AL' && o.result !== 'NE').reduce((n, o) => n + o.chance, 0);
-      parts.push(`attack with all adjacent units at ${p.columnLabel}, ${good} in 6 chance of success`);
-    }
+// ---------- rendering ----------
+function render(ui: UI) {
+  const wrapBefore = ui.root.querySelector('.mapwrap') as HTMLElement | null;
+  if (wrapBefore && !ui.scroll) ui.scroll = { left: wrapBefore.scrollLeft, top: wrapBefore.scrollTop };
+  if (!ui.world || !ui.game) {
+    ui.root.innerHTML = renderStart(ui, false);
+    return;
   }
-  el.textContent = parts.join(' · ');
+  const { world, game } = ui;
+  ui.root.innerHTML = `
+    ${renderTopBar(ui)}
+    <main class="stage">
+      <div class="mapwrap">${renderMap(ui)}</div>
+      <div class="left-col">${renderGoal(ui)}${renderOrders(ui)}${renderObjectives(ui)}</div>
+      <div class="right-col">${ui.lastOutcome ? renderOutcome(ui) : ''}${ui.target ? renderAttackPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
+      <div class="zoom"><button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button></div>
+      ${ui.key ? renderKey(ui) : '<button class="key-toggle" data-action="key">Key</button>'}
+      <div class="status" id="status"></div>
+      ${renderActionBar(ui)}
+    </main>
+    ${ui.overlay === 'start' ? renderStart(ui, true) : ''}
+    ${ui.overlay === 'briefing' ? renderBriefing(ui) : ''}
+    ${ui.overlay === 'howto' ? renderHowTo(ui) : ''}
+    ${ui.overlay === 'handoff' ? renderHandoff(ui) : ''}
+    ${game.gameOver && !ui.overlay ? renderGameOver(ui) : ''}
+    <input type="file" id="import-file" accept=".json" hidden />`;
+  const wrap = ui.root.querySelector('.mapwrap') as HTMLElement;
+  if (ui.scroll) {
+    wrap.scrollLeft = ui.scroll.left;
+    wrap.scrollTop = ui.scroll.top;
+  } else if (world.scenario.focus && world.map) {
+    const [x, y] = geo(world).center(lonLatToHex(world.map, world.scenario.focus[0], world.scenario.focus[1]));
+    wrap.scrollLeft = x * ui.zoom - wrap.clientWidth / 2;
+    wrap.scrollTop = y * ui.zoom - wrap.clientHeight / 2;
+  }
+  ui.scroll = null;
+  renderStatus(ui);
+}
+
+function renderTopBar(ui: UI): string {
+  const world = ui.world!, game = ui.game!;
+  const sc = score(world, game);
+  const need = world.scenario.scoring.germanVictoryAt;
+  const pct = Math.max(0, Math.min(100, (sc.total / need) * 100));
+  const turns = world.scenario.turns;
+  const arrivals = new Set(game.units.filter((u) => u.side === game.side && !u.onMap && u.steps > 0).map((u) => u.arrivesTurn));
+  const enemyArrivals = new Set(game.units.filter((u) => u.side !== game.side && !u.onMap && u.steps > 0).map((u) => u.arrivesTurn));
+  const from = Math.max(1, Math.min(game.turn - 1, turns - 5));
+  const track = Array.from({ length: Math.min(6, turns) }, (_, i) => from + i).map((t) => {
+    const cls = t === game.turn ? 'now' : t < game.turn ? 'past' : '';
+    const marks = `${arrivals.has(t) ? '<i class="mk own" title="Your reinforcements arrive"></i>' : ''}${enemyArrivals.has(t) ? '<i class="mk foe" title="Enemy reinforcements expected"></i>' : ''}`;
+    return `<span class="d ${cls}">${dateOf(world, t)}${marks}</span>`;
+  }).join('');
+  const idx = PHASES.findIndex((p) => p.id === game.phase);
+  const goalText = game.side === 'german'
+    ? `Germany ${sc.total >= 0 ? '+' : ''}${sc.total} of +${need} needed`
+    : `Germany ${sc.total >= 0 ? '+' : ''}${sc.total} · keep it under +${need}`;
+  return `<header class="topbar">
+    <h1>${world.scenario.name}</h1>
+    <div class="track">${track}<span class="muted">· turn ${game.turn} of ${turns}</span></div>
+    <ol class="stepper">${PHASES.map((p, i) => `<li class="${i < idx ? 'done' : i === idx ? 'now' : ''}" title="${p.help}"><span>${i + 1}</span>${p.label}</li>`).join('')}</ol>
+    <div class="goalbar" title="${sc.gradeText}">
+      <span class="side-chip" style="--side:${sideColor(world, game.side)}">${sideName(world, game.side)}</span>
+      <span>${goalText}</span>
+      <span class="bar"><span style="width:${pct}%"></span></span>
+    </div>
+    <button class="ghost" data-action="howto">How to play</button>
+    <div class="menu-wrap">
+      <button class="ghost" data-action="menu" aria-label="Menu">Menu</button>
+      ${ui.menu ? `<div class="menu">
+        <button data-action="log">${ui.log ? 'Hide' : 'Show'} battle log</button>
+        <button data-action="supply">${ui.showSupply ? 'Hide' : 'Show'} supply</button>
+        <button data-action="fog">Fog of war: ${ui.fog ? 'on' : 'off'}</button>
+        <button data-action="export">Export save</button>
+        <button data-action="import">Import save</button>
+        <button data-action="new" class="${ui.confirmNew ? 'danger' : ''}">${ui.confirmNew ? 'Click again to quit this game' : 'New game'}</button>
+      </div>` : ''}
+    </div>
+  </header>`;
 }
 
 function renderMap(ui: UI): string {
-  const { world, game } = ui;
-  const width = PAD * 2 + W * (world.cols + 0.5);
-  const height = PAD * 2 + R * 2 + R * 1.5 * (world.rows - 1);
+  const world = ui.world!, game = ui.game!;
+  const g = geo(world);
+  const z = ui.zoom;
   const sel = ui.selected ? game.units.find((u) => u.id === ui.selected) : undefined;
-  const reach = sel && game.phase !== 'combat' && sel.movesLeft > 0 ? reachableHexes(world, game, sel) : new Map();
+  const reach = sel && game.phase !== 'combat' && game.phase !== 'command' && sel.movesLeft > 0 ? reachableHexes(world, game, sel) : new Map();
   const visible = visibleIds(ui);
   const supplied = ui.showSupply ? suppliedHexes(world, game, game.side) : null;
   const targetIni = ui.targeting ? world.rules.initiatives.find((i) => i.id === ui.targeting) : undefined;
   const targets = new Set(targetIni ? initiativeTargets(world, game, targetIni).map(hexKey) : []);
   const attackable = new Set<string>();
   if (game.phase === 'combat') {
-    for (const e of liveUnits(game, enemyOf(game.side))) {
-      if (visible.has(e.id) && eligibleAttackers(world, game, e).length) attackable.add(e.id);
-    }
+    for (const e of liveUnits(game, enemyOf(game.side))) if (visible.has(e.id) && eligibleAttackers(world, game, e).length) attackable.add(e.id);
   }
-  const out: string[] = [];
-  out.push(`<svg class="map" viewBox="0 0 ${width.toFixed(0)} ${height.toFixed(0)}" xmlns="http://www.w3.org/2000/svg">`);
-  for (let row = 0; row < world.rows; row++) {
-    for (let col = 0; col < world.cols; col++) {
-      const hex: Hex = [col, row];
-      const [cx, cy] = hexCenter(hex);
+  const o: string[] = [];
+  o.push(`<svg class="map" width="${(g.width * z).toFixed(0)}" height="${(g.height * z).toFixed(0)}" viewBox="0 0 ${g.width.toFixed(1)} ${g.height.toFixed(1)}" xmlns="http://www.w3.org/2000/svg">`);
+  o.push(`<rect width="${g.width}" height="${g.height}" fill="#b9d4df"/>`);
+  if (world.map) o.push(`<path d="${world.map.art.land}" fill="#efe8d4" fill-rule="evenodd" stroke="#9fb7c2" stroke-width=".6"/>`);
+  for (let r = 0; r < world.rows; r++) {
+    for (let c = 0; c < world.cols; c++) {
+      const hex: Hex = [c, r];
       const t = terrainAt(world, hex);
+      if (t.impassable) continue;
+      const [x, y] = g.center(hex);
       const key = hexKey(hex);
-      const classes = ['hex'];
-      if (reach.has(key)) classes.push('reach');
-      if (targets.has(key)) classes.push('target');
-      if (supplied && !supplied.has(key)) classes.push('unsupplied');
-      out.push(`<g data-hex="${key}" class="${classes.join(' ')}">
-        <polygon points="${hexPoints(cx, cy)}" fill="${t.color}" />
-        ${terrainDecoration(t.char, cx, cy)}
-        ${reach.has(key) ? `<polygon class="reach-overlay" points="${hexPoints(cx, cy, R - 3)}" />` : ''}
-        ${supplied && !supplied.has(key) ? `<polygon class="nosupply-overlay" points="${hexPoints(cx, cy)}" />` : ''}
-        ${targets.has(key) ? `<polygon class="target-overlay" points="${hexPoints(cx, cy, R - 3)}" />` : ''}
-      </g>`);
+      const fill = t.char === '.' ? 'transparent' : t.color;
+      o.push(`<polygon data-hex="${key}" class="hex" points="${hexPoints(x, y, g.R)}" fill="${fill}"/>`);
+      if (reach.has(key)) o.push(`<polygon class="reach" points="${hexPoints(x, y, g.R * 0.86)}"/>`);
+      if (targets.has(key)) o.push(`<polygon class="tgt" points="${hexPoints(x, y, g.R * 0.86)}"/>`);
+      if (supplied && !supplied.has(key)) o.push(`<polygon class="nosup" points="${hexPoints(x, y, g.R)}"/>`);
+      if (t.char === 'F') o.push(`<g class="deco" fill="#7f9c6c"><circle cx="${x - 1.6}" cy="${y - 0.8}" r="1.3"/><circle cx="${x + 1.4}" cy="${y - 1.4}" r="1.1"/><circle cx="${x + 0.3}" cy="${y + 1.2}" r="1.3"/></g>`);
+      if (t.char === 'H') o.push(`<path class="deco" d="M${x - 3} ${y + 1.2} l1.6 -2 l1.2 1.2 l1.1 -1.6 l2.1 2.4" fill="none" stroke="#9c8a5c" stroke-width=".5"/>`);
+      if (t.char === 'X') o.push(`<path class="deco" d="M${x - 3.2} ${y + 2} h6.4" stroke="#5f584f" stroke-width=".9" stroke-dasharray=".9 .6"/>`);
     }
   }
-  for (const u of liveUnits(game)) {
-    if (!visible.has(u.id)) continue;
-    out.push(renderUnit(ui, u, sel?.id === u.id || ui.target === u.id || ui.attackers.has(u.id), attackable.has(u.id)));
+  if (world.map) o.push(`<path d="${world.map.art.borders}" fill="none" stroke="#8a7f6c" stroke-width=".55" stroke-dasharray="2 1.4" pointer-events="none"/>`);
+  // Rivers on hex edges, with bridges.
+  for (const [key, name] of world.riverEdges) {
+    const [a, b] = key.split('|').map((s) => s.split(',').map(Number) as Hex);
+    const [x1, y1] = g.center(a), [x2, y2] = g.center(b);
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy);
+    const px = (-dy / L) * g.R * 0.5, py = (dx / L) * g.R * 0.5;
+    o.push(`<line class="river" x1="${(mx + px).toFixed(2)}" y1="${(my + py).toFixed(2)}" x2="${(mx - px).toFixed(2)}" y2="${(my - py).toFixed(2)}"><title>${name}</title></line>`);
+    const built = game.bridgesBuilt.includes(key), blown = game.bridgesBlown.includes(key), orig = world.bridges.has(key);
+    if (built) o.push(`<line class="pontoon" x1="${mx - dx * 0.18}" y1="${my - dy * 0.18}" x2="${mx + dx * 0.18}" y2="${my + dy * 0.18}"/>`);
+    else if (orig && !blown) o.push(`<line class="bridge" x1="${mx - dx * 0.16}" y1="${my - dy * 0.16}" x2="${mx + dx * 0.16}" y2="${my + dy * 0.16}"/>`);
+    else if (orig && blown) o.push(`<path class="blown" d="M${mx - 1} ${my - 1} l2 2 M${mx + 1} ${my - 1} l-2 2"/>`);
   }
-  for (const p of world.scenario.places) {
-    const [cx, cy] = hexCenter(p.hex);
-    const owner = game.owners[hexKey(p.hex)];
-    out.push(`<g class="place" pointer-events="none">
-      <circle cx="${cx}" cy="${cy - R + 9}" r="5" fill="${world.scenario.sides[owner].color}" stroke="#fff" stroke-width="1.5"/>
-      <text x="${cx}" y="${cy + R - 2}" class="place-label">${p.name} · ${p.vp}</text></g>`);
+  // Cities and objectives.
+  if (world.map) {
+    for (const c of world.map.cities) {
+      const [x, y] = g.center(c.hex as Hex);
+      const place = placeAt(world, c.hex as Hex);
+      if (place) {
+        const owner = game.owners[hexKey(place.hex!)];
+        o.push(`<g pointer-events="none"><circle cx="${x}" cy="${y - g.R * 0.62}" r="1.3" fill="${sideColor(world, owner)}" stroke="#fff" stroke-width=".45"/>
+          <text class="city obj" x="${x}" y="${y + g.R + 0.6}">${c.name} · ${place.vp}</text></g>`);
+      } else {
+        o.push(`<text class="city" x="${x}" y="${y + g.R + 0.6}" pointer-events="none">${c.name}</text>`);
+      }
+    }
   }
   for (const e of game.effects) {
     if (e.kind !== 'focus' || !e.hex || e.owner !== game.side) continue;
-    const [cx, cy] = hexCenter(e.hex);
-    out.push(`<g class="focus" pointer-events="none"><circle cx="${cx}" cy="${cy}" r="${R * 1.9}" />
-      <circle cx="${cx}" cy="${cy}" r="${R - 6}" class="ring"/><text x="${cx}" y="${cy - R * 1.9 - 4}" class="focus-label">${e.name}</text></g>`);
+    const [x, y] = g.center(e.hex);
+    o.push(`<g class="focus" pointer-events="none"><circle cx="${x}" cy="${y}" r="${g.km * 1.6}"/></g>`);
+  }
+  for (const u of liveUnits(game)) {
+    if (!visible.has(u.id)) continue;
+    o.push(renderUnit(ui, u, sel?.id === u.id || ui.target === u.id || ui.attackers.has(u.id), attackable.has(u.id)));
   }
   if (ui.lastOutcome?.hexVacated) {
-    const [cx, cy] = hexCenter(ui.lastOutcome.hexVacated);
-    out.push(`<polygon class="vacated" points="${hexPoints(cx, cy, R - 4)}" pointer-events="none"/>`);
+    const [x, y] = g.center(ui.lastOutcome.hexVacated);
+    o.push(`<polygon class="vacated" points="${hexPoints(x, y, g.R * 0.86)}" pointer-events="none"/>`);
   }
-  out.push('</svg>');
-  return out.join('');
-}
-
-function terrainDecoration(ch: string, cx: number, cy: number): string {
-  switch (ch) {
-    case 'F':
-      return `<g fill="#6d9160" opacity=".8" pointer-events="none">
-        <circle cx="${cx - 10}" cy="${cy - 6}" r="6"/><circle cx="${cx + 8}" cy="${cy - 9}" r="5"/><circle cx="${cx + 2}" cy="${cy + 6}" r="6"/></g>`;
-    case 'H':
-      return `<path d="M${cx - 16} ${cy + 6} l8 -10 l6 6 l5 -8 l9 12" fill="none" stroke="#9c8c63" stroke-width="2" pointer-events="none"/>`;
-    case '~':
-      return `<path d="M${cx} ${cy - R} c-8 12 8 22 0 ${R} c-8 12 8 22 0 ${R}" fill="none" stroke="#4f8fc0" stroke-width="5" stroke-linecap="round" opacity=".7" pointer-events="none"/>`;
-    case 'C':
-      return `<g fill="#8a837a" pointer-events="none"><rect x="${cx - 12}" y="${cy - 8}" width="7" height="10" rx="1"/><rect x="${cx - 3}" y="${cy - 13}" width="7" height="15" rx="1"/><rect x="${cx + 6}" y="${cy - 6}" width="7" height="8" rx="1"/></g>`;
-    case 'X':
-      return `<path d="M${cx - 18} ${cy + 10} h36" stroke="#6d665e" stroke-width="3" stroke-dasharray="4 3" pointer-events="none"/>`;
-    default:
-      return '';
-  }
+  o.push('</svg>');
+  return o.join('');
 }
 
 function renderUnit(ui: UI, u: Unit, highlighted: boolean, attackable: boolean): string {
-  const { world, game } = ui;
-  const [cx, cy] = hexCenter(u.hex);
-  const color = world.scenario.sides[u.side].color;
+  const world = ui.world!, game = ui.game!;
+  const g = geo(world);
+  const [x, y] = g.center(u.hex);
+  const s = g.km * 0.74;
   const type = world.rules.unitTypes[u.type];
-  const s = 36;
-  const spent = u.side === game.side && game.phase !== 'combat' && u.movesLeft === 0;
+  const mine = u.side === game.side;
+  const spent = mine && ((game.phase === 'combat' && u.hasAttacked) || ((game.phase === 'move' || game.phase === 'exploit') && u.movesLeft === 0));
+  const n = unitNums(world, game, u);
   const pips = Array.from({ length: type.maxSteps }, (_, i) =>
-    `<circle cx="${cx - (type.maxSteps - 1) * 4 + i * 8}" cy="${cy + s / 2 - 5}" r="2.6" fill="${i < u.steps ? '#fff' : 'rgba(255,255,255,.25)'}"/>`).join('');
-  return `<g data-hex="${hexKey(u.hex)}" class="unit ${spent ? 'spent' : ''} ${u.hasAttacked ? 'attacked' : ''}" style="--chip:${color}">
-    ${attackable ? `<polygon class="attackable" points="${hexPoints(cx, cy, R - 2)}"/>` : ''}
-    <rect x="${cx - s / 2}" y="${cy - s / 2}" width="${s}" height="${s}" rx="9" fill="${color}" class="chip ${highlighted ? 'selected' : ''}"/>
-    <svg x="${cx - 12}" y="${cy - s / 2}" width="24" height="24" viewBox="0 0 24 24" color="#fff">${UNIT_ICONS[u.type] ?? ''}</svg>
+    `<circle cx="${x - (type.maxSteps - 1) * 0.75 + i * 1.5}" cy="${y + s / 2 - 1}" r=".5" fill="${i < u.steps ? '#fff' : 'rgba(255,255,255,.3)'}"/>`).join('');
+  const badges: string[] = [];
+  if (!u.inSupply) badges.push('#d9534f');
+  if (hasEffect(game, 'disrupt', u.id)) badges.push('#e0a526');
+  if (hasEffect(game, 'digIn', u.id)) badges.push('#3fa66b');
+  if (hasEffect(game, 'rail', u.id)) badges.push('#7b61ff');
+  return `<g data-hex="${hexKey(u.hex)}" class="unit ${mine ? 'mine' : 'foe'} ${spent ? 'spent' : ''}">
+    ${attackable ? `<polygon class="attackable" points="${hexPoints(x, y, g.R * 0.92)}"/>` : ''}
+    <rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" rx="1.4" fill="${sideColor(world, u.side)}" class="chip ${highlighted ? 'sel' : ''}"/>
+    <svg x="${x - 2.1}" y="${y - s / 2 + 0.3}" width="4.2" height="4.2" viewBox="0 0 24 24" color="#fff" style="--chip:${sideColor(world, u.side)}">${UNIT_ICONS[u.type] ?? ''}</svg>
+    <text class="nums" x="${x}" y="${y + 2}">${n.a}·${n.d}·${n.m}</text>
     ${pips}
-    ${effectBadges(ui, u, cx - s / 2 + 2, cy - s / 2 + 2)}
-    ${!u.inSupply ? `<circle cx="${cx + s / 2 - 2}" cy="${cy - s / 2 + 2}" r="6" fill="#d9534f" stroke="#fff" stroke-width="1.5"/><text x="${cx + s / 2 - 2}" y="${cy - s / 2 + 5}" class="badge">!</text>` : ''}
+    ${badges.map((c, i) => `<circle cx="${x + s / 2 - 0.4 - i * 1.6}" cy="${y - s / 2 + 0.4}" r=".8" fill="${c}" stroke="#fff" stroke-width=".3"/>`).join('')}
+    <title>${u.name}</title>
   </g>`;
 }
 
-function effectBadges(ui: UI, u: Unit, x: number, y: number): string {
-  const badges: [string, string][] = [];
-  if (hasEffect(ui.game, 'disrupt', u.id)) badges.push(['#e0a526', 'M1 -5 L-3 1 H0 L-1 5 L3 -1 H0 Z']);
-  if (hasEffect(ui.game, 'digIn', u.id)) badges.push(['#3fa66b', 'M0 -5 L4 -3 V1 C4 3 2 5 0 5.5 C-2 5 -4 3 -4 1 V-3 Z']);
-  if (hasEffect(ui.game, 'rail', u.id)) badges.push(['#7b61ff', 'M-4 -4 H4 V2 H-4 Z M-3 4 L-1 2 M3 4 L1 2']);
-  return badges.map(([c, d], i) => `<g transform="translate(${x + i * 13},${y})"><circle r="6.5" fill="${c}" stroke="#fff" stroke-width="1.5"/>
-    <path d="${d}" fill="#fff" stroke="#fff" stroke-width=".8" transform="scale(.8)"/></g>`).join('');
-}
-
-function unitCard(ui: UI, u: Unit): string {
-  const { world } = ui;
-  const type = world.rules.unitTypes[u.type];
-  return `<div class="card">
-    <div class="card-title" style="--side:${world.scenario.sides[u.side].color}">${u.name}</div>
-    <div class="muted">${type.name} · ${u.quality} · ${u.steps} of ${type.maxSteps} strength steps</div>
-    <div class="stats">
-      <span>Attack <b>${attackStrength(world, u, ui.game)}</b></span>
-      <span>Defence <b>${defenseStrength(world, u)}</b></span>
-      <span>Moves left <b>${u.movesLeft}</b></span>
-    </div>
-    ${ui.game.effects.filter((e) => e.unitId === u.id).map((e) => `<div class="tag">${
-      { disrupt: `Disrupted by ${e.name}: half attack and movement, easier to hit`, digIn: 'Dug in: attacks against it get worse odds', rail: 'Can move by rail this turn', focus: '', forcedMarch: '' }[e.kind]}</div>`).join('')}
-    <div class="${u.inSupply ? 'ok' : 'warn'}">${u.inSupply ? 'In supply' : `Out of supply: half attack and movement${u.turnsCutOff ? `, cut off ${u.turnsCutOff} turn(s)` : ''}`}</div>
-  </div>`;
-}
-
-function renderAttackPlanner(ui: UI): string {
-  const { world, game } = ui;
-  const target = game.units.find((u) => u.id === ui.target)!;
-  const eligible = eligibleAttackers(world, game, target);
-  const chosen = eligible.filter((u) => ui.attackers.has(u.id));
-  const p = chosen.length ? previewCombat(world, chosen, target, game) : null;
-  return `<div class="card planner">
-    <div class="card-title">Attack ${target.name}</div>
-    <div class="muted">Choose which adjacent units join the attack.</div>
-    ${eligible.map((u) => `<label class="check"><input type="checkbox" data-attacker="${u.id}" ${ui.attackers.has(u.id) ? 'checked' : ''}/> ${u.name} <span class="muted">(${attackStrength(world, u, ui.game)})</span></label>`).join('')}
-    ${p ? `
-      <div class="odds"><span class="big">${p.columnLabel}</span><span class="muted">${p.attack} attack vs ${p.defense} defence</span></div>
-      ${p.modifiers.length ? `<ul class="mods">${p.modifiers.map((m) => `<li>${m.text}</li>`).join('')}</ul>` : ''}
-      <div class="outcomes">${p.outcomes.map((o) => `<div class="outcome ${o.result === 'AL' || o.result === 'NE' ? 'bad' : 'good'}">
-        <div class="bar" style="width:${(o.chance / 6) * 100}%"></div><span>${RESULT_TEXT[o.result]}</span><b>${o.chance} in 6</b></div>`).join('')}</div>
-      <div class="row"><button class="primary" data-action="attack">Attack</button><button data-action="cancel-attack">Cancel</button></div>`
-      : '<div class="row"><button data-action="cancel-attack">Cancel</button></div>'}
-  </div>`;
-}
-
-function renderOutcome(ui: UI): string {
-  const o = ui.lastOutcome!;
-  const { world, game } = ui;
-  const advancers = o.hexVacated
-    ? game.units.filter((u) => o.attackerIds.includes(u.id) && u.onMap && distance(u.hex, o.hexVacated!) === 1 && world.rules.unitTypes[u.type].movement > 0)
-    : [];
-  return `<div class="card result ${o.result === 'AL' || o.result === 'NE' ? 'bad' : 'good'}">
-    <div class="card-title">Rolled ${o.roll}: ${RESULT_TEXT[o.result]}</div>
-    <div class="muted">${o.text}</div>
-    ${advancers.length ? `<div class="muted">The defender's hex is empty. Advance into it?</div>
-      ${advancers.map((u) => `<button data-action="advance" data-unit="${u.id}">Advance with ${u.name}</button>`).join('')}` : ''}
-    <div class="row"><button data-action="dismiss">${advancers.length ? 'Stay put' : 'OK'}</button></div>
-  </div>`;
-}
-
-function renderPanel(ui: UI): string {
-  const { game } = ui;
-  const sel = ui.selected ? game.units.find((u) => u.id === ui.selected && u.onMap) : undefined;
-  const parts: string[] = [];
-  parts.push(`<div class="help"><b>${phaseLabel(game)}.</b> ${phaseHelp(game)}</div>`);
-  if (ui.notice) parts.push(`<div class="notice">${ui.notice}</div>`);
-  if (!game.gameOver) parts.push(renderHint(ui));
-  parts.push(`<div class="row">
-      <button data-action="undo" ${ui.undo.length ? '' : 'disabled'}>Undo move</button>
-      <button class="primary" data-action="next" ${game.gameOver ? 'disabled' : ''}>${nextLabel(game)}</button>
-    </div>
-    <div class="row small">
-      <button data-action="supply">${ui.showSupply ? 'Hide' : 'Show'} supply</button>
-      <button data-action="fog">Fog of war: ${ui.fog ? 'on' : 'off'}</button>
-    </div>`);
-  if (game.phase === 'command' && !game.gameOver) parts.push(renderOrders(ui));
-  if (ui.lastOutcome) parts.push(renderOutcome(ui));
-  if (ui.target) parts.push(renderAttackPlanner(ui));
-  else if (sel) parts.push(unitCard(ui, sel));
-  parts.push(renderObjectives(ui));
-  parts.push(`<div class="log"><div class="log-title">Battle log</div>${[...game.log].reverse().slice(0, 40).map((l) =>
-    `<div class="log-line"><span class="muted">T${l.turn}</span> ${l.text}</div>`).join('')}</div>`);
-  parts.push(`<div class="row small">
-      <button data-action="new" class="${ui.confirmNew ? 'danger' : ''}">${ui.confirmNew ? 'Click again to start over' : 'New game'}</button>
-      <button data-action="export">Export save</button>
-      <button data-action="import">Import save</button>
-    </div>`);
-  return parts.join('');
-}
-
-function renderHint(ui: UI): string {
-  const { world, game } = ui;
-  const mine = liveUnits(game, game.side);
-  let hint = '';
-  if (game.phase === 'command') {
-    hint = `You have ${game.commandPoints[game.side]} command points. Play orders below, or keep points for later (up to ${world.rules.command.maxBanked}).`;
-  } else if (game.phase === 'move' || game.phase === 'exploit') {
-    const n = mine.filter((u) => u.movesLeft > 0).length;
-    hint = n ? `${n} of your units can still move. Faded units are done.` : 'All your units have moved. Click the button below to continue.';
-  } else {
-    const targets = liveUnits(game, enemyOf(game.side)).filter((e) => visibleIds(ui).has(e.id) && eligibleAttackers(world, game, e).length);
-    hint = targets.length ? `${targets.length} enemy unit${targets.length > 1 ? 's are' : ' is'} in reach, outlined in red. Odds of 3:2 or better usually pay off.` : 'No enemy units are in reach. Continue to the next step.';
-  }
-  return `<div class="hint">${hint}</div>`;
+function renderGoal(ui: UI): string {
+  const world = ui.world!, game = ui.game!;
+  return `<div class="card"><div class="card-h">Your goal</div><div class="small">${world.scenario.sides[game.side].goal}</div></div>`;
 }
 
 function renderOrders(ui: UI): string {
-  const { world, game } = ui;
-  const list = availableInitiatives(world, game);
-  const targeting = ui.targeting ? world.rules.initiatives.find((i) => i.id === ui.targeting) : undefined;
-  if (targeting) {
-    return `<div class="card"><div class="card-title">${targeting.name}: pick a target</div>
-      <div class="muted">${targeting.description}</div><div class="muted">Click a highlighted hex on the map.</div>
-      <div class="row"><button data-action="cancel-target">Cancel</button></div></div>`;
+  const world = ui.world!, game = ui.game!;
+  if (game.gameOver) return '';
+  if (ui.targeting) {
+    const t = world.rules.initiatives.find((i) => i.id === ui.targeting)!;
+    return `<div class="card hot"><div class="card-h">${t.name}: pick a target</div><div class="small">${t.description}</div>
+      <div class="small muted">Click a purple hex on the map.</div><button data-action="cancel-target">Cancel</button></div>`;
   }
-  return `<div class="orders">
-    <div class="cp">${Array.from({ length: world.rules.command.maxBanked }, (_, i) => `<span class="${i < game.commandPoints[game.side] ? 'on' : ''}"></span>`).join('')}
-      <b>${game.commandPoints[game.side]} command points</b></div>
-    ${list.map(({ initiative: i, canPlay, reason }) => `<div class="order ${canPlay ? '' : 'off'}" data-ini="${i.id}">
-      <div class="order-top"><b>${i.name}</b><span class="cost">${i.cost} CP</span></div>
-      <div class="muted">${i.description}</div>
-      ${canPlay ? `<button data-action="play">${i.target === 'none' ? 'Play' : 'Choose target'}</button>` : `<div class="muted small">${reason}</div>`}
-    </div>`).join('')}
+  const mine = game.effects.filter((e) => e.owner === game.side);
+  if (game.phase !== 'command') {
+    if (!mine.length) return '';
+    return `<div class="card"><div class="card-h">Orders in effect</div>${mine.map((e) => `<div class="small">${e.name}${e.unitId ? `: ${game.units.find((u) => u.id === e.unitId)?.name ?? ''}` : ''}</div>`).join('')}</div>`;
+  }
+  const list = availableInitiatives(world, game);
+  const cp = game.commandPoints[game.side];
+  return `<div class="card"><div class="card-h">Orders <span class="cp">${Array.from({ length: world.rules.command.maxBanked }, (_, i) => `<i class="${i < cp ? 'on' : ''}"></i>`).join('')} ${cp} points</span></div>
+    ${list.map(({ initiative: i, canPlay, reason }) => canPlay
+      ? `<div class="order" data-ini="${i.id}"><div class="order-h"><b>${i.name}</b><span class="cost">${i.cost}</span></div><div class="small muted">${i.description}</div>
+         <button data-action="play">${i.target === 'none' ? 'Play' : 'Choose target'}</button></div>`
+      : `<div class="order off" title="${reason}"><div class="order-h"><span>${i.name}</span><span class="cost">${i.cost}</span></div></div>`).join('')}
   </div>`;
 }
 
 function renderObjectives(ui: UI): string {
-  const { world, game } = ui;
-  const sc = score(world, game);
-  const turnsLeft = world.scenario.turns - game.turn;
-  return `<div class="card">
-    <div class="card-title">Objectives</div>
-    <div class="muted">${world.scenario.sides[game.side].goal}</div>
-    <table class="obj">${world.scenario.places.map((p) => {
-      const owner = game.owners[hexKey(p.hex)];
-      return `<tr><td>${p.name}</td><td class="num">${p.vp} VP</td><td><span class="dot" style="background:${world.scenario.sides[owner].color}"></span>${world.scenario.sides[owner].name}</td></tr>`;
+  const world = ui.world!, game = ui.game!;
+  const places = [...world.scenario.places].sort((a, b) => b.vp - a.vp);
+  return `<details class="card" ${places.length <= 8 ? 'open' : ''}><summary class="card-h">Objectives</summary>
+    <table class="obj">${places.map((p) => {
+      const owner = game.owners[hexKey(p.hex!)];
+      return `<tr><td>${p.name}</td><td class="num">${p.vp}</td><td><i class="dot" style="background:${sideColor(world, owner)}"></i>${sideName(world, owner)}</td></tr>`;
     }).join('')}</table>
-    <div class="muted">Steps destroyed: Allied ${game.stepsLost.allied}, German ${game.stepsLost.german}. Score ${sc.total >= 0 ? '+' : ''}${sc.total} (${sc.grade}). ${turnsLeft > 0 ? `${turnsLeft} turn${turnsLeft > 1 ? 's' : ''} left after this one.` : 'Final turn.'}</div>
+    <div class="small muted">Steps destroyed: Allied ${game.stepsLost.allied}, German ${game.stepsLost.german}.</div></details>`;
+}
+
+function renderActionBar(ui: UI): string {
+  const world = ui.world!, game = ui.game!;
+  const sel = ui.selected ? game.units.find((u) => u.id === ui.selected && u.onMap) : undefined;
+  let icon = '', title = '', text = '';
+  if (sel) {
+    const n = unitNums(world, game, sel);
+    const type = world.rules.unitTypes[sel.type];
+    icon = `<span class="ab-icon" style="background:${sideColor(world, sel.side)}"><svg width="22" height="22" viewBox="0 0 24 24" color="#fff">${UNIT_ICONS[sel.type] ?? ''}</svg></span>`;
+    title = `${sel.name} · ${type.name.toLowerCase()}, ${sel.quality} · attack ${n.a}, defence ${n.d}, ${n.m} moves`;
+    const fx = game.effects.filter((e) => e.unitId === sel.id).map((e) => ({ disrupt: 'disrupted', digIn: 'dug in', rail: 'can move by rail', focus: '', forcedMarch: '' })[e.kind]);
+    const supply = sel.inSupply ? 'In supply' : `Out of supply: half attack and moves${sel.turnsCutOff ? `, cut off ${sel.turnsCutOff} turn(s)` : ''}`;
+    const tip = game.phase === 'move' || game.phase === 'exploit'
+      ? (sel.movesLeft ? 'Click a gold hex to move.' : 'This unit has finished moving.')
+      : game.phase === 'combat' ? 'Click an enemy outlined in red next to it to attack.' : '';
+    text = [supply, ...fx, tip, type.exploits ? 'Needs a bridge to cross rivers.' : ''].filter(Boolean).join(' · ');
+  } else {
+    const p = PHASES.find((x) => x.id === game.phase)!;
+    title = `${p.label}: ${dateOf(world, game.turn)}`;
+    text = hint(ui);
+  }
+  return `<div class="actionbar">
+    ${icon}<div class="ab-text"><div class="ab-title">${title}</div><div class="ab-sub">${ui.notice ? `<b>${ui.notice}</b> ` : ''}${text}</div></div>
+    ${ui.undo.length ? '<button data-action="undo">Undo move</button>' : ''}
+    <button class="primary" data-action="next" ${game.gameOver ? 'disabled' : ''}>${nextLabel(game)}</button>
   </div>`;
 }
 
+function hint(ui: UI): string {
+  const world = ui.world!, game = ui.game!;
+  const mine = liveUnits(game, game.side);
+  if (game.phase === 'command') return `${PHASES[0].help} You have ${game.commandPoints[game.side]} points.`;
+  if (game.phase === 'move' || game.phase === 'exploit') {
+    const n = mine.filter((u) => u.movesLeft > 0).length;
+    return n ? `${PHASES.find((p) => p.id === game.phase)!.help} ${n} of your units can still move.` : 'All your units have moved.';
+  }
+  const t = liveUnits(game, enemyOf(game.side)).filter((e) => visibleIds(ui).has(e.id) && eligibleAttackers(world, game, e).length).length;
+  return t ? `${PHASES[2].help} ${t} enemy unit${t > 1 ? 's are' : ' is'} in reach.` : 'No enemy units are in reach.';
+}
+
+function renderStatus(ui: UI) {
+  const el = ui.root.querySelector('#status');
+  if (!el || !ui.world || !ui.game) return;
+  const h = ui.hoverHex;
+  if (!h) { el.textContent = ''; el.classList.remove('on'); return; }
+  const world = ui.world, game = ui.game;
+  const t = terrainAt(world, h);
+  const parts = [`${t.name}: costs ${t.moveCost} to enter${t.defenseShift ? `, defender +${t.defenseShift}` : ''}`];
+  const place = placeAt(world, h);
+  if (place) parts.unshift(`${place.name} (${place.vp} points, ${sideName(world, game.owners[hexKey(place.hex!)])})`);
+  const rivers = new Set<string>();
+  let open = 0;
+  for (const n of neighbors(h, world.cols, world.rows)) {
+    const r = riverBetween(world, h, n);
+    if (r) { rivers.add(r); if (unbridgedRiver(world, game, h, n)) open++; }
+  }
+  if (rivers.size) parts.push(`${[...rivers].join(' and ')} on ${open ? `${open} side${open > 1 ? 's' : ''} without a bridge` : 'bridged sides'}`);
+  const u = unitAt(game, h);
+  if (u && visibleIds(ui).has(u.id)) parts.unshift(u.name);
+  if (u && game.phase === 'combat' && u.side !== game.side && visibleIds(ui).has(u.id)) {
+    const att = eligibleAttackers(world, game, u);
+    if (att.length) {
+      const p = previewCombat(world, att, u, game);
+      const good = p.outcomes.filter((o) => o.result !== 'AL' && o.result !== 'NE').reduce((s, o) => s + o.chance, 0);
+      parts.push(`attack at ${p.columnLabel}, ${good} in 6 chance of success`);
+    }
+  }
+  el.textContent = parts.join(' · ');
+  el.classList.add('on');
+}
+
+function renderAttackPlanner(ui: UI): string {
+  const world = ui.world!, game = ui.game!;
+  const target = game.units.find((u) => u.id === ui.target)!;
+  const eligible = eligibleAttackers(world, game, target);
+  const chosen = eligible.filter((u) => ui.attackers.has(u.id));
+  const p = chosen.length ? previewCombat(world, chosen, target, game) : null;
+  return `<div class="card planner"><div class="card-h">Attack ${target.name}</div>
+    <div class="small muted">Choose which adjacent units join in.</div>
+    ${eligible.map((u) => `<label class="check"><input type="checkbox" data-attacker="${u.id}" ${ui.attackers.has(u.id) ? 'checked' : ''}/> ${u.name} <span class="muted">${Math.round(attackStrength(world, u, game))}</span></label>`).join('')}
+    ${p ? `<div class="odds"><span class="big">${p.columnLabel}</span><span class="muted small">${p.attack} attack vs ${p.defense} defence</span></div>
+      ${p.modifiers.length ? `<ul class="mods">${p.modifiers.map((m) => `<li>${m.text}</li>`).join('')}</ul>` : ''}
+      <div class="outcomes">${p.outcomes.map((o) => `<div class="outcome ${o.result === 'AL' || o.result === 'NE' ? 'bad' : 'good'}"><i style="width:${(o.chance / 6) * 100}%"></i><span>${RESULT_TEXT[o.result]}</span><b>${o.chance} in 6</b></div>`).join('')}</div>
+      <div class="row"><button class="primary" data-action="attack">Attack</button><button data-action="cancel-attack">Cancel</button></div>`
+      : '<button data-action="cancel-attack">Cancel</button>'}
+  </div>`;
+}
+
+function renderOutcome(ui: UI): string {
+  const world = ui.world!, game = ui.game!;
+  const o = ui.lastOutcome!;
+  const adv = o.hexVacated
+    ? game.units.filter((u) => o.attackerIds.includes(u.id) && u.onMap && distance(u.hex, o.hexVacated!) === 1 && world.rules.unitTypes[u.type].movement > 0
+      && !(world.rules.unitTypes[u.type].exploits && unbridgedRiver(world, game, u.hex, o.hexVacated!)))
+    : [];
+  return `<div class="card result ${o.result === 'AL' || o.result === 'NE' ? 'bad' : 'good'}">
+    <div class="card-h">Rolled ${o.roll}: ${RESULT_TEXT[o.result]}</div><div class="small muted">${o.text}</div>
+    ${adv.length ? `<div class="small">The hex is empty. Advance into it?</div>${adv.map((u) => `<button data-action="advance" data-unit="${u.id}">Advance with ${u.name}</button>`).join('')}` : ''}
+    <button data-action="dismiss">${adv.length ? 'Stay put' : 'OK'}</button></div>`;
+}
+
+function renderLog(ui: UI): string {
+  const game = ui.game!;
+  return `<div class="card log"><div class="card-h">Battle log</div>${[...game.log].reverse().slice(0, 60).map((l) => `<div class="log-line"><span class="muted">T${l.turn}</span> ${l.text}</div>`).join('')}</div>`;
+}
+
+function renderKey(ui: UI): string {
+  const world = ui.world!;
+  return `<div class="key card"><div class="card-h">Key <button class="link" data-action="key" aria-label="Hide key">hide</button></div>
+    <div class="small"><i class="sw" style="background:${sideColor(world, 'german')}"></i>German · <i class="sw" style="background:${sideColor(world, 'allied')}"></i>Allied</div>
+    <div class="small">Counter numbers: attack · defence · moves. Dots: strength left.</div>
+    <div class="small"><i class="ln river"></i>River · <i class="ln bridge"></i>Bridge · <i class="ln pontoon"></i>Pontoon</div>
+    <div class="small">Gold: can move · Red: can attack · Purple: order target</div>
+    <div class="small">Badges: <i class="bd" style="background:#d9534f"></i>out of supply <i class="bd" style="background:#e0a526"></i>disrupted <i class="bd" style="background:#3fa66b"></i>dug in</div></div>`;
+}
+
+// ---------- overlays ----------
+function renderStart(ui: UI, overlay: boolean): string {
+  const resume = overlay && ui.game && !ui.game.gameOver;
+  return `<div class="overlay ${overlay ? '' : 'solid'}"><div class="dialog start">
+    <h2>Battle of France, 1940</h2>
+    <p class="muted">A turn-based strategy game on a real map of 1940. Take turns on one screen: one player commands Germany, the other the Allies.</p>
+    <div class="scn-grid">${SCENARIOS.map((s) => `<button class="scn" data-action="pick" data-scn="${s.id}"><b>${s.title}</b><span>${s.blurb}</span><span class="muted">${s.length}</span></button>`).join('')}</div>
+    <div class="row">${resume ? '<button data-action="close-overlay">Back to my game</button>' : ''}<button data-action="import">Load a saved game</button></div>
+    <input type="file" id="import-file" accept=".json" hidden />
+  </div></div>`;
+}
+
 function renderBriefing(ui: UI): string {
-  const { world, game } = ui;
-  const side = world.scenario.sides[game.side];
-  const other = world.scenario.sides[enemyOf(game.side)];
-  const sc = world.scenario.scoring;
-  return `<div class="overlay soft"><div class="dialog wide">
-    <div class="pill side" style="--side:${side.color}">${side.name} · Turn ${game.turn}</div>
+  const world = ui.world!, game = ui.game!;
+  return `<div class="overlay"><div class="dialog">
+    <span class="side-chip" style="--side:${sideColor(world, game.side)}">${sideName(world, game.side)} moves first · ${dateOf(world, 1)}</span>
     <h2>${world.scenario.name}</h2>
     <p>${world.scenario.description}</p>
-    <div class="brief-grid">
-      <div><h3>Your goal</h3><p>${side.goal}</p></div>
-      <div><h3>How you win</h3><p>After ${world.scenario.turns} turns the score decides. Germany scores for each place it captures and each Allied strength step destroyed; the Allies score for each German step destroyed. Germany needs +${sc.germanVictoryAt} to win; the Allies win at ${sc.alliedVictoryAt} or by holding Germany under +${sc.germanVictoryAt}.</p></div>
-    </div>
+    <p><b>Germany:</b> ${world.scenario.sides.german.goal}</p>
+    <p><b>Allies:</b> ${world.scenario.sides.allied.goal}</p>
+    <p class="muted">Each turn: Orders, then Move, Attack and Exploit. Click a unit to start; the bar at the bottom always tells you what to do next.</p>
+    <div class="row"><button class="primary" data-action="close-overlay">Start</button><button data-action="howto">How to play</button></div>
+  </div></div>`;
+}
+
+function renderHowTo(ui: UI): string {
+  const world = ui.world;
+  const sc = world?.scenario.scoring;
+  return `<div class="overlay"><div class="dialog wide">
+    <h2>How to play</h2>
     <h3>Each turn has four steps</h3>
-    <ol class="brief-steps">${PHASES.map((p) => `<li><b>${p.label}.</b> ${p.help}</li>`).join('')}</ol>
+    <ol>${PHASES.map((p) => `<li><b>${p.label}.</b> ${p.help}</li>`).join('')}</ol>
     <h3>What affects what</h3>
-    <ul class="brief-links">
-      <li><b>Orders</b> set up the turn: an air strike weakens a target, a point of main effort improves nearby attacks, digging in hardens a defender.</li>
-      <li><b>Supply</b> comes from your map edge (${side.supplyEdge}). Units too far from it, or cut off by enemy units, attack and move at half strength and wear down.</li>
-      <li><b>Terrain</b> slows movement and protects defenders: rivers most, then forests, hills and cities.</li>
-      <li><b>Odds</b> compare attack and defence strength. Better odds mean the defender is more likely to retreat or lose strength.</li>
-      <li><b>Fog of war</b> hides ${other.name} units until yours are close. Forests hide units until you are next to them.</li>
+    <ul>
+      <li><b>Orders</b> cost command points: air strikes disrupt a target, a point of main effort improves nearby attacks, engineers build bridges, defenders dig in or blow bridges.</li>
+      <li><b>Rivers</b> run along hex edges. Infantry can cross slowly; tanks and motorised units need a bridge to cross or attack. Attacking across a river is harder.</li>
+      <li><b>Supply</b> comes from your side's map edge and supply cities. Cut-off units fight and move at half strength and wear down.</li>
+      <li><b>Terrain:</b> forests, hills, cities, polders and forts slow movement and protect defenders.</li>
+      <li><b>Odds</b> compare attack and defence. The attack planner shows every modifier and the chance of each result before you commit.</li>
+      <li><b>Fog of war</b> hides enemy units until yours are close. Forests hide them until you are next to them.</li>
     </ul>
-    <div class="row"><button class="primary" data-action="close-briefing">Got it</button></div>
+    ${sc ? `<h3>Winning</h3><p>Germany scores the points of each objective it captures plus one per Allied strength step destroyed; the Allies score one per German step destroyed. After the last turn, Germany wins at +${sc.germanVictoryAt} or more and the Allies win at +${sc.alliedVictoryAt} or less.</p>` : ''}
+    <h3>Controls</h3><p>Drag the map to move around, and use + and − to zoom. Hover over a hex for its terrain, rivers and odds.</p>
+    <button class="primary" data-action="close-overlay">Back to the game</button>
   </div></div>`;
 }
 
 function renderHandoff(ui: UI): string {
-  const side = ui.world.scenario.sides[ui.game.side];
-  return `<div class="overlay"><div class="dialog">
-    <div class="pill side" style="--side:${side.color}">${side.name}</div>
-    <h2>Turn ${ui.game.turn}: ${side.name} to move</h2>
-    <p>Pass the device to the ${side.name} player. Enemy units are hidden until your forces are close enough to see them.</p>
-    <p><b>Your goal:</b> ${side.goal}</p>
-    <p>You have ${ui.game.commandPoints[ui.game.side]} command points to spend on orders this turn.</p>
-    <button class="primary" data-action="handoff">Start turn</button>
+  const world = ui.world!, game = ui.game!;
+  return `<div class="overlay solid"><div class="dialog">
+    <span class="side-chip" style="--side:${sideColor(world, game.side)}">${sideName(world, game.side)}</span>
+    <h2>${dateOf(world, game.turn)}: ${sideName(world, game.side)} to move</h2>
+    <p>Pass the device to the ${sideName(world, game.side)} player.</p>
+    <p class="muted">${world.scenario.sides[game.side].goal}</p>
+    <button class="primary" data-action="close-overlay">Start turn</button>
   </div></div>`;
 }
 
 function renderGameOver(ui: UI): string {
-  const sc = score(ui.world, ui.game);
-  return `<div class="overlay soft"><div class="dialog">
+  const world = ui.world!, game = ui.game!;
+  const sc = score(world, game);
+  return `<div class="overlay"><div class="dialog">
     <h2>${sc.grade}</h2>
-    <p>Germany scored ${sc.german} points (places captured and Allied steps destroyed). The Allies scored ${sc.allied} points (German steps destroyed). Final score ${sc.total >= 0 ? '+' : ''}${sc.total}.</p>
+    <p>Germany scored ${sc.german} (objectives captured and Allied steps destroyed). The Allies scored ${sc.allied} (German steps destroyed). Final score ${sc.total >= 0 ? '+' : ''}${sc.total}.</p>
     <div class="row"><button class="primary" data-action="new">Play again</button></div>
   </div></div>`;
 }
+
+export { edgeKey };

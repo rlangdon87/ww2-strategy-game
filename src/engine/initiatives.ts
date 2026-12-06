@@ -2,14 +2,14 @@ import { type Hex, distance, hexKey } from './hex';
 import { nextRandom } from './rng';
 import { suppliedHexes } from './supply';
 import type { GameState, Initiative, Unit } from './types';
-import { type World, enemyOf, liveUnits, unitAt } from './world';
+import { type World, edgeKey, enemyOf, liveUnits, riverBetween, terrainAt, unitAt } from './world';
+import { neighbors } from './hex';
 
 // Which enemies the side can see; kept here to avoid a circular import with game.ts.
 function seenEnemies(world: World, state: GameState): Unit[] {
   const mine = liveUnits(state, state.side);
   return liveUnits(state, enemyOf(state.side)).filter((e) => {
-    const ch = world.scenario.map[e.hex[1]][e.hex[0]];
-    const forest = Object.values(world.rules.terrain).find((t) => t.char === ch)?.blocksSight;
+    const forest = terrainAt(world, e.hex).blocksSight;
     return mine.some((m) => distance(m.hex, e.hex) <= (forest ? 1 : 2));
   });
 }
@@ -47,6 +47,8 @@ export function initiativeTargets(world: World, state: GameState, initiative: In
         const supplied = suppliedHexes(world, state, state.side);
         return own.filter((u) => supplied.has(hexKey(u.hex))).map((u) => u.hex);
       }
+      if (initiative.effect === 'buildBridge') return own.filter((u) => riverEdgesOf(world, state, u.hex, 'unbridged').length).map((u) => u.hex);
+      if (initiative.effect === 'blowBridges') return own.filter((u) => riverEdgesOf(world, state, u.hex, 'bridged').length).map((u) => u.hex);
       return own.map((u) => u.hex);
     }
     case 'hex': {
@@ -57,7 +59,7 @@ export function initiativeTargets(world: World, state: GameState, initiative: In
     case 'emptyHex': {
       const mine = liveUnits(state, state.side);
       const range = initiative.range ?? 3;
-      return all.filter((h) => !unitAt(state, h) && mine.some((m) => distance(m.hex, h) <= range));
+      return all.filter((h) => !unitAt(state, h) && !terrainAt(world, h).impassable && mine.some((m) => distance(m.hex, h) <= range));
     }
     case 'none':
       return [];
@@ -110,9 +112,23 @@ export function playInitiative(world: World, state: GameState, id: string, targe
       text = `${targetUnit!.name} digs in.`;
       break;
     case 'rail':
-      state.effects.push({ kind: 'rail', owner: side, name: ini.name, unitId: targetUnit!.id });
+      state.effects.push({ kind: 'rail', owner: side, name: ini.name, unitId: targetUnit!.id, bonus: ini.range ?? 99 });
       text = `${targetUnit!.name} boards trains: it can move to any safe hex in supply this turn.`;
       break;
+    case 'buildBridge': {
+      const keys = riverEdgesOf(world, state, targetUnit!.hex, 'unbridged');
+      state.bridgesBuilt.push(...keys);
+      state.bridgesBlown = state.bridgesBlown.filter((k) => !keys.includes(k));
+      text = `Engineers bridge the river at ${targetUnit!.name}'s position. Tanks can now cross there.`;
+      break;
+    }
+    case 'blowBridges': {
+      const keys = riverEdgesOf(world, state, targetUnit!.hex, 'bridged');
+      state.bridgesBlown.push(...keys);
+      state.bridgesBuilt = state.bridgesBuilt.filter((k) => !keys.includes(k));
+      text = `${targetUnit!.name} blows ${keys.length} bridge${keys.length > 1 ? 's' : ''}.`;
+      break;
+    }
     case 'paratroopers': {
       const t = ini.unit!;
       const uid = `${side}-${ini.id}-${state.turn}`;
@@ -121,8 +137,8 @@ export function playInitiative(world: World, state: GameState, id: string, targe
         steps: world.rules.unitTypes[t.type].maxSteps, onMap: true, arrivesTurn: state.turn,
         movesLeft: 0, hasAttacked: false, inSupply: true, turnsCutOff: 0,
       });
-      const place = world.scenario.places.find((p) => p.hex[0] === target![0] && p.hex[1] === target![1]);
-      if (place) state.owners[hexKey(place.hex)] = side;
+      const place = world.scenario.places.find((p) => p.hex![0] === target![0] && p.hex![1] === target![1]);
+      if (place) state.owners[hexKey(place.hex!)] = side;
       text = `${t.name} drops behind the lines${place ? ` and seizes ${place.name}` : ''}.`;
       break;
     }
@@ -132,4 +148,16 @@ export function playInitiative(world: World, state: GameState, id: string, targe
   if (ini.oncePerGame) state.usedOnce.push(ini.id);
   state.log.push({ turn: state.turn, side, text: `Order: ${text}` });
   return { ok: true, text };
+}
+
+// River edges around a hex, either those with a working bridge or those without.
+export function riverEdgesOf(world: World, state: GameState, hex: Hex, which: 'bridged' | 'unbridged'): string[] {
+  const out: string[] = [];
+  for (const n of neighbors(hex, world.cols, world.rows)) {
+    if (!riverBetween(world, hex, n)) continue;
+    const key = edgeKey(hex, n);
+    const bridged = state.bridgesBuilt.includes(key) || (world.bridges.has(key) && !state.bridgesBlown.includes(key));
+    if ((which === 'bridged') === bridged) out.push(key);
+  }
+  return out;
 }

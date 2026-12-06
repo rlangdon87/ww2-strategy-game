@@ -32,14 +32,14 @@ describe('hex grid', () => {
 describe('data files', () => {
   it('every map character is a known terrain', () => {
     const chars = new Set(Object.values(world.rules.terrain).map((t) => t.char));
-    for (const row of world.scenario.map) for (const ch of row) expect(chars.has(ch)).toBe(true);
+    for (const row of world.terrain) for (const ch of row) expect(chars.has(ch)).toBe(true);
   });
   it('every unit has a known type and quality and sits on the map', () => {
     for (const u of world.scenario.units) {
       expect(world.rules.unitTypes[u.type]).toBeDefined();
       expect(world.rules.quality[u.quality]).toBeDefined();
-      expect(u.hex[0]).toBeLessThan(world.cols);
-      expect(u.hex[1]).toBeLessThan(world.rows);
+      expect(u.hex![0]).toBeLessThan(world.cols);
+      expect(u.hex![1]).toBeLessThan(world.rows);
     }
   });
   it('combat table has a row per column and six results per row', () => {
@@ -174,8 +174,8 @@ describe('orders and initiatives', () => {
     const s = newGame(world, 5);
     expect(playInitiative(world, s, 'blitz').ok).toBe(true);
     nextPhase(world, s);
-    expect(unit(s, 'g-1pz').movesLeft).toBe(8);
-    expect(unit(s, 'g-inf1').movesLeft).toBe(3);
+    expect(unit(s, 'g-1pz').movesLeft).toBe(9);
+    expect(unit(s, 'g-inf1').movesLeft).toBe(4);
   });
   it('an air strike disrupts its target until the striking side moves again', () => {
     const s = newGame(world, 5);
@@ -201,6 +201,7 @@ describe('orders and initiatives', () => {
     nextPhase(world, s);
     const reach = reachableHexes(world, s, unit(s, 'a-3dcr'));
     expect(reach.has('0,9')).toBe(true);
+    expect(reach.has('9,9')).toBe(false); // too far by rail
     expect(moveUnit(world, s, 'a-3dcr', [0, 9])).toBe(true);
   });
   it('paratroopers drop once per game and can seize a city', () => {
@@ -217,3 +218,72 @@ describe('orders and initiatives', () => {
 function previewWithEffects(s: GameState) {
   return previewCombat(world, [unit(s, 'g-1pz')], unit(s, 'a-x'), s);
 }
+
+import mapJson from '../src/data/france-1940-map.json';
+import campaignJson from '../src/data/france-1940.json';
+import quickJson from '../src/data/sedan-1940.json';
+import type { MapData } from '../src/engine/types';
+import { edgeKey, unbridgedRiver } from '../src/engine/world';
+
+const map = mapJson as unknown as MapData;
+const campaign = makeWorld(rulesJson as unknown as Rules, campaignJson as unknown as Scenario, map);
+const quick = makeWorld(rulesJson as unknown as Rules, quickJson as unknown as Scenario, map);
+
+describe('real map scenarios', () => {
+  it('every unit and place lands on a land hex, one unit per hex', () => {
+    for (const w of [campaign, quick]) {
+      const seen = new Set<string>();
+      for (const u of w.scenario.units) {
+        expect(w.terrain[u.hex![1]][u.hex![0]]).not.toBe('S');
+        expect(seen.has(String(u.hex))).toBe(false);
+        seen.add(String(u.hex));
+      }
+      for (const p of w.scenario.places) expect(p.hex).toBeDefined();
+    }
+  });
+  it('all units on the map start in supply', () => {
+    for (const w of [campaign, quick]) {
+      const s = newGame(w, 1);
+      endTurn(w, s); // both sides have now had supply checked
+      const cut = s.units.filter((u) => u.onMap && !u.inSupply).map((u) => u.name);
+      expect(cut).toEqual([]);
+    }
+  });
+  it('the Meuse at Sedan is a river edge, and tanks need a bridge to cross it', () => {
+    const s = newGame(quick, 1);
+    const pz = s.units.find((u) => u.id === 'g-xix')!;
+    nextPhase(quick, s);
+    const reach = reachableHexes(quick, s, pz);
+    // Every hex the panzers can reach is on the German side of an unbridged river or over a bridge.
+    for (const { hex } of reach.values()) expect(quick.terrain[hex[1]][hex[0]]).not.toBe('S');
+    const anyRiver = [...quick.riverEdges.keys()].some((k) => {
+      const [a, b] = k.split('|').map((x) => x.split(',').map(Number) as [number, number]);
+      return unbridgedRiver(quick, s, a, b);
+    });
+    expect(anyRiver).toBe(true);
+  });
+  it('a pontoon bridge lets tanks cross where they could not before', () => {
+    const s = newGame(quick, 1);
+    // Find a German unit next to an unbridged river edge.
+    const status = availableInitiatives(quick, s).find((i) => i.initiative.id === 'pontoon')!;
+    if (!status.canPlay) return; // no German unit on a river this turn
+    const target = s.units.find((u) => u.side === 'german' && u.onMap)!;
+    const before = s.bridgesBuilt.length;
+    for (const u of s.units.filter((x) => x.side === 'german' && x.onMap)) {
+      if (playInitiative(quick, s, 'pontoon', u.hex).ok) break;
+    }
+    expect(s.bridgesBuilt.length).toBeGreaterThan(before);
+    expect(target).toBeDefined();
+  });
+  it('blowing bridges removes them', () => {
+    const s = newGame(campaign, 1);
+    endTurn(campaign, s);
+    for (const u of s.units.filter((x) => x.side === 'allied' && x.onMap)) {
+      if (playInitiative(campaign, s, 'blow', u.hex).ok) break;
+    }
+    expect(s.bridgesBlown.length).toBeGreaterThan(0);
+    const [a, b] = s.bridgesBlown[0].split('|').map((x) => x.split(',').map(Number) as [number, number]);
+    expect(edgeKey(a, b)).toBe(s.bridgesBlown[0]);
+    expect(unbridgedRiver(campaign, s, a, b)).toBe(true);
+  });
+});

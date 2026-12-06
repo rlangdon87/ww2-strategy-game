@@ -1,6 +1,6 @@
 import { hexKey, neighbors } from './hex';
 import type { GameState, Side } from './types';
-import { type World, enemyZone, isSupplyEdge, liveUnits, unitAt } from './world';
+import { type World, enemyZone, isSupplyEdge, liveUnits, terrainAt, unitAt } from './world';
 
 // Hexes within supply range of the side's map edge, traced through hexes free of enemy units.
 // An enemy zone blocks the trace unless a friendly unit stands in that hex.
@@ -11,12 +11,21 @@ export function suppliedHexes(world: World, state: GameState, side: Side): Set<s
   const queue: [number, number][] = [];
 
   const passable = (col: number, row: number) => {
+    if (terrainAt(world, [col, row]).impassable) return false;
     const occupant = unitAt(state, [col, row]);
     if (occupant && occupant.side !== side) return false;
     if (zone.has(hexKey([col, row])) && !occupant) return false;
     return true;
   };
 
+  // Ports and other supply cities the side still holds also hand out supply.
+  for (const name of world.scenario.sides[side].supplyCities ?? []) {
+    const place = world.scenario.places.find((p) => p.name === name);
+    if (place?.hex && state.owners[hexKey(place.hex)] === side && passable(place.hex[0], place.hex[1])) {
+      dist.set(hexKey(place.hex), 0);
+      queue.push(place.hex);
+    }
+  }
   for (let row = 0; row < world.rows; row++) {
     for (let col = 0; col < world.cols; col++) {
       if (isSupplyEdge(world, side, [col, row]) && passable(col, row)) {
@@ -36,6 +45,7 @@ export function suppliedHexes(world: World, state: GameState, side: Side): Set<s
       if (dist.has(key)) continue;
       const occupant = unitAt(state, n);
       if (occupant && occupant.side !== side) continue;
+      if (terrainAt(world, n).impassable) continue;
       reached.add(key);
       dist.set(key, d + 1);
       if (passable(n[0], n[1])) queue.push(n);

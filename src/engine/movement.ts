@@ -1,7 +1,7 @@
-import { type Hex, hexKey, neighbors } from './hex';
+import { type Hex, distance, hexKey, neighbors } from './hex';
 import type { GameState, Unit } from './types';
 import { suppliedHexes } from './supply';
-import { type World, enemyZone, hasEffect, terrainAt, unitAt } from './world';
+import { type World, enemyZone, hasEffect, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
 // Every hex a unit can reach this phase, with the movement points it would cost.
 export function reachableHexes(world: World, state: GameState, unit: Unit): Map<string, { hex: Hex; cost: number }> {
@@ -9,10 +9,11 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
   const zone = enemyZone(world, state, unit.side);
   const budget = unit.movesLeft;
   // Rail reserves: before moving, the unit may go to any empty supplied hex away from the enemy.
-  if (state.phase === 'move' && hasEffect(state, 'rail', unit.id) && budget > 0 && budget === unitMaxMoves(world, unit, state)) {
+  const rail = state.effects?.find((e) => e.kind === 'rail' && e.unitId === unit.id);
+  if (state.phase === 'move' && rail && budget > 0 && budget === unitMaxMoves(world, unit, state)) {
     for (const key of suppliedHexes(world, state, unit.side)) {
       const hex = key.split(',').map(Number) as Hex;
-      if (!unitAt(state, hex) && !zone.has(key)) result.set(key, { hex, cost: budget });
+      if (!unitAt(state, hex) && !zone.has(key) && distance(unit.hex, hex) <= (rail.bonus ?? 99)) result.set(key, { hex, cost: budget });
     }
     return result;
   }
@@ -32,7 +33,14 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
       const nextKey = hexKey(next);
       const occupant = unitAt(state, next);
       if (occupant) continue; // one unit per hex, and enemy hexes are blocked
-      let stepCost = terrainAt(world, next).moveCost;
+      const t = terrainAt(world, next);
+      if (t.impassable) continue;
+      let stepCost = t.moveCost;
+      if (riverBetween(world, hex, next) && unbridgedRiver(world, state, hex, next)) {
+        // Tanks and trucks need a bridge; infantry can cross in boats, slowly.
+        if (world.rules.river.mechanizedNeedBridge && world.rules.unitTypes[unit.type].exploits) continue;
+        stepCost += world.rules.river.crossCost;
+      }
       if (key === startKey && startsInZone) stepCost += world.rules.movement.leaveEnemyZoneExtraCost;
       const total = cost + stepCost;
       // A unit can always move at least one hex if it has any movement left.

@@ -18,8 +18,8 @@ export function newGame(world: World, seed = Date.now() % 2147483647): GameState
       side: u.side,
       type: u.type,
       quality: u.quality,
-      hex: [...u.hex] as Hex,
-      steps: rules.unitTypes[u.type].maxSteps,
+      hex: [...u.hex!] as Hex,
+      steps: u.steps ?? rules.unitTypes[u.type].maxSteps,
       arrivesTurn: u.arrivesTurn ?? 1,
       onMap: (u.arrivesTurn ?? 1) <= 1,
       movesLeft: 0,
@@ -27,7 +27,7 @@ export function newGame(world: World, seed = Date.now() % 2147483647): GameState
       inSupply: true,
       turnsCutOff: 0,
     })),
-    owners: Object.fromEntries(scenario.places.map((p) => [hexKey(p.hex), p.owner])),
+    owners: Object.fromEntries(scenario.places.map((p) => [hexKey(p.hex!), p.owner])),
     stepsLost: { german: 0, allied: 0 },
     log: [],
     rngSeed: seed,
@@ -36,6 +36,8 @@ export function newGame(world: World, seed = Date.now() % 2147483647): GameState
     effects: [],
     usedOnce: [],
     playedThisTurn: [],
+    bridgesBlown: [],
+    bridgesBuilt: [],
   };
   updateSupply(world, state, 'german');
   updateSupply(world, state, 'allied');
@@ -92,8 +94,8 @@ function startSideTurn(world: World, state: GameState): void {
 
 function updateOwnership(world: World, state: GameState, u: Unit): void {
   const place = placeAt(world, u.hex);
-  if (place && state.owners[hexKey(place.hex)] !== u.side) {
-    state.owners[hexKey(place.hex)] = u.side;
+  if (place && state.owners[hexKey(place.hex!)] !== u.side) {
+    state.owners[hexKey(place.hex!)] = u.side;
     log(state, `${world.scenario.sides[u.side].name} captures ${place.name}.`);
   }
 }
@@ -195,7 +197,7 @@ export function score(world: World, state: GameState): Score {
   let german = state.stepsLost.allied;
   let allied = state.stepsLost.german;
   for (const p of world.scenario.places) {
-    const owner = state.owners[hexKey(p.hex)];
+    const owner = state.owners[hexKey(p.hex!)];
     if (owner !== p.owner) {
       if (owner === 'german') german += p.vp;
       else allied += p.vp;

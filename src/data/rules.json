@@ -6,14 +6,16 @@
     "hills": {"char": "H", "name": "Hills", "moveCost": 2, "defenseShift": 1, "blocksSight": false, "color": "#c3b48c"},
     "river": {"char": "~", "name": "River", "moveCost": 3, "defenseShift": 2, "blocksSight": false, "color": "#8db8d8"},
     "city": {"char": "C", "name": "City", "moveCost": 1, "defenseShift": 1, "blocksSight": false, "color": "#c9c3bb"},
-    "fort": {"char": "X", "name": "Fortress line", "moveCost": 1, "defenseShift": 3, "blocksSight": false, "color": "#a9a29a"}
+    "fort": {"char": "X", "name": "Fortress line", "moveCost": 1, "defenseShift": 3, "blocksSight": false, "color": "#a9a29a"},
+    "polder": {"char": "P", "name": "Polder", "moveCost": 2, "defenseShift": 1, "blocksSight": false, "color": "#d3e3d6"},
+    "sea": {"char": "S", "name": "Sea", "moveCost": 99, "defenseShift": 0, "blocksSight": false, "color": "#b9d4df", "impassable": true}
   },
   "unitTypes": {
-    "armor": {"name": "Armour", "attackPerStep": 3, "defensePerStep": 2, "movement": 6, "maxSteps": 3, "exploits": true},
-    "motorized": {"name": "Motorised infantry", "attackPerStep": 2, "defensePerStep": 2, "movement": 5, "maxSteps": 3, "exploits": true},
-    "infantry": {"name": "Infantry", "attackPerStep": 2, "defensePerStep": 2, "movement": 3, "maxSteps": 3, "exploits": false},
+    "armor": {"name": "Armour", "attackPerStep": 3, "defensePerStep": 2, "movement": 7, "maxSteps": 3, "exploits": true},
+    "motorized": {"name": "Motorised infantry", "attackPerStep": 2, "defensePerStep": 2, "movement": 6, "maxSteps": 3, "exploits": true},
+    "infantry": {"name": "Infantry", "attackPerStep": 2, "defensePerStep": 2, "movement": 4, "maxSteps": 3, "exploits": false},
     "fortress": {"name": "Fortress", "attackPerStep": 0, "defensePerStep": 4, "movement": 0, "maxSteps": 2, "exploits": false},
-    "airborne": {"name": "Airborne", "attackPerStep": 2, "defensePerStep": 2, "movement": 3, "maxSteps": 2, "exploits": false}
+    "airborne": {"name": "Airborne", "attackPerStep": 2, "defensePerStep": 2, "movement": 4, "maxSteps": 2, "exploits": false}
   },
   "quality": {"veteran": 1.25, "regular": 1.0, "green": 0.75},
   "supply": {
@@ -93,6 +95,15 @@
       "description": "Drop an airborne unit on an empty hex within 4 hexes of your forces, to seize a crossing or city behind the lines. Once per game."
     },
     {
+      "id": "pontoon",
+      "side": "german",
+      "name": "Pontoon bridge",
+      "cost": 1,
+      "effect": "buildBridge",
+      "target": "ownUnit",
+      "description": "Engineers bridge every river next to one of your units, so tanks can cross and attack there."
+    },
+    {
       "id": "raf",
       "side": "allied",
       "name": "Air strike",
@@ -118,7 +129,8 @@
       "cost": 2,
       "effect": "rail",
       "target": "ownUnit",
-      "description": "Pick one unit that is in supply. This turn it can move by rail to any empty hex in supply that is not next to the enemy."
+      "description": "Pick one unit that is in supply. This turn it can move by rail up to 8 hexes to an empty hex in supply that is not next to the enemy.",
+      "range": 8
     },
     {
       "id": "counter",
@@ -128,6 +140,22 @@
       "effect": "focus",
       "target": "hex",
       "description": "Concentrate artillery and reserves. This turn, your attacks on enemy units in or next to that hex get 1 column better odds."
+    },
+    {
+      "id": "blow",
+      "side": "allied",
+      "name": "Blow bridges",
+      "cost": 1,
+      "effect": "blowBridges",
+      "target": "ownUnit",
+      "description": "Demolish every bridge next to one of your units. German tanks can't cross there until engineers rebuild."
     }
-  ]
+  ],
+  "river": {
+    "_readme": "Rivers run along hex edges. Tanks and motorised units need a bridge to cross or attack across one.",
+    "crossCost": 2,
+    "attackShift": 2,
+    "bridgedAttackShift": 1,
+    "mechanizedNeedBridge": true
+  }
 }
