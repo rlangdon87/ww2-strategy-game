@@ -17,7 +17,7 @@ import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
 import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, viewer, visibleIds } from './core';
-import { scoreRows } from './panels';
+import { scoreRowHtml, scoreRows } from './panels';
 // ---------- overlays ----------
 export function renderStart(ui: UI, overlay: boolean): string {
   const resume = overlay && ui.game && !ui.game.gameOver;
@@ -217,7 +217,9 @@ function reportNews(ui: UI) {
   const lines = game.log.slice(rep.logFrom).filter((l) => !/ begins\. /.test(l.text) && (l.side === enemy || /surrender|armistice|capture|retake/.test(l.text)));
   // Orders the enemy played are told by name only when they touch your units; everything else is hidden by fog.
   const myNames = game.units.filter((u) => u.side === viewer(game)).map((u) => u.name);
-  const shown = lines.filter((l) => !ui.fog || /capture|retake|surrender|armistice|Evacuation|paratroop|Air Division|bridge|digs in|rail|Turning point|Intelligence|achieve|miss/i.test(l.text) || myNames.some((n) => l.text.includes(n)));
+  const shown = lines.filter((l) => !ui.fog || /capture|retake|surrender|armistice|Evacuation|paratroop|Air Division|bridge|digs in|rail|Turning point|Intelligence|achieve|miss/i.test(l.text) || myNames.some((n) => l.text.includes(n)))
+    // Their rolls: say whose luck it was.
+    .map((l) => ({ ...l, text: l.text.replace(/a good roll\./, 'a good roll for them.').replace(/a bad roll\./, 'a bad roll for them.') }));
   const moved = rep.moves.filter((m) => seen.has(m.unitId)).length;
   return { shown, moved };
 }
@@ -230,14 +232,15 @@ export function reportHasNews(ui: UI): boolean {
 }
 
 // The enemy's turn, as a panel in the dock so it never covers the arrows it describes.
-export function renderReport(ui: UI): string {
+// The full enemy log (behind a link on the Since card): every line you may know, and the score story.
+export function renderReport(ui: UI, inner = false): string {
   const world = ui.world!, game = ui.game!, rep = ui.aiReport;
   if (!rep) return '';
   const { shown, moved } = reportNews(ui);
   const step = ui.showStep ?? 0;
-  return `<div class="card report-card"><div class="card-h">What the enemy did</div>
+  return `<div class="${inner ? 'report-inner' : 'card report-card'}">${inner ? '' : '<div class="card-h">What the enemy did</div>'}
     <div class="small muted">${moved ? `${moved} enemy move${moved > 1 ? 's' : ''} you could see, marked with red arrows.` : 'You saw no enemy units move.'} Your turn: ${dateOf(world, game.turn)}.</div>
-    ${moved ? `<button class="ghost-btn show-me" data-action="show-move">${step ? `Next move (${Math.min(step, moved)} of ${moved})` : 'Show me each move'}</button>` : ''}
+    ${moved && !inner ? `<button class="ghost-btn show-me" data-action="show-move">${step ? `Next move (${Math.min(step, moved)} of ${moved})` : 'Show me each move'}</button>` : ''}
     ${recapHtml(world, game, rep)}
     <div class="report">${shown.length ? shown.map((l) => `<div class="log-line">${l.text}</div>`).join('') : '<div class="log-line muted">No attacks on your units.</div>'}</div>
   </div>`;
@@ -270,13 +273,16 @@ export function renderGameOver(ui: UI): string {
   const pts = (n: number) => `${n >= 0 ? '+' : ''}${n}`;
   const held = world.scenario.places.filter((p) => game.owners[hexKey(p.hex!)] === p.owner);
   const lastEnemy = ui.aiReport ? game.log.slice(ui.aiReport.logFrom).filter((l) => l.side !== me).slice(-6) : [];
+  // Cities taken on the battle's last move that went back (the last-move rule), from the log.
+  const reverted = game.log.filter((l) => /taken on the last move of the battle/.test(l.text)).map((l) => l.text);
   return `<div class="overlay"><div class="dialog wide">
     <h2>${title}</h2>
     <p>Germany finished on <b>${pts(sc.total)}</b>. Germany needed ${pts(S.germanVictoryAt)} or more to win; the Allies needed ${pts(S.alliedVictoryAt)} or less.</p>
     <table class="obj summary">
-      ${scoreRows(world, game).map(([t, v]) => `<tr><td>${t}</td><td class="num">${v >= 0 ? '+' : '−'}${Math.abs(v)}</td></tr>`).join('')}
-      <tr><td><b>Final score</b></td><td class="num"><b>${pts(sc.total)}</b></td></tr>
+      ${scoreRows(world, game).map((r) => scoreRowHtml(r, me)).join('')}
+      <tr><td><b>Final score</b></td><td class="num"><b>${pts(sc.total)}</b></td><td></td></tr>
     </table>
+    ${reverted.length ? `<p class="small"><b>Last-move rule:</b> ${reverted.join(' ')} A city taken on the very last move of the battle goes back to whoever held it before, because the other side has no chance to answer.</p>` : ''}
     <p class="small muted">Cities still in Allied hands: ${held.map((p) => p.name).join(', ') || 'none'}.</p>
     ${plansSummary(world, game)}
     ${howYouFought(game)}
