@@ -32,6 +32,10 @@ export function newGame(world: World, seed = Date.now() % 2147483647): GameState
     log: [],
     rngSeed: seed,
     gameOver: false,
+    commandPoints: { german: 0, allied: 0 },
+    effects: [],
+    usedOnce: [],
+    playedThisTurn: [],
   };
   updateSupply(world, state, 'german');
   updateSupply(world, state, 'allied');
@@ -73,11 +77,16 @@ function startSideTurn(world: World, state: GameState): void {
       }
     }
   }
+  // Effects a side created last turn end as its new turn starts.
+  state.effects = state.effects.filter((e) => e.owner !== state.side);
+  state.playedThisTurn = [];
+  const cp = world.scenario.commandPoints?.[state.side] ?? 0;
+  state.commandPoints[state.side] = Math.min(world.rules.command.maxBanked, state.commandPoints[state.side] + cp);
   updateSupply(world, state, state.side);
-  state.phase = 'move';
+  state.phase = 'command';
   for (const u of liveUnits(state, state.side)) {
     u.hasAttacked = false;
-    u.movesLeft = unitMaxMoves(world, u, state);
+    u.movesLeft = 0;
   }
 }
 
@@ -90,7 +99,7 @@ function updateOwnership(world: World, state: GameState, u: Unit): void {
 }
 
 export function canMove(state: GameState, u: Unit): boolean {
-  return !state.gameOver && u.side === state.side && u.onMap && u.movesLeft > 0 && state.phase !== 'combat';
+  return !state.gameOver && u.side === state.side && u.onMap && u.movesLeft > 0 && (state.phase === 'move' || state.phase === 'exploit');
 }
 
 export function moveUnit(world: World, state: GameState, unitId: string, to: Hex): boolean {
@@ -101,6 +110,8 @@ export function moveUnit(world: World, state: GameState, unitId: string, to: Hex
   u.hex = [...to] as Hex;
   u.movesLeft = Math.max(0, u.movesLeft - target.cost);
   updateOwnership(world, state, u);
+  // A rail move uses the whole turn's movement and the order.
+  state.effects = state.effects.filter((e) => !(e.kind === 'rail' && e.unitId === u.id));
   return true;
 }
 
@@ -127,7 +138,10 @@ export function advanceAfterCombat(world: World, state: GameState, unitId: strin
 
 export function nextPhase(world: World, state: GameState): void {
   if (state.gameOver) return;
-  if (state.phase === 'move') {
+  if (state.phase === 'command') {
+    state.phase = 'move';
+    for (const u of liveUnits(state, state.side)) u.movesLeft = unitMaxMoves(world, u, state);
+  } else if (state.phase === 'move') {
     state.phase = 'combat';
     for (const u of liveUnits(state, state.side)) u.movesLeft = 0;
   } else if (state.phase === 'combat') {
@@ -209,3 +223,4 @@ export function visibleEnemies(world: World, state: GameState, viewer: Side, sig
 }
 
 export { reachableHexes, sameHex };
+export { playInitiative, initiativeTargets, availableInitiatives } from './initiatives';

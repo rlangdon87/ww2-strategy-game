@@ -1,24 +1,21 @@
 {
   "_readme": "Game balance numbers. Edit these to change how the game plays; no code changes needed.",
   "terrain": {
-    "clear":  { "char": ".", "name": "Clear",  "moveCost": 1, "defenseShift": 0, "blocksSight": false, "color": "#d9dfc0" },
-    "forest": { "char": "F", "name": "Forest", "moveCost": 2, "defenseShift": 1, "blocksSight": true,  "color": "#8fae7e" },
-    "hills":  { "char": "H", "name": "Hills",  "moveCost": 2, "defenseShift": 1, "blocksSight": false, "color": "#c3b48c" },
-    "river":  { "char": "~", "name": "River",  "moveCost": 3, "defenseShift": 2, "blocksSight": false, "color": "#8db8d8" },
-    "city":   { "char": "C", "name": "City",   "moveCost": 1, "defenseShift": 1, "blocksSight": false, "color": "#c9c3bb" },
-    "fort":   { "char": "X", "name": "Fortress line", "moveCost": 1, "defenseShift": 3, "blocksSight": false, "color": "#a9a29a" }
+    "clear": {"char": ".", "name": "Clear", "moveCost": 1, "defenseShift": 0, "blocksSight": false, "color": "#d9dfc0"},
+    "forest": {"char": "F", "name": "Forest", "moveCost": 2, "defenseShift": 1, "blocksSight": true, "color": "#8fae7e"},
+    "hills": {"char": "H", "name": "Hills", "moveCost": 2, "defenseShift": 1, "blocksSight": false, "color": "#c3b48c"},
+    "river": {"char": "~", "name": "River", "moveCost": 3, "defenseShift": 2, "blocksSight": false, "color": "#8db8d8"},
+    "city": {"char": "C", "name": "City", "moveCost": 1, "defenseShift": 1, "blocksSight": false, "color": "#c9c3bb"},
+    "fort": {"char": "X", "name": "Fortress line", "moveCost": 1, "defenseShift": 3, "blocksSight": false, "color": "#a9a29a"}
   },
   "unitTypes": {
-    "armor":     { "name": "Armour",             "attackPerStep": 3, "defensePerStep": 2, "movement": 6, "maxSteps": 3, "exploits": true },
-    "motorized": { "name": "Motorised infantry", "attackPerStep": 2, "defensePerStep": 2, "movement": 5, "maxSteps": 3, "exploits": true },
-    "infantry":  { "name": "Infantry",           "attackPerStep": 2, "defensePerStep": 2, "movement": 3, "maxSteps": 3, "exploits": false },
-    "fortress":  { "name": "Fortress",           "attackPerStep": 0, "defensePerStep": 4, "movement": 0, "maxSteps": 2, "exploits": false }
+    "armor": {"name": "Armour", "attackPerStep": 3, "defensePerStep": 2, "movement": 6, "maxSteps": 3, "exploits": true},
+    "motorized": {"name": "Motorised infantry", "attackPerStep": 2, "defensePerStep": 2, "movement": 5, "maxSteps": 3, "exploits": true},
+    "infantry": {"name": "Infantry", "attackPerStep": 2, "defensePerStep": 2, "movement": 3, "maxSteps": 3, "exploits": false},
+    "fortress": {"name": "Fortress", "attackPerStep": 0, "defensePerStep": 4, "movement": 0, "maxSteps": 2, "exploits": false},
+    "airborne": {"name": "Airborne", "attackPerStep": 2, "defensePerStep": 2, "movement": 3, "maxSteps": 2, "exploits": false}
   },
-  "quality": {
-    "veteran": 1.25,
-    "regular": 1.0,
-    "green": 0.75
-  },
+  "quality": {"veteran": 1.25, "regular": 1.0, "green": 0.75},
   "supply": {
     "rangeHexes": 5,
     "outOfSupplyAttackMultiplier": 0.5,
@@ -26,22 +23,19 @@
     "turnsCutOffBeforeStepLoss": 2,
     "defenderOutOfSupplyShift": 1
   },
-  "movement": {
-    "exploitMovementMultiplier": 0.5,
-    "leaveEnemyZoneExtraCost": 1
-  },
+  "movement": {"exploitMovementMultiplier": 0.5, "leaveEnemyZoneExtraCost": 1},
   "combat": {
     "_results": "AL attacker loses a step, NE no effect, DR defender retreats, DL defender loses a step, DLR loses a step and retreats, DB defender broken: loses two steps and retreats.",
     "columns": [
-      { "label": "1:3", "minRatio": 0 },
-      { "label": "1:2", "minRatio": 0.5 },
-      { "label": "1:1", "minRatio": 1 },
-      { "label": "3:2", "minRatio": 1.5 },
-      { "label": "2:1", "minRatio": 2 },
-      { "label": "3:1", "minRatio": 3 },
-      { "label": "4:1", "minRatio": 4 },
-      { "label": "5:1", "minRatio": 5 },
-      { "label": "6:1", "minRatio": 6 }
+      {"label": "1:3", "minRatio": 0},
+      {"label": "1:2", "minRatio": 0.5},
+      {"label": "1:1", "minRatio": 1},
+      {"label": "3:2", "minRatio": 1.5},
+      {"label": "2:1", "minRatio": 2},
+      {"label": "3:1", "minRatio": 3},
+      {"label": "4:1", "minRatio": 4},
+      {"label": "5:1", "minRatio": 5},
+      {"label": "6:1", "minRatio": 6}
     ],
     "table": [
       ["AL", "AL", "AL", "AL", "NE", "DR"],
@@ -54,5 +48,86 @@
       ["DL", "DLR", "DLR", "DB", "DB", "DB"],
       ["DLR", "DLR", "DB", "DB", "DB", "DB"]
     ]
-  }
+  },
+  "command": {"_readme": "Command points buy initiatives in the Orders phase. Unspent points carry over up to maxBanked.", "maxBanked": 6},
+  "initiatives": [
+    {
+      "id": "stuka",
+      "side": "german",
+      "name": "Stuka strike",
+      "cost": 2,
+      "effect": "airStrike",
+      "target": "enemyUnit",
+      "stepLossChance": 0.34,
+      "description": "Dive bombers hit one enemy unit you can see. It is disrupted until your next turn (half attack and movement, easier to hit) and may lose a step."
+    },
+    {
+      "id": "schwerpunkt",
+      "side": "german",
+      "name": "Schwerpunkt",
+      "cost": 1,
+      "effect": "focus",
+      "target": "hex",
+      "description": "Pick the point of main effort. This turn, your attacks on enemy units in or next to that hex get 1 column better odds."
+    },
+    {
+      "id": "blitz",
+      "side": "german",
+      "name": "Blitz advance",
+      "cost": 2,
+      "effect": "forcedMarch",
+      "target": "none",
+      "bonus": 2,
+      "description": "Your armour and motorised units get 2 extra movement this turn."
+    },
+    {
+      "id": "paras",
+      "side": "german",
+      "name": "Paratroopers",
+      "cost": 3,
+      "effect": "paratroopers",
+      "target": "emptyHex",
+      "range": 4,
+      "oncePerGame": true,
+      "unit": {"name": "7th Air Division", "type": "airborne", "quality": "veteran"},
+      "description": "Drop an airborne unit on an empty hex within 4 hexes of your forces, to seize a crossing or city behind the lines. Once per game."
+    },
+    {
+      "id": "raf",
+      "side": "allied",
+      "name": "Air strike",
+      "cost": 2,
+      "effect": "airStrike",
+      "target": "enemyUnit",
+      "stepLossChance": 0.25,
+      "description": "Allied bombers hit one enemy unit you can see. It is disrupted until your next turn (half attack and movement, easier to hit) and may lose a step."
+    },
+    {
+      "id": "digin",
+      "side": "allied",
+      "name": "Dig in",
+      "cost": 1,
+      "effect": "digIn",
+      "target": "ownUnit",
+      "description": "One of your units prepares its position. Enemy attacks on it get 1 column worse odds until your next turn."
+    },
+    {
+      "id": "rail",
+      "side": "allied",
+      "name": "Rail reserves",
+      "cost": 2,
+      "effect": "rail",
+      "target": "ownUnit",
+      "description": "Pick one unit that is in supply. This turn it can move by rail to any empty hex in supply that is not next to the enemy."
+    },
+    {
+      "id": "counter",
+      "side": "allied",
+      "name": "Counterattack",
+      "cost": 1,
+      "effect": "focus",
+      "target": "hex",
+      "description": "Concentrate artillery and reserves. This turn, your attacks on enemy units in or next to that hex get 1 column better odds."
+    }
+  ]
 }

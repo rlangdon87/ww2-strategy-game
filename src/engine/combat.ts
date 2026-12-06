@@ -1,7 +1,8 @@
 import { type Hex, areAdjacent, hexKey, neighbors } from './hex';
 import { nextRandom } from './rng';
 import type { CombatResult, GameState, Unit } from './types';
-import { type World, enemyOf, enemyZone, isSupplyEdge, liveUnits, terrainAt, unitAt } from './world';
+import { distance } from './hex';
+import { type World, enemyOf, enemyZone, hasEffect, isSupplyEdge, liveUnits, terrainAt, unitAt } from './world';
 
 export interface Modifier {
   text: string;
@@ -27,10 +28,11 @@ export const RESULT_TEXT: Record<CombatResult, string> = {
   DB: 'Defender broken: loses two steps and retreats',
 };
 
-export function attackStrength(world: World, u: Unit): number {
+export function attackStrength(world: World, u: Unit, state?: GameState): number {
   const type = world.rules.unitTypes[u.type];
   let s = type.attackPerStep * u.steps * (world.rules.quality[u.quality] ?? 1);
   if (!u.inSupply) s *= world.rules.supply.outOfSupplyAttackMultiplier;
+  if (hasEffect(state, 'disrupt', u.id)) s *= 0.5;
   return Math.round(s * 10) / 10;
 }
 
@@ -45,9 +47,9 @@ export function eligibleAttackers(world: World, state: GameState, target: Unit):
   );
 }
 
-export function previewCombat(world: World, attackers: Unit[], defender: Unit): CombatPreview {
+export function previewCombat(world: World, attackers: Unit[], defender: Unit, state?: GameState): CombatPreview {
   const modifiers: Modifier[] = [];
-  const attack = Math.round(attackers.reduce((s, u) => s + attackStrength(world, u), 0) * 10) / 10;
+  const attack = Math.round(attackers.reduce((s, u) => s + attackStrength(world, u, state), 0) * 10) / 10;
   const defense = Math.max(0.5, defenseStrength(world, defender));
   const cols = world.rules.combat.columns;
   const ratio = attack / defense;
@@ -64,7 +66,22 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit): 
     shift += world.rules.supply.defenderOutOfSupplyShift;
     modifiers.push({ text: 'Defender out of supply: 1 column right' });
   }
+  if (hasEffect(state, 'disrupt', defender.id)) {
+    shift += 1;
+    modifiers.push({ text: 'Defender disrupted by air attack: 1 column right' });
+  }
+  if (hasEffect(state, 'digIn', defender.id)) {
+    shift -= 1;
+    modifiers.push({ text: 'Defender dug in: 1 column left' });
+  }
+  const attackerSide = attackers[0]?.side;
+  const focus = state?.effects.find((e) => e.kind === 'focus' && e.owner === attackerSide && e.hex && distance(e.hex, defender.hex) <= 1);
+  if (focus) {
+    shift += 1;
+    modifiers.push({ text: `${focus.name}: 1 column right` });
+  }
   for (const a of attackers) {
+    if (hasEffect(state, 'disrupt', a.id)) modifiers.push({ text: `${a.name} disrupted: half strength` });
     if (!a.inSupply) modifiers.push({ text: `${a.name} out of supply: half strength` });
     if (a.quality !== 'regular') modifiers.push({ text: `${a.name} is ${a.quality}` });
   }
@@ -112,7 +129,7 @@ export interface CombatOutcome {
 }
 
 export function resolveCombat(world: World, state: GameState, attackers: Unit[], defender: Unit): CombatOutcome {
-  const preview = previewCombat(world, attackers, defender);
+  const preview = previewCombat(world, attackers, defender, state);
   const r = nextRandom(state.rngSeed);
   state.rngSeed = r.seed;
   const roll = Math.floor(r.value * 6) + 1;

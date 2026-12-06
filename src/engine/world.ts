@@ -51,3 +51,7 @@ export function isSupplyEdge(world: World, side: Side, [col, row]: Hex): boolean
 export function placeAt(world: World, hex: Hex) {
   return world.scenario.places.find((p) => sameHex(p.hex, hex));
 }
+
+export function hasEffect(state: GameState | undefined, kind: string, unitId: string): boolean {
+  return !!state?.effects?.some((e) => e.kind === kind && e.unitId === unitId);
+}

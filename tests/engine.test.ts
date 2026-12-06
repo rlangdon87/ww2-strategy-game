@@ -3,13 +3,19 @@ import rulesJson from '../src/data/rules.json';
 import scenarioJson from '../src/data/test-scenario.json';
 import { distance, neighbors } from '../src/engine/hex';
 import { previewCombat, resolveCombat } from '../src/engine/combat';
-import { attack, endTurn, moveUnit, newGame, nextPhase, reachableHexes, score } from '../src/engine/game';
+import { attack, availableInitiatives, endTurn, moveUnit, newGame, nextPhase, playInitiative, reachableHexes, score } from '../src/engine/game';
 import { suppliedHexes } from '../src/engine/supply';
 import type { GameState, Rules, Scenario, Unit } from '../src/engine/types';
 import { makeWorld } from '../src/engine/world';
 
 const world = makeWorld(rulesJson as unknown as Rules, scenarioJson as unknown as Scenario);
 const unit = (s: GameState, id: string): Unit => s.units.find((u) => u.id === id)!;
+// A new game in the German movement phase (after the Orders phase).
+const started = (seed: number) => {
+  const s = newGame(world, seed);
+  nextPhase(world, s);
+  return s;
+};
 
 describe('hex grid', () => {
   it('measures distance on offset rows', () => {
@@ -44,17 +50,17 @@ describe('data files', () => {
 
 describe('movement', () => {
   it('panzers move further than infantry', () => {
-    const s = newGame(world, 1);
+    const s = started(1);
     const pz = reachableHexes(world, s, unit(s, 'g-1pz')).size;
     const inf = reachableHexes(world, s, unit(s, 'g-inf1')).size;
     expect(pz).toBeGreaterThan(inf);
   });
   it('a unit cannot move into an occupied hex', () => {
-    const s = newGame(world, 1);
+    const s = started(1);
     expect(moveUnit(world, s, 'g-1pz', [8, 5])).toBe(false);
   });
   it('entering an enemy zone ends movement', () => {
-    const s = newGame(world, 1);
+    const s = started(1);
     const pz = unit(s, 'g-1pz');
     pz.hex = [6, 3]; // next to II Corps? place it beside the river line
     pz.movesLeft = 6;
@@ -108,7 +114,7 @@ describe('combat', () => {
     expect(run()).toBe(run());
   });
   it('attacks only happen in the combat phase and only once per unit', () => {
-    const s = newGame(world, 7);
+    const s = started(7);
     unit(s, 'g-1pz').hex = [6, 5];
     expect(attack(world, s, ['g-1pz'], 'a-x')).toBeNull();
     nextPhase(world, s);
@@ -142,3 +148,72 @@ describe('turns and scoring', () => {
     expect(score(world, s).total).toBe(3);
   });
 });
+
+describe('orders and initiatives', () => {
+  it('each side gets command points at the start of its turn', () => {
+    const s = newGame(world, 5);
+    expect(s.phase).toBe('command');
+    expect(s.commandPoints.german).toBe(world.scenario.commandPoints.german);
+    endTurn(world, s);
+    expect(s.commandPoints.allied).toBe(world.scenario.commandPoints.allied);
+  });
+  it('Schwerpunkt improves the odds of attacks near the chosen hex', () => {
+    const s = newGame(world, 5);
+    const pz = unit(s, 'g-1pz');
+    pz.hex = [6, 5];
+    const before = availableInitiatives(world, s).find((i) => i.initiative.id === 'schwerpunkt')!;
+    expect(before.canPlay).toBe(true);
+    const { column: plain } = (previewWithEffects(s));
+    expect(playInitiative(world, s, 'schwerpunkt', [5, 5]).ok).toBe(true);
+    expect(previewWithEffects(s).column).toBe(plain + 1);
+    expect(s.commandPoints.german).toBe(world.scenario.commandPoints.german - 1);
+    // Can't play the same order twice in a turn.
+    expect(playInitiative(world, s, 'schwerpunkt', [5, 5]).ok).toBe(false);
+  });
+  it('Blitz advance adds movement for armour only', () => {
+    const s = newGame(world, 5);
+    expect(playInitiative(world, s, 'blitz').ok).toBe(true);
+    nextPhase(world, s);
+    expect(unit(s, 'g-1pz').movesLeft).toBe(8);
+    expect(unit(s, 'g-inf1').movesLeft).toBe(3);
+  });
+  it('an air strike disrupts its target until the striking side moves again', () => {
+    const s = newGame(world, 5);
+    unit(s, 'g-1pz').hex = [6, 5]; // so Sedan is in sight
+    expect(playInitiative(world, s, 'stuka', [5, 5]).ok).toBe(true);
+    expect(s.effects.some((e) => e.kind === 'disrupt' && e.unitId === 'a-x')).toBe(true);
+    endTurn(world, s); // Allied turn: still disrupted
+    expect(s.effects.some((e) => e.unitId === 'a-x')).toBe(true);
+    endTurn(world, s); // German turn 2 starts: effect ends
+    expect(s.effects.some((e) => e.unitId === 'a-x')).toBe(false);
+  });
+  it('orders can only be played in the Orders phase and cost points', () => {
+    const s = started(5);
+    expect(playInitiative(world, s, 'blitz').ok).toBe(false);
+    const s2 = newGame(world, 5);
+    s2.commandPoints.german = 0;
+    expect(playInitiative(world, s2, 'blitz').ok).toBe(false);
+  });
+  it('rail reserves let a unit move anywhere safe in supply', () => {
+    const s = newGame(world, 5);
+    endTurn(world, s); // Allied turn 1
+    expect(playInitiative(world, s, 'rail', [2, 5]).ok).toBe(true);
+    nextPhase(world, s);
+    const reach = reachableHexes(world, s, unit(s, 'a-3dcr'));
+    expect(reach.has('0,9')).toBe(true);
+    expect(moveUnit(world, s, 'a-3dcr', [0, 9])).toBe(true);
+  });
+  it('paratroopers drop once per game and can seize a city', () => {
+    const s = newGame(world, 5);
+    unit(s, 'a-x').onMap = false; // empty Sedan for the test
+    expect(playInitiative(world, s, 'paras', [5, 5]).ok).toBe(true);
+    expect(s.owners['5,5']).toBe('german');
+    s.commandPoints.german = 6;
+    s.playedThisTurn = [];
+    expect(playInitiative(world, s, 'paras', [6, 6]).ok).toBe(false);
+  });
+});
+
+function previewWithEffects(s: GameState) {
+  return previewCombat(world, [unit(s, 'g-1pz')], unit(s, 'a-x'), s);
+}

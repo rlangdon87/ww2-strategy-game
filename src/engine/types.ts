@@ -1,7 +1,7 @@
 import type { Hex } from './hex';
 
 export type Side = 'german' | 'allied';
-export type Phase = 'move' | 'combat' | 'exploit';
+export type Phase = 'command' | 'move' | 'combat' | 'exploit';
 export type CombatResult = 'AL' | 'NE' | 'DR' | 'DL' | 'DLR' | 'DB';
 
 export interface TerrainRule {
@@ -35,6 +35,36 @@ export interface Rules {
   };
   movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number };
   combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][] };
+  command: { maxBanked: number };
+  initiatives: Initiative[];
+}
+
+export type InitiativeEffect = 'airStrike' | 'focus' | 'forcedMarch' | 'paratroopers' | 'digIn' | 'rail';
+export type InitiativeTarget = 'enemyUnit' | 'ownUnit' | 'hex' | 'emptyHex' | 'none';
+
+export interface Initiative {
+  id: string;
+  side: Side;
+  name: string;
+  description: string;
+  cost: number;
+  effect: InitiativeEffect;
+  target: InitiativeTarget;
+  stepLossChance?: number;
+  bonus?: number;
+  range?: number;
+  oncePerGame?: boolean;
+  unit?: { name: string; type: string; quality: string };
+}
+
+// A lasting result of an initiative. Each effect ends when its owner's next turn starts.
+export interface Effect {
+  kind: 'disrupt' | 'focus' | 'digIn' | 'forcedMarch' | 'rail';
+  owner: Side;
+  name: string;
+  unitId?: string;
+  hex?: Hex;
+  bonus?: number;
 }
 
 export interface ScenarioUnit {
@@ -60,7 +90,8 @@ export interface Scenario {
   description: string;
   turns: number;
   firstSide: Side;
-  sides: Record<Side, { name: string; supplyEdge: 'east' | 'west' | 'north' | 'south'; color: string }>;
+  sides: Record<Side, { name: string; supplyEdge: 'east' | 'west' | 'north' | 'south'; color: string; goal: string }>;
+  commandPoints: Record<Side, number>;
   map: string[];
   places: Place[];
   units: ScenarioUnit[];
@@ -100,4 +131,8 @@ export interface GameState {
   log: LogEntry[];
   rngSeed: number;
   gameOver: boolean;
+  commandPoints: Record<Side, number>;
+  effects: Effect[];
+  usedOnce: string[]; // ids of once-per-game initiatives already played
+  playedThisTurn: string[]; // initiative ids played by the side whose turn it is
 }

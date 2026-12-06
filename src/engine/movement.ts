@@ -1,12 +1,21 @@
 import { type Hex, hexKey, neighbors } from './hex';
 import type { GameState, Unit } from './types';
-import { type World, enemyZone, terrainAt, unitAt } from './world';
+import { suppliedHexes } from './supply';
+import { type World, enemyZone, hasEffect, terrainAt, unitAt } from './world';
 
 // Every hex a unit can reach this phase, with the movement points it would cost.
 export function reachableHexes(world: World, state: GameState, unit: Unit): Map<string, { hex: Hex; cost: number }> {
   const result = new Map<string, { hex: Hex; cost: number }>();
   const zone = enemyZone(world, state, unit.side);
   const budget = unit.movesLeft;
+  // Rail reserves: before moving, the unit may go to any empty supplied hex away from the enemy.
+  if (state.phase === 'move' && hasEffect(state, 'rail', unit.id) && budget > 0 && budget === unitMaxMoves(world, unit, state)) {
+    for (const key of suppliedHexes(world, state, unit.side)) {
+      const hex = key.split(',').map(Number) as Hex;
+      if (!unitAt(state, hex) && !zone.has(key)) result.set(key, { hex, cost: budget });
+    }
+    return result;
+  }
   const startKey = hexKey(unit.hex);
   const startsInZone = zone.has(startKey);
   const best = new Map<string, number>([[startKey, 0]]);
@@ -45,6 +54,9 @@ export function unitMaxMoves(world: World, unit: Unit, state: GameState): number
     if (!type.exploits) return 0;
     moves = Math.floor(moves * world.rules.movement.exploitMovementMultiplier);
   }
+  const march = state.effects?.find((e) => e.kind === 'forcedMarch' && e.owner === unit.side);
+  if (march && type.exploits && state.phase === 'move') moves += march.bonus ?? 0;
   if (!unit.inSupply) moves = Math.floor(moves * world.rules.supply.outOfSupplyMovementMultiplier);
+  if (hasEffect(state, 'disrupt', unit.id)) moves = Math.floor(moves * 0.5);
   return moves;
 }
