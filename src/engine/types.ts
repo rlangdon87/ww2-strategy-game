@@ -130,6 +130,7 @@ export interface Scenario {
   disabledInitiatives?: string[]; // orders not available in this scenario
   ports?: string[]; // places the Allies can evacuate from
   surrender?: Surrender[];
+  aiHints?: { alliedAdvance?: { places: string[]; untilTurn: number; radius: number } };
   scoring: { germanPointsPerAlliedStep?: number; germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
 }
 

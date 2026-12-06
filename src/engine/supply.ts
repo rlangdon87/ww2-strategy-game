@@ -1,4 +1,4 @@
-import { hexKey, neighbors } from './hex';
+import { type Hex, hexKey, neighbors } from './hex';
 import type { GameState, Side } from './types';
 import { type World, enemyZone, isSupplyEdge, liveUnits, terrainAt, unitAt } from './world';
 
@@ -23,14 +23,25 @@ export function depotHexes(world: World, state: GameState, side: Side): Set<stri
 // Hexes within supply range of the side's map edge, traced through hexes free of enemy units.
 // An enemy zone blocks the trace unless a friendly unit stands in that hex.
 export function suppliedHexes(world: World, state: GameState, side: Side): Set<string> {
+  return supplyTrace(world, state, side, false).reached;
+}
+
+interface Trace { reached: Set<string>; dist: Map<string, number>; parent: Map<string, string> }
+
+// The supply trace. Sources (map edge, ports) and working depots (held cities, supplied HQs) start at 0;
+// each step costs 1, or 2 through enemy-held ground, up to the supply range. With relaxed set, enemy units,
+// their zones and the range are ignored: used to find the route a cut-off unit would need.
+function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolean): Trace {
   const depots = depotHexes(world, state, side);
   const zone = enemyZone(world, state, side);
-  const range = world.rules.supply.rangeHexes;
+  const range = relaxed ? 999 : world.rules.supply.rangeHexes;
   const dist = new Map<string, number>();
+  const parent = new Map<string, string>();
   const queue: [number, number][] = [];
 
   const passable = (col: number, row: number) => {
     if (terrainAt(world, [col, row]).impassable) return false;
+    if (relaxed) return true;
     const occupant = unitAt(state, [col, row]);
     if (occupant && occupant.side !== side) return false;
     if (zone.has(hexKey([col, row])) && !occupant) return false;
@@ -62,7 +73,7 @@ export function suppliedHexes(world: World, state: GameState, side: Side): Set<s
     for (const n of neighbors(hex, world.cols, world.rows)) {
       const key = hexKey(n);
       const occupant = unitAt(state, n);
-      if (occupant && occupant.side !== side) continue;
+      if (!relaxed && occupant && occupant.side !== side) continue;
       if (terrainAt(world, n).impassable) continue;
       const open = passable(n[0], n[1]);
       // Supply crawls through enemy-held ground (double cost): lone spearheads run dry fast.
@@ -72,10 +83,67 @@ export function suppliedHexes(world: World, state: GameState, side: Side): Set<s
       if (dist.has(key) && dist.get(key)! <= nd) continue;
       reached.add(key);
       dist.set(key, nd);
+      parent.set(key, hexKey(hex));
       if (open) queue.push(n);
     }
   }
-  return reached;
+  return { reached, dist, parent };
+}
+
+const toHex = (k: string) => k.split(',').map(Number) as Hex;
+
+// The route supply takes to a hex, back to the nearest source or depot (where the count restarts).
+export function supplyPath(world: World, state: GameState, side: Side, hex: Hex): Hex[] {
+  const t = supplyTrace(world, state, side, false);
+  return walk(t, hexKey(hex));
+}
+
+function walk(t: Trace, from: string): Hex[] {
+  const path: Hex[] = [];
+  let k: string | undefined = from;
+  for (let guard = 0; k && guard < 200; guard++) {
+    path.push(toHex(k));
+    if (t.dist.get(k) === 0) break;
+    k = t.parent.get(k);
+  }
+  return path;
+}
+
+export interface CutOff { text: string; path: Hex[]; block?: Hex }
+
+// Why a hex gets no supply, in plain words, with the route it would need and where it breaks.
+export function cutOffReason(world: World, state: GameState, side: Side, hex: Hex): CutOff {
+  const t = supplyTrace(world, state, side, true);
+  const path = walk(t, hexKey(hex));
+  const zone = enemyZone(world, state, side);
+  const range = world.rules.supply.rangeHexes;
+  // Walk outward from the unit toward the source and find the first thing in the way.
+  for (let i = 1; i < path.length; i++) {
+    const h = path[i];
+    const occ = unitAt(state, h);
+    if (occ && occ.side !== side) return { text: `The supply route is blocked by ${occ.name}.`, path: path.slice(0, i + 1), block: h };
+    if (zone.has(hexKey(h)) && !occ) {
+      return { text: 'The supply route passes an empty hex next to an enemy unit, and supply can\'t pass there. Put one of your units in that hex (marked ✕) or push the enemy back.', path: path.slice(0, i + 1), block: h };
+    }
+  }
+  let cost = 0;
+  for (let i = 0; i < path.length - 1; i++) {
+    const h = path[i];
+    const occ = unitAt(state, h);
+    cost += state.control?.[h[1] * world.cols + h[0]] === (side === 'german' ? 'a' : 'g') && !(occ && occ.side === side) ? 2 : 1;
+  }
+  return { text: `Too far from supply: the nearest city, headquarters or map edge with supply is ${cost} steps away, and supply reaches ${range} (enemy-held ground counts double). Move a headquarters closer, or hold a city nearby for a turn.`, path };
+}
+
+// Friendly units that would lose supply if the given unit moved to a hex.
+export function cutByMove(world: World, state: GameState, unitId: string, to: Hex): string[] {
+  const before = suppliedHexes(world, state, state.side);
+  const u = state.units.find((x) => x.id === unitId)!;
+  const from = u.hex;
+  u.hex = to;
+  const after = suppliedHexes(world, state, state.side);
+  u.hex = from;
+  return liveUnits(state, state.side).filter((f) => f.id !== unitId && before.has(hexKey(f.hex)) && !after.has(hexKey(f.hex))).map((f) => f.name);
 }
 
 export function updateSupply(world: World, state: GameState, side: Side): void {

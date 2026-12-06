@@ -351,8 +351,11 @@ describe('war-game mechanics', () => {
     const reserves = s.units.filter((u) => u.reserve);
     expect(reserves.length).toBeGreaterThan(0);
     expect(reserves.every((u) => u.side === 'allied')).toBe(true);
-    const backed = s.units.find((u) => u.side === 'allied' && u.onMap && !u.reserve && reserveFor(campaign, s, u));
-    expect(backed).toBeDefined();
+    // Put another Allied unit right next to a reserve: it is now backed up.
+    const r = reserves[0];
+    const other = s.units.find((u) => u.side === 'allied' && u.onMap && !u.reserve && u.id !== r.id)!;
+    other.hex = neighbors(r.hex, campaign.cols, campaign.rows).find((n) => !s.units.some((u) => u.onMap && u.hex[0] === n[0] && u.hex[1] === n[1]))!;
+    expect(reserveFor(campaign, s, other)?.id).toBe(r.id);
   });
 
   it('fighter cover can turn back an air strike', () => {

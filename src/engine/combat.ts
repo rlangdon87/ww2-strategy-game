@@ -123,7 +123,7 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
 
 // A friendly unit held in reserve close enough to back up the defender.
 export function reserveFor(world: World, state: GameState, defender: Unit): Unit | undefined {
-  const range = world.rules.combat.reserveRange ?? 2;
+  const range = world.rules.combat.reserveRange ?? 1;
   return state.units.find((u) => u.onMap && u.reserve && u.side === defender.side && u.id !== defender.id && distance(u.hex, defender.hex) <= range);
 }
 
