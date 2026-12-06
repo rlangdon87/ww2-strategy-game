@@ -229,19 +229,18 @@ export function reportHasNews(ui: UI): boolean {
   return shown.length > 0 || moved > 0 || !!r?.enemy.length;
 }
 
+// The enemy's turn, as a panel in the dock so it never covers the arrows it describes.
 export function renderReport(ui: UI): string {
   const world = ui.world!, game = ui.game!, rep = ui.aiReport;
   if (!rep) return '';
-  const enemy = enemyOf(viewer(game));
   const { shown, moved } = reportNews(ui);
-  return `<div class="overlay side-panel"><div class="dialog">
-    <span class="side-chip" style="--side:${sideColor(world, enemy)}">${sideName(world, enemy)}</span>
-    <h2>What the enemy did</h2>
-    <p class="muted">${moved ? `${moved} enemy move${moved > 1 ? 's' : ''} you could see ${moved > 1 ? 'are' : 'is'} marked with red arrows on the map.` : 'You saw no enemy units move.'} Now it is your turn: ${dateOf(world, game.turn)}.</p>
+  const step = ui.showStep ?? 0;
+  return `<div class="card report-card"><div class="card-h">What the enemy did</div>
+    <div class="small muted">${moved ? `${moved} enemy move${moved > 1 ? 's' : ''} you could see, marked with red arrows.` : 'You saw no enemy units move.'} Your turn: ${dateOf(world, game.turn)}.</div>
+    ${moved ? `<button class="ghost-btn show-me" data-action="show-move">${step ? `Next move (${Math.min(step, moved)} of ${moved})` : 'Show me each move'}</button>` : ''}
     ${recapHtml(world, game, rep)}
     <div class="report">${shown.length ? shown.map((l) => `<div class="log-line">${l.text}</div>`).join('') : '<div class="log-line muted">No attacks on your units.</div>'}</div>
-    <div class="row"><button class="primary" data-action="close-overlay">Start my turn</button></div>
-  </div></div>`;
+  </div>`;
 }
 
 export function renderHandoff(ui: UI): string {

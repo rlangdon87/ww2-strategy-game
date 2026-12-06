@@ -338,7 +338,18 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'key': ui.key = !ui.key; return;
     case 'score': ui.scoreOpen = !ui.scoreOpen; break;
     case 'europe': ui.europe = !ui.europe; break;
-    case 'show-report': ui.overlay = 'report'; ui.menu = false; break;
+    case 'show-report': ui.dock = 'report'; ui.menu = false; break;
+    case 'show-move': {
+      // Step through the enemy moves you saw, centring the map on each.
+      const seen = visibleIds(ui);
+      const moves = (ui.aiReport?.moves ?? []).filter((m) => seen.has(m.unitId));
+      if (!moves.length) break;
+      const i = (ui.showStep ?? 0) % moves.length;
+      ui.centerOn = moves[i].to;
+      ui.showHex = moves[i].to;
+      ui.showStep = i + 1;
+      break;
+    }
     case 'dock': { const k = attr('card')!; ui.dock = cardOpen(ui, k) ? null : k; break; }
     case 'panels': ui.panels = !ui.panels; try { localStorage.setItem('ww2-panels', ui.panels ? 'on' : 'off'); } catch { /* blocked */ } break;
     case 'zoom-in': ui.zoom = Math.min(7, ui.zoom * 1.25); keepCenter(ui, 1.25); return;
@@ -367,6 +378,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
   if (!world || !game) return;
   ui.notice = null;
   ui.toast = null;
+  if (action !== 'show-move') ui.showHex = null;
   switch (action) {
     case 'next':
       // The first press with the enemy report still open just closes it, so a turn is never skipped by accident.
@@ -651,7 +663,10 @@ export function queueAi(ui: UI) {
     ui.undo = [];
     // In the guided battle the coach explains the enemy's turn, so the report panel stays out of the way.
     // An enemy turn with nothing to see gets a line that fades, not a box to click away.
-    ui.overlay = game.gameOver ? null : reportHasNews(ui) ? 'report' : null;
+    ui.overlay = null;
+    ui.showStep = 0;
+    ui.showHex = null;
+    if (!game.gameOver && reportHasNews(ui)) { ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'report'; }
     if (!ui.overlay && !game.gameOver) ui.toast = `Enemy turn over: you saw no enemy moves. Your turn: ${dateOf(world, game.turn)}.`;
     save(ui);
     render(ui);

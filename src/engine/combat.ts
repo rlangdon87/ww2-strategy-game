@@ -29,6 +29,7 @@ export interface CombatPreview {
   standFast: boolean; // the defender's Stand fast order holds (as far as the viewer knows)
   standFastBroken: boolean; // full combined arms ignores it
   hidden: string[]; // what the viewer can't see yet, with the true range
+  faces: CombatResult[]; // the result for each roll of the die, 1 to 6
   // Chance of each result, out of 6.
   outcomes: { result: CombatResult; chance: number }[];
 }
@@ -68,6 +69,9 @@ export function eligibleAttackers(world: World, state: GameState, target: Unit):
       !(world.rules.river.mechanizedNeedBridge && world.rules.unitTypes[u.type].exploits && unbridgedRiver(world, state, u.hex, target.hex)),
   );
 }
+
+export const HIDDEN_TRAITS = 'Traits unknown: odds could be 1 step worse (thick armour). Probe it, attack it, or stay next to it for a turn to find out.';
+export const HIDDEN_ORDER = 'Defence order unknown: it may stand fast and lose steps instead of retreating.';
 
 export interface StyleOpts { style?: AttackStyle; viewer?: Side }
 
@@ -135,11 +139,11 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   const hasty = style === 'hasty';
   if (style === 'prepared') add(`Prepared attack (${prepared!.name} got ready last turn): odds ${steps(T.preparedShift)}`, T.preparedShift, 'style', true);
   if (hasTrait(defender, 'thickArmour')) {
-    if (!traitsKnown(state, viewer, defender)) hidden.push('Traits unknown: odds could be 1 step worse (Thick armour). Probe it, attack it, or stay next to it for a turn to find out.');
+    if (!traitsKnown(state, viewer, defender)) hidden.push(HIDDEN_TRAITS);
     else if (hasty) add(`${defender.name} has thick armour: odds ${steps(-T.thickArmourShift)} (a Prepared attack ignores this)`, -T.thickArmourShift, 'trait');
     else if (style === 'prepared') add('Thick armour ignored: the big guns were brought up', 0, 'note');
   } else if (viewer && defender.side !== viewer && !traitsKnown(state, viewer, defender)) {
-    hidden.push('Traits unknown: odds could be 1 step worse (Thick armour). Probe it, attack it, or stay next to it for a turn to find out.');
+    hidden.push(HIDDEN_TRAITS);
   }
   if (hasEffect(state, 'shaken', defender.id) && !hasEffect(state, 'disrupt', defender.id)) add(`${defender.name} is shaken: odds ${steps(T.shakenShift)}`, T.shakenShift, 'trait');
   if (hasty) {
@@ -170,18 +174,20 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   const full = arms.tanks && arms.infantry && arms.support;
   const sfOrder = defender.defenceOrder === 'standFast' && canStandFast(defender);
   const sfVisible = sfOrder && orderKnown(state, viewer, defender);
-  if (viewer && defender.side !== viewer && !orderKnown(state, viewer, defender)) hidden.push('Defence order unknown: it may be ordered to stand fast and lose steps instead of retreating.');
+  if (viewer && defender.side !== viewer && !orderKnown(state, viewer, defender)) hidden.push(HIDDEN_ORDER);
   const standFast = sfVisible && !full;
   const row: CombatResult[] = style === 'probe' ? [...T.probeTable] : world.rules.combat.table[column];
   const counts = new Map<CombatResult, number>();
+  const faces: CombatResult[] = [];
   for (const r0 of row) {
     let r = r0;
     if (style === 'probe') { if (r === 'DR' && sfVisible) r = 'NE'; } else if (standFast) r = standFastResult(r);
     counts.set(r, (counts.get(r) ?? 0) + 1);
+    faces.push(r);
   }
   const order: CombatResult[] = ['AL', 'NE', 'DR', 'DL', 'DLR', 'DL2', 'DB'];
   const outcomes = order.filter((r) => counts.has(r)).map((r) => ({ result: r, chance: counts.get(r)! }));
-  return { attack, defense, baseColumn, column, columnLabel: style === 'probe' ? 'Probe' : cols[column].label, modifiers, outcomes, style, arms, standFast, standFastBroken: sfVisible && full, hidden };
+  return { attack, defense, baseColumn, column, columnLabel: style === 'probe' ? 'Probe' : cols[column].label, modifiers, outcomes, faces, style, arms, standFast, standFastBroken: sfVisible && full, hidden };
 }
 
 // A friendly unit held in reserve close enough to back up the defender.
@@ -251,7 +257,7 @@ export function whyLine(mods: Modifier[]): string {
     .sort((a, b) => Math.abs(b.shift) - Math.abs(a.shift) || Number(b.chosen) - Number(a.chosen)).slice(0, 3);
   return top.map((m) => `${shortMod(m.text)} (${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)})`).join(', ');
 }
-export const shortMod = (text: string) => text.split(/: odds|: half|: strength/)[0].replace(/ \(.*\)$/, '');
+export const shortMod = (text: string) => text.split(':')[0].replace(/ \(.*\)$/, '');
 // Each row of the table runs from worst to best roll.
 export const rollVerdict = (roll: number) => roll <= 2 ? 'a bad roll' : roll <= 4 ? 'about average' : 'a good roll';
 

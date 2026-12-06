@@ -176,6 +176,13 @@ export function renderMap(ui: UI): string {
       if (t.char === 'X') o.push(`<path class="deco" d="M${x - 3.2} ${y + 2} h6.4" stroke="#5f584f" stroke-width=".9" stroke-dasharray=".9 .6"/>`);
     }
   }
+  // Where the selection can go stays bright with a gold outline; the rest of the map dims.
+  const lit = [...reach.keys(), ...groupReach];
+  if (lit.length) {
+    if (sel) lit.push(hexKey(sel.hex));
+    const holes = lit.map((k) => { const [c, r] = k.split(',').map(Number); const [x, y] = g.center([c, r]); return `<polygon points="${hexPoints(x, y, g.R)}" fill="black"/>`; }).join('');
+    o.push(`<defs><mask id="reach-mask"><rect x="-2000" y="-2000" width="20000" height="20000" fill="white"/>${holes}</mask></defs><rect class="reach-dim" x="-2000" y="-2000" width="20000" height="20000" mask="url(#reach-mask)" pointer-events="none"/>`);
+  }
   if (world.map) o.push(`<path d="${world.map.art.borders}" fill="none" stroke="#8a7f6c" stroke-width=".55" stroke-dasharray="2 1.4" pointer-events="none"/>`);
   // Territory: German-held ground is tinted, and a front line runs where control changes.
   const front: string[] = [];
@@ -295,7 +302,10 @@ export function renderMap(ui: UI): string {
   // when a counter is there (or below, if counters crowd the hexes above), with points and deadlines as badges.
   if (world.map) {
     const occupied = (h: Hex) => { const u = unitAt(game, h); return !!u && visible.has(u.id); };
-    const placed: { x0: number; x1: number; y0: number; y1: number }[] = [];
+    // Counters count as taken space, so tags never cover a unit.
+    const cs = g.km * 0.74 / 2;
+    const placed: { x0: number; x1: number; y0: number; y1: number }[] = liveUnits(game).filter((u) => visible.has(u.id))
+      .map((u) => { const [ux, uy] = g.center(u.hex); return { x0: ux - cs, x1: ux + cs, y0: uy - cs, y1: uy + cs }; });
     const clash = (b: { x0: number; x1: number; y0: number; y1: number }) => placed.some((p) => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0);
     // Objectives first, so the important names get the best spots.
     const cities = [...world.map.cities].sort((a, b) => Number(!!placeAt(world, b.hex as Hex)) - Number(!!placeAt(world, a.hex as Hex)));
@@ -330,6 +340,10 @@ export function renderMap(ui: UI): string {
         o.push(`<text class="city" x="${x}" y="${ty}" pointer-events="none">${c.name}</text>`);
       }
     }
+  }
+  if (ui.showHex) {
+    const [x, y] = g.center(ui.showHex);
+    o.push(`<polygon class="show-hex" points="${hexPoints(x, y, g.R * 0.95)}"/>`);
   }
   if (ui.lastOutcome?.hexVacated) {
     const [x, y] = g.center(ui.lastOutcome.hexVacated);

@@ -70,8 +70,9 @@ button.link { background: none; border: 0; padding: 0; color: var(--muted); font
 svg.map { display: block; user-select: none; }
 .hex { stroke: rgba(80, 66, 40, .16); stroke-width: .25; cursor: pointer; }
 .hex:hover { filter: brightness(1.06); }
-.reach { fill: rgba(224, 165, 38, .38); stroke: #b98510; stroke-width: .35; pointer-events: none; }
-.reach.grp { fill: rgba(224, 165, 38, .24); stroke-dasharray: .6 .4; }
+.reach { fill: rgba(245, 197, 66, .12); stroke: #d99a00; stroke-width: .6; pointer-events: none; }
+.reach-dim { fill: rgba(40, 34, 24, .28); }
+.reach.grp { fill: rgba(245, 197, 66, .08); stroke-dasharray: .6 .4; }
 .reach.ns { fill: rgba(217, 83, 79, .32); stroke: #b3261e; stroke-dasharray: .8 .5; }
 .tgt { fill: rgba(123, 97, 255, .55); stroke: #4b2fe0; stroke-width: 1; pointer-events: none; animation: pulse 1.4s ease-in-out infinite; }
 .nosup { fill: rgba(208, 87, 79, .22); pointer-events: none; }
@@ -334,8 +335,8 @@ path.intent.cautious { stroke: #1d4ed8; stroke-dasharray: 4 2.5; }
 .intent-dest { fill: none; stroke-width: 1; opacity: .7; stroke-dasharray: 2 1.5; }
 .intent-dest.bold { stroke: #1f2937; }
 .intent-dest.cautious { stroke: #1d4ed8; }
-.ghost-btn.bold { border-color: #1f2937; color: #1f2937; }
-.ghost-btn.cautious { border-color: #1d4ed8; color: #1d4ed8; }
+.ghost-btn.bold { border-color: #e5e7eb; color: #fff; font-weight: 700; }
+.ghost-btn.cautious { border-color: #93c5fd; color: #bfdbfe; border-style: dashed; }
 .arrow-row { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
 .arrow-row .tag { font-weight: 600; }
 .arrow-row .tag.bold { color: #1f2937; } .arrow-row .tag.cautious { color: #1d4ed8; }
@@ -380,15 +381,15 @@ b.chip, span.chip { display: inline-block; min-width: 1.6em; padding: 0 .3em; bo
 b.chip.up, span.chip.up { background: #dcfce7; color: #166534; }
 b.chip.down, span.chip.down { background: #fee2e2; color: #991b1b; }
 .styles { display: flex; gap: 4px; margin: 6px 0 2px; }
-.style-opt { flex: 1; border: 1px solid #cbd5e1; border-radius: 6px; padding: 3px 6px; font-size: 12px; cursor: pointer; text-align: center; }
-.style-opt.on { border-color: #1f2937; background: #f1f5f9; font-weight: 600; }
+.style-opt { flex: 1; border: 1px solid rgba(255, 255, 255, .3); border-radius: 6px; padding: 3px 6px; font-size: 12px; cursor: pointer; text-align: center; color: inherit; }
+.style-opt.on { border-color: #f5c542; background: #f5c542; color: #1f2937; font-weight: 600; }
 .style-opt input { display: none; }
 .arms { display: flex; gap: 4px; margin: 6px 0 2px; }
-.arms .slot { flex: 1; border: 1px dashed #94a3b8; border-radius: 6px; padding: 2px 4px; font-size: 12px; color: #64748b; text-align: center; }
+.arms .slot { flex: 1; border: 1px dashed #94a3b8; border-radius: 6px; padding: 2px 4px; font-size: 12px; color: #9ca3af; text-align: center; }
 .arms .slot span { margin-right: 3px; }
 .arms .slot.on { border: 1px solid #166534; background: #dcfce7; color: #166534; font-weight: 600; }
-.trait { display: inline-block; font-size: 11px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0 6px; margin-right: 2px; white-space: nowrap; }
-.warn-soft { color: #92400e; }
+.trait { display: inline-block; font-size: 11px; background: #374151; color: #e5e7eb; border: 1px solid #4b5563; border-radius: 10px; padding: 0 6px; margin-right: 2px; white-space: nowrap; }
+.warn-soft { color: #fbbf24; }
 .why-h { margin-top: 6px; }
 .ab-traits { font-weight: 400; }
 .sf-btn.on { background: #374151; color: #fff; }
@@ -398,3 +399,44 @@ b.chip.down, span.chip.down { background: #fee2e2; color: #991b1b; }
 .tip { background: #fef9c3; border-radius: 6px; padding: 3px 6px; margin: 4px 0; }
 .ladder .lad { display: inline-block; min-width: 2.6em; font-weight: 700; }
 .ladder div { padding: 1px 0; }
+
+/* Round 10: combat as a tug of war */
+.tug { margin: 6px 0; }
+.tug-bar { display: flex; height: 22px; border-radius: 6px; overflow: hidden; font-weight: 700; color: #fff; font-size: 13px; }
+.tug-bar span { display: flex; align-items: center; padding: 0 8px; }
+.tug-a { justify-content: flex-start; }
+.tug-d { flex: 1; justify-content: flex-end; }
+.tug-odds { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
+.tug-chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.tchip { font-size: 11px; border-radius: 10px; padding: 1px 7px; font-weight: 600; }
+.tchip.up { background: #dcfce7; color: #166534; }
+.tchip.down { background: #fee2e2; color: #991b1b; }
+.faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; margin: 6px 0; }
+.face { border-radius: 5px; padding: 3px 2px; text-align: center; font-size: 10px; line-height: 1.15; }
+.face b { display: block; font-size: 13px; }
+.face.good { background: #dcfce7; color: #166534; }
+.face.meh { background: #f1f5f9; color: #475569; }
+.face.bad { background: #fee2e2; color: #991b1b; }
+
+.right-col.busy { z-index: 8; }
+
+/* Round 10: one form for the main button; End turn has its own colour */
+button.primary.end-turn { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Round 10: enemy report in the dock, "Show me" */
+.report-card .report { max-height: 40vh; overflow-y: auto; }
+.show-me { margin: 6px 0; }
+.show-hex { fill: none; stroke: #dc2626; stroke-width: 1; animation: pulse 1s ease-in-out infinite; pointer-events: none; }
+
+/* Round 10: narrow screens fold the four steps into one pill; How to play lives in the menu */
+.phase-pill { display: none; background: #f5c542; color: #1f2937; border-radius: 12px; padding: 2px 10px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+@media (max-width: 1150px) {
+  .topbar .stepper { display: none; }
+  .topbar .phase-pill { display: inline-block; }
+  .topbar .howto-btn { display: none; }
+  .topbar .track .d:not(.now) { display: none; }
+  .topbar h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+}
+/* The map scrolls past the bottom bar and the dock, so no unit is stuck under them. */
+.mapwrap > svg { margin-right: 120px; margin-bottom: 140px; }
