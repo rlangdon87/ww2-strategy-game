@@ -2,9 +2,25 @@ import { hexKey, neighbors } from './hex';
 import type { GameState, Side } from './types';
 import { type World, enemyZone, isSupplyEdge, liveUnits, terrainAt, unitAt } from './world';
 
+// Cities a side holds become forward depots: once supply reaches them they hand it on at full range.
+// A captured city needs depotAfterTurns turns in friendly hands (rail repair) before it works.
+export function depotHexes(world: World, state: GameState, side: Side): Set<string> {
+  const delay = world.rules.supply.depotAfterTurns ?? 1;
+  const out = new Set<string>();
+  for (const p of world.scenario.places) {
+    const key = hexKey(p.hex!);
+    if (state.owners[key] !== side) continue;
+    const since = state.captured?.[key];
+    if (since !== undefined && state.turn - since < delay) continue;
+    out.add(key);
+  }
+  return out;
+}
+
 // Hexes within supply range of the side's map edge, traced through hexes free of enemy units.
 // An enemy zone blocks the trace unless a friendly unit stands in that hex.
 export function suppliedHexes(world: World, state: GameState, side: Side): Set<string> {
+  const depots = depotHexes(world, state, side);
   const zone = enemyZone(world, state, side);
   const range = world.rules.supply.rangeHexes;
   const dist = new Map<string, number>();
@@ -42,13 +58,15 @@ export function suppliedHexes(world: World, state: GameState, side: Side): Set<s
     if (d >= range) continue;
     for (const n of neighbors(hex, world.cols, world.rows)) {
       const key = hexKey(n);
-      if (dist.has(key)) continue;
       const occupant = unitAt(state, n);
       if (occupant && occupant.side !== side) continue;
       if (terrainAt(world, n).impassable) continue;
+      const open = passable(n[0], n[1]);
+      const nd = open && depots.has(key) ? 0 : d + 1;
+      if (dist.has(key) && dist.get(key)! <= nd) continue;
       reached.add(key);
-      dist.set(key, d + 1);
-      if (passable(n[0], n[1])) queue.push(n);
+      dist.set(key, nd);
+      if (open) queue.push(n);
     }
   }
   return reached;

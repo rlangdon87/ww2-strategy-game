@@ -287,3 +287,39 @@ describe('real map scenarios', () => {
     expect(unbridgedRiver(campaign, s, a, b)).toBe(true);
   });
 });
+
+import { controlAt, updateControl } from '../src/engine/game';
+import { hexKey } from '../src/engine/hex';
+
+describe('forward depots and territory', () => {
+  it('a captured city becomes a German supply depot after a turn', () => {
+    const s = newGame(campaign, 1);
+    const reims = campaign.scenario.places.find((p) => p.name === 'Reims')!;
+    // Clear the map of Allied units so only distance matters.
+    for (const u of s.units) if (u.side === 'allied') u.onMap = false;
+    expect(suppliedHexes(campaign, s, 'german').has(hexKey(reims.hex!))).toBe(false);
+    s.owners[hexKey(reims.hex!)] = 'german';
+    (s.captured ??= {})[hexKey(reims.hex!)] = s.turn;
+    expect(suppliedHexes(campaign, s, 'german').has(hexKey(reims.hex!))).toBe(false);
+    // A captured city is only a depot if supply reaches it; give it a connecting chain of captured cities.
+    for (const name of ['Sedan', 'Laon']) {
+      const p = campaign.scenario.places.find((x) => x.name === name)!;
+      s.owners[hexKey(p.hex!)] = 'german';
+      s.captured![hexKey(p.hex!)] = s.turn;
+    }
+    s.turn += 1;
+    expect(suppliedHexes(campaign, s, 'german').has(hexKey(reims.hex!))).toBe(true);
+  });
+  it('territory starts on the borders and follows units', () => {
+    const s = newGame(campaign, 1);
+    const pz = s.units.find((u) => u.side === 'german' && u.onMap)!;
+    expect(controlAt(campaign, s, pz.hex)).toBe('german');
+    const paris = campaign.scenario.places.find((p) => p.name === 'Paris')!;
+    expect(controlAt(campaign, s, paris.hex!)).toBe('allied');
+    const allied = s.units.find((u) => u.side === 'allied' && u.onMap)!;
+    pz.hex = neighbors(allied.hex, campaign.cols, campaign.rows).find((n) => !s.units.some((u) => u.onMap && u.hex[0] === n[0] && u.hex[1] === n[1]))!;
+    updateControl(campaign, s);
+    expect(controlAt(campaign, s, pz.hex)).toBe('german');
+    expect(controlAt(campaign, s, allied.hex)).toBe('allied');
+  });
+});

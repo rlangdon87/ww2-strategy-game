@@ -33,6 +33,7 @@ export interface Rules {
     outOfSupplyMovementMultiplier: number;
     turnsCutOffBeforeStepLoss: number;
     defenderOutOfSupplyShift: number;
+    depotAfterTurns?: number;
   };
   movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number };
   combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][] };
@@ -162,4 +163,6 @@ export interface GameState {
   playedThisTurn: string[]; // initiative ids played by the side whose turn it is
   bridgesBlown: string[];
   bridgesBuilt: string[];
+  captured?: Record<string, number>; // place hex key -> turn it last changed hands
+  control?: string; // one char per hex (row * cols + col): g german, a allied, - none
 }

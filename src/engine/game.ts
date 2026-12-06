@@ -39,6 +39,8 @@ export function newGame(world: World, seed = Date.now() % 2147483647): GameState
     bridgesBlown: [],
     bridgesBuilt: [],
   };
+  state.control = initialControl(world, state);
+  updateControl(world, state);
   updateSupply(world, state, 'german');
   updateSupply(world, state, 'allied');
   log(state, `${scenario.name} begins. ${scenario.sides[state.side].name} moves first.`);
@@ -81,6 +83,7 @@ function startSideTurn(world: World, state: GameState): void {
   }
   // Effects a side created last turn end as its new turn starts.
   state.effects = state.effects.filter((e) => e.owner !== state.side);
+  updateControl(world, state);
   state.playedThisTurn = [];
   const cp = world.scenario.commandPoints?.[state.side] ?? 0;
   state.commandPoints[state.side] = Math.min(world.rules.command.maxBanked, state.commandPoints[state.side] + cp);
@@ -96,8 +99,67 @@ function updateOwnership(world: World, state: GameState, u: Unit): void {
   const place = placeAt(world, u.hex);
   if (place && state.owners[hexKey(place.hex!)] !== u.side) {
     state.owners[hexKey(place.hex!)] = u.side;
+    (state.captured ??= {})[hexKey(place.hex!)] = state.turn;
     log(state, `${world.scenario.sides[u.side].name} captures ${place.name}.`);
   }
+}
+
+// ---------- territory ----------
+// Start: hexes in Germany are German, everything else Allied (test maps: the side whose units are nearer).
+function initialControl(world: World, state: GameState): string {
+  const out: string[] = [];
+  const live = state.units.filter((u) => u.onMap);
+  for (let row = 0; row < world.rows; row++) {
+    for (let col = 0; col < world.cols; col++) {
+      if (terrainAt(world, [col, row]).impassable) { out.push('-'); continue; }
+      if (world.map) { out.push(world.map.country[row]?.[col] === 'G' ? 'g' : 'a'); continue; }
+      let best = Infinity, side: Side = 'allied';
+      for (const u of live) { const d = distance(u.hex, [col, row]); if (d < best) { best = d; side = u.side; } }
+      out.push(side === 'german' ? 'g' : 'a');
+    }
+  }
+  return out.join('');
+}
+
+const CTRL: Record<Side, string> = { german: 'g', allied: 'a' };
+
+// Units hold their hex and the empty hexes around them that no enemy unit also touches.
+// Small pockets fully surrounded by one side's ground go to that side.
+export function updateControl(world: World, state: GameState): void {
+  if (!state.control || state.control.length !== world.cols * world.rows) state.control = initialControl(world, state);
+  const c = state.control.split('');
+  const idx = (h: Hex) => h[1] * world.cols + h[0];
+  const touch = new Map<number, Set<Side>>();
+  for (const u of state.units) {
+    if (!u.onMap) continue;
+    c[idx(u.hex)] = CTRL[u.side];
+    for (const n of neighbors(u.hex, world.cols, world.rows)) {
+      const i = idx(n);
+      if (!touch.has(i)) touch.set(i, new Set());
+      touch.get(i)!.add(u.side);
+    }
+  }
+  for (const [i, sides] of touch) {
+    const col = i % world.cols, row = Math.floor(i / world.cols);
+    if (c[i] === '-' || unitAt(state, [col, row])) continue;
+    if (sides.size === 1) c[i] = CTRL[[...sides][0]];
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    for (let row = 0; row < world.rows; row++) {
+      for (let col = 0; col < world.cols; col++) {
+        const i = row * world.cols + col;
+        if (c[i] === '-' || unitAt(state, [col, row])) continue;
+        const ns = neighbors([col, row], world.cols, world.rows).map((n) => c[idx(n)]).filter((x) => x !== '-');
+        if (ns.length >= 3 && ns.every((x) => x === ns[0]) && ns[0] !== c[i]) c[i] = ns[0];
+      }
+    }
+  }
+  state.control = c.join('');
+}
+
+export function controlAt(world: World, state: GameState, hex: Hex): Side | null {
+  const ch = state.control?.[hex[1] * world.cols + hex[0]];
+  return ch === 'g' ? 'german' : ch === 'a' ? 'allied' : null;
 }
 
 export function canMove(state: GameState, u: Unit): boolean {
@@ -112,6 +174,7 @@ export function moveUnit(world: World, state: GameState, unitId: string, to: Hex
   u.hex = [...to] as Hex;
   u.movesLeft = Math.max(0, u.movesLeft - target.cost);
   updateOwnership(world, state, u);
+  updateControl(world, state);
   // A rail move uses the whole turn's movement and the order.
   state.effects = state.effects.filter((e) => !(e.kind === 'rail' && e.unitId === u.id));
   return true;
@@ -123,6 +186,7 @@ export function attack(world: World, state: GameState, attackerIds: string[], de
   const attackers = state.units.filter((u) => attackerIds.includes(u.id) && u.side === state.side && u.onMap && !u.hasAttacked);
   if (!defender || !attackers.length || attackers.some((a) => distance(a.hex, defender.hex) !== 1)) return null;
   const outcome = resolveCombat(world, state, attackers, defender);
+  updateControl(world, state);
   log(state, outcome.text);
   return outcome;
 }
@@ -134,6 +198,7 @@ export function advanceAfterCombat(world: World, state: GameState, unitId: strin
   if (world.rules.unitTypes[u.type].movement === 0) return false;
   u.hex = [...hex] as Hex;
   updateOwnership(world, state, u);
+  updateControl(world, state);
   log(state, `${u.name} advances into ${placeAt(world, hex)?.name ?? terrainAt(world, hex).name.toLowerCase()}.`);
   return true;
 }

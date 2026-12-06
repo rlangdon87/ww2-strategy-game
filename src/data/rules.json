@@ -23,7 +23,8 @@
     "outOfSupplyAttackMultiplier": 0.5,
     "outOfSupplyMovementMultiplier": 0.5,
     "turnsCutOffBeforeStepLoss": 2,
-    "defenderOutOfSupplyShift": 1
+    "defenderOutOfSupplyShift": 1,
+    "depotAfterTurns": 1
   },
   "movement": {"exploitMovementMultiplier": 0.5, "leaveEnemyZoneExtraCost": 1},
   "combat": {

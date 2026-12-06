@@ -1,11 +1,11 @@
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
-  playInitiative, reachableHexes, score, visibleEnemies,
+  controlAt, playInitiative, reachableHexes, score, visibleEnemies,
 } from '../engine/game';
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
 import { unitMaxMoves } from '../engine/movement';
-import { suppliedHexes } from '../engine/supply';
+import { depotHexes, suppliedHexes } from '../engine/supply';
 import type { GameState, Side, Unit } from '../engine/types';
 import {
   type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
@@ -446,6 +446,24 @@ function renderMap(ui: UI): string {
     }
   }
   if (world.map) o.push(`<path d="${world.map.art.borders}" fill="none" stroke="#8a7f6c" stroke-width=".55" stroke-dasharray="2 1.4" pointer-events="none"/>`);
+  // Territory: German-held ground is tinted, and a front line runs where control changes.
+  const front: string[] = [];
+  for (let r = 0; r < world.rows; r++) {
+    for (let c = 0; c < world.cols; c++) {
+      const side = controlAt(world, game, [c, r]);
+      if (!side) continue;
+      const [x, y] = g.center([c, r]);
+      if (side === 'german') o.push(`<polygon class="terr" points="${hexPoints(x, y, g.R)}" fill="${sideColor(world, 'german')}"/>`);
+      for (const n of neighbors([c, r], world.cols, world.rows)) {
+        const other = controlAt(world, game, n);
+        if (!other || other === side || hexKey(n) < hexKey([c, r])) continue;
+        const [x2, y2] = g.center(n);
+        const mx = (x + x2) / 2, my = (y + y2) / 2, dx = x2 - x, dy = y2 - y, L = Math.hypot(dx, dy);
+        const px = (-dy / L) * g.R * 0.52, py = (dx / L) * g.R * 0.52;
+        front.push(`M${(mx + px).toFixed(2)} ${(my + py).toFixed(2)}L${(mx - px).toFixed(2)} ${(my - py).toFixed(2)}`);
+      }
+    }
+  }
   // Rivers on hex edges, with bridges.
   for (const [key, name] of world.riverEdges) {
     const [a, b] = key.split('|').map((s) => s.split(',').map(Number) as Hex);
@@ -458,6 +476,7 @@ function renderMap(ui: UI): string {
     else if (orig && !blown) o.push(`<line class="bridge" x1="${mx - dx * 0.16}" y1="${my - dy * 0.16}" x2="${mx + dx * 0.16}" y2="${my + dy * 0.16}"/>`);
     else if (orig && blown) o.push(`<path class="blown" d="M${mx - 1} ${my - 1} l2 2 M${mx + 1} ${my - 1} l-2 2"/>`);
   }
+  if (front.length) o.push(`<path class="front" d="${front.join('')}"><title>Front line</title></path>`);
   // Cities and objectives.
   if (world.map) {
     for (const c of world.map.cities) {
@@ -489,6 +508,38 @@ function renderMap(ui: UI): string {
   return o.join('');
 }
 
+const BADGES = {
+  supply: { color: '#d9534f', text: 'Red dot: out of supply. Half attack and moves; loses a step after 2 turns cut off. Reopen a route to your map edge or a held city.' },
+  disrupt: { color: '#e0a526', text: 'Yellow dot: disrupted by an air strike. Half attack and moves until its side\'s next turn.' },
+  digIn: { color: '#3fa66b', text: 'Green dot: dug in. Harder to attack this turn.' },
+  rail: { color: '#7b61ff', text: 'Purple dot: can move by rail this turn.' },
+};
+
+function unitBadges(game: GameState, u: Unit) {
+  const out: { color: string; text: string }[] = [];
+  if (!u.inSupply) out.push(BADGES.supply);
+  if (hasEffect(game, 'disrupt', u.id)) out.push(BADGES.disrupt);
+  if (hasEffect(game, 'digIn', u.id)) out.push(BADGES.digIn);
+  if (hasEffect(game, 'rail', u.id)) out.push(BADGES.rail);
+  return out;
+}
+
+function movesNote(world: World, game: GameState, u: Unit, m: number): string {
+  if (world.rules.unitTypes[u.type].movement === 0) return 'fortress, never moves';
+  if (u.side !== game.side || game.phase === 'command') return 'per turn';
+  if (m > 0) return 'left this turn';
+  return game.phase === 'combat' ? 'no moving while attacking' : 'already moved';
+}
+
+function unitSummary(world: World, game: GameState, u: Unit): string {
+  const n = unitNums(world, game, u);
+  const type = world.rules.unitTypes[u.type];
+  return [`${u.name} (${type.name.toLowerCase()}, ${u.quality})`,
+    `Attack ${n.a} · Defence ${n.d} · Moves ${n.m} (${movesNote(world, game, u, n.m)})`,
+    `Strength ${u.steps} of ${type.maxSteps}`,
+    ...unitBadges(game, u).map((b) => b.text)].join('\n');
+}
+
 function renderUnit(ui: UI, u: Unit, highlighted: boolean, attackable: boolean): string {
   const world = ui.world!, game = ui.game!;
   const g = geo(world);
@@ -500,18 +551,15 @@ function renderUnit(ui: UI, u: Unit, highlighted: boolean, attackable: boolean):
   const n = unitNums(world, game, u);
   const pips = Array.from({ length: type.maxSteps }, (_, i) =>
     `<circle cx="${x - (type.maxSteps - 1) * 0.75 + i * 1.5}" cy="${y + s / 2 - 1}" r=".5" fill="${i < u.steps ? '#fff' : 'rgba(255,255,255,.3)'}"/>`).join('');
-  const badges: string[] = [];
-  if (!u.inSupply) badges.push('#d9534f');
-  if (hasEffect(game, 'disrupt', u.id)) badges.push('#e0a526');
-  if (hasEffect(game, 'digIn', u.id)) badges.push('#3fa66b');
-  if (hasEffect(game, 'rail', u.id)) badges.push('#7b61ff');
+  const badges = unitBadges(game, u);
   return `<g data-hex="${hexKey(u.hex)}" class="unit ${mine ? 'mine' : 'foe'} ${spent ? 'spent' : ''}">
     ${attackable ? `<polygon class="attackable" points="${hexPoints(x, y, g.R * 0.92)}"/>` : ''}
     <rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" rx="1.4" fill="${sideColor(world, u.side)}" class="chip ${highlighted ? 'sel' : ''}"/>
     <svg x="${x - 2.1}" y="${y - s / 2 + 0.3}" width="4.2" height="4.2" viewBox="0 0 24 24" color="#fff" style="--chip:${sideColor(world, u.side)}">${UNIT_ICONS[u.type] ?? ''}</svg>
     <text class="nums" x="${x}" y="${y + 2}">${n.a}·${n.d}·${n.m}</text>
     ${pips}
-    ${badges.map((c, i) => `<circle cx="${x + s / 2 - 0.4 - i * 1.6}" cy="${y - s / 2 + 0.4}" r=".8" fill="${c}" stroke="#fff" stroke-width=".3"/>`).join('')}
+    ${badges.map((b, i) => `<circle cx="${x + s / 2 - 0.4 - i * 1.6}" cy="${y - s / 2 + 0.4}" r=".8" fill="${b.color}" stroke="#fff" stroke-width=".3"><title>${b.text}</title></circle>`).join('')}
+    <title>${unitSummary(world, game, u)}</title>
     <title>${u.name}</title>
   </g>`;
 }
@@ -563,9 +611,10 @@ function renderActionBar(ui: UI): string {
     const n = unitNums(world, game, sel);
     const type = world.rules.unitTypes[sel.type];
     icon = `<span class="ab-icon" style="background:${sideColor(world, sel.side)}"><svg width="22" height="22" viewBox="0 0 24 24" color="#fff">${UNIT_ICONS[sel.type] ?? ''}</svg></span>`;
-    title = `${sel.name} · ${type.name.toLowerCase()}, ${sel.quality} · attack ${n.a}, defence ${n.d}, ${n.m} moves`;
-    const fx = game.effects.filter((e) => e.unitId === sel.id).map((e) => ({ disrupt: 'disrupted', digIn: 'dug in', rail: 'can move by rail', focus: '', forcedMarch: '' })[e.kind]);
-    const supply = sel.inSupply ? 'In supply' : `Out of supply: half attack and moves${sel.turnsCutOff ? `, cut off ${sel.turnsCutOff} turn(s)` : ''}`;
+    title = `${sel.name} · Attack ${n.a} · Defence ${n.d} · Moves ${n.m} <span class="muted">(${movesNote(world, game, sel, n.m)})</span>`;
+    const fx = game.effects.filter((e) => e.unitId === sel.id).map((e) => ({ disrupt: 'disrupted by air (yellow dot): half attack and moves', digIn: 'dug in', rail: 'can move by rail', focus: '', forcedMarch: '' })[e.kind]);
+    const supply = sel.inSupply ? `${type.name}, ${sel.quality}, strength ${sel.steps} of ${type.maxSteps}, in supply`
+      : `<b class="warn">Out of supply</b> (red dot): half attack and moves${sel.turnsCutOff ? `, cut off ${sel.turnsCutOff} turn(s), loses a step at 2` : ''}. Reopen a route back to your lines or a held city`;
     const tip = game.phase === 'move' || game.phase === 'exploit'
       ? (sel.movesLeft ? 'Click a gold hex to move.' : 'This unit has finished moving.')
       : game.phase === 'combat' ? 'Click an enemy outlined in red next to it to attack.' : '';
@@ -612,7 +661,13 @@ function renderStatus(ui: UI) {
   }
   if (rivers.size) parts.push(`${[...rivers].join(' and ')} on ${open ? `${open} side${open > 1 ? 's' : ''} without a bridge` : 'bridged sides'}`);
   const u = unitAt(game, h);
-  if (u && visibleIds(ui).has(u.id)) parts.unshift(u.name);
+  if (u && visibleIds(ui).has(u.id)) {
+    const n = unitNums(world, game, u);
+    parts.unshift(`${u.name}: attack ${n.a}, defence ${n.d}, moves ${n.m} (${movesNote(world, game, u, n.m)})${unitBadges(game, u).map((b) => ` · ${b.text.split('.')[0]}`).join('')}`);
+  }
+  if (place && depotHexes(world, game, game.owners[hexKey(place.hex!)]).has(hexKey(place.hex!))) parts.push(`supply depot for ${sideName(world, game.owners[hexKey(place.hex!)])}`);
+  const ctl = controlAt(world, game, h);
+  if (ctl) parts.push(`held by ${sideName(world, ctl)}`);
   if (u && game.phase === 'combat' && u.side !== game.side && visibleIds(ui).has(u.id)) {
     const att = eligibleAttackers(world, game, u);
     if (att.length) {
@@ -664,7 +719,8 @@ function renderKey(ui: UI): string {
   const world = ui.world!;
   return `<div class="key card"><div class="card-h">Key <button class="link" data-action="key" aria-label="Hide key">hide</button></div>
     <div class="small"><i class="sw" style="background:${sideColor(world, 'german')}"></i>German · <i class="sw" style="background:${sideColor(world, 'allied')}"></i>Allied</div>
-    <div class="small">Counter numbers: attack · defence · moves. Dots: strength left.</div>
+    <div class="small"><b>Counter numbers</b>, e.g. 9·6·7: attack 9 · defence 6 · moves left 7. White dots underneath: strength left. Hover any unit for details.</div>
+    <div class="small"><i class="ln front"></i>Front line · <i class="tint" style="background:${sideColor(world, 'german')}"></i>German-held ground</div>
     <div class="small"><i class="ln river"></i>River · <i class="ln bridge"></i>Bridge · <i class="ln pontoon"></i>Pontoon</div>
     <div class="small">Gold: can move · Red: can attack · Purple: order target</div>
     <div class="small">Badges: <i class="bd" style="background:#d9534f"></i>out of supply <i class="bd" style="background:#e0a526"></i>disrupted <i class="bd" style="background:#3fa66b"></i>dug in</div></div>`;
