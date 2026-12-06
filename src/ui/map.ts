@@ -13,14 +13,14 @@ import {
 } from '../engine/world';
 import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
 import { TRAIT_TEXT, canStandFast, orderKnown, traitsKnown } from '../engine/tactics';
-import { UNIT_ICONS } from './icons';
+import { type Look, type UnitView, artNation, artType, labelBelow, lookFor, lookTransition, overlaps, unitArt, unitArtDefs, unitBox, unitPlate } from './units';
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
 import { EUROPE, PAD, UI, dateOf, geo, hexPoints, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { COACH } from './panels';
 import { renderClarityLayer } from './overlay';
-import { exposureOf } from './clarity';
+import { exposedUnits, exposureOf } from './clarity';
 // Plain-words reason an enemy unit can't be attacked right now.
 export function whyCantAttack(world: World, game: GameState, target: Unit): string {
   const adj = liveUnits(game, game.side).filter((u) => distance(u.hex, target.hex) === 1);
@@ -89,6 +89,12 @@ export function renderEurope(ui: UI): string {
     const [x, y] = g.center([c, r]);
     held.push(`M${(x - g.R).toFixed(0)} ${(y - g.R).toFixed(0)}h${(2 * g.R).toFixed(0)}v${(2 * g.R).toFixed(0)}h-${(2 * g.R).toFixed(0)}z`);
   }
+  // Big places inside the battle box, most valuable first, skipping any whose name would overlap one already shown.
+  const inBox: [number, number, Place][] = [];
+  for (const p of [...world.scenario.places].filter((q) => q.vp >= 4 && q.hex).sort((a, b) => b.vp - a.vp)) {
+    const [x, y] = g.center(p.hex!);
+    if (!inBox.some(([x2, y2, q]) => Math.abs(y2 - y) < 50 && Math.abs(x2 - x) < (p.name.length + q.name.length) * 13)) inBox.push([x, y, p]);
+  }
   const big = ['London', 'Berlin', 'Rome', 'Madrid', 'Warsaw', 'Moscow', 'Vienna', 'Oslo', 'Copenhagen', 'Bern', 'Munich', 'Lyon'];
   return `<div class="overlay" data-action="europe"><div class="dialog europe" data-action="noop">
     <div class="card-h">Europe, ${dateOf(world, game.turn)} <button class="link" data-action="europe">close</button></div>
@@ -106,11 +112,11 @@ export function renderEurope(ui: UI): string {
       ${world.map ? `<path d="${world.map.art.land}" fill="#f4eedc" fill-rule="evenodd" clip-path="url(#eubox)"/>` : ''}
       <path d="${held.join('')}" fill="${sideColor(world, 'german')}" fill-opacity=".45"/>
       ${e.labels.filter((l) => l.size >= 2).map((l) => `<text class="eu-label" x="${l.at[0]}" y="${l.at[1]}">${l.name}</text>`).join('')}
-      ${e.cities.filter((c) => big.includes(c.name)).map((c) => `<circle cx="${c.at[0]}" cy="${c.at[1]}" r="7" fill="#6e6252"/><text class="eu-city" x="${c.at[0]}" y="${c.at[1] + 30}">${c.name}</text>`).join('')}
-      ${world.scenario.places.filter((p) => p.vp >= 4).map((p) => { const [x, y] = g.center(p.hex!); return `<circle cx="${x}" cy="${y}" r="6" fill="#3b3125"/><text class="eu-city in" x="${x}" y="${y + 26}">${p.name}</text>`; }).join('')}
+      ${e.cities.filter((c) => big.includes(c.name)).map((c) => `<circle cx="${c.at[0]}" cy="${c.at[1]}" r="7" fill="#6e6252"/><text class="eu-city" x="${c.at[0]}" y="${c.at[1] + 52}">${c.name}</text>`).join('')}
+      ${inBox.map(([x, y, p]) => `<circle cx="${x}" cy="${y}" r="6" fill="#3b3125"/><text class="eu-city in" x="${x}" y="${y + 40}">${p.name}</text>`).join('')}
       <rect x="0" y="0" width="${g.width}" height="${g.height}" fill="none" stroke="#b3261e" stroke-width="7"/>
-      <text class="eu-here" x="${g.width / 2}" y="${g.height + 48}">${world.scenario.name}: playing now</text>
-      ${e.fronts.map((f) => `<g class="eu-front"><circle cx="${f.at[0]}" cy="${f.at[1]}" r="16"/><text x="${f.at[0]}" y="${f.at[1] + 56}">${f.name}</text><text class="when" x="${f.at[0]}" y="${f.at[1] + 96}">${f.when} · coming later</text></g>`).join('')}
+      <text class="eu-here" x="${g.width / 2}" y="${g.height + 70}">${world.scenario.name}: playing now</text>
+      ${e.fronts.map((f) => `<g class="eu-front"><circle cx="${f.at[0]}" cy="${f.at[1]}" r="16"/><text x="${f.at[0]}" y="${f.at[1] + 80}">${f.name}</text><text class="when" x="${f.at[0]}" y="${f.at[1] + 134}">${f.when} · coming later</text></g>`).join('')}
     </svg>
     <div class="eu-legend">
       <span><i class="eu-sw here"></i>In play: this battle (green tint is German-held ground)</span>
@@ -296,50 +302,97 @@ export function renderMap(ui: UI): string {
       o.push(`<g class="ghost-unit" pointer-events="none"><rect x="${x - s2 / 2}" y="${y - s2 / 2}" width="${s2}" height="${s2}" rx="1.4" stroke="${sideColor(world, real.side)}"/><text x="${x}" y="${y + 1}">?</text><title>${real.name} was last seen here (${dateOf(world, gh.turn)})</title></g>`);
     }
   }
-  for (const u of liveUnits(game)) {
-    if (!visible.has(u.id)) continue;
-    o.push(renderUnit(ui, u, sel?.id === u.id || ui.target === u.id || ui.attackers.has(u.id) || ui.group.has(u.id), attackable.has(u.id)));
+  // Units, back rows first so figures in front overlap the ones behind, like on a table.
+  const look = lookFor(z, g.R);
+  const tr = lookTransition(world, look);
+  const fade = tr.prev ? { prev: tr.prev, elapsed: tr.elapsed } : undefined;
+  const shown = liveUnits(game).filter((u) => visible.has(u.id)).sort((a, b) => a.hex[1] - b.hex[1] || a.hex[0] - b.hex[0]);
+  o.push(unitArtDefs(shown.map((u) => ({ nation: artNation(u.nation, u.side), type: artType(u.type) })), fade ? [look, fade.prev] : [look], z, g.R));
+  const views = new Map<string, UnitView>();
+  for (const u of shown) {
+    const hl = sel?.id === u.id || ui.target === u.id || ui.attackers.has(u.id) || ui.group.has(u.id);
+    const v = unitView(ui, u, hl);
+    views.set(u.id, v);
+    o.push(renderUnit(ui, u, v, attackable.has(u.id), look, fade));
   }
-  // Cities and objectives: name tags drawn over the counters. A tag sits in an empty hex, moves above the hex
-  // when a counter is there (or below, if counters crowd the hexes above), with points and deadlines as badges.
+  // Nameplates, above every unit. Zoomed in, every unit shows its number; the name joins it where it fits without
+  // covering another unit or plate (selected units first, then yours), so a plate never hides a neighbour.
+  // The full plate also shows on hover.
+  // Zoomed out (tiles), the plate shows only for selected units and on hover.
+  type Box = { x0: number; x1: number; y0: number; y1: number };
+  const taken: { id: string; box: Box }[] = shown.map((u) => { const v = views.get(u.id)!; return { id: u.id, box: unitBox(v.x, v.y, g.R, look) }; });
+  const plates = shown.map((u) => ({ u, v: views.get(u.id)!, p: unitPlate(views.get(u.id)!, look, hexKey(u.hex), u.side === viewer(game)) }));
+  if (look !== 'tile') for (const { u, p } of plates) taken.push({ id: u.id, box: p.chip! });
+  const rank = (x: (typeof plates)[number]) => (x.v.selected ? 0 : x.u.side === viewer(game) ? 1 : 2);
+  const modes = new Map<string, 'chip' | 'full'>();
+  for (const x of [...plates].sort((a, b) => rank(a) - rank(b))) {
+    const fits = (look === 'tile' && x.v.selected) || (look !== 'tile' && !taken.some((t) => t.id !== x.u.id && overlaps(t.box, x.p.full)));
+    modes.set(x.u.id, fits ? 'full' : 'chip');
+    if (fits) taken.push({ id: x.u.id, box: x.p.full });
+  }
+  o.push(`<g class="plates${fade ? ' fade-in' : ''}"${fade ? ` style="animation-delay:${-Math.round(fade.elapsed)}ms"` : ''}>${plates.map((x) => x.p.svg(modes.get(x.u.id)!)).join('')}</g>`);
+  // Cities and objectives: name tags drawn over the map. A tag sits in its hex when the hex is empty; with a unit
+  // there it moves to a free side (above, below, right, left, then further out), never over a unit or nameplate.
+  // If no side is free it shrinks and fades. Text never gets smaller than a legible size on screen.
   if (world.map) {
     const occupied = (h: Hex) => { const u = unitAt(game, h); return !!u && visible.has(u.id); };
-    // Counters count as taken space, so tags never cover a unit.
-    const cs = g.km * 0.74 / 2;
-    const placed: { x0: number; x1: number; y0: number; y1: number }[] = liveUnits(game).filter((u) => visible.has(u.id))
-      .map((u) => { const [ux, uy] = g.center(u.hex); return { x0: ux - cs, x1: ux + cs, y0: uy - cs, y1: uy + cs }; });
-    const clash = (b: { x0: number; x1: number; y0: number; y1: number }) => placed.some((p) => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0);
+    const placed: Box[] = taken.map((t) => t.box);
+    // The clarity layer's "in danger" labels under exposed units count as taken too.
+    if (game.side === viewer(game) && game.phase === 'exploit' && !game.gameOver) {
+      for (const ex of exposedUnits(world, game, viewer(game), visible)) { const [ux, uy] = g.center(ex.unit.hex); const ly = labelBelow(uy, g.R, z); placed.push({ x0: ux - 5, x1: ux + 5, y0: ly - 2.2, y1: ly + 0.8 }); }
+    }
+    const area = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+    const unitBottom = look === 'tile' ? g.R * 0.95 : g.R * 0.66;
     // Objectives first, so the important names get the best spots.
     const cities = [...world.map.cities].sort((a, b) => Number(!!placeAt(world, b.hex as Hex)) - Number(!!placeAt(world, a.hex as Hex)));
     for (const c of cities) {
       const hex = c.hex as Hex;
       const [x, y] = g.center(hex);
       const place = placeAt(world, hex);
-      const fs = place ? 2.9 : 2.3;
-      const vpT = place ? String(place.vp) : '', erT = place && earlyOpen(world, game, place) ? `⏱+${place.early!.vp}` : '';
-      const nameW = c.name.length * fs * (place ? 0.62 : 0.56);
-      const vpW = place ? vpT.length * fs * 0.62 + 1 : 0, erW = erT ? erT.length * fs * 0.62 + 1 : 0;
-      const w = place ? 1.4 + fs * 0.9 + nameW + 0.8 + vpW + (erW ? erW + 0.6 : 0) + 0.8 : nameW + 1;
-      // Candidate baselines: inside an empty hex, else above it, else below it; then further out.
-      const inside = y + g.R * 0.45, above = y - g.R - fs * 0.25, below = y + g.R + fs * 0.7;
-      const above2 = occupied(hex) ? [above, below] : [inside, above, below];
-      const cands = [...above2, above - fs * 1.7, below + fs * 1.7];
-      let ty = cands[0];
-      for (const t of cands) {
-        const box = { x0: x - w / 2, x1: x + w / 2, y0: t - fs * 1.05, y1: t + fs * 0.5 };
-        if (!clash(box)) { ty = t; break; }
+      let fs = Math.max(place ? 2.9 : 2.3, (place ? 11 : 9.5) / z);
+      const sizeOf = (fs: number) => {
+        const vpT = place ? String(place.vp) : '', erT = place && earlyOpen(world, game, place) ? `⏱+${place.early!.vp}` : '';
+        const nameW = c.name.length * fs * (place ? 0.62 : 0.56);
+        const vpW = place ? vpT.length * fs * 0.62 + fs * 0.35 : 0, erW = erT ? erT.length * fs * 0.62 + fs * 0.35 : 0;
+        const w = place ? fs * 0.5 + fs * 0.9 + nameW + fs * 0.28 + vpW + (erW ? erW + fs * 0.2 : 0) + fs * 0.28 : nameW + fs * 0.35;
+        return { vpT, erT, nameW, vpW, w };
+      };
+      let m = sizeOf(fs);
+      const occ = occupied(hex);
+      // Candidate spots: [centre x, baseline y].
+      const cands = (fs: number, w: number): [number, number][] => {
+        const above = y - g.R - fs * 0.25, below = y + Math.max(g.R + fs * 0.7, (occ ? unitBottom : 0) + fs * 1.15);
+        const side = y + fs * 0.35, dx = g.R * 0.92 + w / 2;
+        return [...(occ ? [] : [[x, y + g.R * 0.45] as [number, number]]), [x, above], [x, below], [x + dx, side], [x - dx, side],
+          [x, above - fs * 1.7], [x, below + fs * 1.7], [x + dx, side - fs * 1.7], [x - dx, side - fs * 1.7]];
+      };
+      const boxAt = ([cx, t]: [number, number], fs: number, w: number): Box => ({ x0: cx - w / 2, x1: cx + w / 2, y0: t - fs * 1.05, y1: t + fs * 0.5 });
+      let spot = cands(fs, m.w).find((p) => !placed.some((b) => overlaps(b, boxAt(p, fs, m.w))));
+      let faded = false;
+      if (!spot) {
+        // Nowhere free: a smaller tag in the least crowded spot, faded so the units under it still read.
+        fs = Math.max(fs * 0.8, 2);
+        m = sizeOf(fs);
+        const all = cands(fs, m.w);
+        const cost = (p: [number, number]) => placed.reduce((s2, b) => s2 + area(b, boxAt(p, fs, m.w)), 0);
+        spot = all.find((p) => cost(p) === 0);
+        if (!spot) { spot = all.reduce((best, p) => (cost(p) < cost(best) ? p : best), all[0]); faded = true; }
       }
-      placed.push({ x0: x - w / 2, x1: x + w / 2, y0: ty - fs * 1.05, y1: ty + fs * 0.5 });
+      const [cx, ty] = spot;
+      placed.push(boxAt(spot, fs, m.w));
+      const fsty = `font-size:${fs.toFixed(2)}px`;
       if (place) {
         const owner = game.owners[hexKey(place.hex!)];
-        const badge = (t: string, bx: number, cls: string) => `<rect class="tag-b ${cls}" x="${bx}" y="${ty - fs * 0.78}" width="${t.length * fs * 0.62 + 1}" height="${fs * 1.05}" rx="${fs * 0.5}"/><text class="tag-bt" x="${bx + (t.length * fs * 0.62 + 1) / 2}" y="${ty}">${t}</text>`;
-        const x0 = x - w / 2;
-        o.push(`<g class="ctag" pointer-events="none"><rect class="tag" x="${x0}" y="${ty - fs * 1.05}" width="${w}" height="${fs * 1.55}" rx="${fs * 0.4}" style="--own:${sideColor(world, owner)}"/>
-          <circle cx="${x0 + 0.8 + fs * 0.4}" cy="${ty - fs * 0.3}" r="${fs * 0.36}" fill="${sideColor(world, owner)}" stroke="#fff" stroke-width=".3"/>
-          <text class="city obj" x="${x0 + 1.4 + fs * 0.9}" y="${ty}">${c.name}</text>
-          ${badge(vpT, x0 + 1.4 + fs * 0.9 + nameW + 0.8, 'vp')}${erT ? badge(erT, x0 + 1.4 + fs * 0.9 + nameW + 0.8 + vpW + 0.6, 'early') : ''}<title>${c.name}: worth ${place.vp} to whoever holds it at the end${erT ? `; tempo bonus +${place.early!.vp} if Germany holds it by ${dateOf(world, place.early!.by)}` : ''}. Held by ${sideName(world, owner)}.</title></g>`);
+        const { vpT, erT, nameW, vpW, w } = m;
+        const bw = (t: string) => t.length * fs * 0.62 + fs * 0.35;
+        const badge = (t: string, bx: number, cls: string) => `<rect class="tag-b ${cls}" x="${bx.toFixed(2)}" y="${(ty - fs * 0.78).toFixed(2)}" width="${bw(t).toFixed(2)}" height="${(fs * 1.05).toFixed(2)}" rx="${(fs * 0.5).toFixed(2)}"/><text class="tag-bt" style="font-size:${(fs * 0.76).toFixed(2)}px" x="${(bx + bw(t) / 2).toFixed(2)}" y="${(ty - fs * 0.02).toFixed(2)}">${t}</text>`;
+        const x0 = cx - w / 2, nx = x0 + fs * 0.5 + fs * 0.9;
+        o.push(`<g class="ctag${faded ? ' faded' : ''}" pointer-events="none"><rect class="tag" x="${x0.toFixed(2)}" y="${(ty - fs * 1.05).toFixed(2)}" width="${w.toFixed(2)}" height="${(fs * 1.55).toFixed(2)}" rx="${(fs * 0.4).toFixed(2)}" style="--own:${sideColor(world, owner)};stroke-width:${(fs * 0.12).toFixed(2)}px"/>
+          <circle cx="${(x0 + fs * 0.28 + fs * 0.4).toFixed(2)}" cy="${(ty - fs * 0.3).toFixed(2)}" r="${(fs * 0.36).toFixed(2)}" fill="${sideColor(world, owner)}" stroke="#fff" stroke-width="${(fs * 0.1).toFixed(2)}"/>
+          <text class="city obj" style="${fsty}" x="${nx.toFixed(2)}" y="${ty.toFixed(2)}">${c.name}</text>
+          ${badge(vpT, nx + nameW + fs * 0.28, 'vp')}${erT ? badge(erT, nx + nameW + fs * 0.28 + vpW + fs * 0.2, 'early') : ''}<title>${c.name}: worth ${place.vp} to whoever holds it at the end${erT ? `; tempo bonus +${place.early!.vp} if Germany holds it by ${dateOf(world, place.early!.by)}` : ''}. Held by ${sideName(world, owner)}.</title></g>`);
       } else {
-        o.push(`<text class="city" x="${x}" y="${ty}" pointer-events="none">${c.name}</text>`);
+        o.push(`<text class="city${faded ? ' faded' : ''}" style="${fsty};stroke-width:${(fs * 0.3).toFixed(2)}px" x="${cx.toFixed(2)}" y="${ty.toFixed(2)}" pointer-events="none">${c.name}</text>`);
       }
     }
   }
@@ -443,43 +496,37 @@ export function unitSummary(world: World, game: GameState, u: Unit): string {
     ...unitBadges(world, game, u).map((b) => b.text)].join('\n');
 }
 
-// Training: no chevron for green, one for regular, two for veteran.
-function chevrons(q: string, x: number, y: number): string {
-  const n = q === 'veteran' ? 2 : q === 'regular' ? 1 : 0;
-  return Array.from({ length: n }, (_, i) => `<polyline points="${x},${y + 1 + i * 0.9} ${x + 0.7},${y + 0.4 + i * 0.9} ${x + 1.4},${y + 1 + i * 0.9}" fill="none" stroke="#fff" stroke-width=".35"><title>${q} training</title></polyline>`).join('');
-}
-
-export function renderUnit(ui: UI, u: Unit, highlighted: boolean, attackable: boolean): string {
+// One unit in look D (src/ui/units.ts): a tile when zoomed out, a figurine on a base when zoomed in. The nameplate
+// (big number, name, strength) is drawn in its own layer above every unit, see renderMap. During a crossfade the
+// look that is going out is drawn too, fading away.
+export function unitView(ui: UI, u: Unit, highlighted: boolean): UnitView {
   const world = ui.world!, game = ui.game!;
   const g = geo(world);
   const [x, y] = g.center(u.hex);
-  const s = g.km * 0.74;
   const type = world.rules.unitTypes[u.type];
   const mine = u.side === viewer(game);
   const spent = mine && ((game.phase === 'combat' && u.hasAttacked) || ((game.phase === 'move' || game.phase === 'exploit') && u.movesLeft === 0));
-  const n = unitNums(world, game, u);
-  const pips = Array.from({ length: type.maxSteps }, (_, i) =>
-    `<circle cx="${x - (type.maxSteps - 1) * 0.75 + i * 1.5}" cy="${y + s / 2 - 1}" r=".5" fill="${i < u.steps ? '#fff' : 'rgba(255,255,255,.3)'}"/>`).join('');
-  const badges = unitBadges(world, game, u);
-  const spot = ui.tutorial !== null && COACH[ui.tutorial]?.spot === u.id;
   // One big number: attack strength, rounded (defence for units that only defend). Defence and moves on hover.
   const att = attackStrength(world, u, game);
-  const big = att > 0 ? Math.round(att) : Math.round(defenseStrength(world, u));
-  const disrupted = hasEffect(game, 'disrupt', u.id);
-  const ger = u.side === 'german';
-  return `<g data-hex="${hexKey(u.hex)}" class="unit ${mine ? 'mine' : 'foe'} side-${u.side} ${spent ? 'spent' : ''} ${spot ? 'spot' : ''}">
-    ${attackable ? `<polygon class="attackable" points="${hexPoints(x, y, g.R * 0.92)}"/>` : ''}
-    ${!u.inSupply ? `<polygon class="pocket" points="${hexPoints(x, y, g.R * 0.97)}"/>` : ''}
-    ${disrupted ? `<rect class="disrupted-edge" x="${x - s / 2 - 0.7}" y="${y - s / 2 - 0.7}" width="${s + 1.4}" height="${s + 1.4}" rx="1.8"><title>${BADGES.disrupt.text}</title></rect>` : ''}
-    <rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" rx="1.4" fill="${sideColor(world, u.side)}" class="chip ${highlighted ? 'sel' : ''}"/>
-    ${ger ? `<rect x="${x - s / 2 + 0.15}" y="${y - s / 2 + 0.15}" width="${s - 0.3}" height="0.9" rx="0.6" fill="#7cb46b"/>` : ''}
-    <svg x="${x - 1.5}" y="${y - s / 2 + 0.9}" width="3" height="3" viewBox="0 0 24 24" color="#fff" style="--chip:${sideColor(world, u.side)}">${UNIT_ICONS[u.type] ?? ''}</svg>
-    <text class="nums${att > 0 ? '' : ' def'}" x="${x}" y="${y + 2.15}">${big}</text>
-    ${pips}
-    ${u.garrison ? `<text class="gar" x="${x - s / 2 + 0.6}" y="${y + s / 2 - 0.6}">G</text>` : ''}
-    ${spent ? `<g class="done-tick"><circle cx="${x + s / 2 - 0.2}" cy="${y - s / 2 + 0.2}" r="1.15"/><path d="M${x + s / 2 - 0.75} ${y - s / 2 + 0.2}l.4 .45l.75 -.9"/><title>Done for this step</title></g>` : ''}
-    ${badges.filter((b) => b !== BADGES.disrupt).map((b, i) => `<circle cx="${x + s / 2 - 0.1}" cy="${y - s / 2 + 2 + i * 1.6}" r=".75" fill="${b.color}" stroke="#fff" stroke-width=".3"><title>${b.text}</title></circle>`).join('')}
-    ${chevrons(u.quality, x - s / 2 + 0.5, y - s / 2 + 1.2)}
+  return {
+    x, y, R: g.R, zoom: ui.zoom, nation: artNation(u.nation, u.side), type: artType(u.type),
+    steps: u.steps, maxSteps: type.maxSteps, big: att > 0 ? Math.round(att) : Math.round(defenseStrength(world, u)), def: att <= 0, name: u.name,
+    selected: highlighted, spot: ui.tutorial !== null && COACH[ui.tutorial]?.spot === u.id, spent,
+    disrupted: hasEffect(game, 'disrupt', u.id), garrison: !!u.garrison, quality: u.quality,
+    badges: unitBadges(world, game, u).filter((b) => b !== BADGES.disrupt), disruptText: BADGES.disrupt.text,
+  };
+}
+
+export function renderUnit(ui: UI, u: Unit, v: UnitView, attackable: boolean, look: Look, fade?: { prev: Look; elapsed: number }): string {
+  const world = ui.world!, game = ui.game!;
+  const g = geo(world);
+  const mine = u.side === viewer(game);
+  const delay = fade ? ` style="animation-delay:${-Math.round(fade.elapsed)}ms"` : '';
+  return `<g data-hex="${hexKey(u.hex)}" class="unit ${mine ? 'mine' : 'foe'} side-${u.side} ${v.spent ? 'spent' : ''} ${v.spot ? 'spot' : ''}">
+    ${attackable ? `<polygon class="attackable" points="${hexPoints(v.x, v.y, g.R * 0.92)}"/>` : ''}
+    ${fade ? `<g class="art look-${fade.prev} fade-out"${delay}>${unitArt(v, fade.prev)}</g>` : ''}
+    <g class="art look-${look}${fade ? ' fade-in' : ''}"${delay}>${unitArt(v, look)}</g>
+    ${!u.inSupply ? `<polygon class="pocket" points="${hexPoints(v.x, v.y, g.R * (look === 'tile' ? 1.0 : 0.97))}"><title>${BADGES.supply.text}</title></polygon>` : ''}
     <title>${unitSummary(world, game, u)}</title>
   </g>`;
 }

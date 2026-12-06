@@ -1,10 +1,11 @@
 // Map marks for the clarity layer, drawn as their own layer on top of the map (round 10.5):
 // numbered pins for the "Since your last turn" card, faint "was here" ghosts for units you lost,
 // danger rings around exposed units in Exploit, threat arrows for a risky advance, and the replay marker.
-// Counters and city tags are drawn by map.ts; nothing here changes how they look.
+// Units and city tags are drawn by map.ts; nothing here changes how they look.
 import type { Hex } from '../engine/hex';
 import { type UI, geo, hexPoints, report, viewer, visibleIds } from './core';
 import { exposedUnits, exposureIfMoved } from './clarity';
+import { labelBelow } from './units';
 
 // Is the Since card's information about the turn on screen now?
 export function sinceLive(ui: UI): boolean {
@@ -41,7 +42,7 @@ export function renderClarityLayer(ui: UI): string {
     const seen = visibleIds(ui);
     for (const ex of exposedUnits(world, game, me, seen)) {
       const [x, y] = at(ex.unit.hex);
-      o.push(`<g class="danger-ring" pointer-events="none"><circle cx="${x}" cy="${y}" r="${(g.R * 0.95).toFixed(2)}"/><text x="${x}" y="${y + g.R + 2.6}">in danger</text></g>`);
+      o.push(`<g class="danger-ring" pointer-events="none"><circle cx="${x}" cy="${y}" r="${(g.R * 0.95).toFixed(2)}"/><text x="${x}" y="${labelBelow(y, g.R, ui.zoom).toFixed(2)}">in danger</text></g>`);
     }
   }
   // A risky advance after a fight: arrows from the enemy units that could hit the empty hex next turn.
