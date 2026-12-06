@@ -3,7 +3,7 @@
  "id": "sedan-1940",
  "name": "Quick battle: Sedan",
  "mapId": "france-1940",
- "description": "12 May 1940. German panzers have come through the Ardennes and reached the Meuse. The French on the far bank are thin and green, but armoured reserves are on the way.",
+ "description": "12 May 1940. German panzers have come through the Ardennes and reached the Meuse. The French on the far bank are thin and green, but armoured reserves are on the way. The French move first each turn, so the Germans get the last word.",
  "turns": 5,
  "dates": [
   "12 May",
@@ -12,7 +12,7 @@
   "21 May",
   "24 May"
  ],
- "firstSide": "german",
+ "firstSide": "allied",
  "supplyRange": 14,
  "focus": [
   4.9,
@@ -23,7 +23,7 @@
    "name": "Germany",
    "supplyEdge": "east",
    "color": "#3c6e47",
-   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +5 to win."
+   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +10 to win."
   },
   "allied": {
    "name": "Allies",
@@ -36,7 +36,7 @@
     "Charleville"
    ],
    "color": "#2b59c3",
-   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +3 or less."
+   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +5 or less."
   }
  },
  "commandPoints": {
@@ -61,17 +61,17 @@
   },
   {
    "name": "Montcornet",
-   "vp": 3,
+   "vp": 4,
    "owner": "allied"
   },
   {
    "name": "Laon",
-   "vp": 3,
+   "vp": 4,
    "owner": "allied"
   },
   {
    "name": "Reims",
-   "vp": 3,
+   "vp": 4,
    "owner": "allied"
   }
  ],
@@ -307,10 +307,10 @@
   "evacuate"
  ],
  "scoring": {
-  "germanPointsPerAlliedStep": 0.5,
-  "germanVictoryAt": 5,
-  "germanDecisiveAt": 9,
-  "alliedVictoryAt": 3,
-  "alliedDecisiveAt": 0
+  "germanPointsPerAlliedStep": 1,
+  "germanVictoryAt": 10,
+  "germanDecisiveAt": 15,
+  "alliedVictoryAt": 5,
+  "alliedDecisiveAt": 1
  }
 }

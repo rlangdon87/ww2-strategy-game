@@ -2,6 +2,7 @@ import { type Hex, distance, hexKey, neighbors, sameHex } from './hex';
 import { type CombatOutcome, resolveCombat } from './combat';
 import { reachableHexes, unitMaxMoves } from './movement';
 import { updateSupply } from './supply';
+import { coolOrders } from './initiatives';
 import type { GameState, Side, Unit } from './types';
 import { type World, enemyOf, liveUnits, placeAt, terrainAt, unitAt } from './world';
 
@@ -85,6 +86,7 @@ function startSideTurn(world: World, state: GameState): void {
   }
   // Effects a side created last turn end as its new turn starts.
   state.effects = state.effects.filter((e) => e.owner !== state.side);
+  coolOrders(world, state);
   updateControl(world, state);
   state.playedThisTurn = [];
   updateSupply(world, state, state.side);
@@ -362,4 +364,4 @@ export function visibleEnemies(world: World, state: GameState, viewer: Side, sig
 }
 
 export { reachableHexes, sameHex };
-export { playInitiative, initiativeTargets, availableInitiatives } from './initiatives';
+export { playInitiative, initiativeTargets, availableInitiatives, orderCost } from './initiatives';

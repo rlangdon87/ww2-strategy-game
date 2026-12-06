@@ -250,7 +250,7 @@ describe('real map scenarios', () => {
     }
   });
   it('the Meuse at Sedan is a river edge, and tanks need a bridge to cross it', () => {
-    const s = newGame(quick, 1);
+    const s = germanFirst(newGame(quick, 1));
     const pz = s.units.find((u) => u.id === 'g-xix')!;
     nextPhase(quick, s);
     const reach = reachableHexes(quick, s, pz);
@@ -263,7 +263,7 @@ describe('real map scenarios', () => {
     expect(anyRiver).toBe(true);
   });
   it('a pontoon bridge lets tanks cross where they could not before', () => {
-    const s = newGame(quick, 1);
+    const s = germanFirst(newGame(quick, 1));
     // Find a German unit next to an unbridged river edge.
     const status = availableInitiatives(quick, s).find((i) => i.initiative.id === 'pontoon')!;
     if (!status.canPlay) return; // no German unit on a river this turn
@@ -297,6 +297,7 @@ describe('forward depots and territory', () => {
     const reims = campaign.scenario.places.find((p) => p.name === 'Reims')!;
     // Clear the map of Allied units so only distance matters.
     for (const u of s.units) if (u.side === 'allied') u.onMap = false;
+    s.control = s.control!.replace(/a/g, 'g'); // pretend Germany holds the ground in between
     expect(suppliedHexes(campaign, s, 'german').has(hexKey(reims.hex!))).toBe(false);
     s.owners[hexKey(reims.hex!)] = 'german';
     (s.captured ??= {})[hexKey(reims.hex!)] = s.turn;
@@ -417,7 +418,7 @@ import { playOut, runAiTurn } from '../src/engine/ai';
 
 describe('computer opponent', () => {
   it('plays a whole German turn: orders, moves and attacks, then hands over', () => {
-    const s = newGame(quick, 3, { side: 'german', difficulty: 'normal' });
+    const s = germanFirst(newGame(quick, 3, { side: 'german', difficulty: 'normal' }));
     const rep = runAiTurn(quick, s);
     expect(s.side).toBe('allied');
     expect(s.phase).toBe('command');
@@ -437,9 +438,15 @@ describe('computer opponent', () => {
 
 describe('guided battle', () => {
   it('XIX Panzer Corps can be bridged on turn 1 of the quick battle, as the coach asks', () => {
-    const s = newGame(quick, 1, { side: 'allied', difficulty: 'easy' });
+    const s = germanFirst(newGame(quick, 1, { side: 'allied', difficulty: 'easy' }));
     const pontoon = quick.rules.initiatives.find((i) => i.id === 'pontoon')!;
     const xix = s.units.find((u) => u.id === 'g-xix')!;
     expect(initiativeTargets(quick, s, pontoon).some((h) => h[0] === xix.hex[0] && h[1] === xix.hex[1])).toBe(true);
   });
 });
+
+// The quick battle starts with the Allies; for German-side tests, let them pass their first turn.
+function germanFirst(s: GameState): GameState {
+  if (s.side === 'allied') endTurn(quick, s);
+  return s;
+}

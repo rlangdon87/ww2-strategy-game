@@ -190,6 +190,8 @@ export interface GameState {
   evacuatedSteps?: number;
   surrendered?: string[]; // nations out of the war
   armistice?: boolean; // France has asked for terms
+  orderHeat?: Record<string, { level: number; turn: number }>; // repeated orders cost more
+  aiPlan?: { target: string; since: number }; // the German computer's main objective
   aiMemory?: Record<string, { hex: Hex; turn: number }>; // computer's last sightings of enemy units
   ai?: { side: Side; difficulty: 'easy' | 'normal' | 'hard' }; // the computer plays this side // one char per hex (row * cols + col): g german, a allied, - none
 }
