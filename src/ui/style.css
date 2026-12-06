@@ -43,9 +43,9 @@ button.link { background: none; border: 0; padding: 0; color: var(--muted); font
 .track .d { position: relative; padding: 3px 7px; border-radius: 6px; color: var(--muted); background: #222b35; white-space: nowrap; }
 .track .d.past { opacity: .45; }
 .track .d.now { background: var(--accent); color: #1b1404; font-weight: 700; }
-.track .mk { position: absolute; top: -3px; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--ink); }
-.track .mk.own { right: -2px; background: var(--good); }
-.track .mk.foe { left: -2px; background: var(--bad); }
+.track .mk { position: absolute; bottom: 1px; height: 2px; width: 38%; border-radius: 1px; }
+.track .mk.own { right: 8%; background: var(--good); }
+.track .mk.foe { left: 8%; background: var(--bad); }
 .stepper { display: flex; gap: 2px; list-style: none; margin: 0; padding: 0; font-size: 12px; }
 .stepper li { display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; color: var(--muted); }
 .stepper li span { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #2a3440; font-size: 11px; }
@@ -459,16 +459,26 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 /* ---------- clarity layer (round 10.5) ---------- */
 abbr.gl { text-decoration: underline dotted rgba(154, 168, 182, .7); text-underline-offset: 2px; cursor: help; }
 /* Aim strip: one line under the top bar, never wraps. */
-.aimstrip { position: absolute; top: 10px; left: 304px; right: 64px; height: 32px; max-height: 32px; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 6px; overflow: hidden; white-space: nowrap; text-align: left;
-  background: rgba(253, 248, 230, .97); color: #1f2937; border: 1px solid #e0c46c; border-radius: 9px; box-shadow: 0 3px 12px rgba(0, 0, 0, .18); font-size: 14px; }
-.aimstrip:hover:not(:disabled) { border-color: #b98a14; }
-.aimstrip.narrow { right: 324px; }
-.aim-chip { flex: none; background: #1f2937; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; border-radius: 5px; padding: 3px 7px; }
-.aim-goal { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.aim-now { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #374151; border-left: 1px solid #d6c08a; padding-left: 10px; }
-.aim-now .muted { color: #6b7280; }
-.aim-ok { color: #15803d; font-weight: 700; }
-.aim-off { color: #b91c1c; font-weight: 700; }
+.aimstrip { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); max-width: min(560px, calc(100% - 640px)); height: 30px; z-index: 5; display: flex; align-items: stretch; gap: 0;
+  background: rgba(253, 248, 230, .97); color: #1f2937; border: 1px solid #e0c46c; border-radius: 15px; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); font-size: 13px; overflow: hidden; }
+.aimstrip.narrow { left: calc(50% - 150px); max-width: min(520px, calc(100% - 940px)); }
+.aimstrip button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.aim-main { padding: 0 10px 0 8px; min-width: 0; overflow: hidden; }
+.aim-main > b, .aim-goal { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.aim-main:hover, .aim-tip:hover { background: rgba(224, 196, 108, .25); }
+.aim-ico { font-size: 14px; }
+.aim-when { color: #4b5563; }
+.aim-pts { background: #1f2937; color: #f5c542; border-radius: 8px; padding: 0 6px; font-weight: 700; font-size: 12px; }
+.aim-st { font-weight: 700; font-size: 12px; border-radius: 8px; padding: 1px 7px; }
+.aim-st.ok { color: #15803d; background: #dcfce7; }
+.aim-st.off { color: #b91c1c; background: #fee2e2; }
+.aim-st.due { color: #6b7280; background: #f3f4f6; font-weight: 600; }
+.aim-tip { padding: 0 10px; border-left: 1px solid #e0c46c !important; font-size: 14px; }
+@media (max-width: 1150px) { .aimstrip { max-width: calc(100% - 560px); } .aim-when { display: none; } }
+/* Dock: the open card scrolls by itself (no bar showing) and keeps its rounded corners. */
+.left-col.dock { overflow: visible; max-height: none; scrollbar-width: none; }
+.left-col.dock > :not(.dock-tabs) { max-height: calc(100vh - 250px); overflow-y: auto; scrollbar-width: none; border-radius: 12px; box-shadow: inset 0 -18px 14px -14px rgba(0, 0, 0, .55), 0 4px 14px rgba(0, 0, 0, .25); }
+.left-col.dock > :not(.dock-tabs)::-webkit-scrollbar { display: none; }
 .stage .left-col { top: 10px; }
 .stage .left-col .card:first-of-type { margin-top: 0; }
 /* Since your last turn */
