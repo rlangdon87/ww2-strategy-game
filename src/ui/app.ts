@@ -24,6 +24,7 @@ interface UI {
   showSupply: boolean;
   handoff: boolean;
   hoverHex: Hex | null;
+  confirmNew: boolean;
 }
 
 const saveKey = (world: World) => `ww2-save-${world.scenario.id}`;
@@ -51,7 +52,7 @@ export function startApp(root: HTMLElement, world: World): void {
   }
   const ui: UI = {
     world, game, selected: null, target: null, attackers: new Set(), lastOutcome: null,
-    undo: [], fog: true, showSupply: false, handoff: false, hoverHex: null,
+    undo: [], fog: true, showSupply: false, handoff: false, hoverHex: null, confirmNew: false,
   };
   root.addEventListener('click', (e) => onClick(ui, e, root));
   root.addEventListener('mouseover', (e) => {
@@ -117,6 +118,7 @@ function onClick(ui: UI, e: MouseEvent, root: HTMLElement) {
   const { world, game } = ui;
 
   if (action) {
+    if (action !== 'new') ui.confirmNew = false;
     switch (action) {
       case 'next':
         nextPhase(world, game);
@@ -164,12 +166,16 @@ function onClick(ui: UI, e: MouseEvent, root: HTMLElement) {
         ui.showSupply = !ui.showSupply;
         break;
       case 'new':
-        if (confirm('Start a new game? Your current game will be lost.')) {
-          ui.game = newGame(world);
-          ui.undo = [];
-          ui.lastOutcome = null;
-          resetSelection(ui);
+        // Two clicks instead of a browser dialog, which some hosts block.
+        if (!ui.confirmNew && !game.gameOver) {
+          ui.confirmNew = true;
+          break;
         }
+        ui.game = newGame(world);
+        ui.undo = [];
+        ui.lastOutcome = null;
+        ui.handoff = false;
+        resetSelection(ui);
         break;
       case 'export': {
         const blob = new Blob([JSON.stringify(ui.game)], { type: 'application/json' });
@@ -442,7 +448,7 @@ function renderPanel(ui: UI): string {
   parts.push(`<div class="log"><div class="log-title">Battle log</div>${[...game.log].reverse().slice(0, 40).map((l) =>
     `<div class="log-line"><span class="muted">T${l.turn}</span> ${l.text}</div>`).join('')}</div>`);
   parts.push(`<div class="row small">
-      <button data-action="new">New game</button>
+      <button data-action="new" class="${ui.confirmNew ? 'danger' : ''}">${ui.confirmNew ? 'Click again to start over' : 'New game'}</button>
       <button data-action="export">Export save</button>
       <button data-action="import">Import save</button>
     </div>`);
