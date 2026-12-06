@@ -14,6 +14,25 @@ function seenEnemies(world: World, state: GameState): Unit[] {
   });
 }
 
+// Orders used turn after turn get dearer: each use adds 1 to the cost (up to +2), and each
+// turn an order is rested takes 1 off again. Keeps every order a fresh choice.
+const MAX_HEAT = 2;
+export function orderCost(state: GameState, ini: Initiative): number {
+  if (ini.oncePerGame) return ini.cost;
+  return ini.cost + (state.orderHeat?.[ini.id]?.level ?? 0);
+}
+
+// Called as a side's turn starts: orders it did not use last turn cool down.
+export function coolOrders(world: World, state: GameState): void {
+  const heat = state.orderHeat;
+  if (!heat) return;
+  for (const ini of world.rules.initiatives) {
+    const h = heat[ini.id];
+    if (!h || ini.side !== state.side) continue;
+    if (h.turn < state.turn - 1) h.level = Math.max(0, h.level - 1), h.turn = state.turn - 1;
+  }
+}
+
 export interface InitiativeStatus {
   initiative: Initiative;
   canPlay: boolean;
@@ -28,7 +47,7 @@ export function availableInitiatives(world: World, state: GameState): Initiative
       if (state.phase !== 'command') reason = 'Only in the Orders phase';
       else if (initiative.oncePerGame && state.usedOnce.includes(initiative.id)) reason = 'Already used this game';
       else if (state.playedThisTurn.includes(initiative.id)) reason = 'Already played this turn';
-      else if (state.commandPoints[state.side] < initiative.cost) reason = 'Not enough command points';
+      else if (state.commandPoints[state.side] < orderCost(state, initiative)) reason = 'Not enough command points';
       else if (initiative.target !== 'none' && initiativeTargets(world, state, initiative).length === 0) reason = 'No valid target';
       return { initiative, canPlay: !reason, reason };
     });
@@ -172,8 +191,10 @@ export function playInitiative(world: World, state: GameState, id: string, targe
       break;
     }
   }
-  state.commandPoints[side] -= ini.cost;
+  state.commandPoints[side] -= orderCost(state, ini);
   state.playedThisTurn.push(ini.id);
+  const heat = (state.orderHeat ??= {});
+  heat[ini.id] = { level: Math.min(MAX_HEAT, (heat[ini.id]?.level ?? 0) + 1), turn: state.turn };
   if (ini.oncePerGame) state.usedOnce.push(ini.id);
   state.log.push({ turn: state.turn, side, text: `Order: ${text}` });
   return { ok: true, text };

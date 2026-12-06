@@ -43,6 +43,7 @@ export function runAiTurn(world: World, state: GameState, difficulty: Difficulty
   let rng = state.rngSeed ^ 0x5bd1e995;
   const rand = () => { rng = (Math.imul(rng ^ (rng >>> 15), 2246822507) + 0x9e3779b9) | 0; return ((rng >>> 0) % 10000) / 10000; };
 
+  if (side === 'german') choosePlan(world, state);
   if (state.phase === 'command') {
     playOrders(world, state, d.ordersPerTurn);
     nextPhase(world, state);
@@ -60,6 +61,37 @@ export function runAiTurn(world: World, state: GameState, difficulty: Difficulty
     nextPhase(world, state); // ends the turn
   }
   return report;
+}
+
+// ---------- plan ----------
+// The German computer commits to one main objective (a Schwerpunkt) and keeps it until it falls
+// or four turns pass, instead of probing everywhere.
+function choosePlan(world: World, state: GameState): void {
+  const plan = state.aiPlan;
+  const held = (name: string) => { const p = world.scenario.places.find((x) => x.name === name); return p && state.owners[hexKey(p.hex!)] === 'german'; };
+  if (plan && !held(plan.target) && state.turn - plan.since < 4) return;
+  const armour = liveUnits(state, 'german').filter((u) => world.rules.unitTypes[u.type].armour);
+  if (!armour.length) { state.aiPlan = undefined; return; }
+  const cx = armour.reduce((s, u) => s + u.hex[0], 0) / armour.length, cy = armour.reduce((s, u) => s + u.hex[1], 0) / armour.length;
+  const centre: Hex = [Math.round(cx), Math.round(cy)];
+  const forts = liveUnits(state, 'allied').filter((u) => world.rules.unitTypes[u.type].movement === 0);
+  let best: { name: string; v: number } | null = null;
+  for (const p of world.scenario.places) {
+    if (state.owners[hexKey(p.hex!)] === 'german') continue;
+    if (forts.some((f) => distance(f.hex, p.hex!) <= 3)) continue;
+    const v = p.vp / (1 + distance(centre, p.hex!) / 5);
+    if (!best || v > best.v) best = { name: p.name, v };
+  }
+  state.aiPlan = best ? { target: best.name, since: state.turn } : undefined;
+}
+
+// A unit far from any friend, where it is easy to cut off.
+export function isExposed(world: World, state: GameState, u: Unit): boolean {
+  if (world.rules.unitTypes[u.type].movement === 0) return false;
+  const friends = liveUnits(state, u.side).some((f) => f.id !== u.id && !world.rules.unitTypes[f.type].hq && distance(f.hex, u.hex) <= 2);
+  if (friends) return false;
+  const enemyHeld = state.control?.[u.hex[1] * world.cols + u.hex[0]] === (u.side === 'german' ? 'a' : 'g');
+  return enemyHeld || liveUnits(state, enemyOf(u.side)).some((e) => distance(e.hex, u.hex) <= 2);
 }
 
 // ---------- orders ----------
@@ -252,6 +284,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
   const forts = seen.filter((e) => world.rules.unitTypes[e.type].movement === 0);
   const goals = world.scenario.places.map((p) => ({ hex: p.hex!, vp: p.vp, ours: state.owners[hexKey(p.hex!)] === side,
     lure: forts.some((f) => distance(f.hex, p.hex!) <= 3) ? 0.35 : 1 }));
+  const planPlace = side === 'german' && state.aiPlan ? world.scenario.places.find((p) => p.name === state.aiPlan!.target) : undefined;
+  // German spearheads the Allied tanks could pounce on.
+  const exposedFoes = side === 'allied' ? seen.filter((e) => isExposed(world, state, e) || !e.inSupply) : [];
   // Our side of the front line, and how thinly each stretch is held.
   const myFront: Hex[] = [];
   for (let r = 0; r < world.rows; r++) for (let c = 0; c < world.cols; c++) {
@@ -295,7 +330,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         const dist = distance(hex, g.hex);
         if (!g.ours) v += (g.vp * 3 * style.aggression * g.lure) / (1 + dist) + (dist === 0 ? g.vp * 4 : 0);
         else {
-          const near = seen.filter((e) => distance(e.hex, g.hex) <= (type.exploits ? 7 : 4));
+          const near = seen.filter((e) => distance(e.hex, g.hex) <= (type.exploits ? 7 : 5));
           if (near.length) {
             v += (g.vp * 2 * style.caution * Math.min(near.length, 3)) / (1 + dist) + (dist === 0 ? g.vp * 3 : 0);
             // Stand between the enemy and the objective.
@@ -311,6 +346,16 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       v -= (threat / Math.max(1, myDef)) * style.caution * (exploit ? 1.5 : 1);
       if (!exploit && type.attackPerStep > 0) {
         for (const e of adj) v += style.aggression * (attackStrength(world, u, state) / Math.max(1, defenseStrength(world, e))) * 0.8;
+      }
+      // The main thrust: German mobile units drive on the plan's objective, infantry follow.
+      if (planPlace && type.attackPerStep > 0) v += (type.exploits ? 6 : 2.5) * style.aggression / (1 + distance(hex, planPlace.hex!) / 2);
+      // Allied tanks are a mobile reserve: sit a few hexes behind the front, and pounce on exposed spearheads.
+      if (side === 'allied' && type.exploits && type.attackPerStep > 0) {
+        if (exposedFoes.some((e) => distance(e.hex, hex) === 1)) v += 3.5;
+        else if (!adj.length && myFront.length) {
+          const df = nearestHex(hex, myFront);
+          v -= Math.abs(df - 3) * 0.6;
+        }
       }
       // Defenders plug thin stretches of the front.
       if (side === 'allied' && type.attackPerStep > 0 && myFront.some((f) => distance(f, hex) <= 1)) {
