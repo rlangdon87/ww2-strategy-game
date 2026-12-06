@@ -180,10 +180,10 @@ CAMPAIGN_PLANS = {
          "history": "Halder's first plan, October 1939. Over the winter Hitler and Manstein pushed the weight south."},
         {"id": "g3", "name": "Two thrusts", "aiWeight": 35,
          "blurb": "Sedan and the Belgian plain: XIX Panzer and XIV Motorised at Sedan, XLI and XV Panzer join XVI in the north.",
-         "gain": "Schwerpunkt is free on turn 1, anywhere.", "give": "Two medium punches; neither breaks a defender who guessed right.",
+         "gain": "Schwerpunkt is free on turns 1 and 2, anywhere.", "give": "Two medium punches; neither breaks a defender who guessed right.",
          "watch": "A reserve behind Sedan, or a full Dyle line.",
          "setup": {"at": {"g-xli": H(6.30, 50.72), "g-xv": H(6.35, 50.55)}},
-         "effects": [{"kind": "freeOrder", "id": "schwerpunkt", "from": 1, "to": 1}],
+         "effects": [{"kind": "freeOrder", "id": "schwerpunkt", "from": 1, "to": 2}],
          "objective": {"label": "Both doors", "hold": ["Sedan", "Brussels"], "atEndOfTurn": 4, "points": 4},
          "reveal": {"unitsNear": {"places": ["Gembloux"], "radius": 3, "mech": True}},
          "aiTargets": ["Sedan", "Brussels"],
@@ -485,9 +485,9 @@ campaign = {
                 "_readme": "The Allied computer moves its northern armies up to the Dyle line (Antwerp-Brussels-Namur) in the first turns, as Plan D did."},
     "sides": {
         "german": {"name": "Germany", "supplyEdge": "east", "color": "#3c6e47",
-                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +52 to win."},
+                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +54 to win."},
         "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Dunkirk", "Calais", "Boulogne", "Antwerp", "Rotterdam", "Amsterdam"], "color": "#2b59c3",
-                   "goal": "Hold the line and keep Germany at +32 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
+                   "goal": "Hold the line and keep Germany at +34 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
     },
     "commandPoints": {"german": 3, "allied": 2},
     "places": [dict({"name": n, "vp": v, "owner": "allied"}, **({"early": EARLY_CAMPAIGN[n]} if n in EARLY_CAMPAIGN else {})) for n, v in PLACES],
@@ -498,7 +498,7 @@ campaign = {
         {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 2, "vp": 3},
         {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4},
     ],
-    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 52, "germanDecisiveAt": 72, "alliedVictoryAt": 32, "alliedDecisiveAt": 12,
+    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 54, "germanDecisiveAt": 74, "alliedVictoryAt": 34, "alliedDecisiveAt": 14,
                 "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15
