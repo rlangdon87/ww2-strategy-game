@@ -1,6 +1,6 @@
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, previewCombat } from '../engine/combat';
 import {
-  advanceAfterCombat, attack, capSteps, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
+  advanceAfterCombat, attack, capSteps, tempoInReach, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
   controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, stepPoints, visibleEnemies,
 } from '../engine/game';
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
@@ -16,7 +16,7 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { PAD, PHASES, UI, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, save, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
+import { PAD, PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, save, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { mouse, placeStatus } from './input';
 import { INTENT } from '../engine/arrows';
 import { danger, earlyOpen, hqNote, movesNote, reachMark, renderEurope, renderMap, unitBadges } from './map';
@@ -75,7 +75,7 @@ export function render(ui: UI) {
     ${renderTopBar(ui)}
     <main class="stage ${ui.panels || (game?.phase === 'command' && game.side === viewer(game)) ? '' : 'nopanels'}">
       <div class="mapwrap">${renderMap(ui)}</div>
-      <div class="left-col">${renderGoal(ui)}${renderAdvice(ui)}${renderArrows(ui)}${renderOrders(ui)}${renderObjectives(ui)}</div>
+      <div class="left-col">${ui.game!.phase === 'command' && ui.game!.turn > 1 ? `${renderOrders(ui)}${renderGoal(ui)}${renderAdvice(ui)}${renderArrows(ui)}` : `${renderGoal(ui)}${renderAdvice(ui)}${renderArrows(ui)}${renderOrders(ui)}`}${renderObjectives(ui)}</div>
       <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderOutcome(ui) : ''}${ui.target ? renderAttackPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
       <div class="zoom"><button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
       ${ui.key ? renderKey(ui) : '<button class="key-toggle" data-action="key">Key</button>'}
@@ -148,6 +148,7 @@ export function renderTopBar(ui: UI): string {
         <button data-action="fog">Fog of war: ${ui.fog ? 'on' : 'off'}</button>
         <button data-action="export">Export save</button>
         <button data-action="import">Import save</button>
+        <div class="menu-version">${VERSION_LABEL}</div>
         <a class="menu-link" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Send feedback or report a bug</a>
         <button data-action="new" class="${ui.confirmNew ? 'danger' : ''}">${ui.confirmNew ? 'Click again to quit this game' : 'New game'}</button>
       </div>` : ''}
@@ -211,7 +212,9 @@ export function renderScore(ui: UI): string {
 // Side cards fold away outside the Orders step so they cover less map; a click opens or closes them for good.
 export function cardOpen(ui: UI, k: string): boolean {
   if (k in ui.cards) return ui.cards[k];
-  return ui.game!.phase === 'command';
+  // Goal and advice open by themselves only at the start of the battle; after that the current phase's panel leads.
+  if (k === 'goal' || k === 'advice') return ui.game!.phase === 'command' && ui.game!.turn === 1;
+  return ui.game!.phase === 'command' || k === 'arrows';
 }
 
 export function foldCard(ui: UI, k: string, title: string, body: string): string {
@@ -234,7 +237,7 @@ export function renderAdvice(ui: UI): string {
   // Goals falling due this turn.
   for (const o of game.objectives ?? []) if (o.side === me && !o.done && o.atEndOfTurn === game.turn) hints.push(`"${o.label}" is due at the end of this turn: hold ${o.hold.join(o.any ? ' or ' : ' and ')}.`);
   // Tempo bonuses still open.
-  const open = me === 'german' ? world.scenario.places.filter((p) => p.early && game.turn <= p.early.by && !game.early?.includes(p.name)).sort((a, b) => a.early!.by - b.early!.by) : [];
+  const open = me === 'german' ? world.scenario.places.filter((p) => p.early && game.turn <= p.early.by && !game.early?.includes(p.name) && tempoInReach(world, game, p.name)).sort((a, b) => a.early!.by - b.early!.by) : [];
   if (open[0]) hints.push(`Take ${open[0].name} by ${dateOf(world, open[0].early!.by)} for a +${open[0].early!.vp} tempo bonus.`);
   // Your own units at risk.
   const risk = liveUnits(game, me).filter((u) => danger(world, game, u)).length;
@@ -301,7 +304,7 @@ export function costChip(game: GameState, i: Initiative): string {
   const why = (game.mods ?? []).filter((m) => (m.kind === 'freeOrder' || m.kind === 'orderCost') && m.id === i.id && m.side === i.side && m.from <= game.turn && game.turn <= m.to);
   if (c < i.cost + (game.orderHeat?.[i.id]?.level ?? 0) && why.length) {
     const area = why.find((m) => m.at) ? ' (only in the area your plan or card names; elsewhere it costs the normal price)' : '';
-    return `<span class="cost down" title="${why.map((m) => m.label).join(', ')}: ${c === 0 ? 'free' : 'cheaper'} this turn${area}">${c === 0 ? 'free' : `${c}↓`}</span>`;
+    return `<span class="cost down" title="${why.map((m) => m.label).join(', ')}: ${c === 0 ? 'free' : 'cheaper'} this turn${area}">${c === 0 ? 'free' : `${c}↓`}${area ? ' in area' : ''}</span>`;
   }
   return c > i.cost
     ? `<span class="cost up" title="Used recently: costs ${c - i.cost} more until you rest it for a turn">${c}↑</span>`
@@ -384,15 +387,23 @@ function arrowButtons(ui: UI, sel: Unit | undefined): string {
   return out.join('');
 }
 
+// A place name for any hex: the scenario place there, else the nearest named town ("near Dinant").
+export function townName(world: World, hex: Hex): string {
+  const p = placeAt(world, hex);
+  if (p) return p.name;
+  const towns = [...world.scenario.places.map((x) => ({ name: x.name, hex: x.hex! })), ...((world.map as any)?.cities ?? []) as { name: string; hex: Hex }[]];
+  const best = towns.filter((t) => t.hex).sort((x, y) => distance(x.hex, hex) - distance(y.hex, hex))[0];
+  return best ? (distance(best.hex, hex) === 0 ? best.name : `near ${best.name}`) : `hex ${hex[0]},${hex[1]}`;
+}
+
 // Your arrow orders, each with its style and a way to cancel it.
 export function renderArrows(ui: UI): string {
   const world = ui.world!, game = ui.game!;
-  const mine = (game.arrows ?? []).filter((a) => a.side === viewer(game));
+  const mine = (game.arrows ?? []).filter((a) => a.side === viewer(game) && a.unitIds.some((id) => game.units.some((u) => u.id === id && u.onMap && u.steps > 0)));
   if (!mine.length || game.gameOver) return '';
   return foldCard(ui, 'arrows', `Arrow orders (${mine.length})`, mine.map((a) => {
     const units = a.unitIds.map((id) => game.units.find((u) => u.id === id && u.onMap)).filter((u): u is Unit => !!u);
-    const where = placeAt(world, a.target)?.name ?? `hex ${a.target[0]},${a.target[1]}`;
-    return `<div class="small arrow-row" title="${INTENT[a.intent].text}"><span><span class="tag ${a.intent}">${INTENT[a.intent].label}</span> to ${where}: ${units.map((u) => u.name).join(', ')}</span>${game.side === viewer(game) ? `<button class="link" data-action="arrow-delete" data-arrow="${a.id}">Cancel</button>` : ''}</div>`;
+    return `<div class="small arrow-row" title="${INTENT[a.intent].text}"><span><span class="tag ${a.intent}">${INTENT[a.intent].label}</span> to ${townName(world, a.target)}: ${units.map((u) => u.name).join(', ')}${a.stalled ? ` <span class="stall">· stalled: ${a.stalled}</span>` : ''}</span>${game.side === viewer(game) ? `<button class="link" data-action="arrow-delete" data-arrow="${a.id}">Cancel</button>` : ''}</div>`;
   }).join('') + `<div class="small muted">Arrows move at the start of each movement phase. Bold: ${INTENT.bold.text} Cautious: ${INTENT.cautious.text}</div>`);
 }
 
@@ -542,6 +553,6 @@ export function renderKey(ui: UI): string {
     <div class="small"><i class="ln river"></i>River · <i class="ln bridge"></i>Bridge · <i class="ln pontoon"></i>Pontoon</div>
     <div class="small">Gold: can move · Pink gold: can move but out of supply there · ⚔ on a gold hex: can attack from there · Blue ⊘: enemy across a river with no bridge (red river edges: tanks can't cross) · Red outline: can attack · Purple: order target</div>
     <div class="small"><i class="supply-sw"></i>Pink hexes (Menu, Show supply): outside your supply</div>
-    <div class="small">Dots: <i class="bd" style="background:#d9534f"></i>out of supply (orange dashed ring: encircled) <i class="bd" style="background:#e0a526"></i>disrupted by air <i class="bd" style="background:#3fa66b"></i>dug in <i class="bd" style="background:#5bc0eb"></i>in reserve <i class="bd" style="background:#f08a24"></i>out on a limb <i class="bd" style="background:#6a1b9a"></i>in danger</div>
+    <div class="small">Dots: <i class="bd" style="background:#d9534f"></i>out of supply (orange dashed ring: encircled) <i class="bd" style="background:#e0a526"></i>disrupted by air <i class="bd" style="background:#8d6e4f"></i>dug in <i class="bd" style="background:#14b8a6"></i>can move by rail <i class="bd" style="background:#5bc0eb"></i>in reserve <i class="bd" style="background:#f08a24"></i>out on a limb <i class="bd" style="background:#6a1b9a"></i>in danger</div>
     <div class="small">Dashed circle: fighter cover · Faded "?" counter: enemy last seen there</div></div>`;
 }

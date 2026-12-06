@@ -215,7 +215,7 @@ export interface CardDef {
 // A timed rule change from a plan or card, kept in the game state.
 export type Intent = 'bold' | 'cautious';
 // An arrow order: these units head for the target, in the commander's chosen style, until they arrive.
-export interface Arrow { id: string; side: Side; unitIds: string[]; target: Hex; intent: Intent; turn: number }
+export interface Arrow { id: string; side: Side; unitIds: string[]; target: Hex; intent: Intent; turn: number; stalled?: string }
 
 export interface Mod {
   kind: 'orderCost' | 'freeOrder' | 'blockOrder' | 'cpBase' | 'columnShift' | 'focusBonus' | 'freeze' | 'noAttack' | 'moveBonus' | 'surrenderNeed' | 'surrenderBonus' | 'placeVp';

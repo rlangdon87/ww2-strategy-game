@@ -19,7 +19,7 @@ import europeJson from '../data/europe-context.json';
 
 import { UI, enterFullscreen, humanSide, keepCenter, exportSave, load, loadNotice, minZoom, readSave, resetSelection, save, viewer, visibleIds } from './core';
 import { attackWarning, danger, whyCantAttack } from './map';
-import { ScoreRow, cardOpen, render, renderStatus, scoreDiff, scoreRows } from './panels';
+import { ScoreRow, townName, cardOpen, render, renderStatus, scoreDiff, scoreRows } from './panels';
 export function startApp(root: HTMLElement): void {
   const saved = load();
   const ui: UI = {
@@ -30,6 +30,16 @@ export function startApp(root: HTMLElement): void {
   };
   root.addEventListener('click', (e) => onClick(ui, e));
   root.addEventListener('change', (e) => onChange(ui, e));
+  // Escape backs out of whatever is open: a picking mode, a help screen, the Europe view, then the selection.
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (ui.arrowMode || ui.targeting) { ui.arrowMode = null; ui.targeting = null; }
+    else if (ui.overlay === 'howto' || ui.overlay === 'report') ui.overlay = null;
+    else if (ui.europe) ui.europe = false;
+    else if (ui.menu) ui.menu = false;
+    else resetSelection(ui);
+    render(ui);
+  });
   root.addEventListener('mousedown', () => { root.querySelector('#status')?.classList.remove('on'); });
   root.addEventListener('mouseleave', () => { mouse = { x: -999, y: -999 }; ui.hoverHex = null; root.querySelector('#status')?.classList.remove('on'); });
   root.addEventListener('mousemove', (e) => {
@@ -495,7 +505,7 @@ export function clickHex(ui: UI, hex: Hex) {
     ui.arrowMode = null;
     if (!a) { ui.notice = 'Pick units first, then give the arrow order.'; return; }
     ui.undo.push(before);
-    const where = placeAt(world, hex)?.name;
+    const where = townName(world, hex);
     let moved = 0;
     if (game.phase === 'move' || game.phase === 'exploit') {
       const seenBefore = visibleIds(ui).size;

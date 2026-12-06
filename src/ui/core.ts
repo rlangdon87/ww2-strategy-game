@@ -21,7 +21,10 @@ export const EUROPE = europeJson as { bounds: number[]; land: string; borders: s
 export const SAVE_KEY = 'ww2-save-v2';
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'round 8';
+export const GAME_VERSION = 'Round 9.5';
+// Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
+export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
+export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
 export let loadNotice: string | null = null;
 
 // Brings an older saved game up to the current shape. Returns null if it can't be used.
@@ -51,7 +54,7 @@ export function readSave(raw: string): { entry: (typeof SCENARIOS)[number]; game
 // Opens a prefilled GitHub issue. Only game facts go in, nothing personal.
 export function feedbackUrl(ui: UI): string {
   const g = ui.game, w = ui.world;
-  const facts = [`Game version: ${GAME_VERSION}`];
+  const facts = [`Game version: ${VERSION_LABEL}`];
   if (w && g) {
     facts.push(`Battle: ${w.scenario.name}`, `Turn: ${g.turn} of ${w.scenario.turns}`, `My side: ${g.ai ? `${humanSide(g)} vs ${g.ai.difficulty} computer` : 'two players'}`);
     if (g.gameOver) facts.push(`Finished: yes`);
@@ -196,7 +199,7 @@ export const PHASES: { id: GameState['phase']; label: string; help: string }[] =
   { id: 'command', label: 'Orders', help: 'Spend command points on orders that shape this turn, or save them.' },
   { id: 'move', label: 'Move', help: 'Click one of your units, then a gold hex. ⚔ marks hexes it could attack from; pink hexes are out of supply. Shift-drag or double-click to move a group.' },
   { id: 'combat', label: 'Attack', help: 'Click an enemy outlined in red to plan an attack and see the odds.' },
-  { id: 'exploit', label: 'Exploit', help: 'Tanks and motorised units that did not attack move again at half speed through the gaps.' },
+  { id: 'exploit', label: 'Exploit', help: 'Tanks and motorised units that did not attack, or that advanced into a gap they opened, move again at half speed.' },
 ];
 export const nextLabel = (g: GameState) => ({ command: 'Done with orders', move: 'Done moving', combat: 'Done attacking', exploit: 'End turn' })[g.phase];
 export const sideName = (w: World, s: Side) => w.scenario.sides[s].name;

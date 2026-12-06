@@ -406,6 +406,18 @@ export interface Score {
 }
 
 // German points for Allied strength destroyed, capped where the scenario wants breakthroughs to matter more than attrition.
+// Could German armour plausibly reach a tempo place in time? Roughly three quarters of full movement per turn,
+// counted from the start of this turn. Used so the advice never sets a goal nobody can reach.
+export function tempoInReach(world: World, state: GameState, placeName: string): boolean {
+  const p = world.scenario.places.find((x) => x.name === placeName);
+  if (!p?.early || !p.hex) return false;
+  const turns = p.early.by - state.turn + 1;
+  if (turns <= 0) return false;
+  return state.units.some((u) => u.side === 'german' && u.steps > 0 && (u.onMap || u.arrivesTurn <= state.turn)
+    && world.rules.unitTypes[u.type].exploits && !world.rules.unitTypes[u.type].hq
+    && distance(u.hex, p.hex!) <= turns * Math.floor(world.rules.unitTypes[u.type].movement * 0.75));
+}
+
 // Destroyed strength scores in full up to maxStepPoints, then at half rate, so losses are never free.
 export function capSteps(world: World, raw: number): number {
   const cap = world.scenario.scoring.maxStepPoints;

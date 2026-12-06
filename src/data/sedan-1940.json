@@ -349,7 +349,8 @@
      "points": 1
     },
     "aiTargets": [
-     "Sedan"
+     "Sedan",
+     "Montcornet"
     ],
     "history": "13 May: some 1,200 aircraft sorties hit the Sedan sector in one day.",
     "advisor": "General Heinz Guderian, XIX Panzer Corps",
@@ -404,12 +405,14 @@
       "Sedan",
       "Charleville"
      ],
-     "atEndOfTurn": 2,
-     "points": 1
+     "atEndOfTurn": 3,
+     "points": 1,
+     "supplied": true
     },
     "aiTargets": [
      "Charleville",
-     "Sedan"
+     "Sedan",
+     "Montcornet"
     ],
     "history": "Reinhardt's XLI Corps crossed at Montherm\u00e9 on 13 May but was pinned for two days.",
     "advisor": "General Georg-Hans Reinhardt, XLI Panzer Corps",
@@ -421,11 +424,11 @@
      },
      {
       "from": 2,
-      "to": 2,
-      "text": "Hold both Sedan and Charleville at the end of this turn for the Two bridgeheads goal."
+      "to": 3,
+      "text": "Hold both Sedan and Charleville, each with a unit in supply, at the end of 18 May for the Two bridgeheads goal."
      },
      {
-      "from": 3,
+      "from": 4,
       "to": 4,
       "text": "Break out west to Montcornet by 21 May, then threaten Laon."
      },
@@ -475,6 +478,7 @@
       "Sedan",
       "Charleville"
      ],
+     "any": true,
      "atEndOfTurn": 2,
      "points": 1
     },
@@ -489,7 +493,7 @@
      {
       "from": 2,
       "to": 2,
-      "text": "Hold both towns through the end of this turn for your secret goal. Air strikes on any tanks that cross."
+      "text": "Keep at least one of the two towns at the end of this turn for your secret goal. Air strikes on any tanks that cross."
      },
      {
       "from": 3,
@@ -529,10 +533,13 @@
      "label": "Hold the heights",
      "hold": [
       "Stonne",
+      "Montcornet",
+      "Laon",
       "Reims"
      ],
      "atEndOfTurn": "end",
-     "points": 1
+     "points": 1,
+     "supplied": true
     },
     "history": "A what-if: Huntziger kept to the bank.",
     "advisor": "General Charles Huntziger, 2nd Army",
@@ -550,7 +557,7 @@
      {
       "from": 5,
       "to": 5,
-      "text": "Hold Stonne and Reims to the end for your secret goal."
+      "text": "Keep a unit in supply in Stonne, Montcornet, Laon and Reims to the end for your secret goal."
      }
     ]
    }

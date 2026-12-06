@@ -6,7 +6,7 @@ import { attackStrength, defenseStrength, eligibleAttackers, previewCombat } fro
 import { aiCardChoice, cardDef, planOf, resolveCard } from './plans';
 import { advanceAfterCombat, attack, controlAt, endTurn, moveUnit, nextPhase, visibleEnemies } from './game';
 import { type Hex, distance, hexKey, neighbors } from './hex';
-import { availableInitiatives, initiativeTargets, playInitiative, pontoonEdges, riverEdgesOf } from './initiatives';
+import { availableInitiatives, initiativeTargets, orderCost, playInitiative, pontoonEdges, riverEdgesOf } from './initiatives';
 import { reachableHexes } from './movement';
 import { suppliedHexes } from './supply';
 import type { CombatResult, GameState, Side, Unit } from './types';
@@ -28,7 +28,7 @@ const AI_STYLE: Record<Side, Style> = {
 const DIFFICULTY: Record<Difficulty, { attackBonus: number; noise: number; ordersPerTurn: number }> = {
   easy: { attackBonus: 1, noise: 6, ordersPerTurn: 1 },
   normal: { attackBonus: 0, noise: 2, ordersPerTurn: 3 },
-  hard: { attackBonus: 0, noise: 0, ordersPerTurn: 6 },
+  hard: { attackBonus: 0, noise: 0.5, ordersPerTurn: 6 }, // a little noise so Hard isn't the same every reload
 };
 
 const RESULT_VALUE: Record<CombatResult, number> = { AL: -1.2, NE: 0, DR: 0.6, DL: 1, DLR: 1.5, DB: 2.4 };
@@ -79,7 +79,9 @@ function choosePlan(world: World, state: GameState): void {
   if (plan && !held(plan.target)) {
     const p = world.scenario.places.find((x) => x.name === plan.target)!;
     const d = closeness(p.hex!);
-    const stalled = state.turn - plan.since >= 2 && d >= (plan.dist ?? 99) - 1;
+    // German units already close to the target means it isn't stalled, whichever units they are.
+    const close = liveUnits(state, 'german').some((u) => world.rules.unitTypes[u.type].movement > 0 && distance(u.hex, p.hex!) <= 2);
+    const stalled = !close && state.turn - plan.since >= 2 && d >= (plan.dist ?? 99) - 1;
     if (!stalled && state.turn - plan.since < 5) return;
     if (stalled) failed.push(plan.target); // switch the point of main effort
   }
@@ -91,10 +93,14 @@ function choosePlan(world: World, state: GameState): void {
   const aim = planOf(world, state, 'german')?.aiTargets ?? [];
   for (const p of world.scenario.places) {
     if (state.owners[hexKey(p.hex!)] === 'german') continue;
-    if (forts.some((f) => distance(f.hex, p.hex!) <= 3)) continue;
+    // Places near forts don't tempt the panzers, unless the opening plan aims there (Sedan sits by the Maginot Line's end).
+    if (forts.some((f) => distance(f.hex, p.hex!) <= 3) && !(aim.includes(p.name) && state.turn <= 6)) continue;
     const v = p.vp / (1 + distance(centre, p.hex!) / 5) * (failed.includes(p.name) ? 0.3 : 1) * (aim.includes(p.name) && state.turn <= 6 ? 3 : 1);
     if (!best || v > best.v) best = { name: p.name, v };
   }
+  // The opening plan's targets are taken in order: Sedan first, then on to the sea.
+  const next = state.turn <= 6 ? aim.find((n) => !held(n) && !failed.includes(n)) : undefined;
+  if (next) best = { name: next, v: 99 };
   const bp = best ? world.scenario.places.find((x) => x.name === best!.name) : undefined;
   state.aiPlan = best ? { target: best.name, since: state.turn, dist: closeness(bp!.hex!), failed: failed.slice(-3) } : undefined;
 }
@@ -148,7 +154,8 @@ function playOrders(world: World, state: GameState, limit: number): void {
         }
         case 'forcedMarch': {
           const fast = mine.filter((u) => world.rules.unitTypes[u.type].exploits && !world.rules.unitTypes[u.type].hq).length;
-          consider(ini.id, side === 'german' && state.turn > 1 ? fast * 0.5 : 0);
+          // Turn 1 is when Blitz matters most: the long drive through the Ardennes. A free one is always worth it.
+          consider(ini.id, side === 'german' ? fast * 0.5 + (state.turn === 1 ? 2 : 0) + (orderCost(state, ini) === 0 ? 4 : 0) : 0);
           break;
         }
         case 'digIn':
@@ -363,7 +370,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
   // Objectives guarded by forts are less tempting: don't waste the army on the Maginot Line.
   const forts = seen.filter((e) => world.rules.unitTypes[e.type].movement === 0);
   const goals = world.scenario.places.map((p) => ({ hex: p.hex!, vp: p.vp + (p.early && state.turn <= p.early.by && !state.early?.includes(p.name) ? p.early.vp : 0), ours: state.owners[hexKey(p.hex!)] === side,
-    lure: forts.some((f) => distance(f.hex, p.hex!) <= 3) ? 0.35 : 1 }));
+    lure: forts.some((f) => distance(f.hex, p.hex!) <= 3) && !(side === 'german' && state.turn <= 6 && planOf(world, state, 'german')?.aiTargets?.includes(p.name)) ? 0.35 : 1 }));
+  // The battle's last move gets no reply, so enemy cities taken then don't count: don't chase them.
+  if (state.turn >= world.scenario.turns && side !== world.scenario.firstSide) for (const g of goals) if (!g.ours) g.vp = 0;
   const planPlace = side === 'german' && state.aiPlan ? world.scenario.places.find((p) => p.name === state.aiPlan!.target) : undefined;
   // Allied theatre plan: early on, the northern armies advance to the Dyle line (Plan D); after that,
   // units with no enemy close by head for the breach: Allied cities lost or threatened, wherever they are.
@@ -444,7 +453,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       if (careful) {
         // Hard: also weigh enemies two hexes away, who could close in and counterattack.
         const near2 = seen.filter((e) => distance(e.hex, hex) === 2).reduce((s, e) => s + attackStrength(world, e, state), 0);
-        v -= (near2 / Math.max(1, myDef)) * 0.35 * style.caution;
+        // German armour on the opening drive takes the risk; everyone else stays wary.
+        const bold = side === 'german' && type.exploits && state.turn <= 6;
+        v -= (near2 / Math.max(1, myDef)) * (bold ? 0.1 : 0.35) * style.caution;
       }
       if (!exploit && type.attackPerStep > 0 && !worn) {
         const mech = type.exploits && world.rules.river.mechanizedNeedBridge;
@@ -454,7 +465,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         }
       }
       // The main thrust: German mobile units drive on the plan's objective, infantry follow.
-      if (planPlace && type.attackPerStep > 0 && !worn) v += (type.exploits ? 6 : 2.5) * style.aggression / (1 + distance(hex, planPlace.hex!) / 2);
+      if (planPlace && type.attackPerStep > 0 && !worn) v += (type.exploits ? (state.turn <= 6 ? 12 : 6) : 2.5) * style.aggression / (1 + distance(hex, planPlace.hex!) / 2);
       // Allied tanks are a mobile reserve: sit a few hexes behind the front, and pounce on exposed spearheads.
       if (side === 'allied' && type.exploits && type.attackPerStep > 0) {
         const mechBlock = (e: Unit) => world.rules.river.mechanizedNeedBridge && unbridgedRiver(world, state, hex, e.hex);
@@ -532,10 +543,15 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         const allMech = g.every((a) => world.rules.unitTypes[a.type].exploits);
         const pricey = allMech && state.side === 'german' && /^(1:3|1:2|1:1|3:2)$/.test(p.columnLabel) ? 1 : 0;
         if (good < minSuccess - (exposed ? 1 : 0) + pricey) continue;
+        // Forts: never chip away at one below 3:1 unless it is cut off; they don't retreat and rarely break.
+        const fort = world.rules.unitTypes[e.type].movement === 0;
+        if (fort && e.inSupply && p.column < world.rules.combat.columns.findIndex((c) => c.label === '3:1')) continue;
         const ev = p.outcomes.reduce((s, o) => s + o.chance * RESULT_VALUE[o.result], 0) / 6;
         const place = placeAt(world, e.hex);
         const wornIn = g.filter((a) => a.steps <= 1 && world.rules.unitTypes[a.type].maxSteps >= 3).length;
-        const value = ev * (1 + e.steps * 0.2) + (place ? place.vp * 0.3 : 0) + (exposed ? 0.5 : 0) - g.length * 0.05 - wornIn * 0.4;
+        // On the battle's very last move a city taken doesn't count (no reply possible), so only losses matter then.
+        const lastMove = state.turn >= world.scenario.turns && state.side !== world.scenario.firstSide;
+        const value = ev * (1 + e.steps * 0.2) + (place && !lastMove ? place.vp * 0.3 : 0) + (exposed ? 0.5 : 0) - g.length * 0.05 - wornIn * 0.4;
         if (value > 0 && (!best || value > best.value)) best = { defender: e, attackers: g, value };
       }
     }
