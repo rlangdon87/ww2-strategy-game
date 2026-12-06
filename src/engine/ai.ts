@@ -5,11 +5,11 @@
 import { attackStrength, defenseStrength, eligibleAttackers, previewCombat } from './combat';
 import { advanceAfterCombat, attack, controlAt, endTurn, moveUnit, nextPhase, visibleEnemies } from './game';
 import { type Hex, distance, hexKey, neighbors } from './hex';
-import { availableInitiatives, initiativeTargets, playInitiative, riverEdgesOf } from './initiatives';
+import { availableInitiatives, initiativeTargets, playInitiative, pontoonEdges, riverEdgesOf } from './initiatives';
 import { reachableHexes } from './movement';
 import { suppliedHexes } from './supply';
 import type { CombatResult, GameState, Side, Unit } from './types';
-import { type World, enemyOf, liveUnits, placeAt, terrainAt, unitAt } from './world';
+import { type World, enemyOf, liveUnits, placeAt, terrainAt, unbridgedRiver, unitAt } from './world';
 
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -49,7 +49,7 @@ export function runAiTurn(world: World, state: GameState, difficulty: Difficulty
     nextPhase(world, state);
   }
   if (state.phase === 'move') {
-    moveAll(world, state, report, d.noise, rand, false);
+    moveAll(world, state, report, d.noise, rand, false, undefined, undefined, difficulty === 'hard');
     nextPhase(world, state);
   }
   if (state.phase === 'combat') {
@@ -57,7 +57,7 @@ export function runAiTurn(world: World, state: GameState, difficulty: Difficulty
     nextPhase(world, state);
   }
   if (state.phase === 'exploit') {
-    moveAll(world, state, report, d.noise, rand, true);
+    moveAll(world, state, report, d.noise, rand, true, undefined, undefined, difficulty === 'hard');
     nextPhase(world, state); // ends the turn
   }
   return report;
@@ -69,9 +69,18 @@ export function runAiTurn(world: World, state: GameState, difficulty: Difficulty
 function choosePlan(world: World, state: GameState): void {
   const plan = state.aiPlan;
   const held = (name: string) => { const p = world.scenario.places.find((x) => x.name === name); return p && state.owners[hexKey(p.hex!)] === 'german'; };
-  if (plan && !held(plan.target) && state.turn - plan.since < 4) return;
-  const armour = liveUnits(state, 'german').filter((u) => world.rules.unitTypes[u.type].armour);
+  const armour = liveUnits(state, 'german').filter((u) => world.rules.unitTypes[u.type].armour && u.steps > 1);
   if (!armour.length) { state.aiPlan = undefined; return; }
+  // How close the nearest two panzer units are to a place: progress means this number falls.
+  const closeness = (h: Hex) => armour.map((u) => distance(u.hex, h)).sort((a, b) => a - b).slice(0, 2).reduce((s, d) => s + d, 0);
+  const failed = plan?.failed ?? [];
+  if (plan && !held(plan.target)) {
+    const p = world.scenario.places.find((x) => x.name === plan.target)!;
+    const d = closeness(p.hex!);
+    const stalled = state.turn - plan.since >= 2 && d >= (plan.dist ?? 99) - 1;
+    if (!stalled && state.turn - plan.since < 5) return;
+    if (stalled) failed.push(plan.target); // switch the point of main effort
+  }
   const cx = armour.reduce((s, u) => s + u.hex[0], 0) / armour.length, cy = armour.reduce((s, u) => s + u.hex[1], 0) / armour.length;
   const centre: Hex = [Math.round(cx), Math.round(cy)];
   const forts = liveUnits(state, 'allied').filter((u) => world.rules.unitTypes[u.type].movement === 0);
@@ -79,10 +88,11 @@ function choosePlan(world: World, state: GameState): void {
   for (const p of world.scenario.places) {
     if (state.owners[hexKey(p.hex!)] === 'german') continue;
     if (forts.some((f) => distance(f.hex, p.hex!) <= 3)) continue;
-    const v = p.vp / (1 + distance(centre, p.hex!) / 5);
+    const v = p.vp / (1 + distance(centre, p.hex!) / 5) * (failed.includes(p.name) ? 0.3 : 1);
     if (!best || v > best.v) best = { name: p.name, v };
   }
-  state.aiPlan = best ? { target: best.name, since: state.turn } : undefined;
+  const bp = best ? world.scenario.places.find((x) => x.name === best!.name) : undefined;
+  state.aiPlan = best ? { target: best.name, since: state.turn, dist: closeness(bp!.hex!), failed: failed.slice(-3) } : undefined;
 }
 
 // A unit far from any friend, where it is easy to cut off.
@@ -150,13 +160,19 @@ function playOrders(world: World, state: GameState, limit: number): void {
             consider(ini.id, threatened ? 4 : 0, h);
           }
           break;
-        case 'buildBridge':
+        case 'buildBridge': {
+          // Force one crossing where the most tanks are held up by the river, toward the main objective.
+          const planHex = side === 'german' && state.aiPlan ? world.scenario.places.find((p) => p.name === state.aiPlan!.target)?.hex : undefined;
           for (const h of targets) {
-            const enemyAcross = seen.some((e) => distance(e.hex, h) <= 2);
-            const tanksNear = mine.some((m) => world.rules.unitTypes[m.type].exploits && distance(m.hex, h) <= 2);
-            consider(ini.id, enemyAcross && tanksNear ? 3.5 : 0, h);
+            const edges = pontoonEdges(world, state, h).length;
+            const enemyAcross = seen.some((e) => distance(e.hex, h) <= 2) || controlAt(world, state, h) !== side
+              || neighbors(h, world.cols, world.rows).some((n) => { const o = controlAt(world, state, n); return o && o !== side; });
+            const tanks = mine.filter((m) => world.rules.unitTypes[m.type].exploits && !world.rules.unitTypes[m.type].hq && distance(m.hex, h) <= 2).length;
+            const toward = planHex ? 2 / (1 + distance(h, planHex) / 4) : 0;
+            consider(ini.id, enemyAcross && tanks && edges ? 2.5 + tanks * 1.2 + toward : 0, h);
           }
           break;
+        }
         case 'fighterCover': {
           // Shield the place where most of our units are near the enemy, if the enemy has bombers.
           // Only worth it if enemy bombers have been active lately.
@@ -226,8 +242,9 @@ function knownEnemyUnits(world: World, state: GameState, remember: boolean): Uni
 
 // For a person's side: bring up units that are far from the front line, the way a staff officer would.
 // "Quiet" means more than quietRange hexes from any enemy-held ground; tanks and HQs are left to the player,
-// as are units already moved this turn. Each one moves to stay about two hexes behind the front, in supply.
-export function quietUnits(world: World, state: GameState, quietRange = 4): Unit[] {
+// as are units already moved this turn. Each one moves up to fill the line just behind the front, in supply,
+// spreading out to cover gaps and keeping clear of enemy units.
+export function quietUnits(world: World, state: GameState, quietRange = 2): Unit[] {
   const front = enemyGround(world, state);
   return liveUnits(state, state.side).filter((u) => {
     const t = world.rules.unitTypes[u.type];
@@ -235,19 +252,24 @@ export function quietUnits(world: World, state: GameState, quietRange = 4): Unit
   });
 }
 
-export function autoMoveQuiet(world: World, state: GameState, quietRange = 4): AiMove[] {
+export function autoMoveQuiet(world: World, state: GameState, quietRange = 2): AiMove[] {
   if (state.phase !== 'move' && state.phase !== 'exploit') return [];
   const front = enemyGround(world, state);
   const supplied = suppliedHexes(world, state, state.side);
   const moves: AiMove[] = [];
   const units = quietUnits(world, state, quietRange).sort((a, b) => nearestHex(a.hex, front) - nearestHex(b.hex, front));
+  const seen = seenEnemyUnits(world, state);
+  const score = (u: Unit, hex: Hex) => {
+    const d = nearestHex(hex, front);
+    const crowd = liveUnits(state, state.side).filter((f) => f.id !== u.id && distance(f.hex, hex) <= 1).length;
+    return -Math.abs(d - 1) * 1.2 + terrainAt(world, hex).defenseShift * 0.2 - crowd * 0.35;
+  };
   for (const u of units) {
-    let best = { hex: u.hex as Hex, v: -Math.abs(nearestHex(u.hex, front) - 2) };
+    let best = { hex: u.hex as Hex, v: score(u, u.hex) };
     for (const { hex } of reachableHexes(world, state, u).values()) {
       if (!supplied.has(hexKey(hex))) continue;
-      const d = nearestHex(hex, front);
-      if (d < 2) continue;
-      const v = -Math.abs(d - 2) + terrainAt(world, hex).defenseShift * 0.2;
+      if (nearestHex(hex, front) < 1 || seen.some((e) => distance(e.hex, hex) <= 1)) continue;
+      const v = score(u, hex);
       if (v > best.v + 0.01) best = { hex, v };
     }
     if (hexKey(best.hex) === hexKey(u.hex)) continue;
@@ -275,7 +297,7 @@ function nearestHex(hex: Hex, hexes: Hex[]): number {
   return best;
 }
 
-function moveAll(world: World, state: GameState, report: AiReport, noise: number, rand: () => number, exploit: boolean, only?: (u: Unit) => boolean, styleOverride?: Style): void {
+function moveAll(world: World, state: GameState, report: AiReport, noise: number, rand: () => number, exploit: boolean, only?: (u: Unit) => boolean, styleOverride?: Style, careful = false): void {
   const side = state.side;
   const style = styleOverride ?? AI_STYLE[side];
   const seen = knownEnemyUnits(world, state, !only);
@@ -343,16 +365,27 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       const adj = seen.filter((e) => distance(e.hex, hex) === 1);
       const threat = adj.reduce((s, e) => s + attackStrength(world, e, state), 0);
       const myDef = defenseStrength(world, u) * (1 + t.defenseShift * 0.3);
-      v -= (threat / Math.max(1, myDef)) * style.caution * (exploit ? 1.5 : 1);
-      if (!exploit && type.attackPerStep > 0) {
-        for (const e of adj) v += style.aggression * (attackStrength(world, u, state) / Math.max(1, defenseStrength(world, e))) * 0.8;
+      const worn = u.steps <= 1 && type.maxSteps >= 3;
+      v -= (threat / Math.max(1, myDef)) * style.caution * (exploit ? 1.5 : 1) * (worn ? 2.5 : 1);
+      if (careful) {
+        // Hard: also weigh enemies two hexes away, who could close in and counterattack.
+        const near2 = seen.filter((e) => distance(e.hex, hex) === 2).reduce((s, e) => s + attackStrength(world, e, state), 0);
+        v -= (near2 / Math.max(1, myDef)) * 0.35 * style.caution;
+      }
+      if (!exploit && type.attackPerStep > 0 && !worn) {
+        const mech = type.exploits && world.rules.river.mechanizedNeedBridge;
+        for (const e of adj) {
+          if (mech && unbridgedRiver(world, state, hex, e.hex)) continue; // tanks can't attack over a river
+          v += style.aggression * (attackStrength(world, u, state) / Math.max(1, defenseStrength(world, e))) * 0.8;
+        }
       }
       // The main thrust: German mobile units drive on the plan's objective, infantry follow.
-      if (planPlace && type.attackPerStep > 0) v += (type.exploits ? 6 : 2.5) * style.aggression / (1 + distance(hex, planPlace.hex!) / 2);
+      if (planPlace && type.attackPerStep > 0 && !worn) v += (type.exploits ? 6 : 2.5) * style.aggression / (1 + distance(hex, planPlace.hex!) / 2);
       // Allied tanks are a mobile reserve: sit a few hexes behind the front, and pounce on exposed spearheads.
       if (side === 'allied' && type.exploits && type.attackPerStep > 0) {
         if (exposedFoes.some((e) => distance(e.hex, hex) === 1)) v += 3.5;
-        else if (!adj.length && myFront.length) {
+        else if (adj.length) v -= 2; // don't feed the tank reserve into the static line
+        else if (myFront.length) {
           const df = nearestHex(hex, myFront);
           v -= Math.abs(df - 3) * 0.6;
         }
@@ -400,8 +433,11 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
     for (const e of seen) {
       const all = eligibleAttackers(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq);
       if (!all.length) continue;
-      // Try the full group, and the group without its weakest member (to save units for other attacks).
+      // Try the full group, the group without its weakest member (to save units for other attacks),
+      // and the group without worn-out units (one step left), which should rest rather than die.
       const groups = [all];
+      const fresh = all.filter((a) => !(a.steps <= 1 && world.rules.unitTypes[a.type].maxSteps >= 3));
+      if (fresh.length && fresh.length < all.length) groups.push(fresh);
       if (all.length > 1) groups.push([...all].sort((a, b) => attackStrength(world, b, state) - attackStrength(world, a, state)).slice(0, -1));
       for (const g of groups) {
         const p = previewCombat(world, g, e, state);
@@ -410,7 +446,8 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         if (good < minSuccess - (exposed ? 1 : 0)) continue;
         const ev = p.outcomes.reduce((s, o) => s + o.chance * RESULT_VALUE[o.result], 0) / 6;
         const place = placeAt(world, e.hex);
-        const value = ev * (1 + e.steps * 0.2) + (place ? place.vp * 0.3 : 0) + (exposed ? 0.5 : 0) - g.length * 0.05;
+        const wornIn = g.filter((a) => a.steps <= 1 && world.rules.unitTypes[a.type].maxSteps >= 3).length;
+        const value = ev * (1 + e.steps * 0.2) + (place ? place.vp * 0.3 : 0) + (exposed ? 0.5 : 0) - g.length * 0.05 - wornIn * 0.4;
         if (value > 0 && (!best || value > best.value)) best = { defender: e, attackers: g, value };
       }
     }

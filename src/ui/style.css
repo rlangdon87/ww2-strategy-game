@@ -15,7 +15,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
-#app { height: 100vh; display: flex; flex-direction: column; }
+#app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
 h1, h2, h3 { margin: 0 0 8px; }
 p { margin: 0 0 10px; line-height: 1.45; }
 button {
@@ -53,7 +53,9 @@ button.link { background: none; border: 0; padding: 0; color: var(--muted); font
 .stepper li.done span { background: var(--good); color: #fff; }
 .stepper li.now { background: #2a3440; color: var(--text); font-weight: 700; }
 .stepper li.now span { background: var(--accent); color: #1b1404; }
-.goalbar { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-left: auto; }
+.goalbar { display: flex; align-items: center; gap: 8px; font-size: 13px; margin-left: auto; background: none; border: 1px solid transparent; color: inherit; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+.goalbar:hover { border-color: #3a4655; }
+.goalbar .why { opacity: .7; font-size: 11px; }
 .side-chip { display: inline-block; padding: 3px 10px; border-radius: 999px; background: var(--side); color: #fff; font-weight: 700; font-size: 12px; }
 .goalbar .bar { width: 80px; height: 7px; border-radius: 4px; background: #2a3440; overflow: hidden; }
 .goalbar .bar span { display: block; height: 100%; background: var(--accent); }
@@ -69,10 +71,15 @@ svg.map { display: block; user-select: none; }
 .hex { stroke: rgba(80, 66, 40, .16); stroke-width: .25; cursor: pointer; }
 .hex:hover { filter: brightness(1.06); }
 .reach { fill: rgba(224, 165, 38, .38); stroke: #b98510; stroke-width: .35; pointer-events: none; }
+.reach.ns { fill: rgba(217, 83, 79, .32); stroke: #b3261e; stroke-dasharray: .8 .5; }
 .tgt { fill: rgba(123, 97, 255, .55); stroke: #4b2fe0; stroke-width: 1; pointer-events: none; animation: pulse 1.4s ease-in-out infinite; }
 .nosup { fill: rgba(208, 87, 79, .22); pointer-events: none; }
 .deco { pointer-events: none; opacity: .9; }
-.river { stroke: #5c9cc4; stroke-width: 1; stroke-linecap: round; }
+.river { stroke: #3f86b8; stroke-width: 1.4; stroke-linecap: round; }
+.pontoon-preview { stroke: #7b61ff; stroke-width: 2.2; stroke-dasharray: 1 .5; }
+.rmark { font-size: 4.6px; font-weight: 900; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: rgba(255, 250, 235, .9); stroke-width: .8px; }
+.rmark.atk { fill: #b3261e; }
+.rmark.riv { fill: #1f5f8b; font-size: 6px; }
 .bridge { stroke: #3d3326; stroke-width: 1.2; stroke-linecap: butt; pointer-events: none; }
 .pontoon { stroke: #3d3326; stroke-width: 1; stroke-dasharray: .6 .4; pointer-events: none; }
 .blown { stroke: #c62f26; stroke-width: .6; fill: none; pointer-events: none; }
@@ -225,6 +232,7 @@ svg.map { flex: none; margin: auto; }
 .unit.spot .chip { stroke: var(--accent); stroke-width: 1.4; animation: pulse 1s ease-in-out infinite; }
 @media (max-width: 1500px) {
   .topbar { flex-wrap: wrap; row-gap: 4px; }
+  .track .d:not(.now) { display: none; }
   .goalbar { margin-left: 0; }
   .goalbar .bar { display: none; }
 }

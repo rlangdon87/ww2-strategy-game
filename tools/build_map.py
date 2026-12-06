@@ -117,7 +117,7 @@ CITIES = [
 
 # ---- Rivers: Natural Earth where it has them, hand-drawn otherwise
 KEEP = {"Maas", "Seine", "Mosel", "Rhine", "Marne", "Schelde", "Lek", "Nederrijn", "Waal", "Somme", "Sûre", "IJssel"}
-NAMES = {"Maas": "Meuse", "Schelde": "Scheldt", "Mosel": "Moselle", "Nederrijn": "Rhine", "Sûre": "Sure"}
+NAMES = {"Maas": "Meuse", "Schelde": "Scheldt", "Mosel": "Moselle", "Nederrijn": "Rhine", "Sûre": "Sûre"}
 rivers = []
 for fn in ("ne_10m_rivers_lake_centerlines", "ne_10m_rivers_europe"):
     for f in load(fn):

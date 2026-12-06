@@ -164,10 +164,10 @@ export function playInitiative(world: World, state: GameState, id: string, targe
       text = `${targetUnit!.name} boards trains: it can move to any safe hex in supply this turn.`;
       break;
     case 'buildBridge': {
-      const keys = riverEdgesOf(world, state, targetUnit!.hex, 'unbridged');
+      const keys = pontoonEdges(world, state, targetUnit!.hex);
       state.bridgesBuilt.push(...keys);
       state.bridgesBlown = state.bridgesBlown.filter((k) => !keys.includes(k));
-      text = `Engineers bridge the river at ${targetUnit!.name}'s position. Tanks can now cross there.`;
+      text = `Engineers lay ${keys.length} pontoon bridge${keys.length > 1 ? 's' : ''} at ${targetUnit!.name} and the units beside it. Tanks can now cross there.`;
       break;
     }
     case 'blowBridges': {
@@ -210,6 +210,13 @@ export function riverEdgesOf(world: World, state: GameState, hex: Hex, which: 'b
     if ((which === 'bridged') === bridged) out.push(key);
   }
   return out;
+}
+
+// Pontoon bridges: every unbridged river edge of the chosen unit's hex and of friendly units next to it.
+export function pontoonEdges(world: World, state: GameState, hex: Hex): string[] {
+  const side = unitAt(state, hex)?.side ?? state.side;
+  const hexes = [hex, ...neighbors(hex, world.cols, world.rows).filter((n) => unitAt(state, n)?.side === side)];
+  return [...new Set(hexes.flatMap((h) => riverEdgesOf(world, state, h, 'unbridged')))];
 }
 
 // A port the side holds, in or next to the hex.
