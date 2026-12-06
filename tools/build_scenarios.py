@@ -497,9 +497,9 @@ campaign = {
                 "_readme": "The Allied computer moves its northern armies up to the Dyle line (Antwerp-Brussels-Namur) in the first turns, as Plan D did."},
     "sides": {
         "german": {"name": "Germany", "supplyEdge": "east", "color": "#5b6b5a",
-                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +50 to win."},
+                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +32 to win."},
         "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Dunkirk", "Calais", "Boulogne", "Antwerp", "Rotterdam", "Amsterdam"], "color": "#16306b",
-                   "goal": "Hold the line and keep Germany at +30 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
+                   "goal": "Hold the line and keep Germany at +0 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
     },
     "commandPoints": {"german": 3, "allied": 2},
     "places": [dict({"name": n, "vp": v, "owner": "allied"}, **({"early": EARLY_CAMPAIGN[n]} if n in EARLY_CAMPAIGN else {})) for n, v in PLACES],
@@ -510,7 +510,7 @@ campaign = {
         {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 2, "vp": 3},
         {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4},
     ],
-    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 50, "germanDecisiveAt": 70, "alliedVictoryAt": 30, "alliedDecisiveAt": 10,
+    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 32, "germanDecisiveAt": 55, "alliedVictoryAt": 0, "alliedDecisiveAt": -25,
                 "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15
@@ -535,9 +535,9 @@ quick = {
     "turns": 5, "dates": dates(12, 5, 5), "firstSide": "allied", "supplyRange": 14, "focus": [4.9, 49.7],
     "sides": {
         "german": {"name": "Germany", "supplyEdge": "east", "color": "#5b6b5a",
-                   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +7 to win."},
+                   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +6 to win."},
         "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Reims", "Charleville"], "color": "#16306b",
-                   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +3 or less."},
+                   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +2 or less."},
     },
     "commandPoints": {"german": 3, "allied": 2},
     "places": [{"name": "Sedan", "vp": 1, "owner": "allied", "early": {"by": 2, "vp": 1}}, {"name": "Charleville", "vp": 1, "owner": "allied"}, {"name": "Stonne", "vp": 2, "owner": "allied"},
@@ -545,7 +545,7 @@ quick = {
     "units": quick_units,
     "plans": QUICK_PLANS, "cards": QUICK_CARDS,
     "disabledInitiatives": ["paras", "evacuate"],
-    "scoring": {"germanPointsPerAlliedStep": 1, "maxStepPoints": 4, "germanVictoryAt": 7, "germanDecisiveAt": 11, "alliedVictoryAt": 3, "alliedDecisiveAt": -1},
+    "scoring": {"germanPointsPerAlliedStep": 1, "maxStepPoints": 4, "germanVictoryAt": 6, "germanDecisiveAt": 10, "alliedVictoryAt": 2, "alliedDecisiveAt": -2},
 }
 check(campaign["units"]); check(quick["units"])
 for name, data in (("france-1940", campaign), ("sedan-1940", quick)):
