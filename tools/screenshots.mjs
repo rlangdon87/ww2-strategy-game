@@ -24,7 +24,11 @@ async function countWords(page, where) {
   const found = await page.evaluate(() => [...document.querySelectorAll('[data-budget]')].filter((el) => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
-  }).map((el) => ({ panel: el.getAttribute('data-panel') || '?', budget: Number(el.getAttribute('data-budget')), n: (el.innerText.match(/[A-Za-z][A-Za-z'’-]+/g) || []).length })));
+  }).map((el) => {
+    // The coach's one-time tips (round 11.9) are not counted: budgets are for what a player sees every turn.
+    const tips = [...el.querySelectorAll('.kc-line')].map((t) => (t.innerText.match(/[A-Za-z][A-Za-z'’-]+/g) || []).length).reduce((a, b) => a + b, 0);
+    return { panel: el.getAttribute('data-panel') || '?', budget: Number(el.getAttribute('data-budget')), n: (el.innerText.match(/[A-Za-z][A-Za-z'’-]+/g) || []).length - tips };
+  }));
   for (const f of found) {
     const cur = words.get(f.panel);
     if (!cur || f.n > cur.max) words.set(f.panel, { budget: f.budget, max: f.n, where });
@@ -454,9 +458,13 @@ const coverReport = (tag) => async (page) => page.evaluate((tag) => {
   }
   const planner = document.querySelector('.card.planner');
   if (planner && vis(planner)) {
-    const pr = planner.getBoundingClientRect();
-    for (const c of covers) { if (c.el === planner || c.el.contains(planner)) continue; if (ov(pr, c.r) / (pr.width * pr.height) > 0.05) out.push(`${tag}: the planner is under ${c.name}`); }
+    // A tall planner scrolls inside the right column; what counts is the part you can see, and its buttons.
+    const full = planner.getBoundingClientRect(), col = planner.closest('.right-col')?.getBoundingClientRect() ?? full;
+    const pr = { left: full.left, right: full.right, top: Math.max(full.top, col.top), bottom: Math.min(full.bottom, col.bottom) };
+    for (const c of covers) { if (c.el === planner || c.el.contains(planner)) continue; if (ov(pr, c.r) / ((pr.right - pr.left) * (pr.bottom - pr.top)) > 0.05) out.push(`${tag}: the planner is under ${c.name}`); }
     if (pr.bottom > innerHeight || pr.top < 52) out.push(`${tag}: the planner runs off the screen`);
+    const foot = planner.querySelector('.planner-foot')?.getBoundingClientRect();
+    if (foot && (foot.bottom > Math.min(innerHeight, col.bottom) + 1 || foot.top < col.top)) out.push(`${tag}: the planner's Attack button is out of sight`);
   }
   return out;
 }, tag);
@@ -500,6 +508,45 @@ await session('cover', desktop, [
     }
     // Leave the last one open for the screenshot.
     await page.locator('polygon.attackable').first().dispatchEvent('click');
+  }],
+]);
+
+// Click check for the coach's tips in a first Known game (round 11.9): the planner's first open shows the track tip;
+// Got it puts it away for good; Menu brings the tips back.
+const openKnownAttack = async (page) => {
+  await page.evaluate(() => {
+    const w = window.__ww2; const g = w.ui.game;
+    const at = (h) => g.units.find((u) => u.onMap && u.hex[0] === h[0] && u.hex[1] === h[1]);
+    const nb = ([c, r]) => { const o = r & 1 ? [[c, r - 1], [c + 1, r - 1], [c, r + 1], [c + 1, r + 1]] : [[c - 1, r - 1], [c, r - 1], [c - 1, r + 1], [c, r + 1]]; return [[c - 1, r], [c + 1, r], ...o]; };
+    const foe = g.units.find((u) => u.id === 'a-9-xli') ?? g.units.find((u) => u.side === 'allied' && u.onMap);
+    const spots = nb(foe.hex).filter((h) => !at(h));
+    ['g-xix', 'g-xli'].forEach((id, i) => { const u = g.units.find((x) => x.id === id); if (u && spots[i]) { u.hex = spots[i]; u.attacked = false; } });
+    g.phase = 'combat'; w.ui.endCheck = null; w.ui.selected = null; w.ui.target = null; w.ui.lastOutcome = null; w.render();
+  });
+  await page.locator('polygon.attackable').first().dispatchEvent('click', undefined, { timeout: 5000 });
+  await page.mouse.move(5, 400);
+};
+await session('coach', desktop, [
+  ['01-track', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    await openKnownAttack(page);
+    if (!(await page.locator('.card.planner .kc-line[data-coach="track"]').count())) errors.push("coach: the first Known planner shows no track tip");
+  }],
+  ['02-got-it', async (page) => {
+    await page.click('.kc-line[data-coach="track"] [data-action="coach-ok"]', { timeout: 5000 });
+    if (await page.locator('.kc-line[data-coach="track"]').count()) errors.push('coach: Got it did not put the track tip away');
+    await page.keyboard.press('Escape');
+    await openKnownAttack(page);
+    if (await page.locator('.kc-line[data-coach="track"]').count()) errors.push('coach: the track tip came back after Got it');
+  }],
+  ['03-menu-again', async (page) => {
+    await page.keyboard.press('Escape');
+    await page.click('[data-action="menu"]', { timeout: 5000 });
+    await page.click('[data-action="coach-reset"]', { timeout: 5000 });
+    await openKnownAttack(page);
+    if (!(await page.locator('.kc-line[data-coach="track"]').count())) errors.push("coach: Menu's Show the coach's tips again did not bring the track tip back");
   }],
 ]);
 

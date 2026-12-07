@@ -13,6 +13,7 @@ import { type UI, dateOf, geo, half, hexPoints, isKnownGame, sideName, viewer } 
 import { ic, mapGlyph } from './glyphs';
 import { shortName } from './combat-ui';
 import { modTitle } from './panels';
+import { coachLine } from './known-coach';
 
 // The five zones of the track, worst to best; Stand fast's "holds with a loss" results sit beside their retreat.
 export const ZONES: { r: CombatResult; label: string }[] = [
@@ -65,7 +66,7 @@ export function knownBody(ui: UI, kf: KnownForecast, attackers: Unit[], target: 
   if (!probe && r.status === 'maybe' && r.ifJoins && r.ifJoins.result !== kf.result) {
     // Only when a reserve would change the result: what it would be, and how to find out first.
     const tip = canProbe(attackers) && p.style !== 'probe' ? '<button class="ghost-btn" data-action="attack-style" data-style="probe">Probe first</button>' : '';
-    res = `<div class="kn-res maybe" title="${joinTip}"><b>? A reserve may be near</b> <span class="small">(ringed on the map)</span><div class="small">If one joins: <b>${r.ifJoins.word}</b>${r.flips ? ' instead' : ''}.</div>
+    res = `${coachLine(ui, 'reserve', ['track'])}<div class="kn-res maybe" title="${joinTip}"><b>? A reserve may be near</b> <span class="small">(ringed on the map)</span><div class="small">If one joins: <b>${r.ifJoins.word}</b>${r.flips ? ' instead' : ''}.</div>
       <div class="small muted">Air reconnaissance (Orders) or a probe finds it.</div>${tip ? `<div class="row">${tip}</div>` : ''}</div>`;
   } else if (!probe && r.status === 'seen' && r.unitId) {
     const u = game.units.find((x) => x.id === r.unitId);
@@ -84,7 +85,7 @@ export function knownBody(ui: UI, kf: KnownForecast, attackers: Unit[], target: 
     : `<div class="kn-word ${toneOf(kf.outcome)}">${kf.word}</div><div class="kn-mean">${meaning(world, game, kf, attackers, target)}</div>`;
   return `${extra.styles}
     <div class="kn-head">${head}${others ? `<div class="kn-hid">${others}</div>` : ''}</div>
-    ${probe ? '' : zoneTrack(kf, attackers[0]?.side ?? 'german')}
+    ${probe ? '' : `${coachLine(ui, 'track')}${zoneTrack(kf, attackers[0]?.side ?? 'german')}`}
     <div class="kn-str"><span>You <b>${half(kf.attack)}</b> vs <b>${half(kf.defense)}</b></span>${chips}</div>
     ${!probe && kf.next ? `<div class="kn-next small">${half(Math.ceil(kf.next.moreAttack * 2) / 2)} more strength: <b>${kf.next.word}</b></div>` : ''}
     ${res}
@@ -291,6 +292,6 @@ export function pursueCard(ui: UI): string {
   const u = ui.pursuer ? game.units.find((x) => x.id === ui.pursuer) : undefined;
   if (!u || !pursuitTargets(ui).length) return '';
   return `<div class="card result pursue-card"><div class="card-h">Pursue</div>
-    <div class="small"><b>${shortName(u.name)}</b> broke through and can go one hex further: click a gold hex with an arrow.</div>
+    ${coachLine(ui, 'pursue')}<div class="small"><b>${shortName(u.name)}</b> broke through and can go one hex further: click a gold hex with an arrow.</div>
     <div class="row"><button data-action="stop-pursuit">Stop here</button></div></div>`;
 }
