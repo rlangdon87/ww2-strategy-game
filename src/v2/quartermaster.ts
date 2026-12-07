@@ -1,7 +1,8 @@
 // The quartermaster (economy step E4): spends a major power's IP to a priority, so the player picks a priority instead
 // of choosing every build. Refits come first (they can be turned off), then new strength points in the priority's
 // mix. Each one is placed where it is needed: on a unit at the front first, the smallest there first, or as a new army
-// group at the capital once those units are full. Every purchase comes with a ghost (where and when it arrives) that
+// group once those units are full (at the front region that needs it most when rules.newUnitsAt is 'held', else at
+// the capital). Every purchase comes with a ghost (where and when it arrives) that
 // the player can move to any place `placementOptions` lists. The computer uses the same quartermaster.
 // Design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL
 import { resourceAccess } from './economy';
@@ -96,11 +97,13 @@ export function quartermaster(world: World, state: CampaignState, nation: string
     }
   }
 
+  // Enemy land strength next to a region.
+  const threat = (r: string) => (side === 'neutral' ? 0 : landNeighbours(map, r).filter((x) => regionSide(state, x) === enemyOf(side))
+    .reduce((t, x) => t + state.units.filter((u) => u.location === x && isLand(u) && sideOf(state, u.nation) === enemyOf(side)).reduce((s, u) => s + u.strength, 0), 0));
+
   // A fort where the enemy presses hardest, for the defence priority.
   if (priority === 'defence' && budget >= rules.costs.fort) {
     const queued = (r: string) => state.builds.filter((b) => b.kind === 'fort' && b.location === r).length;
-    const threat = (r: string) => landNeighbours(map, r).filter((x) => regionSide(state, x) === enemyOf(side as 'axis' | 'allies'))
-      .reduce((t, x) => t + state.units.filter((u) => u.location === x && isLand(u) && sideOf(state, u.nation) !== side).reduce((s, u) => s + u.strength, 0), 0);
     const spot = [...front]
       .filter((r) => inSupply(r) && state.regions[r].controller === nation && state.regions[r].fortLevel + queued(r) < rules.maxFortLevel)
       .sort((a, b) => threat(b) - threat(a) || a.localeCompare(b))[0];
@@ -113,6 +116,18 @@ export function quartermaster(world: World, state: CampaignState, nation: string
   const airUnits = state.units.filter((u) => u.nation === nation && u.kind === 'air' && inSupply(u.location));
   const newUnitsPerSeason = rules.ai?.newUnitsPerSeason ?? 2;
   let fresh = 0;
+  // New army groups: at the front region that needs them most if the rules let them form anywhere held, else the capital.
+  let newAt: string | null | undefined;
+  const newUnitSpot = (): string | null => {
+    if (rules.newUnitsAt === 'held' && side !== 'neutral') {
+      const own = (r: string) => state.units.filter((u) => u.location === r && isLand(u) && sideOf(state, u.nation) === side).reduce((t, u) => t + u.strength, 0);
+      const spot = [...front]
+        .filter((r) => state.regions[r].controller === nation && inSupply(r))
+        .sort((a, b) => (threat(b) - own(b)) - (threat(a) - own(a)) || a.localeCompare(b))[0];
+      if (spot) return spot;
+    }
+    return n.capital && state.regions[n.capital].controller === nation && inSupply(n.capital) ? n.capital : null;
+  };
   for (let count = 1; budget >= rules.costs.infantry && count <= 30; count++) {
     const kind = kindFor(world, state, nation, priority, count, budget);
     const pool = kind === 'air' ? airUnits : byNeed;
@@ -123,8 +138,8 @@ export function quartermaster(world: World, state: CampaignState, nation: string
     if (target) {
       buy({ nation, kind, target: target.id }, target.location, ready, rules.costs[kind]);
       planned.set(target.id, (planned.get(target.id) ?? 0) + 1);
-    } else if (fresh < newUnitsPerSeason && n.capital && state.regions[n.capital].controller === nation && inSupply(n.capital)) {
-      buy({ nation, kind, location: n.capital }, n.capital, ready, rules.costs[kind]);
+    } else if (fresh < newUnitsPerSeason && (newAt ??= newUnitSpot())) {
+      buy({ nation, kind, location: newAt }, newAt, ready, rules.costs[kind]);
       fresh += 1;
     } else break;
   }
@@ -140,8 +155,9 @@ export interface Placement {
   region: string;
 }
 
-/** Everywhere a new strength point of this kind may go: units of the kind with room, in supply, and the home regions
- *  in supply where a new unit may start. The places a player can drag a ghost to. */
+/** Everywhere a new strength point of this kind may go: units of the kind with room, in supply, and the regions in
+ *  supply where a new unit may start (home regions, or any it holds under rules.newUnitsAt 'held'). The places a
+ *  player can drag a ghost to. */
 export function placementOptions(world: World, state: CampaignState, nation: string, kind: 'infantry' | 'armour' | 'air'): Placement[] {
   const { map, rules } = world;
   const side = sideOf(state, nation);
@@ -152,8 +168,9 @@ export function placementOptions(world: World, state: CampaignState, nation: str
   const units: Placement[] = state.units
     .filter((u) => u.nation === nation && u.kind === kind && inSupply(u.location) && u.full + (planned.get(u.id) ?? 0) < rules.maxStrength[kind])
     .map((u) => ({ target: u.id, region: u.location }));
+  const anywhere = rules.newUnitsAt === 'held';
   const fresh: Placement[] = map.regionIds
-    .filter((r) => map.regions[r].nation === nation && state.regions[r].controller === nation && inSupply(r))
+    .filter((r) => (anywhere || map.regions[r].nation === nation) && state.regions[r].controller === nation && inSupply(r))
     .map((r) => ({ location: r, region: r }));
   return [...units, ...fresh];
 }
