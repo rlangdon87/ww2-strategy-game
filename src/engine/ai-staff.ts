@@ -4,12 +4,12 @@
 //
 // API notes: /mnt/project-files/designs/engine-api/operations.md. The Operation shape lives here until the engine lane
 // moves it into types.ts; keep the two in step.
-import { type AiAttack, type AiMove, type AiReport, runAiTurn, withOps } from './ai';
+import { type AiAttack, type AiMove, type AiReport, type CrisisMode, type StaffCrisis, runAiTurn, withOps } from './ai';
 import { eligibleAttackers, previewCombat } from './combat';
 import type { CommanderKnobs } from './commanders';
 import { type Hex, distance, hexKey, neighbors } from './hex';
 import { tr, wears } from './tactics';
-import type { GameState, Side, Unit } from './types';
+import type { GameState, LogEntry, Side, Unit } from './types';
 import { type World, enemyOf, liveUnits, riverBetween, unbridgedRiver } from './world';
 
 export type OpJob = 'breakthrough' | 'pin' | 'take' | 'hold' | 'fallBack';
@@ -79,22 +79,48 @@ export function defaultOps(world: World, state: GameState, side: Side): Operatio
   return [{ id: 'a-front', side, job: 'take', target: 'auto', unitIds: units.map((u) => u.id), push: 'steady', main: true }];
 }
 
-// What the staff did, for the film and the debrief: its moves, then its attacks.
+// What the staff did, in the order it did it (AiMove/AiAttack n), for the film and the debrief.
 export type StaffAction = ({ kind: 'move' } & AiMove) | ({ kind: 'attack' } & AiAttack);
-// A moment the staff stops for the commander (a reserve to commit, a general's request). None yet.
-export interface Crisis { turn: number; reason: string; opId?: string }
-export type StaffReport = AiReport & { actions: StaffAction[]; pauses: Crisis[] };
+export type { CrisisMode, StaffCrisis } from './ai';
+// pauses: the crisis the turn stopped at (crisis 'ask'), or the one answered this turn. log: with a pause, the lines
+// written up to it (the game itself is left as it was before the turn).
+export type StaffReport = AiReport & { actions: StaffAction[]; pauses: StaffCrisis[]; paused: boolean; log?: LogEntry[] };
 
 // The staff always plays at full strength, whatever the game's difficulty (that changes only the enemy): the Hard
 // computer's judgement, without the extra command point Hard gives the computer.
 export const STAFF_LEVEL = { bonusCp: 0 };
 
+export interface StaffOpts {
+  reserve?: string[]; // the commander's reserve: held back (no moves, no attacks) unless thrown in at a crisis
+  // At most one crisis a turn, and only when a reserve unit could reach it. 'ask': stop there and return the turn so
+  // far (the game is put back as it was); then call again with the answer, 'carryOn' or 'commit' (throw in the reserve
+  // units that can reach). The turn plays the same way up to the crisis, and that report covers only what follows it.
+  crisis?: CrisisMode;
+}
+
 // Plays the side to move for one turn under the given operations. Units in no operation hold.
-export function runStaffTurn(world: World, state: GameState, side: Side, ops: Operation[]): StaffReport {
+export function runStaffTurn(world: World, state: GameState, side: Side, ops: Operation[], opts: StaffOpts = {}): StaffReport {
   if (state.side !== side) throw new Error(`runStaffTurn: it is ${state.side}'s turn, not ${side}'s`);
-  const rep = withOps(ops.filter((o) => o.side === side), () => runAiTurn(world, state, 'hard', STAFF_LEVEL));
-  const actions: StaffAction[] = [...rep.moves.map((m) => ({ kind: 'move' as const, ...m })), ...rep.attacks.map((a) => ({ kind: 'attack' as const, ...a }))];
-  return { ...rep, actions, pauses: [] };
+  const mode = opts.reserve?.length ? opts.crisis ?? 'carryOn' : 'carryOn';
+  const before = mode === 'ask' ? structuredClone(state) : undefined;
+  const run = withOps(ops.filter((o) => o.side === side), () => runAiTurn(world, state, 'hard', STAFF_LEVEL), { reserve: opts.reserve, crisis: mode });
+  const rep = run.value;
+  const ordered = (r: AiReport, from = 0): StaffAction[] => [...r.moves.map((m) => ({ kind: 'move' as const, ...m })), ...r.attacks.map((a) => ({ kind: 'attack' as const, ...a }))]
+    .filter((a) => (a.n ?? 0) >= from).sort((a, b) => (a.n ?? 0) - (b.n ?? 0));
+  if (run.stopped && before && run.crisis) {
+    // Put the game back exactly as it was; hand over the turn up to the pause.
+    const log = state.log.slice(rep.logFrom);
+    for (const k of Object.keys(state)) delete (state as unknown as Record<string, unknown>)[k];
+    Object.assign(state, before);
+    return { ...rep, actions: ordered(rep), pauses: [run.crisis], paused: true, log };
+  }
+  if (run.crisis && opts.crisis && opts.crisis !== 'ask') {
+    // The answer to a pause: report only what came after it (the film already showed the rest).
+    const c = run.crisis;
+    const after = { moves: rep.moves.filter((m) => (m.n ?? 0) >= c.n), attacks: rep.attacks.filter((a) => (a.n ?? 0) >= c.n), logFrom: rep.logFrom + c.at };
+    return { ...after, actions: ordered(after, c.n), pauses: [c], paused: false };
+  }
+  return { ...rep, actions: ordered(rep), pauses: run.crisis ? [run.crisis] : [], paused: false };
 }
 
 // Staff notes: one plain line per operation after a turn, from the staff's own checks. An operation that has not reached
