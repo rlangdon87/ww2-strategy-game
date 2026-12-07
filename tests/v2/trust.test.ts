@@ -91,8 +91,11 @@ describe.skipIf(!world)("Stalin's trust (politics P2)", () => {
     expect(incomeFor(s, w.map, w.rules, w.scenario, 'germany').neutrals).toBe(before);
   });
 
-  it('readies the Red Army: three-quarters strength when worried, full strength with no pips and a pressed warning', () => {
+  it('readies the Red Army: three-quarters strength when worried, full strength when worried and warned', () => {
     const s = autumn1940(w);
+    s.flags['stalin-warned'] = true;
+    expect(surpriseDefence(w, s, 'ussr')).toBe(0.5); // a warning to a trusting Stalin does nothing
+    delete s.flags['stalin-warned'];
     changeTrust(w, s, -2, 'test');
     expect(surpriseDefence(w, s, 'ussr')).toBe(0.75);
     expect(surpriseDefence(w, s, 'yugoslavia')).toBe(0.5);
