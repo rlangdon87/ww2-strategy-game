@@ -71,7 +71,7 @@ export interface Rules {
    * `borderRatio` times the neutral's own strength on its border (once every `borderEvery` seasons) pulls it a step;
    * at most `maxStep` steps a season; it joins at `joinAt`; resolve moves by `joinWill` when one enters the war.
    */
-  politics?: { winRange: number; borderRatio: number; borderEvery: number; joinAt: number; maxStep: number; joinWill: { friend: number; enemy: number } };
+  politics?: { winRange: number; borderRatio: number; borderEvery: number; joinAt: number; maxStep: number; joinWill: { friend: number; enemy: number }; termsWarnAt?: number };
 }
 
 export interface AiKnobs {

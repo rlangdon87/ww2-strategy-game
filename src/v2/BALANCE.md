@@ -20,6 +20,19 @@ Before, every campaign played out the same way. Now each one tells a different s
 June 1940 or hold into 1941, Barbarossa can stall at the border or reach Leningrad, and Libya changes hands in
 about a third of games.
 
+## Terms (politics step P4, December 2026)
+
+A power at resolve 0 asks for terms (`surrender` in `v2-start-1939.json`). Italy's armistice: its fleet sails to Malta,
+Libya and Albania pass to the enemy power with most troops next door, and Germany takes over the rest of Italy if it
+has troops in or next to it (as in September 1943); otherwise Italy is a neutral rump that pays tribute to the power
+that beat it. The Soviet Union's peace, like Brest-Litovsk (Beria's feeler of July 1941): the Baltic states and the
+Ukraine (Kiev, Odessa) go to Germany and the rest leaves the war, paying tribute. Bessarabia and Karelia have no
+region of their own, so they stay as they are. The war goes on in both cases; Britain's peace and Germany's collapse
+still end it. `termsAtRisk` warns a season ahead (resolve 2 or less).
+
+Results (400 campaigns, seeds 1-400 / 401-800): winners Axis 38/39, Allies 43/42, draw 19/19 (unchanged); Italy asks
+for terms in 7% / 5% of campaigns, and Germany takes it over in about a third of those (9 of 29); the Soviet Union in 1%.
+
 ## Crisis cards (politics step P3b, December 2026)
 
 Six crises play as history did unless a side spends its one card of the season on a lever (`data/crisis-cards.json`):

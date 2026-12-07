@@ -110,6 +110,8 @@ interface Row {
   neutrals: Record<string, { turn: number; side: string }>;
   /** Stalin's trust (pips) the season Germany attacked, or at the end if it never did. */
   trustAtWar: number | null;
+  /** Italy asked for terms and German troops took it over (else a neutral rump). */
+  italyTakenOver?: boolean;
 }
 
 /** Neutrals the politics layer cares about: the four that lean, and the scripted joins. */
@@ -155,7 +157,11 @@ function play(seed: number, trace = false): Row {
     if (ll !== undefined && s.turn < ll && (s.economy?.gold?.uk ?? 1) <= 0) row.goldGone = true;
     if (row.germanyTotal === null && s.nations.germany.mobilisation === 'total') row.germanyTotal = turn;
     if (row.ukTotal === null && s.nations.uk.mobilisation === 'total') row.ukTotal = turn;
-    for (const id of MAJORS) if (row.terms[id] === undefined && s.nations[id].status === 'surrendered') row.terms[id] = turn;
+    for (const id of MAJORS) {
+      if (row.terms[id] !== undefined || s.nations[id].status !== 'surrendered') continue;
+      row.terms[id] = turn;
+      if (id === 'italy') row.italyTakenOver = s.regions.north_italy.controller === 'germany';
+    }
     if (row.franceFalls === null && s.nations.france.status !== 'active') row.franceFalls = turn;
     for (const id of NEUTRALS) if (!row.neutrals[id] && s.nations[id]?.alignment !== 'neutral') row.neutrals[id] = { turn, side: s.nations[id].alignment };
     if (row.italyJoins === null && s.nations.italy.alignment === 'axis') row.italyJoins = turn;
@@ -263,7 +269,7 @@ function summary(rows: Row[]): string {
     `Asks for terms (average resolve at the end, where still fighting): ${MAJORS.map((id) => {
       const left = rows.map((r) => r.willEnd[id]).filter((w): w is number => w !== null && w > 0);
       return `${id} ${pct(count((r) => r.terms[id] !== undefined), n)} (${avg(left).toFixed(1)})`;
-    }).join(', ')}`,
+    }).join(', ')}; Italy taken over by Germany ${count((r) => !!r.italyTakenOver)} of ${count((r) => r.terms.italy !== undefined)}`,
     `Neutrals in the war (Axis / Allies; by winter 1940, by spring 1941): ${NEUTRALS.map((id) => {
       const side = (x: string) => count((r) => r.neutrals[id]?.side === x);
       const by = (t: number) => count((r) => r.neutrals[id] !== undefined && r.neutrals[id].turn <= t);
