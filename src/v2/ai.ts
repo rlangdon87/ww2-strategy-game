@@ -18,6 +18,7 @@ import type { AiKnobs } from './rules';
 import { majorSlots, type World } from './season';
 import { hashRandom } from './random';
 import { cardsOnOffer, planCards } from './cards';
+import { quartermaster } from './quartermaster';
 import type { Attack, CampaignState, Mobilisation, Move, Purchase, ResultBand, Side, SideOrders, Unit } from './types';
 
 const DEFAULT_KNOBS: AiKnobs = {
@@ -275,7 +276,7 @@ class Planner {
   // ---------- 1 spending ----------
 
   private spend(): Purchase[] {
-    return spendFor(this.world, this.state, this.majors, this.front, this.supplied, this.knobs);
+    return spendFor(this.world, this.state, this.majors, this.front, this.supplied);
   }
 
   // ---------- 2 the season's operation ----------
@@ -517,48 +518,9 @@ class Planner {
   }
 }
 
-/** Repairs, then strength for the army groups that need it most, then new army groups at the capital. */
-function spendFor(world: World, state: CampaignState, nations: string[], front: Set<string>, supplied: Set<string> | null, knobs: AiKnobs): Purchase[] {
-  const { map, rules } = world;
-  const purchases: Purchase[] = [];
-  for (const nation of nations) {
-    const n = state.nations[nation];
-    // Income has not been paid yet when orders are written, so budget on bank + last income.
-    let budget = n.bank + n.lastIncome;
-    const inSupply = (r: string) => (supplied ? supplied.has(r) : state.regions[r]?.controller === nation);
-    const mine = state.units.filter((u) => u.nation === nation && isLand(u) && inSupply(u.location));
-    const byNeed = [...mine].sort((a, b) => Number(front.has(b.location)) - Number(front.has(a.location)) || a.strength - b.strength);
-    for (const u of byNeed) {
-      const amount = Math.min(u.full - u.strength, Math.floor(budget / rules.costs.repair));
-      if (amount > 0) {
-        purchases.push({ nation, kind: 'repair', target: u.id, amount });
-        budget -= amount * rules.costs.repair;
-      }
-    }
-    const planned = new Map<string, number>();
-    for (const b of state.builds) if (b.target) planned.set(b.target, (planned.get(b.target) ?? 0) + 1);
-    const oil = resourceAccess(state, map, world.scenario, nation).oil;
-    const every = knobs.armourEvery[nation] ?? knobs.armourEvery.default ?? 3;
-    let guard = 0;
-    let fresh = 0;
-    while (budget >= rules.costs.infantry && guard++ < 30) {
-      const wantArmour = oil && every > 0 && budget >= rules.costs.armour && guard % every === 0;
-      const kind = wantArmour ? 'armour' : 'infantry';
-      const candidates = byNeed
-        .filter((u) => u.kind === kind && u.full + (planned.get(u.id) ?? 0) < rules.maxStrength[kind])
-        .sort((a, b) => Number(front.has(b.location)) - Number(front.has(a.location)) || (a.full + (planned.get(a.id) ?? 0)) - (b.full + (planned.get(b.id) ?? 0)));
-      const target = candidates[0];
-      if (target) {
-        purchases.push({ nation, kind, target: target.id });
-        planned.set(target.id, (planned.get(target.id) ?? 0) + 1);
-      } else if (fresh < knobs.newUnitsPerSeason && n.capital && state.regions[n.capital].controller === nation && inSupply(n.capital)) {
-        purchases.push({ nation, kind, location: n.capital });
-        fresh += 1;
-      } else break;
-      budget -= rules.costs[kind];
-    }
-  }
-  return purchases;
+/** The computer spends through the same quartermaster as the player, at the balanced priority. */
+function spendFor(world: World, state: CampaignState, nations: string[], front: Set<string>, supplied: Set<string> | null): Purchase[] {
+  return nations.flatMap((nation) => quartermaster(world, state, nation, 'balanced', { front, supplied }).purchases);
 }
 
 export function planOrders(world: World, input: CampaignState, side: Side): SideOrders {
@@ -604,5 +566,5 @@ export function planNeutralOrders(world: World, input: CampaignState): SideOrder
   if (!nations.length) return {};
   const border = new Set(world.map.regionIds.filter((id) => nations.includes(state.regions[id].controller)
     && landNeighbours(world.map, id).some((n) => regionSide(state, n) !== 'neutral')));
-  return { purchases: spendFor(world, state, nations, border, null, knobsFor(world, state, 'neutral')) };
+  return { purchases: spendFor(world, state, nations, border, null) };
 }
