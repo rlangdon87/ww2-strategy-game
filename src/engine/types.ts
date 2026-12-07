@@ -353,6 +353,7 @@ export interface Unit {
   // released or committed). reserveSpotted: the enemy has found it (air recon, a probe).
   reserveSet?: number;
   reserveSpotted?: boolean;
+  reserveMoves?: number; // moves it had when put in reserve this turn (given back if released the same turn)
 }
 
 export interface LogEntry {
@@ -428,11 +429,12 @@ export interface GameState {
   options?: GameOptions;
   seed?: number; // the game's seed: with it, luck comes from separate per-side streams (see rng.ts). Older saves have none.
   rngCount?: Record<string, number>; // draws taken so far from each stream ("german:combat" ...)
+  knownAcc?: Record<string, number>; // known results: running chance totals per side and kind (rng.ts knownChance)
   luckStreak?: Partial<Record<Side, number>>; // steady luck: good-odds attacks in a row that failed
   ordersUsed?: Record<string, number>; // initiative id -> times played this game
   scriptRolls?: number[]; // indexes of scenario.script.rolls already used
   signatures?: { side: Side; commander: string; turn: number }[]; // round 11d: signature moves that fired (once per game each)
-  pursuit?: { hex: Hex; left: number; side: Side; turn: number }; // known mode: a Broken result's pursuit, from the vacated hex
+  pursuit?: { hex: Hex; left: number; side: Side; turn: number; from?: Hex }; // known mode: a Broken result's pursuit, from the vacated hex
   aiAim?: { places: string[]; until: number }; // a card's order to the German computer (card effect aiAim)
   unitStats?: Record<string, UnitStats>; // unit id -> its service record (older saves: missing, read as {}) // one char per hex (row * cols + col): g german, a allied, - none
 }

@@ -37,3 +37,20 @@ export function drawRandom(state: GameState, side: Side, stream: LuckStream): nu
   counts[key] = n + 1;
   return nextRandom(streamSeed(state.seed, side, stream, n)).value;
 }
+
+// Known-results games have no luck: an order's chance (an air strike's step loss, a fighter interception) adds up in
+// a running total per side and kind, and the order "hits" each time the total reaches 1. The total starts at a half,
+// so a 50% chance hits on the 1st, 3rd, 5th ... try and a 1-in-3 chance on the 2nd, 5th, 8th ...
+export function knownChance(state: GameState, side: Side, kind: string, p: number): boolean {
+  const acc = (state.knownAcc ??= {});
+  const key = `${side}:${kind}`;
+  const v = (acc[key] ?? 0.5) + p;
+  const hit = v >= 1 - 1e-9;
+  acc[key] = hit ? v - 1 : v;
+  return hit;
+}
+
+// Whether the next try would hit (pure, for the planner and order tiles).
+export function knownChanceNext(state: GameState, side: Side, kind: string, p: number): boolean {
+  return (state.knownAcc?.[`${side}:${kind}`] ?? 0.5) + p >= 1 - 1e-9;
+}

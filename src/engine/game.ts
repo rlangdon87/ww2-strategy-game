@@ -70,7 +70,7 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
   // A scenario's own opening effects (the wider-war bridge): applied once, after the plans.
   if (scenario.startEffects?.length) applyEffects(world, state, scenario.firstSide, scenario.startEffects, scenario.name);
   // Round 11d: what-if dials chosen on the start screen (none by default). Unknown ids are dropped.
-  const whatIfs = (options?.whatIfs ?? []).map((id) => scenario.whatIfs?.find((w) => w.id === id)).filter((w) => !!w);
+  const whatIfs = [...new Set(options?.whatIfs ?? [])].map((id) => scenario.whatIfs?.find((w) => w.id === id)).filter((w) => !!w);
   for (const w of whatIfs) applyEffects(world, state, w.side ?? scenario.firstSide, w.effects, `What if: ${w.name}`);
   if (state.options) {
     if (whatIfs.length) state.options.whatIfs = whatIfs.map((w) => w.id); else delete state.options.whatIfs;
@@ -146,7 +146,7 @@ function startSideTurn(world: World, state: GameState): void {
   if (isKnown(state)) {
     delete state.pursuit;
     const dropped = checkReserves(world, state, state.side);
-    if (dropped.length) log(state, `Too few headquarters in supply: ${dropped.join(', ')} ${dropped.length > 1 ? 'leave' : 'leaves'} reserve.`);
+    if (dropped.length) state.log.push({ turn: state.turn, side: state.side, tag: 'reserve', text: `Too few headquarters in supply: ${dropped.join(', ')} ${dropped.length > 1 ? 'leave' : 'leaves'} reserve.` });
   }
   checkCards(world, state);
 }
@@ -351,6 +351,7 @@ export function advanceAfterCombat(world: World, state: GameState, unitId: strin
   if (!u || u.side !== state.side || unitAt(state, hex) || distance(u.hex, hex) !== 1) return false;
   if (world.rules.unitTypes[u.type].movement === 0) return false;
   if (riverBetween(world, u.hex, hex)) unitStat(state, u.id).crossings++;
+  if (state.pursuit && sameHex(state.pursuit.hex, hex)) state.pursuit = { ...state.pursuit, from: [...u.hex] as Hex };
   u.hex = [...hex] as Hex;
   u.moved = true;
   u.advanced = true;
@@ -366,9 +367,10 @@ export function advanceAfterCombat(world: World, state: GameState, unitId: strin
 // passable, next to it, not across a river without a bridge for tanks. Empty when there is no pursuit.
 export function pursuitHexes(world: World, state: GameState, unitId: string): Hex[] {
   const p = state.pursuit, u = state.units.find((x) => x.id === unitId);
-  if (!p || !u || p.left <= 0 || p.side !== state.side || p.turn !== state.turn || !sameHex(u.hex, p.hex) || !u.advanced) return [];
+  if (!p || !u || p.left <= 0 || p.side !== state.side || p.turn !== state.turn || state.phase !== 'combat' || !sameHex(u.hex, p.hex) || !u.advanced) return [];
   const mech = world.rules.unitTypes[u.type].exploits;
-  return neighbors(u.hex, world.cols, world.rows).filter((h) => !unitAt(state, h) && !terrainAt(world, h).impassable
+  // Onwards only: never back towards (or beside) the hex it came from.
+  return neighbors(u.hex, world.cols, world.rows).filter((h) => (!p.from || distance(h, p.from) >= 2) && !unitAt(state, h) && !terrainAt(world, h).impassable
     && !(mech && world.rules.river.mechanizedNeedBridge && unbridgedRiverAt(world, state, u.hex, h)));
 }
 
@@ -376,9 +378,10 @@ export function pursuitHexes(world: World, state: GameState, unitId: string): He
 export function pursueAfterCombat(world: World, state: GameState, unitId: string, hex: Hex): boolean {
   if (!pursuitHexes(world, state, unitId).some((h) => sameHex(h, hex))) return false;
   const u = state.units.find((x) => x.id === unitId)!;
+  const from = [...u.hex] as Hex;
   u.hex = [...hex] as Hex;
   u.hexesMoved = (u.hexesMoved ?? 0) + 1;
-  state.pursuit = { ...state.pursuit!, hex: [...hex] as Hex, left: state.pursuit!.left - 1 };
+  state.pursuit = { ...state.pursuit!, from, hex: [...hex] as Hex, left: state.pursuit!.left - 1 };
   if (state.pursuit.left <= 0) delete state.pursuit;
   updateOwnership(world, state, u);
   updateControl(world, state);

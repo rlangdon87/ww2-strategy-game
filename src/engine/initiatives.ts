@@ -1,7 +1,8 @@
 import { type Hex, distance, hexKey } from './hex';
 import { shakeAround } from './tactics';
 import { modOrderCost, orderBlocked } from './plans';
-import { drawRandom } from './rng';
+import { drawRandom, knownChance } from './rng';
+import { isKnown } from './reserves';
 import { spotReserves } from './reserves';
 import { suppliedHexes } from './supply';
 import type { GameState, Initiative, Unit } from './types';
@@ -109,6 +110,8 @@ export function initiativeTargets(world: World, state: GameState, initiative: In
 export interface PlayResult {
   ok: boolean;
   text: string;
+  // The order showed the player something hidden (air reconnaissance): the screens must not let it be undone.
+  revealed?: boolean;
 }
 
 // scripted: a guided battle's written order. It skips the checks on sight, cost, turn limits and heat (the order is
@@ -156,13 +159,15 @@ export function playInitiative(world: World, state: GameState, id: string, targe
       const u = targetUnit!;
       const cover = state.effects.find((e) => e.kind === 'fighterCover' && e.owner === u.side && e.hex && distance(e.hex, u.hex) <= (e.bonus ?? 3));
       if (cover) {
-        if (drawRandom(state, side, 'order') < (cover.chance ?? 0.5)) {
+        const chance = cover.chance ?? 0.5;
+        if (isKnown(state) ? knownChance(state, side, 'intercept', chance) : drawRandom(state, side, 'order') < chance) {
           text = `${ini.name} on ${u.name} is turned back by enemy fighters (${cover.name}).`;
           break;
         }
       }
       state.effects.push({ kind: 'disrupt', owner: side, name: ini.name, unitId: u.id });
-      const hit = !opts.noLoss && drawRandom(state, side, 'order') < (ini.stepLossChance ?? 0);
+      const lossChance = ini.stepLossChance ?? 0;
+      const hit = !opts.noLoss && (isKnown(state) ? lossChance > 0 && knownChance(state, side, 'airLoss', lossChance) : drawRandom(state, side, 'order') < lossChance);
       if (hit) {
         u.steps--;
         state.stepsLost[u.side]++;
@@ -252,7 +257,7 @@ export function playInitiative(world: World, state: GameState, id: string, targe
   if (ini.oncePerGame) state.usedOnce.push(ini.id);
   (state.ordersUsed ??= {})[ini.id] = (state.ordersUsed[ini.id] ?? 0) + 1;
   state.log.push({ turn: state.turn, side, text: `Order: ${text}` });
-  return { ok: true, text };
+  return { ok: true, text, ...(ini.effect === 'recon' ? { revealed: true } : {}) };
 }
 
 // River edges around a hex, either those with a working bridge or those without.
