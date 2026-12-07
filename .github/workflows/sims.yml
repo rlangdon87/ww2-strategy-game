@@ -130,6 +130,14 @@ jobs:
           npx vite preview --port 4173 --strictPort &
           npx --yes wait-on@8 -t 60000 http://localhost:4173/
           node tools/screenshots.mjs screenshots
+      # Both guided battles played through the real coach, beat by beat. Fails on a stuck beat or a page error.
+      - name: Play the guided battles
+        if: always()
+        run: |
+          npx vite preview --port 4174 --strictPort &
+          npx --yes wait-on@8 -t 60000 http://localhost:4174/
+          URL=http://localhost:4174/ node tools/guide-walk.mjs screenshots/guide-first
+          URL=http://localhost:4174/ LESSON=allies node tools/guide-walk.mjs screenshots/guide-allies
       - uses: actions/upload-artifact@v4
         if: always()
         with:
