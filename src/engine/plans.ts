@@ -279,8 +279,10 @@ export function checkObjectives(world: World, state: GameState, final: boolean):
   for (const o of state.objectives ?? []) {
     if (o.done) continue;
     const due = o.atEndOfTurn === 'end' ? final : o.atEndOfTurn === state.turn || (final && typeof o.atEndOfTurn === 'number' && o.atEndOfTurn <= state.turn);
-    if (!due) continue;
-    const ok = objectiveMet(world, state, o);
+    // A "reach" goal is won the first time it holds at the end of a turn up to its deadline.
+    const early = !due && !!o.reach && typeof o.atEndOfTurn === 'number' && state.turn < o.atEndOfTurn && objectiveMet(world, state, o);
+    if (!due && !early) continue;
+    const ok = early || objectiveMet(world, state, o);
     o.done = ok ? 'won' : 'failed';
     const who = world.scenario.sides[o.side].name;
     if (ok) (state.bonus ??= []).push({ side: o.side, points: o.points, label: o.label });

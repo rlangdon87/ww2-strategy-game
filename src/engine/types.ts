@@ -206,6 +206,7 @@ export interface Objective {
   side?: Side; // who scores; defaults to the side whose plan or card it is
   maxPocketed?: { count: number; nations: string[] }; // and lose no more than this many units in pockets
   supplied?: boolean; // each place needs one of your units in it, in supply (an isolated drop doesn't count)
+  reach?: boolean; // won the first time it holds at the end of any turn up to atEndOfTurn ("reach X by"), not only on that turn
 }
 
 export interface PlanDef {

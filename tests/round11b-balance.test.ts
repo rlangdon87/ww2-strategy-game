@@ -9,7 +9,7 @@ import quickJson from '../src/data/sedan-1940.json';
 import { type AiReport, runAiTurn, withdrawWorn } from '../src/engine/ai';
 import { type Hex, distance, hexKey, neighbors } from '../src/engine/hex';
 import { endTurn, newGame } from '../src/engine/game';
-import { aiCardChoice, checkCards, coastHex, objectiveMet, placeHex } from '../src/engine/plans';
+import { aiCardChoice, checkCards, checkObjectives, coastHex, objectiveMet, placeHex } from '../src/engine/plans';
 import { enemyGroundCost, suppliedHexes, updateSupply } from '../src/engine/supply';
 import { wearAndRefit } from '../src/engine/tactics';
 import type { GameState, MapData, Rules, Scenario, Unit } from '../src/engine/types';
@@ -148,6 +148,21 @@ describe('round 11b: surrenders and plan goals', () => {
     const g = W.scenario.plans!.german;
     expect(g.find((p) => p.id === 'g1')!.objective.atEndOfTurn).toBe(8);
     expect(g.find((p) => p.id === 'g2')!.objective.atEndOfTurn).toBe(7);
+  });
+  it('Reach the sea is won the first turn Germany holds a Channel port, up to its deadline', () => {
+    const s = newGame(W, 3, undefined, { german: 'g1', allied: 'a1' });
+    const o = s.objectives!.find((x) => x.label === 'Reach the sea')!;
+    expect(o.reach).toBe(true);
+    s.turn = 5;
+    checkObjectives(W, s, false);
+    expect(o.done).toBeUndefined();
+    s.owners[hexKey(placeHex(W, 'Abbeville')!)] = 'german';
+    checkObjectives(W, s, false);
+    expect(o.done).toBe('won');
+    expect(s.bonus?.some((b) => b.label === 'Reach the sea')).toBe(true);
+    // An ordinary hold goal still waits for its own turn.
+    const kb = { ...W.scenario.plans!.german.find((p) => p.id === 'g2')!.objective };
+    expect(kb.reach).toBeUndefined();
   });
   it('a goal with a count is met by holding that many of its places (Defence in depth: 3 of 4)', () => {
     const Q = world(undefined, quickJson);

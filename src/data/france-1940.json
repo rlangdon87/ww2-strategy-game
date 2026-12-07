@@ -1241,6 +1241,7 @@
       "Dunkirk"
      ],
      "any": true,
+     "reach": true,
      "atEndOfTurn": 8,
      "points": 5
     },
@@ -1286,7 +1287,7 @@
      {
       "from": 5,
       "to": 7,
-      "text": "Reach the sea by 31 May (Abbeville, Boulogne, Calais or Dunkirk), then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."
+      "text": "Reach the sea by 31 May: hold Abbeville, Boulogne, Calais or Dunkirk at the end of any turn up to then and the goal is yours. Then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."
      },
      {
       "from": 8,
