@@ -50,16 +50,15 @@ export function renderAimStrip(ui: UI): string {
   return `<div class="aimstrip ${busy ? 'narrow' : ''}" data-budget="32" data-panel="aim" data-hl-group="advice">${main}${busy ? '' : stepHtml}${bubble}</div>`;
 }
 
-// The victory tug meter: Allied win / draw / German win zones, with "you are here". It slides and pulses when
-// the score moves, and rings a bell when a city changes hands (see noteTug).
+// The victory tug meter: one bar with 0 in the middle. The rope is pulled from the centre toward whoever is ahead
+// (Allied blue to the left, German grey to the right), the knob carries the score, and a gold notch marks the score
+// you need. It slides and pulses when the score moves, and rings a bell when a city changes hands (see noteTug).
 export function tugRange(world: World) {
-  const s = world.scenario.scoring as World['scenario']['scoring'] & { germanDecisiveAt?: number; alliedDecisiveAt?: number };
-  const gap = Math.max(4, s.germanVictoryAt - s.alliedVictoryAt);
-  const lo = Math.min(s.alliedDecisiveAt ?? s.alliedVictoryAt - gap, s.alliedVictoryAt - 2);
-  const hi = Math.max(s.germanDecisiveAt ?? s.germanVictoryAt + gap, s.germanVictoryAt + 2);
-  return { lo, hi, a: s.alliedVictoryAt, g: s.germanVictoryAt };
+  const s = world.scenario.scoring;
+  const m = Math.max(4, Math.ceil(Math.max(Math.abs(s.germanVictoryAt), Math.abs(s.alliedVictoryAt)) * 1.2));
+  return { lo: -m, hi: m, a: s.alliedVictoryAt, g: s.germanVictoryAt };
 }
-export const tugPct = (world: World, v: number) => { const r = tugRange(world); return Math.max(1.5, Math.min(98.5, ((v - r.lo) / (r.hi - r.lo)) * 100)); };
+export const tugPct = (world: World, v: number) => { const r = tugRange(world); return Math.max(3, Math.min(97, ((v - r.lo) / (r.hi - r.lo)) * 100)); };
 
 let lastTug: { key: string; total: number; owners: string } | null = null;
 // Where the marker was last drawn, so the new one can slide from there. Returns the start percentage and whether
@@ -74,38 +73,76 @@ export function noteTug(world: World, game: GameState): { from: number; moved: b
   return { from: tugPct(world, prev.total), moved: prev.total !== total, flipped: prev.owners !== owners };
 }
 
+const fillOf = (p: number) => `left:${Math.min(50, p).toFixed(1)}%;width:${Math.abs(p - 50).toFixed(1)}%`;
+
 export function renderTug(ui: UI, from: number, pulse: boolean): string {
   const world = ui.world!, game = ui.game!;
   const sc = score(world, game);
   const r = tugRange(world);
   const me = viewer(game);
-  const pa = tugPct(world, r.a), pg = tugPct(world, r.g), now = tugPct(world, sc.total);
+  const now = tugPct(world, sc.total);
   const pts = fmtPts(sc.total);
-  // The notch marks the score you need: Germany at the right-hand zone's edge, the Allies at the left-hand one's.
+  // The notch marks the score you need. Its words sit inside the bar, on the side away from the winning end, and
+  // move out of the knob's way after drawing (layoutTugGoal); gold caps keep the notch in sight under the knob.
   const goal = me === 'german' ? r.g : r.a;
-  const notch = me === 'german' ? pg : pa;
-  const winWord = me === 'german' ? `win ≥ +${r.g}` : `win ≤ ${r.a === 0 ? '0' : fmtPts(r.a)}`;
-  const close = Math.abs(now - notch) < 16;
-  return `<button class="goalbar tug${pulse ? ' pulse' : ''}" data-action="score" title="Score now ${pts} (${sc.grade}). You need ${me === 'german' ? `+${goal} or more` : `${fmtPts(goal)} or less`} after turn ${world.scenario.turns}: Germany wins at +${r.g}, the Allies at ${fmtPts(r.a)}. Click for the breakdown." data-budget="10" data-panel="tug">
-    <span class="tug-side a" style="--side:${sideColor(world, 'allied')}">${sideName(world, 'allied')}</span>
+  const notch = tugPct(world, goal);
+  const winWord = me === 'german' ? `win +${r.g}` : `win ≤ ${r.a === 0 ? '0' : fmtPts(r.a)}`;
+  const labelLeft = me === 'german'; // words to the left of a German notch, to the right of an Allied one
+  const goalPos = labelLeft ? `right:${(100 - notch + 2).toFixed(1)}%` : `left:${(notch + 2).toFixed(1)}%`;
+  const short = me === 'german' ? `+${r.g}` : r.a === 0 ? '0' : fmtPts(r.a);
+  const ahead = sc.total > 0 ? 'g' : sc.total < 0 ? 'a' : '';
+  return `<button class="goalbar tug${pulse ? ' pulse' : ''}" data-action="score" title="Score now ${pts} (${sc.grade}). You need ${me === 'german' ? `+${goal} or more` : `${fmtPts(goal)} or less`} after turn ${world.scenario.turns}: Germany wins at +${r.g}, the Allies at ${fmtPts(r.a)} or less. Click for the breakdown." data-budget="10" data-panel="tug">
+    <span class="tug-side a">${sideName(world, 'allied')}</span>
     <span class="tug-track">
-      <span class="tz a" style="width:${pa}%;--side:${sideColor(world, 'allied')}"></span>
-      <span class="tz d" style="left:${pa}%;width:${pg - pa}%"></span>
-      <span class="tz g" style="left:${pg}%;width:${100 - pg}%;--side:${sideColor(world, 'german')}"></span>
-      <span class="tug-notch" style="left:${notch}%">${close ? '' : `<span class="tug-goal">${winWord}</span>`}</span>
-      <span class="tug-mark" style="left:${from}%" data-to="${now}"><span class="tug-now">${firstUse('tug', 'you')} ${pts}${close ? ` <span class="tug-goal-in">· ${winWord}</span>` : ''}</span></span>
+      <span class="tug-fill ${ahead}" style="${fillOf(from)}" data-to="${fillOf(now)}"></span>
+      <span class="tug-mid"></span>
+      <span class="tug-notch" style="left:${notch.toFixed(1)}%"></span>
+      <span class="tug-goal" style="${goalPos}" data-notch="${notch.toFixed(1)}" data-side="${labelLeft ? 'l' : 'r'}" data-short="${short}">${winWord}</span>
+      <span class="tug-mark" style="left:${from.toFixed(1)}%" data-to="${now.toFixed(1)}">${firstUse('tug', 'you')}<b>${pts}</b></span>
+      <span class="tug-cap" style="left:${notch.toFixed(1)}%"></span>
     </span>
-    <span class="tug-side g" style="--side:${sideColor(world, 'german')}">${sideName(world, 'german')}</span>
+    <span class="tug-side g">${sideName(world, 'german')}</span>
   </button>`;
 }
 
 // After the screen is drawn: slide the marker from its old spot to the new one.
 export function animateTug(root: HTMLElement): void {
   const m = root.querySelector('.tug-mark') as HTMLElement | null;
+  const f = root.querySelector('.tug-fill') as HTMLElement | null;
   if (!m?.dataset.to) return;
   const to = m.dataset.to;
+  layoutTugGoal(root, Number(to));
   if (m.style.left === `${to}%`) return;
-  requestAnimationFrame(() => requestAnimationFrame(() => { m.style.left = `${to}%`; }));
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    m.style.left = `${to}%`;
+    if (f?.dataset.to) f.setAttribute('style', f.dataset.to);
+  }));
+}
+
+// The target's words must never sit under the knob. Measured where the knob will end up: if the full words would
+// touch it, the number alone goes on the notch's far side (past the knob if need be); if even that has no room,
+// only the notch and its caps show, and the tooltip says the rest.
+function layoutTugGoal(root: HTMLElement, to: number): void {
+  const t = root.querySelector('.tug-track') as HTMLElement | null;
+  const g = root.querySelector('.tug-goal') as HTMLElement | null;
+  const m = root.querySelector('.tug-mark') as HTMLElement | null;
+  if (!t || !g || !m) return;
+  const tw = t.clientWidth, pw = m.offsetWidth;
+  if (!tw || !pw) return;
+  const k0 = (tw * to) / 100 - pw / 2 - 4, k1 = (tw * to) / 100 + pw / 2 + 4; // the knob, with a little air
+  const n = (tw * Number(g.dataset.notch)) / 100;
+  const left = g.dataset.side === 'l';
+  const gw = g.offsetWidth;
+  const g0 = left ? n - 6 - gw : n + 6, g1 = g0 + gw;
+  if (g1 < k0 || g0 > k1) return; // clear of the knob
+  g.textContent = g.dataset.short ?? '';
+  g.classList.add('far');
+  const sw = g.offsetWidth;
+  // The far side: past the notch, and past the knob if it reaches over.
+  const x = left ? Math.max(n + 5, k1) : Math.min(n - 5, k0) - sw;
+  if (x < 4 || x + sw > tw - 4) { g.style.visibility = 'hidden'; return; }
+  g.style.left = `${x}px`;
+  g.style.right = 'auto';
 }
 
 // The Advice panel: the general's steps as icon rows (hover = on the map), a few hints read from the battle,

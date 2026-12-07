@@ -40,7 +40,7 @@ button.link { background: none; border: 0; padding: 0; color: var(--muted); font
 .topbar .ghost { padding: 7px 8px; }
 .topbar h1 { font-size: 16px; margin: 0; white-space: nowrap; }
 .track { display: flex; align-items: center; gap: 4px; font-size: 12px; }
-.track .d { position: relative; padding: 3px 7px; border-radius: 6px; color: var(--muted); background: #222b35; white-space: nowrap; }
+.track .d { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 6px; color: var(--muted); background: #222b35; white-space: nowrap; }
 .track .d.past { opacity: .45; }
 .track .d.now { background: var(--accent); color: #1b1404; font-weight: 700; }
 .stepper { display: flex; gap: 2px; list-style: none; margin: 0; padding: 0; font-size: 12px; }
@@ -734,7 +734,7 @@ svg.ic.gold { color: var(--accent); }
 .menu-sound .snd-row input[type=range] { height: 14px; }
 @media (prefers-reduced-motion: reduce) {
   #hl-layer .hl-target, .goalbar.tug.pulse .tug-mark, .stamp, .spips i.fall { animation: none; }
-  .tug-mark { transition: none; }
+  .tug-mark, .tug-fill { transition: none; }
 }
 .aimstrip .aim-main { flex: none; }
 .aim-steps { display: flex; align-items: stretch; min-width: 0; overflow: hidden; }
@@ -824,31 +824,32 @@ svg.ic.gold { color: var(--accent); }
 .topbar .howto-btn { border-radius: 8px; }
 .topbar .ghost:hover { background: rgba(255, 255, 255, .06); }
 .track .turn-of { color: var(--muted); font-size: 12px; margin-left: 2px; }
-.track .d.has-mk { padding-right: 9px; }
-.track .mks { position: absolute; top: -6px; right: -5px; display: flex; gap: 1px; }
-.track .mk { display: grid; place-items: center; width: 13px; height: 13px; border-radius: 50%; font-style: normal; font-size: 10px; font-weight: 800; line-height: 1; border: 1.5px solid var(--ink); }
+.track .d.has-mk { padding-right: 4px; }
+.track .mks { display: inline-flex; gap: 2px; }
+.track .mk { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; font-style: normal; font-size: 10px; font-weight: 800; line-height: 1; }
 .track .mk.own { background: var(--good); color: #0b2a14; }
 .track .mk.foe { background: #e05a4f; color: #fff; }
 
-.goalbar.tug { margin: 0; display: grid; grid-template-columns: auto minmax(160px, 260px) auto; align-items: start; column-gap: 9px; padding: 5px 10px 3px; border-radius: 10px; }
+.goalbar.tug { margin: 0; display: grid; grid-template-columns: auto minmax(170px, 300px) auto; align-items: center; column-gap: 9px; padding: 5px 10px; border-radius: 10px; }
 .goalbar.tug:hover { border-color: #3a4655; background: rgba(255, 255, 255, .03); }
-.tug-side { font-size: 12.5px; font-weight: 800; letter-spacing: .01em; line-height: 14px; }
+.tug-side { display: flex; align-items: center; height: 20px; padding-top: 2px; box-sizing: border-box; font-size: 12.5px; font-weight: 800; letter-spacing: .01em; line-height: 1; }
 .tug-side.a { color: #8fb3ff; }
 .tug-side.g { color: #c8d4c2; }
-.tug-track { position: relative; height: 14px; margin-bottom: 15px; border-radius: 7px; background: #2b3542; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
-.tz { position: absolute; top: 0; bottom: 0; }
-.tz.a { left: 0; border-radius: 7px 0 0 7px; background: linear-gradient(180deg, #6f9bff, #3f6fe0); }
-.tz.d { background: #3a4553; }
-.tz.g { border-radius: 0 7px 7px 0; background: linear-gradient(180deg, #c9d6c3, #92a48c); }
-.tug-notch { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 3px solid #f5c542; margin-left: -1.5px; border-radius: 2px; }
-.tug-goal, .tug-goal-in { color: #f5c542; font-weight: 800; }
-.tug-goal { position: absolute; top: 19px; left: 0; transform: translateX(-50%); font-size: 11px; line-height: 12px; white-space: nowrap; }
-.tug-mark { position: absolute; top: -5px; width: 8px; height: 24px; margin-left: -4px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 2px #10161d, 0 1px 6px rgba(0, 0, 0, .6); transition: left .9s cubic-bezier(.3,.9,.3,1); }
-.tug-now { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); font-size: 11px; line-height: 12px; font-weight: 800; color: #fff; white-space: nowrap; }
-.tug-now .fu { color: var(--muted); font-weight: 600; }
+.tug-track { position: relative; height: 20px; border-radius: 10px; background: #26303c; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .09); }
+.tug-fill { position: absolute; top: 3px; bottom: 3px; border-radius: 7px; transition: left .9s cubic-bezier(.3,.9,.3,1), width .9s cubic-bezier(.3,.9,.3,1); }
+.tug-fill.a { background: linear-gradient(180deg, #7ea6ff, #4373e2); }
+.tug-fill.g { background: linear-gradient(180deg, #cfdbc9, #93a58d); }
+.tug-mid { position: absolute; left: 50%; top: 2px; bottom: 2px; width: 2px; margin-left: -1px; border-radius: 1px; background: rgba(255, 255, 255, .45); }
+.tug-notch { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #f5c542; box-shadow: 0 0 0 1.5px #10161d; }
+.tug-cap { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; z-index: 2; pointer-events: none; background: linear-gradient(180deg, #f5c542 0 5px, transparent 5px calc(100% - 5px), #f5c542 calc(100% - 5px)); border-radius: 2px; }
+.tug-goal.far { font-size: 10.5px; }
+.tug-goal { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-size: 11px; font-weight: 800; color: #f5c542; white-space: nowrap; pointer-events: none; }
+.tug-mark { position: absolute; top: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 3px; height: 20px; min-width: 34px; padding: 0 7px; justify-content: center; border-radius: 10px; background: #fff; color: #10161d; font-size: 12px; line-height: 1; white-space: nowrap; box-shadow: 0 0 0 2px #10161d, 0 1px 6px rgba(0, 0, 0, .6); transition: left .9s cubic-bezier(.3,.9,.3,1); }
+.tug-mark b { font-weight: 800; }
+.tug-mark .fu { color: #5b6673; font-weight: 600; font-size: 11px; }
 .goalbar.tug.pulse .tug-mark { animation: tugpulse 1s ease-out 3; }
 @keyframes tugpulse { 50% { box-shadow: 0 0 0 2px #10161d, 0 0 0 8px rgba(245,197,66,.6); } }
-@media (max-width: 1250px) { .goalbar.tug { grid-template-columns: auto minmax(140px, 200px) auto; } }
+@media (max-width: 1250px) { .goalbar.tug { grid-template-columns: auto minmax(150px, 220px) auto; } }
 @media (max-width: 1150px) { .topbar { gap: 10px; } .tug-side { font-size: 11.5px; } }
 
 /* ---------- fairer luck: likely and worst case (10.6) ---------- */
