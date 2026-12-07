@@ -2,8 +2,8 @@
 // bar, the odds with a one-word verdict, the arms slots ("lit = bonus earned"), the six die faces in words, one
 // "why" line and factor chips; the full reasoning sits behind "why, in words". Result: a stamp (RETREATS,
 // LOSES 1, BROKEN...), the roll, the defender's strength pips with the lost one falling, Advance + risk chip.
-import { type CombatPreview, attackStrength, canProbe, defenseStrength, eligibleAttackers, forecastFromPreview, knownForecast, previewCombat, STEADY_MIN_GOOD, shortMod, KNOWN_WORD, WIPED_OUT_WORD } from '../engine/combat';
-import { knownBody, revealHtml } from './known-ui';
+import { type CombatPreview, attackStrength, canProbe, defenseStrength, eligibleAttackers, forecastFromPreview, knownForecast, previewCombat, STEADY_MIN_GOOD, shortMod, KNOWN_WORD, WIPED_OUT_WORD, outcomeOf } from '../engine/combat';
+import { ZONES, knownBody, revealHtml, zoneOf } from './known-ui';
 import { canPrepare, preparedBy } from '../engine/tactics';
 import { distance, hexKey } from '../engine/hex';
 import type { AttackStyle, GameState, Side } from '../engine/types';
@@ -121,6 +121,32 @@ export function whyOne(p: CombatPreview): string {
   return pos.length ? `Why: ${list(pos)} help.` : `Why: ${list(neg)} hold you back.`;
 }
 
+// Dice on the same track as known results (round 11.5, one look for both modes): each zone lists the rolls that
+// land there and is shaded by how many; the likeliest zone is outlined like known results' one result. A roll that
+// only hurts the defender (it loses a step and holds) gets its own zone, shown only when some roll does that; one
+// that wipes the defender out counts with "Pushed back + loss" (the hex is yours). Steady luck strikes the failing
+// rolls through (they become good ones).
+export function diceTrack(p: CombatPreview, defSteps: number, sure = false): string {
+  const hurtZone = p.faces.some((f) => outcomeOf(f, defSteps) === 'hurt');
+  const zones = hurtZone ? [...ZONES.slice(0, 2), { r: 'DL' as const, label: 'Holds, hurt' }, ...ZONES.slice(2)] : ZONES;
+  const shift = hurtZone ? 1 : 0;
+  const zoneFor = (f: CombatPreview['faces'][number]): number => {
+    if (f === 'DL' || f === 'DL2') return outcomeOf(f, defSteps) === 'hurt' ? 2 : zoneOf('DLR') + shift;
+    const z = zoneOf(f);
+    return z >= 2 ? z + shift : z;
+  };
+  const by: number[][] = zones.map(() => []);
+  p.faces.forEach((f, i) => by[zoneFor(f)].push(i + 1));
+  const top = Math.max(...by.map((b) => b.length));
+  const said = zones.map((z, i) => (by[i].length ? `${z.label}: ${by[i].length} in 6` : '')).filter(Boolean).join(', ');
+  return `<div class="kn-track dice" style="--zones:${zones.length}" role="img" aria-label="Rolls: ${said}">${zones.map((z, i) => {
+    const n = by[i].length, fail = i <= 1, hurt = hurtZone && i === 2;
+    const cls = !n ? 'above' : `has ${fail ? 'bad' : hurt ? 'fair' : 'good'}${n === top ? ' cur' : ''}${sure && fail ? ' steadied' : ''}`;
+    const tip = n ? `${n} in 6: roll ${by[i].join(', ')}${sure && fail ? '. Steady luck turns these into good results' : ''}` : 'No roll lands here';
+    return `<span class="kz ${cls}" style="--n:${n}" title="${tip}"><i>${z.label}</i>${n ? `<em>${by[i].map((d) => `<u>${d}</u>`).join('')}</em>` : ''}</span>`;
+  }).join('')}</div>`;
+}
+
 export function dieFacesWords(p: CombatPreview, sure = false): string {
   return `<div class="faces">${p.faces.map((r, i) => {
     const fail = r === 'AL' || r === 'NE';
@@ -135,16 +161,6 @@ export function cantJoinShort(why: string): string {
   if (/preparing/.test(why)) return 'preparing';
   if (/only defends/.test(why)) return 'defends only';
   return "can't";
-}
-
-// The odds as a track of columns: the hollow ring is where raw strength puts it, the filled one where the bonuses
-// and penalties end up, coloured by the verdict, so the bar can never disagree with the words.
-export function oddsTrack(world: World, p: CombatPreview, cls: string, need: number, nextLabel?: string): string {
-  const cols = world.rules.combat.columns;
-  const lo = Math.min(p.baseColumn, p.column), hi = Math.max(p.baseColumn, p.column);
-  const cells = cols.map((c, i) => `<span class="oc${i === p.column ? ` fin ${cls}` : ''}${i === p.baseColumn && i !== p.column ? ' base' : ''}${i > lo && i < hi ? ' path' : ''}">${c.label}</span>`).join('');
-  const more = nextLabel && need > 0 ? ` ${half(Math.ceil(need * 2) / 2)} more strength would reach ${nextLabel} before the bonuses and penalties.` : '';
-  return `<div class="odds-track" title="Strength ${half(p.attack)} against ${half(p.defense)} gives ${cols[p.baseColumn]?.label}; bonuses and penalties move it to ${p.columnLabel}.${more}">${cells}</div>`;
 }
 
 // The reasons under the headline: "7½ vs 4½ = 3:2 → 1:2: river −2, city −1". Plain names, signed steps; the cap
@@ -199,11 +215,9 @@ export function renderPlanner(ui: UI): string {
     // Known results: one result on a track, no dice (known-ui.ts).
     const kf = isKnownGame(game) ? knownForecast(world, chosen, target, game, { style: ui.attackStyle ?? undefined, viewer: me }) : undefined;
     body = kf ? knownBody(ui, kf, chosen, target, { styles: segs, arms: armsHtml, foot, why: `${why}</div>` }) : `${segs}
-      <div class="odds-row">${p.style === 'probe' ? '' : `<span class="big ${verdict.cls}" title="${GLOSS.odds}">${p.columnLabel}</span>`}${verdictChip(p, target.steps, st.sure)}${steadyChip(st)}${warn}</div>
-      ${p.style !== 'probe' ? `${oddsTrack(world, p, verdict.cls, need, next?.label)}${oddsWhy(p, cols[p.baseColumn]?.label ?? '')}` : ''}
-      ${p.style !== 'probe' ? luckRow(p, st.sure) : ''}
+      <div class="odds-row">${p.style === 'probe' ? '' : `<span class="big ${verdict.cls}" title="${GLOSS.odds}${next && need > 0 ? ` ${half(Math.ceil(need * 2) / 2)} more strength would reach ${next.label} before the bonuses and penalties.` : ''}">${p.columnLabel}</span>`}${verdictChip(p, target.steps, st.sure)}${steadyChip(st)}${warn}</div>
+      ${p.style !== 'probe' ? `${diceTrack(p, target.steps, st.sure)}${oddsWhy(p, cols[p.baseColumn]?.label ?? '')}` : dieFacesWords(p, st.sure)}
       ${armsHtml}
-      ${dieFacesWords(p, st.sure)}
       ${foot}
       ${why}</div>`;
   } else body = `<div class="small muted">${firstUse('pick-attackers', 'Tap a unit above to bring it in.')}</div><div class="row planner-foot"><button data-action="cancel-attack">Cancel</button></div>`;

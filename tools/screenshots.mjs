@@ -379,6 +379,31 @@ await session('reading', desktop, [
   }],
 ]);
 
+// Dice on the same track as known results (round 11.6): the dice planner shows the rolls on the result track.
+await session('dice', desktop, [
+  ['01-planner', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await page.click('[data-scn="sedan-1940"]', { timeout: 5000 });
+    await page.click('[data-side="german"]', { timeout: 5000 });
+    await page.click('[data-combat="dice"]', { timeout: 5000 });
+    await page.click('[data-action="begin"]', { timeout: 5000 });
+    await pickPlan(page);
+    await page.evaluate(() => {
+      const w = window.__ww2; const g = w.ui.game;
+      const at = (h) => g.units.find((u) => u.onMap && u.hex[0] === h[0] && u.hex[1] === h[1]);
+      const nb = ([c, r]) => { const o = r & 1 ? [[c, r - 1], [c + 1, r - 1], [c, r + 1], [c + 1, r + 1]] : [[c - 1, r - 1], [c, r - 1], [c - 1, r + 1], [c, r + 1]]; return [[c - 1, r], [c + 1, r], ...o]; };
+      const foe = g.units.find((u) => u.id === 'a-9-xli') ?? g.units.find((u) => u.side === 'allied' && u.onMap);
+      const spots = nb(foe.hex).filter((h) => !at(h));
+      ['g-xix', 'g-xli'].forEach((id, i) => { const u = g.units.find((x) => x.id === id); if (u && spots[i]) u.hex = spots[i]; });
+      g.phase = 'combat'; w.ui.selected = null; w.render();
+    });
+    await page.locator('polygon.attackable').first().dispatchEvent('click', undefined, { timeout: 5000 });
+    await page.mouse.move(5, 400);
+    const rolls = await page.locator('.card.planner .kn-track.dice u').count();
+    if (rolls !== 6) errors.push(`dice: the dice planner's track shows ${rolls} rolls, not 6`);
+  }],
+]);
+
 // Click check for the cost against 1940 (round 11.5): the campaign's end screen folds it away under History's
 // verdict, and a click opens losses, surrenders and the Dunkirk evacuation beside 1940.
 await session('verdict-cost', desktop, [
