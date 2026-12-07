@@ -37,6 +37,8 @@ export interface Theatre {
    * battle's score only counts cities taken during it). Lowers every score line by that many points.
    */
   bankedShare?: number;
+  /** Combat mode for computer-played battles and the outcome tables: the battle game's default ('known' from round 11.1). */
+  combat?: 'dice' | 'known';
   /** Computer settings per battle side for computer-played battles and the outcome tables. */
   computer: Record<BattleSide, 'easy' | 'normal' | 'hard'>;
   oilShort?: { mechMove: number };

@@ -39,6 +39,8 @@ export interface OutcomeTable {
   theatre: string;
   builtFrom: { commit: string; rules: string; scenario: string; date: string };
   computer: Record<'german' | 'allied', string>;
+  /** Combat mode the battles were played in (tables before run 3 were dice). */
+  combat?: 'dice' | 'known';
   /** Bit order of the held mask. */
   regions: string[];
   /** Order of the per-nation columns. */
