@@ -44,7 +44,7 @@ export function goalOf(world: World, game: GameState | null | undefined, side: '
 }
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 11.17';
+export const GAME_VERSION = 'Round 11.18';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -92,8 +92,9 @@ export function feedbackUrl(ui: UI): string {
   return `https://github.com/rlangdon87/ww2-strategy-game/issues/new?title=${encodeURIComponent('Feedback: ')}&body=${encodeURIComponent(body)}`;
 }
 
-export function exportSave(world: World, game: GameState): string {
-  return JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: world.scenario.id, game });
+// planPick: exported on the plan screen, so an import reopens the plan pick (round 13 bug).
+export function exportSave(world: World, game: GameState, planPick = false): string {
+  return JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: world.scenario.id, game, ...(planPick ? { planPick } : {}) });
 }
 
 export interface UI {

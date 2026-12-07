@@ -1,11 +1,11 @@
 // The aim, the general's advice and the score as pictures (round 10.5c, M2). The aim strip is icons: target place,
 // date, points and an on/off-track pill (tick or cross), then the general's advice as up to 3 numbered steps.
 // Hover or tap any of them and the map lights up (focus.ts). The victory tug meter replaces the score sentence.
-import { score, tempoInReach } from '../engine/game';
-import { hexKey } from '../engine/hex';
-import { planOf } from '../engine/plans';
+import { capSteps, score, stepPoints, tempoInReach } from '../engine/game';
+import { distance, hexKey } from '../engine/hex';
+import { moveMod, planOf } from '../engine/plans';
 import { type World, enemyOf, liveUnits } from '../engine/world';
-import type { GameState } from '../engine/types';
+import type { GameState, Side } from '../engine/types';
 import { type UI, dateOf, sideColor, sideName, marks, marksNote, viewer, visibleIds } from './core';
 import { firstUse, generalChip, ic } from './glyphs';
 import { currentAdvice } from './focus';
@@ -17,6 +17,7 @@ import { fmtPts } from './clarity';
 import { isGuided } from './guide';
 import { shortName } from './combat-ui';
 import { phaseTip } from './tips';
+import { lastDay } from './verdict';
 import { renderGoalChips } from './goals';
 
 const q = (s: string) => s.replace(/"/g, '&quot;').replace(/<[^>]+>/g, '');
@@ -171,14 +172,63 @@ export function projectScore(world: World, game: GameState, trail: Record<number
   return { at, need, ok: gap <= 0, gap };
 }
 
-// The projection in words: "At this pace: about +4 by the end · 2 short of a win".
-export function projectText(world: World, game: GameState, trail: Record<number, number> | undefined, html = true): string {
-  const p = projectScore(world, game, trail);
-  if (!p) return '';
-  const tail = p.ok ? 'on course to win' : `${p.gap} short of a win`;
-  return html
-    ? `At this pace: <b>about ${p.at === 0 ? '0' : fmtPts(p.at)}</b> by the end · <span class="${p.ok ? 'ok' : 'warn'}">${tail}</span>`
-    : `At this pace: about ${p.at === 0 ? '0' : fmtPts(p.at)} by the end, ${tail}.`;
+// What it takes to win from here, as a to-do (round 13: "about +16 by the end, on course" on turn 2 misled a newcomer
+// who then drew): "Need +3 in 4 turns: Stonne +1, Montcornet +2, or destroy 4 more enemy steps." The nearest places
+// the enemy holds (with any tempo bonus still open) come first, then enemy strength to destroy.
+export function needToDo(world: World, game: GameState, me: Side): { gap: number; text: string } | null {
+  if (game.gameOver) return null;
+  const s = marks(world, game);
+  const now = score(world, game).total;
+  const ger = me === 'german';
+  const need = ger ? s.germanVictoryAt : s.alliedVictoryAt;
+  const gap = ger ? need - now : now - need;
+  if (gap <= 0) return { gap, text: ger ? `Enough to win now (${fmtPts(now)}, need +${need}): hold on to it to the end.` : `Winning now: keep Germany at ${fmtPts(need)} or less to the end.` };
+  const left = Math.max(1, world.scenario.turns - game.turn + 1);
+  // Units that can go and take places this turn (not ones the opening holds in place, like Army Group C at Metz).
+  const mine = liveUnits(game, me).filter((u) => { const t = world.rules.unitTypes[u.type]; return t.attackPerStep > 0 && t.movement > 0 && !t.hq && !moveMod(world, game, u).frozen; });
+  // Turns away for the fastest unit (a panzer corps 10 hexes off is nearer than a foot corps 4 hexes off).
+  const near = (h: [number, number]) => Math.min(99, ...mine.map((u) => Math.ceil(distance(u.hex, h) / Math.max(1, world.rules.unitTypes[u.type].movement))));
+  const goals = new Set(((planOf(world, game, me) as { goals?: { place?: string | null }[] } | undefined)?.goals ?? []).map((x) => x.place).filter(Boolean));
+  // Worth = points per turn away, a plan goal counting half again: near and rich first, the plan's places ahead.
+  const places = world.scenario.places.filter((p) => p.hex && game.owners[hexKey(p.hex)] !== me)
+    .map((p) => ({ name: p.name, d: near(p.hex!), v: p.vp + (ger && p.early && game.turn <= p.early.by && !game.early?.includes(p.name) ? p.early.vp : 0) }))
+    .filter((p) => p.v > 0 && p.d <= Math.min(left, 3)) // the next three turns: what to do now, not the whole war
+    .map((p) => ({ ...p, w: (p.v / (p.d + 1)) * (goals.has(p.name) ? 1.5 : 1) }))
+    .sort((a, b) => b.w - a.w || a.d - b.d);
+  const pick: typeof places = [];
+  for (const p of places) { if (pick.reduce((t, x) => t + x.v, 0) >= gap || pick.length >= 3) break; pick.push(p); }
+  pick.sort((a, b) => a.d - b.d || b.v - a.v);
+  // Enemy steps to destroy for a share of the gap (full points up to the cap, then half); 0 = out of reach.
+  const stepsFor = (want: number) => {
+    const lost = { ...game.stepsLost };
+    const pts = () => (ger ? stepPoints(world, { ...game, stepsLost: lost } as GameState) : capSteps(world, lost.german));
+    const base = pts();
+    let k = 0;
+    while (k < 16 && pts() - base < want) { k++; if (ger) lost.allied++; else lost.german++; }
+    return pts() - base >= want ? k : 0;
+  };
+  const steps = (k: number) => `${k} more enemy step${k > 1 ? 's' : ''}`;
+  const hits = stepsFor(gap);
+  const routes = pick.map((p) => `${p.name} ${fmtPts(ger ? p.v : -p.v)}`);
+  const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
+  const short = gap - pick.reduce((t, x) => t + x.v, 0);
+  const take = `${ger ? 'take' : 'retake'} ${and(routes)}`;
+  let list: string;
+  if (!routes.length) list = hits ? `destroy ${steps(hits)}` : 'take cities and destroy enemy units';
+  else if (short <= 0) list = hits ? `${take}, or destroy ${steps(hits)}` : take;
+  else {
+    // The places alone fall short: say what makes up the rest, so the list never reads as alternatives.
+    const rest = stepsFor(short);
+    list = rest ? `${take}, and destroy ${steps(rest)}${hits ? ` (or ${hits} alone)` : ''}` : `${take}, and destroy enemy units`;
+  }
+  return { gap, text: `Need ${ger ? '+' : '−'}${gap} in ${left} turn${left > 1 ? 's' : ''}: ${list}.` };
+}
+
+// The to-do in words, for the Since card, the score and the goal panels (the name stays for its callers).
+export function projectText(world: World, game: GameState, _trail?: Record<number, number>, html = true): string {
+  const n = needToDo(world, game, viewer(game));
+  if (!n) return '';
+  return html ? `<span class="${n.gap <= 0 ? 'ok' : 'warn'}">${n.text}</span>` : n.text;
 }
 
 // The Advice panel: the general's steps as icon rows (hover = on the map), a few hints read from the battle,
@@ -199,7 +249,7 @@ export function renderAdvice(ui: UI): string {
   if (cut.length) rows.push(`<button class="adv-row hint" data-action="hl-pin" data-key="units:${cut.map((u) => u.id).join(',')}" data-hl="units:${cut.map((u) => u.id).join(',')}" title="Enemy units cut off from supply. Keep them surrounded and they surrender: that pays a bonus.">${ic('cut', 15)}<span>${cut.length} enemy cut off</span></button>`);
   for (const o of game.objectives ?? []) if (o.side === me && !o.done && o.atEndOfTurn === game.turn) rows.push(`<button class="adv-row hint" data-action="hl-pin" data-key="place:${o.hold[0]}" data-hl="place:${o.hold[0]}" title="${q(`"${o.label}" is due at the end of this turn: ${objVerb(o)} ${objPlaces(o)}.`)}">${ic('clock', 15)}<span>${o.hold[0]} due now</span></button>`);
   const open = me === 'german' ? world.scenario.places.filter((p) => p.early && game.turn <= p.early.by && !game.early?.includes(p.name) && tempoInReach(world, game, p.name)).sort((a, b) => a.early!.by - b.early!.by) : [];
-  if (open[0]) rows.push(`<button class="adv-row hint" data-action="hl-pin" data-key="place:${open[0].name}" data-hl="place:${open[0].name}" title="Tempo bonus: take ${open[0].name} by ${dateOf(world, open[0].early!.by)} for ${fmtPts(open[0].early!.vp)}, kept for good.">${ic('clock', 15)}<span>${open[0].name} by ${dateOf(world, open[0].early!.by)} ${fmtPts(open[0].early!.vp)}</span></button>`);
+  if (open[0]) rows.push(`<button class="adv-row hint" data-action="hl-pin" data-key="place:${open[0].name}" data-hl="place:${open[0].name}" title="Tempo bonus: take ${open[0].name} by ${lastDay(world, open[0].early!.by)} for ${fmtPts(open[0].early!.vp)}, kept for good.">${ic('clock', 15)}<span>${open[0].name} by ${lastDay(world, open[0].early!.by)} ${fmtPts(open[0].early!.vp)}</span></button>`);
   const risk = liveUnits(game, me).filter((u) => danger(world, game, u));
   if (risk.length) rows.push(`<button class="adv-row hint bad" data-action="hl-pin" data-key="units:${risk.map((u) => u.id).join(',')}" data-hl="units:${risk.map((u) => u.id).join(',')}" title="Your units in danger (red dot): pull back or put a friend beside them.">${ic('warn', 15)}<span>${risk.length} in danger</span></button>`);
   if (!tip && rows.length === 0) return '';
@@ -224,9 +274,9 @@ export function renderGoal(ui: UI): string {
       : `<div class="enemy-plan unknown" title="${q(`One of: ${(world.scenario.plans?.[them] ?? []).map((p) => p.name).join(', ')}. You'll see it when its goal is met, missed or spotted.`)}"><span class="q">?</span><span>Enemy plan${theirObj && !theirObj.done ? ` · due ${theirObj.atEndOfTurn === 'end' ? 'end' : dateOf(world, theirObj.atEndOfTurn)} · ${fmtPts(me === 'german' ? -theirObj.points : theirObj.points)}` : ''}</span></div>`
     : '';
   return `<div class="card goal-card" data-budget="40" data-panel="goal"><div class="card-h">Goal <span class="info" title="${q(world.scenario.sides[me].goal)}">${ic('info', 13)}</span></div>
-    <div class="goal-win">${ic('aim', 14, 'gold')} Win: <b>${winLine}</b> <span class="muted">after ${dateOf(world, world.scenario.turns)}</span></div>
+    <div class="goal-win">${ic('aim', 14, 'gold')} Win: <b>${winLine}</b> <span class="muted">after ${lastDay(world, world.scenario.turns)}</span></div>
     ${challengeGoal(ui)}
-    ${projectText(world, game, ui.trail) ? `<div class="goal-proj" title="The score you would end with if the last few turns' gains and losses carry on. Cities retaken or a pocket closed change it fast.">${ic('clock', 13)}<span>${projectText(world, game, ui.trail)}</span></div>` : ''}
+    ${projectText(world, game, ui.trail) ? `<div class="goal-proj" title="What it takes to win from here: the nearest places you could take, or enemy strength to destroy.">${ic('clock', 13)}<span>${projectText(world, game, ui.trail)}</span></div>` : ''}
     ${mine && ui.overlay !== 'plan' ? `<button class="goal-row" data-action="hl-pin" data-key="aim" data-hl="aim" title="${q(`Your plan: ${mine.name}. ${a.label}: ${a.goal}.`)}"><span class="gname">${ic('flag', 12)} ${mine.name}</span>${a.places ? `<b>${a.places}</b><span class="chip-d">${ic('clock', 11)}${a.when === 'end' ? 'end' : a.when}</span><span class="chip-p">${a.pts}</span>${statusPill(game.turn === 1 && a.status === 'off' ? 'todo' : a.status, a.left)}` : ''}</button>` : ''}
     ${extra.map((o) => `<button class="goal-row" data-action="hl-pin" data-key="place:${o.hold[0]}" data-hl="place:${o.hold[0]}" title="${q(`${o.source}: ${objText(world, o)}`)}">${ic('clock', 13)}<span>${objPlaces(o, '+')}</span><span class="chip-p">${fmtPts(o.points)}</span>${o.done ? statusPill(o.done === 'won' ? 'done' : 'missed') : ''}</button>`).join('')}
     ${enemyCard}</div>`;

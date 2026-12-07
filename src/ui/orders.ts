@@ -87,6 +87,15 @@ function costPips(game: GameState, i: Initiative): string {
   return `<span class="ot-cost ${heat ? 'up' : cheap ? 'down' : ''}" title="${title}"><b class="ot-n">${c}</b>${'<i></i>'.repeat(Math.min(c, 6))}${heat ? '↑' : cheap ? '↓' : ''}</span>`;
 }
 
+// Orders that are free and playable right now (a plan or card made them free).
+export function freeOrders(ui: UI): string[] {
+  const world = ui.world, game = ui.game;
+  if (!world || !game || game.gameOver || game.phase !== 'command' || game.side !== viewer(game)) return [];
+  return availableInitiatives(world, game).filter((x) => x.canPlay && madeFree(game, x.initiative)).map((x) => x.initiative.id);
+}
+// Free because a plan or card made it so (an order that always costs nothing, like Blow bridges, is not news).
+const madeFree = (game: GameState, i: Initiative) => i.cost > 0 && orderCost(game, i) === 0;
+
 export function renderOrdersHand(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   if (game.gameOver) return '';
@@ -98,9 +107,11 @@ export function renderOrdersHand(ui: UI): string {
   const tiles = list.map(({ initiative: i, canPlay, reason }) => {
     const once = i.oncePerGame ? '<span class="ot-once">once</span>' : '';
     const lo = lineOpts(game, i);
-    return `<button class="otile ${canPlay ? '' : 'off'} ${pinId === i.id ? 'pinned' : ''}" data-action="order-tile" data-ini="${i.id}" data-hl="order:${i.id}" title="${canPlay ? '' : `${reason}. `}${i.name}: ${orderLine(i, lo).replace(/"/g, '&quot;')}">
+    // Round 13: a free order is not played by itself, so it says so and glows until you play it.
+    const free = canPlay && madeFree(game, i);
+    return `<button class="otile ${canPlay ? '' : 'off'} ${pinId === i.id ? 'pinned' : ''}${free ? ' free-now' : ''}" data-action="order-tile" data-ini="${i.id}" data-hl="order:${i.id}" title="${canPlay ? '' : `${reason}. `}${i.name}: ${orderLine(i, lo).replace(/"/g, '&quot;')}">
       <span class="ot-art">${ic(orderIcon(i), 24)}</span>${costPips(game, i)}${once}
-      <b class="ot-name">${i.name}</b><span class="ot-fx">${effectLine(i, lo)}</span>${heatNote(game, i, cp)}</button>`;
+      <b class="ot-name">${i.name}</b>${free ? '<span class="ot-play">Free: play it now ▸</span>' : `<span class="ot-fx">${effectLine(i, lo)}</span>`}${heatNote(game, i, cp)}</button>`;
   }).join('');
   const pinned = pinId ? list.find((x) => x.initiative.id === pinId) : undefined;
   return `<div class="card orders" data-budget="45" data-panel="orders">

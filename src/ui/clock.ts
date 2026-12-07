@@ -5,7 +5,7 @@ import type { GameState, Place, Side } from '../engine/types';
 import type { World } from '../engine/world';
 import { dateOf, viewer } from './core';
 import { medalsFor } from './medals';
-import { firstTaken } from './verdict';
+import { firstTaken, lastDay } from './verdict';
 
 export type ClockState = 'open' | 'met' | 'missed';
 export interface Pennant { text: string; state: ClockState; title: string }
@@ -37,7 +37,7 @@ export function clockItems(world: World, game: GameState, p: Place, side: Side):
       const { by, keep } = m.clock;
       const lost = (took ?? 99) <= by;
       const state: ClockState = keep ? (lost ? 'missed' : game.turn > by ? 'met' : 'open') : (lost ? 'met' : game.turn > by ? 'missed' : 'open');
-      out.push({ by, shown: keep ? by + 1 : by, state, verb: keep ? 'Keep until' : 'Take by', what: `the ${m.name} medal` });
+      out.push({ by, shown: by, state, verb: keep ? 'Keep through' : 'Take by', what: `the ${m.name} medal` });
     }
   }
   const rank = { open: 0, met: 1, missed: 2 };
@@ -51,8 +51,8 @@ export function pennantFor(world: World, game: GameState, p: Place): Pennant | n
   const items = clockItems(world, game, p, side);
   if (!items.length) return null;
   const top = items[0];
-  const date = dateOf(world, top.shown);
+  const date = lastDay(world, top.shown); // the turn's last day: the date it must be done by
   const text = top.state === 'open' ? `⏱${date}` : top.state === 'met' ? `✓${date}` : date;
-  const title = items.map((i) => `${i.state === 'met' ? 'Done: ' : i.state === 'missed' ? 'Missed: ' : ''}${i.verb} ${dateOf(world, i.shown)}: ${i.what}`).join('. ');
+  const title = items.map((i) => `${i.state === 'met' ? 'Done: ' : i.state === 'missed' ? 'Missed: ' : ''}${i.verb} ${lastDay(world, i.shown)}: ${i.what}`).join('. ');
   return { text, state: top.state, title };
 }
