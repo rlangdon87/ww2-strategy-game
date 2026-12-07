@@ -32,11 +32,21 @@ const AI_STYLE: Record<Side, Style> = {
 // infantry a turn ahead with Prepare, so the set-piece goes in with combined arms.
 // careful: also weighs enemies two hexes away when it moves. bonusCp: extra command points each turn (staff work).
 // rearMoves: how many units more than 3 hexes from the enemy it moves each phase (Easy is slow to bring up reserves).
-export interface Level { attackBonus: number; noise: number; ordersPerTurn: number; firePlanAir: number; probes: boolean; prepares: number; exposedRelax: number; massArms: boolean; careful: boolean; bonusCp: number; rearMoves: number }
+// carefulOrders: spends command points where they pay most. Allied: air strikes only on enemies next to a city it
+// holds, and a Counterattack only for an attack that is all but sure. German: Stuka and Schwerpunkt come before
+// pontoons, which it buys with what is left.
+export interface Level { carefulOrders?: boolean; attackBonus: number; noise: number; ordersPerTurn: number; firePlanAir: number; probes: boolean; prepares: number; exposedRelax: number; massArms: boolean; careful: boolean; bonusCp: number; rearMoves: number }
 export const DIFFICULTY: Record<Difficulty, Level> = {
   easy: { attackBonus: 1, noise: 7, ordersPerTurn: 1, firePlanAir: 0, probes: false, prepares: 0, exposedRelax: 1, massArms: false, careful: false, bonusCp: 0, rearMoves: 4 },
   normal: { attackBonus: 0, noise: 2, ordersPerTurn: 3, firePlanAir: 1.5, probes: true, prepares: 2, exposedRelax: 1, massArms: false, careful: false, bonusCp: 0, rearMoves: 99 },
-  hard: { attackBonus: 0, noise: 0.5, ordersPerTurn: 6, firePlanAir: 2.5, probes: true, prepares: 3, exposedRelax: 2, massArms: true, careful: true, bonusCp: 1, rearMoves: 99 }, // a little noise so Hard isn't the same every reload
+  hard: { attackBonus: 0, noise: 0.5, ordersPerTurn: 6, firePlanAir: 2.5, probes: true, prepares: 3, exposedRelax: 2, massArms: true, careful: true, bonusCp: 1, rearMoves: 99, carefulOrders: true }, // a little noise so Hard isn't the same every reload
+};
+// Per side: a stronger Allied computer is a more selective one. Every Allied step lost scores for Germany, so on
+// Hard the Allies counterattack only on good odds and let the Germans come to them; on Easy they throw in
+// counterattacks and orders at poor odds.
+export const DIFFICULTY_SIDE: Partial<Record<Difficulty, Partial<Record<Side, Partial<Level>>>>> = {
+  easy: { allied: { attackBonus: -1, ordersPerTurn: 3 } },
+  hard: { allied: { attackBonus: 1, exposedRelax: 1, bonusCp: 0 } },
 };
 
 // Tuning for the round 11 behaviour (several parts first tried in the AI lab, src/ai-lab).
@@ -73,7 +83,7 @@ export function runAiTurn(world: World, state: GameState, difficulty: Difficulty
   const side = state.side;
   if (state.pendingCard && cardDef(world, state.pendingCard)?.side === state.side) resolveCard(world, state, aiCardChoice(world, state));
   const report: AiReport = { moves: [], logFrom: state.log.length, attacks: [] };
-  const d = DIFFICULTY[difficulty];
+  const d = { ...DIFFICULTY[difficulty], ...DIFFICULTY_SIDE[difficulty]?.[side] };
   let rng = state.rngSeed ^ 0x5bd1e995;
   const rand = () => { rng = (Math.imul(rng ^ (rng >>> 15), 2246822507) + 0x9e3779b9) | 0; return ((rng >>> 0) % 10000) / 10000; };
 
@@ -83,7 +93,7 @@ export function runAiTurn(world: World, state: GameState, difficulty: Difficulty
   if (state.phase === 'command') {
     if (d.bonusCp) state.commandPoints[side] = Math.min(world.rules.command.maxBanked + d.bonusCp, state.commandPoints[side] + d.bonusCp);
     setDefenceOrders(world, state, rand);
-    focusPlan = playOrders(world, state, d.ordersPerTurn, d.firePlanAir, minSuccess);
+    focusPlan = playOrders(world, state, d.ordersPerTurn, d.firePlanAir, minSuccess, !!d.carefulOrders);
     nextPhase(world, state);
   }
   if (state.phase === 'move') {
@@ -163,7 +173,7 @@ export function isExposed(world: World, state: GameState, u: Unit): boolean {
 }
 
 // ---------- orders ----------
-function playOrders(world: World, state: GameState, limit: number, firePlanAir = 1.5, minSuccess = 3): FocusPlan | undefined {
+function playOrders(world: World, state: GameState, limit: number, firePlanAir = 1.5, minSuccess = 3, careful = false): FocusPlan | undefined {
   const side = state.side;
   const seen = seenEnemyUnits(world, state);
   const mine = liveUnits(state, side);
@@ -186,6 +196,7 @@ function playOrders(world: World, state: GameState, limit: number, firePlanAir =
           // Hit the strongest enemy that is next to our units, preferring armour.
           for (const h of targets) {
             const e = unitAt(state, h)!;
+            if (careful && side === 'allied' && !world.scenario.places.some((p) => p.vp > 0 && state.owners[hexKey(p.hex!)] === side && distance(p.hex!, e.hex) <= 1)) continue;
             const near = adjacentPairs.filter((p) => p.e.id === e.id).length;
             // Round 10: German air strikes also cancel fire plans and shake Brittle reservists.
             const ger = side === 'german';
@@ -198,6 +209,8 @@ function playOrders(world: World, state: GameState, limit: number, firePlanAir =
           // Where the most of our units touch the enemy. Only bought for attacks that will go in: the odds are checked
           // with the order's shift and with the units the combat phase would really use (no worn-out or tired ones).
           if (focusPlan) break;
+          // Supply is traced again when the turn moves on: a unit cut off now will attack at half strength.
+          const supplied = suppliedHexes(world, state, side);
           for (const h of targets) {
             const victims = seen.filter((e) => distance(e.hex, h) <= 1 && !(world.rules.unitTypes[e.type].movement === 0 && e.inSupply));
             const fx = { kind: 'focus' as const, owner: side, name: ini.name, hex: h };
@@ -205,12 +218,12 @@ function playOrders(world: World, state: GameState, limit: number, firePlanAir =
             let best = 0;
             const plan: FocusPlan = { hex: h, attackers: [], victims: [] };
             for (const e of victims) {
-              const g = eligibleAttackers(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq && !needsRefit(world, a) && !tired(world, a) && !plan.attackers.includes(a.id));
+              const g = eligibleAttackers(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq && !needsRefit(world, a) && !tired(world, a) && !plan.attackers.includes(a.id) && supplied.has(hexKey(a.hex)));
               if (!g.length) continue;
               const good = goodFaces(previewCombat(world, g, e, state, { viewer: side }));
               const without = goodFaces(previewCombat(world, g, e, { ...state, effects: state.effects.filter((x) => x !== fx) }, { viewer: side }));
               // Worth it when the shift lifts an attack to what the combat phase accepts, and the attack isn't sure anyway.
-              if (good >= minSuccess - 1 && without <= 5) {
+              if (good >= minSuccess - 1 + (careful && side === 'allied' ? 2 : 0) && without <= 5) {
                 best += 1 + aimBonus(e.hex) / 2;
                 plan.attackers.push(...g.map((a) => a.id));
                 plan.victims.push(e.id);
@@ -257,7 +270,7 @@ function playOrders(world: World, state: GameState, limit: number, firePlanAir =
               || neighbors(h, world.cols, world.rows).some((n) => { const o = controlAt(world, state, n); return o && o !== side; });
             const tanks = mine.filter((m) => world.rules.unitTypes[m.type].exploits && !world.rules.unitTypes[m.type].hq && distance(m.hex, h) <= 2).length;
             const toward = planHex ? 2 / (1 + distance(h, planHex) / 4) : 0;
-            consider(ini.id, enemyAcross && tanks && edges ? 2.5 + tanks * 1.2 + toward : 0, h);
+            consider(ini.id, (enemyAcross && tanks && edges ? 2.5 + tanks * 1.2 + toward : 0) * (careful ? 0.4 : 1), h);
           }
           break;
         }
@@ -694,7 +707,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
   const aims = side === 'german' ? germanAims(world, state) : [];
   const planHex = side === 'german' && state.aiPlan ? world.scenario.places.find((p) => p.name === state.aiPlan!.target)?.hex : undefined;
   // Our own Counterattack or Schwerpunkt marker this turn: the attacks it was bought for come first.
-  const focus = state.effects.find((x) => x.kind === 'focus' && x.owner === side && x.hex)?.hex;
+  const focus = focusPlan?.hex ?? state.effects.find((x) => x.kind === 'focus' && x.owner === side && x.hex)?.hex;
   for (let guard = 0; guard < 40; guard++) {
     const seen = seenEnemyUnits(world, state);
     let best: { defender: Unit; attackers: Unit[]; value: number } | null = null;
