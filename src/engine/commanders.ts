@@ -21,9 +21,10 @@ export interface CommanderKnobs {
   pursuit: number; // multiplies the least value a pursuit hex must have (lower: pursues further)
   advance: number; // multiplies the caution of an advance after combat (lower: advances into more danger)
   focusTurns: number; // up to this turn, tanks only attack within 2 hexes of the point of main effort (or a cut-off enemy)
+  drive: number; // multiplies the pull of the objective on mobile units, and how little they care for enemies off their road
 }
 
-export const NEUTRAL_KNOBS: CommanderKnobs = { aggression: 1, caution: 1, oddsShift: 0, prepares: 0, supplyRisk: 1, reserveRange: 3, pounce: 1, doubt: 0, strike: 1, strikes: 1, riskReserve: 1, holdReserves: 0, pursuit: 1, advance: 1, focusTurns: 0 };
+export const NEUTRAL_KNOBS: CommanderKnobs = { aggression: 1, caution: 1, oddsShift: 0, prepares: 0, supplyRisk: 1, reserveRange: 3, pounce: 1, doubt: 0, strike: 1, strikes: 1, riskReserve: 1, holdReserves: 0, pursuit: 1, advance: 1, focusTurns: 0, drive: 1 };
 
 // Sims (AI v AI Hard, known results, round 12, tools/ai-sims; score change against the default commander, + is better
 // for Germany): Guderian -4 in the campaign (36 games; he loses about 27% more steps) and +1.4 in the quick battle

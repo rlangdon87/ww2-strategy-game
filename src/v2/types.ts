@@ -133,6 +133,18 @@ export interface CampaignState {
   result?: CampaignResult;
   /** The economy layer: economic cards played and what they keep doing. Absent in saves from before it. */
   economy?: EconomyState;
+  /** The politics layer: neutrals' leans. Absent in saves from before it, or when the scenario has no leaning neutrals. */
+  politics?: PoliticsState;
+}
+
+/** Neutrals on a lean (src/v2/politics.ts). */
+export interface PoliticsState {
+  /** Nation -> lean from -3 (Allied) to +3 (Axis). */
+  lean: Record<string, number>;
+  /** Nation -> the last thing that moved its lean, in words. */
+  why: Record<string, string>;
+  /** Nation -> the season armies on its border last pulled it (at most once a year). */
+  pressed: Record<string, number>;
 }
 
 export type CardOptionId = 'a' | 'b';

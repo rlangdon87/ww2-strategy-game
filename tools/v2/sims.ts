@@ -105,7 +105,12 @@ interface Row {
   /** Seasons Romania's oil was bombed, and the first. */
   bombed: number;
   firstBombed: number | null;
+  /** First season each watched neutral was in the war, and on which side. */
+  neutrals: Record<string, { turn: number; side: string }>;
 }
+
+/** Neutrals the politics layer cares about: the four that lean, and the scripted joins. */
+const NEUTRALS = ['greece', 'yugoslavia', 'spain', 'turkey', 'bulgaria', 'hungary', 'finland'];
 
 /** Card options forced on the computer (both sides), e.g. --force plunder-or-harness=a. */
 let forced: Record<string, CardOptionId> = Object.fromEntries((arg('force') ?? '').split(',').filter(Boolean).map((x) => x.split('=') as [string, CardOptionId]));
@@ -122,7 +127,7 @@ function play(seed: number, trace = false): Row {
   const row: Row = {
     seed, winner: '', reason: '', margin: 0, turns: 0, franceFalls: null, italyJoins: null, barbarossa: null,
     sovietLost: 0, sovietLostPeak: 0, moscow: false, leningrad: false, lowCountries: null, franceBattles: [], balkansAxis: 0,
-    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [], cut: {}, germanyNoOil: 0, cards: {}, cardSide: {}, goldGone: false, germanyTotal: null, ukTotal: null, terms: {}, willEnd: {}, bombed: 0, firstBombed: null,
+    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [], cut: {}, germanyNoOil: 0, cards: {}, cardSide: {}, goldGone: false, germanyTotal: null, ukTotal: null, terms: {}, willEnd: {}, bombed: 0, firstBombed: null, neutrals: {},
   };
   const sovietLost = (st: CampaignState) => SOVIET.filter((r) => regionSide(st, r) === 'axis').length;
   for (let i = 0; i < rules.campaign.turns && !s.over; i++) {
@@ -141,6 +146,7 @@ function play(seed: number, trace = false): Row {
     if (row.ukTotal === null && s.nations.uk.mobilisation === 'total') row.ukTotal = turn;
     for (const id of MAJORS) if (row.terms[id] === undefined && s.nations[id].status === 'surrendered') row.terms[id] = turn;
     if (row.franceFalls === null && s.nations.france.status !== 'active') row.franceFalls = turn;
+    for (const id of NEUTRALS) if (!row.neutrals[id] && s.nations[id]?.alignment !== 'neutral') row.neutrals[id] = { turn, side: s.nations[id].alignment };
     if (row.italyJoins === null && s.nations.italy.alignment === 'axis') row.italyJoins = turn;
     if (row.barbarossa === null && s.nations.ussr.alignment === 'allies') row.barbarossa = turn;
     if (row.lowCountries === null && ['belgium', 'netherlands'].every((r) => regionSide(s, r) === 'axis')) row.lowCountries = turn;
@@ -246,6 +252,11 @@ function summary(rows: Row[]): string {
     `Asks for terms (average resolve at the end, where still fighting): ${MAJORS.map((id) => {
       const left = rows.map((r) => r.willEnd[id]).filter((w): w is number => w !== null && w > 0);
       return `${id} ${pct(count((r) => r.terms[id] !== undefined), n)} (${avg(left).toFixed(1)})`;
+    }).join(', ')}`,
+    `Neutrals in the war (Axis / Allies; by winter 1940, by spring 1941): ${NEUTRALS.map((id) => {
+      const side = (x: string) => count((r) => r.neutrals[id]?.side === x);
+      const by = (t: number) => count((r) => r.neutrals[id] !== undefined && r.neutrals[id].turn <= t);
+      return `${id} ${pct(side('axis'), n)}/${pct(side('allies'), n)} (${pct(by(6), n)}, ${pct(by(7), n)})`;
     }).join(', ')}`,
     `Economic cards (dealt; option a picked): ${economicCards.map((c) => {
       const dealt = rows.filter((r) => r.cards[c.id]?.length);
