@@ -578,7 +578,7 @@ export function renderUnit(ui: UI, u: Unit, v: UnitView, attackable: boolean, lo
   const g = geo(world);
   const mine = u.side === viewer(game);
   const delay = fade ? ` style="animation-delay:${-Math.round(fade.elapsed)}ms"` : '';
-  return `<g data-hex="${hexKey(u.hex)}" class="unit ${mine ? 'mine' : 'foe'} side-${u.side} ${v.spent ? 'spent' : ''} ${v.spot ? 'spot' : ''}">
+  return `<g data-hex="${hexKey(u.hex)}" class="unit ${mine ? 'mine' : 'foe'} side-${u.side} ${v.spent ? 'spent' : ''} ${v.spot ? 'spot' : ''}${v.selected ? ' keep' : ''}">
     ${attackable ? `<polygon class="attackable" points="${hexPoints(v.x, v.y, g.R * 0.92)}"/>` : ''}
     ${fade ? `<g class="art look-${fade.prev} fade-out"${delay}>${unitArt(v, fade.prev)}</g>` : ''}
     <g class="art look-${look}${fade ? ' fade-in' : ''}"${delay}>${unitArt(v, look)}</g>
