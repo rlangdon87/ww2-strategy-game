@@ -16,13 +16,14 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, steadyPick, viewer, visibleIds } from './core';
+import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, marks, goalOf, viewer, visibleIds } from './core';
 import { scoreRowHtml, scoreRows } from './panels';
 import { retries, turnsBack } from './turns';
 import { ic } from './glyphs';
 import { renderVerdict } from './verdict';
 import { renderMedalsEnd } from './medals';
 import { renderBestUnit } from './service';
+import { commanderCard, optionsLine, renderSetupExtras } from './options';
 import { challengeBrief, challengeButton, challengeLinkRow, renderChallengeEnd, renderInvite } from './challenge';
 // ---------- overlays ----------
 export function renderStart(ui: UI, overlay: boolean): string {
@@ -40,9 +41,7 @@ export function renderStart(ui: UI, overlay: boolean): string {
       ${ui.pick.side !== 'both' ? `<div><div class="card-h">Computer</div><div class="seg">
         ${([['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] as const).map(([v, l]) => `<button class="${ui.pick.difficulty === v ? 'on' : ''}" data-action="pick-diff" data-diff="${v}">${l}</button>`).join('')}
       </div></div>` : ''}
-      <div><div class="card-h">Luck</div><div class="seg">
-        ${([[true, 'Steady'], [false, 'Plain dice']] as const).map(([v, l]) => `<button class="${steadyPick(ui.pick) === v ? 'on' : ''}" data-action="pick-luck" data-luck="${v ? 'steady' : 'plain'}" title="${v ? 'A good-odds attack (4 or more good rolls in 6) never fails twice in a row.' : 'Every roll stands, as in a board game.'}">${l}</button>`).join('')}
-      </div></div>
+      ${renderSetupExtras(ui)}
       <button class="primary" data-action="begin">Start battle</button>
     </div>` : '<p class="small muted">Pick a battle to start.</p>'}
     <div class="row">${resume ? '<button data-action="close-overlay">Back to my game</button>' : ''}<button data-action="import">Load a saved game</button><button data-action="cabinet">${ic('star', 14)} Medals</button><a class="feedback" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Send feedback</a></div>
@@ -83,8 +82,9 @@ export function renderPlanPick(ui: UI): string {
     <span class="side-chip" style="--side:${sideColor(world, me)}">You command ${sideName(world, me)} · ${dateOf(world, 1)}</span>
     <h2>${world.scenario.name}</h2>
     <p>${world.scenario.description}</p>
-    <p><b>Your goal:</b> ${world.scenario.sides[me].goal}</p>
+    <p><b>Your goal:</b> ${goalOf(world, game, me)}</p>
     <p class="muted small">The computer commands ${game.ai?.side === 'allied' ? 'the ' : ''}${sideName(world, enemyOf(me))} (${game.ai?.difficulty ?? 'normal'}).${game.ai?.side === world.scenario.firstSide ? ' It moves first.' : ''} Each turn: Orders, then Move, Attack and Exploit. <button class="link" data-action="howto">How to play</button></p>
+    ${commanderCard(world, game)}${optionsLine(world, game)}
     <h3>Pick your secret opening plan</h3>
     <p class="muted">The enemy picks one too, without seeing yours${game.ai?.difficulty === 'easy' ? ' (on Easy the computer always plays what happened in 1940)' : ''}. Each plan gives a small advantage, has a weak spot, and adds a secret goal worth points. No plan beats every other.</p>
     <div class="plan-grid">${plans.map((p) => `<button class="plan" data-action="pick-plan" data-plan="${p.id}" title="${p.history ?? ''}">
@@ -144,11 +144,12 @@ export function renderBriefing(ui: UI): string {
     <span class="side-chip" style="--side:${sideColor(world, humanSide(game))}">You command ${game.ai ? sideName(world, humanSide(game)) : 'both sides'} · ${dateOf(world, 1)}</span>
     <h2>${world.scenario.name}</h2>
     <p>${world.scenario.description}</p>
-    ${game.ai ? `<p><b>Your goal:</b> ${world.scenario.sides[humanSide(game)].goal}</p>
-    <p class="muted">The computer commands ${game.ai.side === 'allied' ? 'the ' : ''}${sideName(world, game.ai.side)} (${game.ai.difficulty}).${game.ai.side === world.scenario.firstSide ? ' It moves first.' : ''}</p>`
-    : `<p><b>Germany:</b> ${world.scenario.sides.german.goal}</p>
-    <p><b>Allies:</b> ${world.scenario.sides.allied.goal}</p>`}
-    ${challengeBrief(ui)}
+    ${game.ai ? `<p><b>Your goal:</b> ${goalOf(world, game, humanSide(game))}</p>
+    <p class="muted">The computer commands ${game.ai.side === 'allied' ? 'the ' : ''}${sideName(world, game.ai.side)} (${game.ai.difficulty}).${game.ai.side === world.scenario.firstSide ? ' It moves first.' : ''}</p>
+    ${commanderCard(world, game)}`
+    : `<p><b>Germany:</b> ${goalOf(world, game, 'german')}</p>
+    <p><b>Allies:</b> ${goalOf(world, game, 'allied')}</p>`}
+    ${optionsLine(world, game)}${challengeBrief(ui)}
     <p class="muted">Each turn: Orders, then Move, Attack and Exploit. Click a unit to start; the bar at the bottom always tells you what to do next.</p>
     <div class="row"><button class="primary" data-action="close-overlay">Start</button><button data-action="howto">How to play</button></div>
   </div></div>`;
@@ -156,7 +157,7 @@ export function renderBriefing(ui: UI): string {
 
 export function renderHowTo(ui: UI): string {
   const world = ui.world;
-  const sc = world?.scenario.scoring;
+  const sc = world ? marks(world, ui.game) : undefined;
   return `<div class="overlay"><div class="dialog wide howto">
     <button class="close-x" data-action="close-overlay" aria-label="Close">✕</button>
     <h2>How to play</h2>
@@ -173,10 +174,11 @@ export function renderHowTo(ui: UI): string {
           <li>Keep it flowing: move HQs up about 3 hexes behind your tanks, keep cities on the route occupied, and follow tanks with infantry so nobody slips in behind. Pink move hexes are out of supply, and the game warns you when a move would cut other units off.</li>
           <li>Cut-off units (red dot) have half attack and moves, lose a step after 2 turns and surrender after 3 (fortresses never surrender). Each unit that surrenders in a pocket gives the other side 2 bonus points on top of its strength, so encircling the enemy pays.</li>
         </ul></li>
-      <li><b>Points.</b> ${sc ? `Germany scores for every city it holds and for Allied strength destroyed. The Allies score for German strength destroyed. Cities marked ⏱ pay a tempo bonus if Germany takes them by a set date, and that bonus is kept even if the city is lost later.${sc.maxStepPoints !== undefined ? ` Destroyed strength scores in full up to ${sc.maxStepPoints} steps per side here, then at half rate, so breaking through matters more than grinding.` : ''} After each enemy turn, the report shows what each side's turn did to the score. Cities taken on the very last move of the battle don't count, because the enemy has no chance to answer. Only the score after the last turn counts: Germany wins at +${sc.germanVictoryAt} or more, the Allies at +${sc.alliedVictoryAt} or less.` : 'Germany scores for cities and destroyed strength; the Allies for destroyed German strength.'}</li>
+      <li><b>Points.</b> ${sc ? `Germany scores for every city it holds and for Allied strength destroyed. The Allies score for German strength destroyed. Cities marked ⏱ pay a tempo bonus if Germany takes them by a set date, and that bonus is kept even if the city is lost later.${sc.maxStepPoints !== undefined ? ` Destroyed strength scores in full up to ${sc.maxStepPoints} steps per side here, then at half rate, so breaking through matters more than grinding.` : ''} After each enemy turn, the report shows what each side's turn did to the score. Cities taken on the very last move of the battle don't count, because the enemy has no chance to answer. Only the score after the last turn counts: Germany wins at +${sc.germanVictoryAt} or more, the Allies at ${sc.alliedVictoryAt >= 0 ? '+' : '−'}${Math.abs(sc.alliedVictoryAt)} or less.` : 'Germany scores for cities and destroyed strength; the Allies for destroyed German strength.'}</li>
     </ul>
     <h3>Attacking</h3>
     <p>Click an enemy outlined in red. The attack planner shows the odds (like 3:1, your strength against theirs), every bonus and penalty, and the chance of each result, before you commit. Better odds mean better results.</p>
+    <p><b>Known results</b> (picked on the start screen instead of Dice): no die. The planner shows the one result your attack will have, on a track from Thrown back to Broken, and how much more strength reaches the next one. Only what the enemy hides can change it. Each headquarters in supply lets a side hide one reserve: a unit that holds still and backs up friends near it, joins the first attack that would succeed and takes the first loss. You see how many reserves the enemy has, not where; possible ones are ringed when you plan an attack. Air reconnaissance (Orders) or a probe finds them; an attack on a neighbour draws one out. Put your own units in reserve from the bottom bar. A Broken defender can be pursued one hex further.</p>
     <p><b>Steady luck</b> (picked on the start screen, on for Easy): an attack where 4 or more of the 6 rolls do some good can't fail twice in a row. The planner says when it covers an attack.</p>
     <details><summary>More rules</summary>
     <ul>
@@ -221,7 +223,7 @@ function attacksRecap(game: GameState): string {
   const f = game.fought?.[viewer(game)];
   const t = f?.turn[game.turn - 1];
   if (!t?.n) return '';
-  return `<div class="small">Your ${t.n} attack${t.n > 1 ? 's' : ''} last turn: +${t.up} odds steps from what helped, −${t.down} from what hindered. Luck: ${luckWord(t.luck, t.n)}.</div>`;
+  return `<div class="small">Your ${t.n} attack${t.n > 1 ? 's' : ''} last turn: +${t.up} odds steps from what helped, −${t.down} from what hindered.${game.options?.combat === 'known' ? '' : ` Luck: ${luckWord(t.luck, t.n)}.`}</div>`;
 }
 
 // The end screen's "How you fought" panel.
@@ -234,7 +236,7 @@ function howYouFought(game: GameState): string {
   return `<div class="card-h">How you fought</div><p class="small">${f.n} attacks: ${f.hasty} hasty, ${f.prepared} prepared, ${f.probe} probes.
     ${best ? `What helped you most: ${KIND_NAME[best[0]] ?? best[0]} (+${best[1]} odds steps in all).` : ''}
     ${worst ? `What cost you most: ${KIND_NAME[worst[0]] ?? worst[0]} (−${-worst[1]}).` : ''}
-    Your luck over the battle: ${luckWord(f.luck, f.n)}.</p>`;
+    ${game.options?.combat === 'known' ? '' : `Your luck over the battle: ${luckWord(f.luck, f.n)}.`}</p>`;
 }
 
 // What the player may learn of the enemy's turn: log lines (through the fog) and the moves they could see.
@@ -280,7 +282,7 @@ export function renderHandoff(ui: UI): string {
     <span class="side-chip" style="--side:${sideColor(world, game.side)}">${sideName(world, game.side)}</span>
     <h2>${dateOf(world, game.turn)}: ${sideName(world, game.side)} to move</h2>
     <p>Pass the device to the ${sideName(world, game.side)} player.</p>
-    <p class="muted">${world.scenario.sides[game.side].goal}</p>
+    <p class="muted">${goalOf(world, game, game.side)}</p>
     <button class="primary" data-action="close-overlay">Start turn</button>
   </div></div>`;
 }
@@ -288,7 +290,7 @@ export function renderHandoff(ui: UI): string {
 export function renderGameOver(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   const sc = score(world, game);
-  const S = world.scenario.scoring;
+  const S = marks(world, game);
   const me = viewer(game);
   const germanWon = sc.total >= S.germanVictoryAt, alliedWon = sc.total <= S.alliedVictoryAt;
   let title = sc.grade;
@@ -298,7 +300,7 @@ export function renderGameOver(ui: UI): string {
     title = won ? `Victory! ${sc.grade}` : lost ? `Defeat: ${sc.grade}` : 'Draw: neither side reached its goal';
   }
   if (game.armistice) title = me === 'german' || !game.ai ? 'France asks for an armistice: German victory' : 'Defeat: France asks for an armistice';
-  const pts = (n: number) => `${n >= 0 ? '+' : ''}${n}`;
+  const pts = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}`;
   const held = world.scenario.places.filter((p) => game.owners[hexKey(p.hex!)] === p.owner);
   const lastEnemy = ui.aiReport ? game.log.slice(ui.aiReport.logFrom).filter((l) => l.side !== me).slice(-6) : [];
   // Cities taken on the battle's last move that went back (the last-move rule), from the log.

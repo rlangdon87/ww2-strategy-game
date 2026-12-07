@@ -3,7 +3,7 @@
 // where to go (or the odds on the enemy to hit). Click it and the unit is picked (or the attack opens).
 // Move: bring a unit over a bridge into your bridgehead, else the general's advice turned into a move.
 // Bonus move: the tanks that can still push on. Attack: the best odds of taking a hex.
-import { eligibleAttackers } from '../engine/combat';
+import { KNOWN_WORD, eligibleAttackers } from '../engine/combat';
 import { reachableHexes } from '../engine/game';
 import { type Hex, distance, hexKey, neighbors } from '../engine/hex';
 import type { GameState, Side, Unit } from '../engine/types';
@@ -94,17 +94,19 @@ function adviceMove(world: World, game: GameState, side: Side): { unit: Unit; he
 }
 
 // The attack with the best chance of taking a hex (a place worth points breaks a tie).
-export function bestAttack(world: World, game: GameState, side: Side, seen: Set<string>): { foe: Unit; take: number } | null {
-  let best: { foe: Unit; take: number; vp: number } | null = null;
+export function bestAttack(world: World, game: GameState, side: Side, seen: Set<string>): { foe: Unit; take: number; known?: string } | null {
+  let best: { foe: Unit; take: number; vp: number; known?: string } | null = null;
   for (const foe of liveUnits(game, enemyOf(side))) {
     if (!seen.has(foe.id) || !eligibleAttackers(world, game, foe).length) continue;
     const r = oddsIfAllJoin(world, game, foe, side);
     if (!r) continue;
     const take = rollSplit(r.p, foe.steps).take;
     const vp = placeAt(world, foe.hex)?.vp ?? 0;
-    if (!best || take > best.take || (take === best.take && vp > best.vp)) best = { foe, take, vp };
+    // Known results: the one result, in words ("pushed back"), instead of rolls in 6.
+    const known = r.p.known ? KNOWN_WORD[r.p.faces[0]].toLowerCase() : undefined;
+    if (!best || take > best.take || (take === best.take && vp > best.vp)) best = { foe, take, vp, known };
   }
-  return best && best.take >= 2 ? { foe: best.foe, take: best.take } : null;
+  return best && best.take >= 2 ? { foe: best.foe, take: best.take, known: best.known } : null;
 }
 
 let memo: { key: string; tip: Tip | null } | null = null;
@@ -131,7 +133,7 @@ export function phaseTip(ui: UI): Tip | null {
     if (go.length) tip = { text: `${go.slice(0, 2).map((u) => shortName(u.name)).join(', ')}${go.length > 2 ? ` +${go.length - 2}` : ''} can push on`, key: `units:${go.map((u) => u.id).join(',')}`, unit: go[0].id };
   } else if (game.phase === 'combat') {
     const b = bestAttack(world, game, me, seen);
-    if (b) tip = { text: `${placeAt(world, b.foe.hex)?.name ?? shortName(b.foe.name).replace(/ \(.*\)$/, '')}: ${b.take} in 6 take it`, key: `foe:${b.foe.id}`, foe: b.foe.id };
+    if (b) tip = { text: `${placeAt(world, b.foe.hex)?.name ?? shortName(b.foe.name).replace(/ \(.*\)$/, '')}: ${b.known ?? `${b.take} in 6 take it`}`, key: `foe:${b.foe.id}`, foe: b.foe.id };
   }
   memo = { key, tip };
   return tip;

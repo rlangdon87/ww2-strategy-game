@@ -17,7 +17,7 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS, hasGuided } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { PAD, PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, viewer, visibleIds, isPhone } from './core';
+import { PAD, PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, marks, viewer, visibleIds, isPhone } from './core';
 import {
   GLOSS, LESSON_TEXT, buildReplay, daysPerTurn, exposedUnits, exposureIfMoved, exposureText, fmtPts, forMe, gl, glossify, helpersFor, inTown,
   isHeld, nationWord, noteLessonShown, rollCall, stuckReason, threatsTo, townName,
@@ -41,6 +41,8 @@ import { mouse, placeStatus } from './input';
 import { INTENT } from '../engine/arrows';
 import { danger, earlyOpen, movesNote, reachMark, renderEurope, renderMap, unitBadges } from './map';
 import { serviceLine } from './service';
+import { signatureMoment } from './options';
+import { reserveButton, reservePill } from './known-ui';
 import { objMet, objPlaces, objText, objVerb, renderBriefing, renderCard, renderGameOver, renderHandoff, renderHowTo, renderPlanPick, renderReport, renderStart } from './screens';
 export { renderReport };
 // ---------- guided first battle ----------
@@ -107,6 +109,7 @@ export function render(ui: UI) {
     <main class="stage ${ui.panels || (game?.phase === 'command' && game.side === viewer(game)) ? '' : 'nopanels'}">
       <div class="mapwrap${ui.boxMode ? ' boxing' : ''}">${renderMap(ui)}</div>
       ${renderAimStrip(ui)}
+      ${reservePill(ui)}
       <div class="left-col dock${dockOpen(ui) && !ui.replay ? ' has-open' : ''}${ui.sheetBig ? ' big' : ''}">${renderDock(ui)}</div>
       <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderResult(ui) : ''}${ui.target ? renderPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
       <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="supply" class="sup-btn${ui.showSupply ? ' on' : ''}" aria-pressed="${ui.showSupply ? 'true' : 'false'}" title="${ui.showSupply ? 'Hide supply' : 'Supply: where yours reaches, and where you could cut the enemy\'s'}" aria-label="Supply">${ic('supply', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="danger" class="sup-btn dz-btn${ui.showDanger ? ' on' : ''}" aria-pressed="${ui.showDanger ? 'true' : 'false'}" title="${ui.showDanger ? 'Hide danger' : 'Danger: where the enemy units you can see could attack next turn'}" aria-label="Danger">${ic('warn', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
@@ -322,7 +325,7 @@ function turnsMenu(ui: UI): string {
 // Where the score comes from, and what pace the player needs. Each row has a key so turns can be compared.
 export type ScoreRow = [string, number, string];
 export function scoreRows(world: World, game: GameState): ScoreRow[] {
-  const sc = world.scenario.scoring;
+  const sc = marks(world, game);
   const rows: ScoreRow[] = [];
   const taken = world.scenario.places.filter((p) => game.owners[hexKey(p.hex!)] !== p.owner);
   for (const p of taken) rows.push([`${p.name} ${game.owners[hexKey(p.hex!)] === 'german' ? 'held by Germany' : 'retaken by the Allies'}`, game.owners[hexKey(p.hex!)] === 'german' ? p.vp : -p.vp, `place:${p.name}`]);
@@ -368,19 +371,19 @@ export function scoreRowHtml([t, v]: ScoreRow, me: Side): string {
 
 export function renderScore(ui: UI): string {
   const world = ui.world!, game = ui.game!;
-  const sc = score(world, game), s = world.scenario.scoring;
+  const sc = score(world, game), s = marks(world, game);
   const left = Math.max(0, world.scenario.turns - game.turn + 1);
   const ger = viewer(game) === 'german';
   const gap = ger ? s.germanVictoryAt - sc.total : sc.total - s.alliedVictoryAt;
   const pace = gap <= 0
-    ? (ger ? `You are on course to win. Hold on to what you have: cities can be retaken.` : `You are on course to win. Keep Germany at +${s.alliedVictoryAt} or less.`)
+    ? (ger ? `You are on course to win. Hold on to what you have: cities can be retaken.` : `You are on course to win. Keep Germany at ${fmtPts(s.alliedVictoryAt)} or less.`)
     : (ger ? `You need ${gap} more point${gap > 1 ? 's' : ''} in ${left} turn${left > 1 ? 's' : ''}: about ${Math.ceil(gap / Math.max(1, left))} a turn. Cities are the fastest way.`
            : `Germany is ${gap} point${gap > 1 ? 's' : ''} over your limit. Retake cities or destroy German units.`);
   return `<div class="card"><div class="card-h">Score ${sc.total >= 0 ? '+' : ''}${sc.total} <button class="link" data-action="score">close</button></div>
     <table class="obj">${scoreRows(world, game).map((r) => scoreRowHtml(r, viewer(game))).join('')}</table>
     <div class="small"><b>${pace}</b></div>
     ${projectText(world, game, ui.trail) ? `<div class="small">${projectText(world, game, ui.trail)}</div>` : ''}
-    <div class="small muted">Germany wins at +${s.germanVictoryAt} or more, the Allies at +${s.alliedVictoryAt} or less, counted after turn ${world.scenario.turns}.</div></div>`;
+    <div class="small muted">Germany wins at +${s.germanVictoryAt} or more, the Allies at ${fmtPts(s.alliedVictoryAt)} or less, counted after turn ${world.scenario.turns}.</div></div>`;
 }
 
 // Side cards fold away outside the Orders step so they cover less map; a click opens or closes them for good.
@@ -516,6 +519,7 @@ export function renderActionBar(ui: UI): string {
     if (e && (e.status === 'act' || e.status === 'hold')) extras.push(`<button class="ghost-btn ${e.status === 'hold' ? 'on' : ''}" data-action="hold" data-unit="${sel.id}" title="Hold: it counts as done until it moves, so nothing nags about it">${e.status === 'hold' ? '✋ Holding' : 'Hold'}</button>`);
   }
   if (sfBtn) extras.push(sfBtn);
+  if (sel && live) { const rb = reserveButton(world, game, sel); if (rb) extras.push(rb); }
   if (sel && canDetach(world, game, sel) && sel.side === viewer(game)) extras.push(`<button class="ghost-btn" data-action="detach" title="Leave 1 step of ${sel.name} on an empty hex next to it, to hold ground (a captured city, a bridge). The garrison can't attack and can rejoin later.">Detach garrison</button>`);
   if (sel && sel.garrison && sel.side === viewer(game) && rejoinTarget(world, game, sel)) extras.push(`<button class="ghost-btn" data-action="rejoin" title="Merge this garrison back into ${rejoinTarget(world, game, sel)!.name} next to it.">Rejoin</button>`);
   extras.push(...arrowButtons(ui, sel));
@@ -768,17 +772,18 @@ export function renderSince(ui: UI): string {
   const world = ui.world!, game = ui.game!, rep = report(ui);
   const s = rep?.since;
   if (!rep || !s || s.turn !== game.turn) return renderReport(ui);
-  const S = world.scenario.scoring;
+  const S = marks(world, game);
   const ger = s.side === 'german';
   const scoreWord = ger ? `Score ${fmtPts(s.total)}` : `Germany ${fmtPts(s.total)}`;
   const change = s.delta ? `, ${s.delta > 0 ? 'up' : 'down'} ${Math.abs(s.delta)}` : ', no change';
   const tone = s.mine > 0 ? 'good' : s.mine < 0 ? 'bad' : '';
-  const need = ger ? `you need +${S.germanVictoryAt} when turn ${world.scenario.turns} ends` : `keep Germany at +${S.alliedVictoryAt} or less`;
+  const need = ger ? `you need +${S.germanVictoryAt} when turn ${world.scenario.turns} ends` : `keep Germany at ${fmtPts(S.alliedVictoryAt)} or less`;
   if (s.quiet) return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ''}</div><div class="small">A quiet enemy turn: no enemy moves seen, and the score did not change (${scoreWord}).</div></div>`;
   if (s.lesson && !(s as { noted?: boolean }).noted) { noteLessonShown(s.lesson); (s as { noted?: boolean }).noted = true; }
   const steps = buildReplay(world, game, s.side, rep.logFrom, rep.moves, visibleIds(ui), rep.snap);
   return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ` · ${s.toDate}`}</div>
     <div class="since-score"><b>${scoreWord}${change}</b>${tone ? ` <span class="fy ${tone}">${tone === 'good' ? 'good' : 'bad'} for you</span>` : ''}${isGuided(ui) ? '' : `<div class="small muted">in the enemy's turn · ${need}</div>`}${projectText(world, game, ui.trail) ? `<div class="small since-proj">${projectText(world, game, ui.trail)}</div>` : ''}</div>
+    ${signatureMoment(world, game, rep.logFrom)}
     <ol class="since-lines">${s.lines.map((l) => `<li class="${l.tone}">${l.n ? `<span class="pin-n ${l.tone}">${l.n}</span>` : '<span class="pin-n none">·</span>'}<div><b>${l.title}</b>${l.text ? ` · ${glossify(l.text)}` : ''}</div>${l.cost ? `<span class="cost-n ${l.cost < 0 ? 'bad' : 'good'}">${fmtPts(l.cost)}</span>` : ''}</li>`).join('')}</ol>
     ${s.extra.length ? `<div class="small muted">Also: ${s.extra.join('; ')}.</div>` : ''}
     ${s.lesson ? `<div class="lesson">💡 <b>Lesson:</b> ${LESSON_TEXT[s.lesson]} <span class="muted">(This fades once you have avoided it twice.)</span></div>` : ''}

@@ -2,7 +2,7 @@
 // order tile or an enemy unit lights the map: the target pulses, the units to use glow, numbered arrows show the
 // order of play, and an order shows where it would act. Tap pins the highlight, tap again or Esc clears it.
 // Everything is drawn into one layer (#hl-layer) on top of the map, so a hover never redraws the whole screen.
-import { eligibleAttackers, previewCombat, type CombatPreview } from '../engine/combat';
+import { KNOWN_WORD, eligibleAttackers, outcomeOf, previewCombat, type CombatPreview } from '../engine/combat';
 import { initiativeTargets, pontoonEdges, reachableHexes, visibleEnemies } from '../engine/game';
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
 import { unitMaxMoves } from '../engine/movement';
@@ -24,7 +24,7 @@ export interface Focus {
   edges: string[]; // river edges a pontoon would bridge (gold)
   rings: { hex: Hex; r: number; kind: 'focus' | 'cover' }[]; // Schwerpunkt ring, fighter cover circle
   dim: boolean;
-  odds?: { at: Hex; label: string; faces: string[]; joiners: string[]; steady?: boolean };
+  odds?: { at: Hex; label: string; faces: string[]; joiners: string[]; steady?: boolean; known?: { word: string; tone: string; maybe: boolean } };
   extra?: string; // ready-made SVG (the HQ's supply line if moved)
 }
 const empty = (): Focus => ({ targets: [], units: [], steps: [], marks: [], edges: [], rings: [], dim: false });
@@ -273,7 +273,10 @@ export function focusFor(ui: UI, key: string): Focus | null {
     if (!foe || !visibleIds(ui).has(foe.id)) return null;
     const r = oddsIfAllJoin(world, game, foe, me);
     if (!r) return null;
-    f.odds = { at: foe.hex, label: r.p.columnLabel, faces: r.p.faces, joiners: r.joiners, steady: steadyFor(r.p, game, me).sure };
+    const kn = r.p.known;
+    const out = kn ? outcomeOf(r.p.faces[0], foe.steps) : undefined;
+    f.odds = { at: foe.hex, label: r.p.columnLabel, faces: r.p.faces, joiners: r.joiners, steady: steadyFor(r.p, game, me).sure,
+      ...(kn ? { known: { word: KNOWN_WORD[r.p.faces[0]], tone: out === 'take' ? 'good' : out === 'hurt' ? 'fair' : 'bad', maybe: kn.reserve === 'maybe' } } : {}) };
     f.units = r.joiners;
     return f;
   }
@@ -450,8 +453,11 @@ export function focusSvg(ui: UI, f: Focus): string {
       const [x1, y1] = at(h);
       o.push(`<line class="hl-link" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`);
     }
-    o.push(oddsBadge(x + g.R * 0.15, y - g.R * 1.05, g.R, f.odds.label, f.odds.faces));
-    o.push(luckPill(x + g.R * 0.15, y - g.R * 0.32, g.R, f.odds.faces, f.odds.steady));
+    if (f.odds.known) o.push(knownPill(x + g.R * 0.15, y - g.R * 1.0, g.R, f.odds.known));
+    else {
+      o.push(oddsBadge(x + g.R * 0.15, y - g.R * 1.05, g.R, f.odds.label, f.odds.faces));
+      o.push(luckPill(x + g.R * 0.15, y - g.R * 0.32, g.R, f.odds.faces, f.odds.steady));
+    }
   }
   if (o.length) o.unshift('<defs><marker id="hl-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e0a526"/></marker></defs>');
   return o.join('');
@@ -464,6 +470,13 @@ function luckPill(cx: number, cy: number, R: number, faces: string[], steady = f
   const text = `${steady ? "can't fail · " : ''}likely ${FACE_WORD[l.likely]}${l.worst !== l.likely ? ` · worst ${FACE_WORD[l.worst]}` : ''}`;
   const w = R * (0.6 + text.length * 0.23), h = R * 0.56;
   return `<g class="luck-pill ${l.worst === 'AL' ? 'risk' : ''}${steady ? ' steady' : ''}"><rect x="${(cx - w / 2).toFixed(2)}" y="${(cy - h / 2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(h / 2).toFixed(2)}"/><text x="${cx.toFixed(2)}" y="${(cy + R * 0.12).toFixed(2)}" style="font-size:${(R * 0.36).toFixed(2)}px">${text}</text></g>`;
+}
+
+// Known results: the one result over the target, with a "?" when a hidden reserve could change it.
+function knownPill(cx: number, cy: number, R: number, k: { word: string; tone: string; maybe: boolean }): string {
+  const text = `${k.word}${k.maybe ? ' ?' : ''}`;
+  const w = R * (0.7 + text.length * 0.27), h = R * 0.74;
+  return `<g class="known-pill ${k.tone}"><rect x="${(cx - w / 2).toFixed(2)}" y="${(cy - h / 2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(h / 2).toFixed(2)}"/><text x="${cx.toFixed(2)}" y="${(cy + R * 0.15).toFixed(2)}" style="font-size:${(R * 0.42).toFixed(2)}px">${text}</text>${k.maybe ? '<title>A hidden reserve could make it worse</title>' : ''}</g>`;
 }
 
 // A dark pill with a six-slice die ring (filled = a good roll, empty = nothing, thin red = you lose strength).

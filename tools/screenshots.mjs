@@ -156,6 +156,33 @@ await session('challenge', desktop, [
   ['02-briefing', click('[data-action="accept-challenge"]')],
 ]);
 
+// Known results (round 11.0): the setting on the start screen, the commander card, a reserve on the plate, the planner.
+await session('known', desktop, [
+  ['01-start', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug exposes the game, to set up an attack below
+    await page.click('[data-scn="sedan-1940"]', { timeout: 5000 });
+    await page.click('[data-side="german"]', { timeout: 5000 });
+    await page.click('[data-combat="known"]', { timeout: 5000 });
+    await page.evaluate(() => document.querySelector('details.whatifs')?.setAttribute('open', ''));
+  }],
+  ['02-plans', click('[data-action="begin"]')],
+  ['03-reserve', async (page) => { await pickPlan(page); await page.locator('g.unit.mine').first().click({ timeout: 5000 }); }],
+  ['04-planner', async (page) => {
+    // Three panzer corps next to a French unit in the attack phase (turn 1 has no attack without moving first).
+    await page.evaluate(() => {
+      const w = window.__ww2; const g = w.ui.game;
+      const at = (h) => g.units.find((u) => u.onMap && u.hex[0] === h[0] && u.hex[1] === h[1]);
+      const nb = ([c, r]) => { const o = r & 1 ? [[c, r - 1], [c + 1, r - 1], [c, r + 1], [c + 1, r + 1]] : [[c - 1, r - 1], [c, r - 1], [c - 1, r + 1], [c, r + 1]]; return [[c - 1, r], [c + 1, r], ...o]; };
+      const foe = g.units.find((u) => u.id === 'a-9-xli') ?? g.units.find((u) => u.side === 'allied' && u.onMap);
+      const spots = nb(foe.hex).filter((h) => !at(h));
+      ['g-xix', 'g-xli', 'g-xiv'].forEach((id, i) => { const u = g.units.find((x) => x.id === id); if (u && spots[i]) u.hex = spots[i]; });
+      g.phase = 'combat'; w.ui.selected = null; w.render();
+    });
+    await page.locator('polygon.attackable').first().dispatchEvent('click', undefined, { timeout: 5000 });
+    await page.mouse.move(5, 400);
+  }],
+]);
+
 await browser.close();
 console.log(`screenshots saved to ${out}`);
 // The word-budget table: on the run's summary page when run in GitHub Actions, and in words.md beside the shots.

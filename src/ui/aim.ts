@@ -6,7 +6,7 @@ import { hexKey } from '../engine/hex';
 import { planOf } from '../engine/plans';
 import { type World, enemyOf, liveUnits } from '../engine/world';
 import type { GameState } from '../engine/types';
-import { type UI, dateOf, sideColor, sideName, viewer, visibleIds } from './core';
+import { type UI, dateOf, sideColor, sideName, marks, viewer, visibleIds } from './core';
 import { firstUse, generalChip, ic } from './glyphs';
 import { currentAdvice } from './focus';
 import { aimOf } from './panels';
@@ -56,12 +56,12 @@ export function renderAimStrip(ui: UI): string {
 // The victory tug meter: one bar with 0 in the middle. The rope is pulled from the centre toward whoever is ahead
 // (Allied blue to the left, German grey to the right), the knob carries the score, and a gold notch marks the score
 // you need. It slides and pulses when the score moves, and rings a bell when a city changes hands (see noteTug).
-export function tugRange(world: World) {
-  const s = world.scenario.scoring;
+export function tugRange(world: World, game?: GameState | null) {
+  const s = marks(world, game);
   const m = Math.max(4, Math.ceil(Math.max(Math.abs(s.germanVictoryAt), Math.abs(s.alliedVictoryAt)) * 1.2));
   return { lo: -m, hi: m, a: s.alliedVictoryAt, g: s.germanVictoryAt };
 }
-export const tugPct = (world: World, v: number) => { const r = tugRange(world); return Math.max(3, Math.min(97, ((v - r.lo) / (r.hi - r.lo)) * 100)); };
+export const tugPct = (world: World, v: number, game?: GameState | null) => { const r = tugRange(world, game); return Math.max(3, Math.min(97, ((v - r.lo) / (r.hi - r.lo)) * 100)); };
 
 let lastTug: { key: string; total: number; owners: string } | null = null;
 // Where the marker was last drawn, so the new one can slide from there. Returns the start percentage and whether
@@ -72,8 +72,8 @@ export function noteTug(world: World, game: GameState): { from: number; moved: b
   const key = world.scenario.id;
   const prev = lastTug && lastTug.key === key ? lastTug : null;
   lastTug = { key, total, owners };
-  if (!prev) return { from: tugPct(world, total), moved: false, flipped: false };
-  return { from: tugPct(world, prev.total), moved: prev.total !== total, flipped: prev.owners !== owners };
+  if (!prev) return { from: tugPct(world, total, game), moved: false, flipped: false };
+  return { from: tugPct(world, prev.total, game), moved: prev.total !== total, flipped: prev.owners !== owners };
 }
 
 const fillOf = (p: number) => `left:${Math.min(50, p).toFixed(1)}%;width:${Math.abs(p - 50).toFixed(1)}%`;
@@ -81,14 +81,14 @@ const fillOf = (p: number) => `left:${Math.min(50, p).toFixed(1)}%;width:${Math.
 export function renderTug(ui: UI, from: number, pulse: boolean): string {
   const world = ui.world!, game = ui.game!;
   const sc = score(world, game);
-  const r = tugRange(world);
+  const r = tugRange(world, game);
   const me = viewer(game);
-  const now = tugPct(world, sc.total);
+  const now = tugPct(world, sc.total, game);
   const pts = fmtPts(sc.total);
   // The notch marks the score you need. Its words sit inside the bar, on the side away from the winning end, and
   // move out of the knob's way after drawing (layoutTugGoal); gold caps keep the notch in sight under the knob.
   const goal = me === 'german' ? r.g : r.a;
-  const notch = tugPct(world, goal);
+  const notch = tugPct(world, goal, game);
   const winWord = me === 'german' ? `win +${r.g}` : `win ≤ ${r.a === 0 ? '0' : fmtPts(r.a)}`;
   const labelLeft = me === 'german'; // words to the left of a German notch, to the right of an Allied one
   const goalPos = labelLeft ? `right:${(100 - notch + 2).toFixed(1)}%` : `left:${(notch + 2).toFixed(1)}%`;
@@ -162,7 +162,7 @@ export function projectScore(world: World, game: GameState, trail: Record<number
   const pace = (done(last)! - done(from)!) / (last - from);
   const now = score(world, game).total;
   const at = Math.round(now + pace * Math.max(0, world.scenario.turns - T + 1));
-  const s = world.scenario.scoring;
+  const s = marks(world, game);
   const ger = viewer(game) === 'german';
   const need = ger ? s.germanVictoryAt : s.alliedVictoryAt;
   const gap = ger ? need - at : at - need; // points short of a win (0 or less: on course)
@@ -209,7 +209,7 @@ export function renderAdvice(ui: UI): string {
 // The Goal panel: your plan's aim as chips (hover = on the map), other goals, and the enemy's plan as a "?" card.
 export function renderGoal(ui: UI): string {
   const world = ui.world!, game = ui.game!;
-  const s = world.scenario.scoring;
+  const s = marks(world, game);
   const me = viewer(game), them = enemyOf(me);
   const mine = planOf(world, game, me), theirs = planOf(world, game, them);
   const a = aimOf(world, game, me);

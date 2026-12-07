@@ -1,8 +1,9 @@
-import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, previewCombat } from '../engine/combat';
+import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
-  controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, stepPoints, visibleEnemies,
+  controlAt, orderCost, playInitiative, pontoonEdges, pursueAfterCombat, pursuitHexes, reachableHexes, score, stepPoints, visibleEnemies,
 } from '../engine/game';
+import { reserveBlock, setReserve } from '../engine/reserves';
 import { detachGarrison, markPreparing, rejoin } from '../engine/tactics';
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
 import { unitMaxMoves } from '../engine/movement';
@@ -18,7 +19,7 @@ import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } fro
 import { GUIDED_ID, SCENARIOS, hasGuided } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { type Report, UI, clearUndo, dateOf, humanSide, isPhone, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, steadyPick, viewer, visibleIds } from './core';
+import { type Report, UI, clearUndo, dateOf, humanSide, isKnownGame, isPhone, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, steadyPick, viewer, visibleIds } from './core';
 import { attackWarning, whyCantAttack } from './map';
 import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderStatus, scoreDiff, scoreRows } from './panels';
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
@@ -28,6 +29,7 @@ import { isMuted, moveCue, orderCue, play, quietFrame, setBusVolume, setMuted, s
 import { canRestart, clearTurns, goBackTo, loadTurns, turnsBack } from './turns';
 import { beatNow, guideClick, isGuided, startGuide } from './guide';
 import { keepInvite, readInvite, shareChallenge } from './challenge';
+import { pickOptions } from './options';
 export function startApp(root: HTMLElement): void {
   const saved = load();
   loadTurns(saved?.world.scenario.id ?? null, saved?.game ?? null);
@@ -272,7 +274,7 @@ export function startScenario(ui: UI, id: string, seed?: number, plan?: string) 
   const aiSide: Side = p.side === 'german' ? 'allied' : 'german';
   // The player's plan is their pick; the computer picks its own in secret (always the historical one on Easy).
   const plans = plan && p.side !== 'both' ? { [p.side]: plan, [aiSide]: 'auto' } as Partial<Record<Side, string>> : undefined;
-  ui.game = newGame(ui.world, seed, p.side === 'both' ? undefined : { side: aiSide, difficulty: p.difficulty }, plans, { steadyLuck: steadyPick(p) });
+  ui.game = newGame(ui.world, seed, p.side === 'both' ? undefined : { side: aiSide, difficulty: p.difficulty }, plans, pickOptions(p));
   clearTurns();
   ui.trail = {};
   ui.verdictAll = false;
@@ -429,14 +431,29 @@ export function handleAction(ui: UI, action: string, el: Element) {
   if (action !== 'more') ui.moreOpen = false;
   const { world, game } = ui;
   switch (action) {
-    case 'pick': ui.pick.scn = el.closest('[data-scn]')!.getAttribute('data-scn')!; return;
-    case 'pick-side': ui.pick.side = attr('side') as Side | 'both'; return;
+    case 'pick': {
+      const scn = el.closest('[data-scn]')!.getAttribute('data-scn')!;
+      if (scn !== ui.pick.scn) { ui.pick.whatIfs = []; ui.pick.cmdr = undefined; }
+      ui.pick.scn = scn;
+      return;
+    }
+    case 'pick-side': ui.pick.side = attr('side') as Side | 'both'; ui.pick.cmdr = undefined; return;
     case 'pick-diff': ui.pick.difficulty = attr('diff') as 'easy' | 'normal' | 'hard'; return;
     case 'pick-luck': ui.pick.steady = attr('luck') === 'steady'; return;
+    case 'pick-combat': ui.pick.combat = attr('combat') === 'known' ? 'known' : 'dice'; return;
+    case 'pick-cmdr': ui.pick.cmdr = attr('cmdr') ?? undefined; return;
+    case 'pick-whatif': {
+      const id = attr('whatif');
+      if (!id) return;
+      const on = new Set(ui.pick.whatIfs ?? []);
+      if (on.has(id)) on.delete(id); else on.add(id);
+      ui.pick.whatIfs = [...on];
+      return;
+    }
     case 'accept-challenge': {
       const c = ui.invite;
       if (!c) return;
-      ui.pick = { scn: c.scn, side: c.side, difficulty: c.diff, steady: c.steady };
+      ui.pick = { scn: c.scn, side: c.side, difficulty: c.diff, steady: c.steady, combat: c.combat ?? 'dice', whatIfs: c.whatIfs ? [...c.whatIfs] : [], cmdr: c.cmdr };
       startScenario(ui, c.scn, c.seed, c.plan);
       ui.challenge = c;
       ui.invite = null;
@@ -457,7 +474,10 @@ export function handleAction(ui: UI, action: string, el: Element) {
       const plan = attr('plan');
       if (!plan || !world || !game) return;
       // Rebuild the pick from the game itself, so this still works after a reload.
-      ui.pick = { scn: world.scenario.id, side: game.ai ? humanSide(game) : 'both', difficulty: game.ai?.difficulty ?? ui.pick.difficulty, steady: !!game.options?.steadyLuck };
+      // The options too (combat mode, luck, what-ifs, commander), as the game was set up.
+      const o = game.options ?? {};
+      ui.pick = { scn: world.scenario.id, side: game.ai ? humanSide(game) : 'both', difficulty: game.ai?.difficulty ?? ui.pick.difficulty, steady: !!o.steadyLuck,
+        combat: o.combat ?? 'dice', whatIfs: o.whatIfs ? [...o.whatIfs] : [], cmdr: game.ai ? o.commanders?.[game.ai.side] : undefined };
       startScenario(ui, world.scenario.id, game.seed, plan);
       if (ui.game?.ai?.side === ui.game?.side && !ui.aiQueued) queueAi(ui);
       return;
@@ -813,13 +833,18 @@ export function handleAction(ui: UI, action: string, el: Element) {
       const at = tgt ? ([...tgt.hex] as Hex) : undefined;
       const before = score(world, game).total;
       const defSteps = tgt?.steps;
+      // Known results: what the planner showed, so the result card can say when something hidden changed it.
+      const atk = game.units.filter((u) => ids.includes(u.id));
+      const said = tgt && isKnownGame(game) ? knownForecast(world, atk, tgt, game, { style: ui.attackStyle ?? undefined, viewer: viewer(game) })?.result : undefined;
       const out = attack(world, game, ids, ui.target, ui.attackStyle ?? undefined);
       ui.attackStyle = null;
       if (out) {
-        ui.lastOutcome = { ...out, attackerIds: ids, at, pts: forMe(viewer(game), score(world, game).total - before), defId: tgt?.id, defSteps };
+        ui.lastOutcome = { ...out, attackerIds: ids, at, pts: forMe(viewer(game), score(world, game).total - before), defId: tgt?.id, defSteps, ...(said ? { said } : {}) };
         clearUndo(ui);
-        play('dice');
-        setTimeout(() => play('stamp'), 700);
+        ui.pursuer = null;
+        // Known results: no dice. A hidden reserve turning up gets the alarm; otherwise just the stamp.
+        if (out.known) { if (out.reserve?.joined && out.reserve.hidden) play('alarm'); setTimeout(() => play('stamp'), out.reserve?.joined ? 450 : 80); }
+        else { play('dice'); setTimeout(() => play('stamp'), 700); }
       }
       ui.target = null;
       ui.attackers.clear();
@@ -831,6 +856,18 @@ export function handleAction(ui: UI, action: string, el: Element) {
       const g = game.units.find((x) => x.id === ui.selected);
       const t = g ? rejoin(world, game, g) : undefined;
       if (t) { ui.notice = `The garrison rejoins ${t.name}.`; ui.selected = t.id; }
+      break;
+    }
+    case 'reserve': {
+      const u = game.units.find((x) => x.id === el.closest('[data-unit]')!.getAttribute('data-unit'));
+      if (!u || u.side !== game.side) break;
+      const on = u.reserveSet === undefined;
+      const before = cloneState(game);
+      if (setReserve(world, game, u.id, on)) {
+        pushUndo(ui, before, `${on ? 'reserve order' : 'releasing the reserve'} on ${u.name}`);
+        ui.notice = on ? `${u.name} is in reserve: it holds still and backs up friends near it ${game.side === 'german' ? 'from the next enemy turn' : 'from the second enemy turn'}. The enemy sees the unit, not the order.` : `${u.name} leaves reserve.`;
+        play('select');
+      } else { ui.notice = reserveBlock(world, game, u) ?? null; play('denied'); }
       break;
     }
     case 'stand-fast': {
@@ -857,7 +894,11 @@ export function handleAction(ui: UI, action: string, el: Element) {
     }
     case 'advance': {
       const id = el.closest('[data-unit]')!.getAttribute('data-unit')!;
-      if (ui.lastOutcome?.hexVacated) advanceAfterCombat(world, game, id, ui.lastOutcome.hexVacated);
+      if (ui.lastOutcome?.hexVacated && advanceAfterCombat(world, game, id, ui.lastOutcome.hexVacated)) {
+        // Known results: a Broken defender can be pursued a hex further (gold hexes on the map).
+        const ph = pursuitHexes(world, game, id);
+        if (ph.length) { ui.pursuer = id; ui.notice = `${game.units.find((u) => u.id === id)?.name} can pursue one hex further: click a gold hex, or carry on.`; }
+      }
       ui.lastOutcome = null;
       break;
     }
@@ -876,6 +917,16 @@ export function clickHex(ui: UI, hex: Hex) {
   const clicked = unitAt(game, hex);
   const visible = visibleIds(ui);
   if (game.side !== viewer(game) || game.gameOver) return;
+  // Known results: pursuit after a Broken result. A click on a gold hex pursues; any other click ends it.
+  if (ui.pursuer) {
+    const who = ui.pursuer;
+    ui.pursuer = null;
+    if (pursuitHexes(world, game, who).some((h) => h[0] === hex[0] && h[1] === hex[1])) {
+      pursueAfterCombat(world, game, who, hex);
+      play('move');
+      return;
+    }
+  }
   if (ui.detachMode) {
     const u = game.units.find((x) => x.id === ui.detachMode);
     ui.detachMode = null;
