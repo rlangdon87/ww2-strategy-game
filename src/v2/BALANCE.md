@@ -93,6 +93,30 @@ to +4). Plunder or harness is dealt in 96% of campaigns (the computer plunders 4
 
 Both inside the design's bar (no option better in more than about three seeds in four).
 
+## Stalin's trade and Romania's oil (economy step E2, part 2, December 2026)
+
+- *Deliveries to Stalin* (each winter of the pact): a year's trade agreement. Soviet grain and oil bring Germany 3 IP
+  a season. Delivering on time costs 2 IP a season and gives the Soviet Union 1. Holding back pays nothing, but from
+  the second season Stalin may suspend deliveries (35% a season). After that Germany loses 3 IP a season and Soviet
+  oil until the year is out. The agreement ends at war.
+- *Guarantee Romania* (summer or autumn 1940, before France's fall brings Romania in): guaranteeing makes Romania
+  Axis at once, moves 2 German infantry points into Romania's army, and Stalin's price rises by 1 IP a season for a
+  year. Staying out costs nothing, but the next season the Soviet Union takes Romania and its oilfields 35% of the time.
+  The Danube event now needs only Hungary to be neutral, so a guaranteed Romania does not keep Hungary out.
+
+400 campaigns with all four cards: Axis 32%, Allies 43%, draw 25%; median Axis industry against history -1. The
+computer delivers on time in 71% of games (history target 60-85%) and guarantees Romania in 63% (target 50-80%).
+
+| Card | Always option a wins | Always option b wins | a does better seed for seed |
+| --- | --- | --- | --- |
+| Deliveries to Stalin | Deliver 32% | Hold back 35% | 52% |
+| Guarantee Romania | Guarantee 32% | Stay out 32% | 51% |
+| Plunder or harness France | Plunder 33% | Harness 31% | 54% |
+| Stand down or expand for the East | Stand down 33% | Expand 32% | 49% |
+
+With Soviet imports at 2 IP instead of 3, delivering on time was the weaker choice (Germany won 30% against 38%) and
+the war leaned to the Allies, so the trade is worth 3.
+
 ## Lifelines in AI campaigns (economy step E1, December 2026)
 
 The new lifelines view, on 60 AI-vs-AI campaigns (`tools/v2/sims.ts` now prints a line for it):

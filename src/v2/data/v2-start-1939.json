@@ -119,7 +119,7 @@
       "id": "danube-joins",
       "text": "With France beaten, Hungary and Romania sign the Tripartite Pact and join the Axis.",
       "from": "1940-autumn",
-      "if": {"status": {"france": "surrendered"}, "alignment": {"hungary": "neutral", "romania": "neutral"}},
+      "if": {"status": {"france": "surrendered"}, "alignment": {"hungary": "neutral"}},
       "then": {"join": {"hungary": "axis", "romania": "axis"}}
     },
     {

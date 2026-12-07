@@ -4,19 +4,25 @@
 // counts from the same season. The computer answers with the same cards (planCards).
 import cardsJson from './data/economy-cards.json';
 import { turnOf } from './calendar';
-import { conditionMet } from './events';
+import { applyEventOutcome, conditionMet } from './events';
+import { seasonOf } from './calendar';
 import { hashRandom } from './random';
 import type { Rules } from './rules';
-import type { EventCondition } from './scenario';
+import type { CampaignEvent, EventCondition } from './scenario';
 import { landNeighbours } from './map';
-import { landUnitsAt, sideOf } from './state';
+import { enemyOf, landUnitsAt, sideOf } from './state';
 import type { World } from './season';
-import type { CampaignState, CardOptionId, EconomyState, LandKind, Side } from './types';
+import type { CampaignState, CardOptionId, EconomyState, LandKind, SeasonName, Side, TradeAgreement } from './types';
 
 export type CardEffect =
   | { kind: 'income'; nation: string; amount: number; seasons: number }
   | { kind: 'reinforce'; nation: string; unit: LandKind; count: number; delay: number; near: string[] }
   | { kind: 'demobilise'; nation: string; unit: LandKind; count: number }
+  | {
+    kind: 'agreement'; id: string; buyer: string; seller: string; imports: number; cost: number; sellerGain: number;
+    seasons: number; suspendChance: number; shortage: number;
+  }
+  | { kind: 'event'; id: string; chance: number; delay: number; text: string; if?: EventCondition; then: CampaignEvent['then'] }
   | { kind: 'occupation'; of: string; share: number; step: number; min: number; max: number };
 
 export interface CardOption {
@@ -33,6 +39,8 @@ export interface EconomicCard {
   repeat: 'once' | 'seasonal';
   /** Dealt ahead of other cards for the same power (default 0). */
   priority?: number;
+  /** Dealt only in these seasons (default: any). */
+  seasons?: SeasonName[];
   from?: string;
   to?: string;
   if?: EventCondition;
@@ -68,6 +76,7 @@ function qualifies(state: CampaignState, card: EconomicCard): boolean {
   if (!n?.major || n.status !== 'active' || sideOf(state, card.nation) === 'neutral') return false;
   if (card.from && state.turn < turnOf(card.from)) return false;
   if (card.to && state.turn > turnOf(card.to)) return false;
+  if (card.seasons && !card.seasons.includes(seasonOf(state.turn).season)) return false;
   const played = state.economy?.played[card.id] ?? [];
   if (card.repeat === 'once' && played.length) return false;
   if (played.some((p) => p.turn === state.turn)) return false;
@@ -101,6 +110,20 @@ function applyEffect(world: World, state: CampaignState, eco: EconomyState, card
     eco.income.push({ nation: e.nation, amount: e.amount, fromTurn: state.turn, untilTurn: state.turn + e.seasons - 1, card: card.id });
   } else if (e.kind === 'occupation') {
     eco.occupation[e.of] = { share: e.share, step: e.step, min: e.min, max: e.max, card: card.id };
+  } else if (e.kind === 'agreement') {
+    const list = (eco.agreements ??= []);
+    // A new agreement replaces the last one between the same powers.
+    for (const old of list.filter((a) => a.id === e.id && a.untilTurn >= state.turn)) endAgreement(state, old, state.turn - 1);
+    list.push({
+      id: e.id, card: card.id, buyer: e.buyer, seller: e.seller, imports: e.imports, cost: e.cost, sellerGain: e.sellerGain,
+      suspendChance: e.suspendChance, shortage: e.shortage, fromTurn: state.turn, untilTurn: state.turn + e.seasons - 1,
+    });
+  } else if (e.kind === 'event') {
+    if (e.delay <= 0) {
+      if (conditionMet(state, e.if)) applyEventOutcome(state, map, e.then);
+    } else {
+      (eco.pending ??= []).push({ id: e.id, card: card.id, turn: state.turn + e.delay, chance: e.chance, text: e.text, if: e.if, then: e.then });
+    }
   } else if (e.kind === 'demobilise') {
     // Strength points go home from the biggest army groups away from the enemy first, never below one point.
     const side = sideOf(state, e.nation);
@@ -114,7 +137,8 @@ function applyEffect(world: World, state: CampaignState, eco: EconomyState, card
       unit.strength = Math.min(unit.strength, unit.full);
     }
   } else {
-    const where = e.near.find((r) => state.regions[r]?.controller === e.nation) ?? state.nations[e.nation].capital;
+    const side = sideOf(state, e.nation);
+    const where = e.near.find((r) => state.regions[r] && sideOf(state, state.regions[r].controller) === side) ?? state.nations[e.nation].capital;
     if (!where) return;
     for (let i = 0; i < e.count; i++) {
       // Fill the emptiest army group of that kind in the named regions; a new one forms if none has room.
@@ -127,11 +151,76 @@ function applyEffect(world: World, state: CampaignState, eco: EconomyState, card
   }
 }
 
+/** Is a trade agreement in force this season: inside its dates, both powers still in the war, not at war with each other. */
+export function agreementInForce(state: CampaignState, a: TradeAgreement): boolean {
+  if (state.turn < a.fromTurn || state.turn > a.untilTurn) return false;
+  const buyer = state.nations[a.buyer];
+  const seller = state.nations[a.seller];
+  if (buyer?.status !== 'active' || seller?.status !== 'active') return false;
+  const side = sideOf(state, a.buyer);
+  return side === 'neutral' || sideOf(state, a.seller) !== enemyOf(side);
+}
+
+/** What a trade agreement pays a nation this season. */
+function agreementIncome(state: CampaignState, a: TradeAgreement, nationId: string): number {
+  if (!agreementInForce(state, a)) return 0;
+  if (a.buyer === nationId) return a.suspended ? -a.shortage : a.imports - a.cost;
+  if (a.seller === nationId) return a.suspended ? 0 : a.sellerGain;
+  return 0;
+}
+
 /** IP from economic cards a nation gets this season (negative for a cost). */
 export function cardIncome(state: CampaignState, nationId: string): number {
-  return (state.economy?.income ?? [])
+  const income = (state.economy?.income ?? [])
     .filter((x) => x.nation === nationId && x.fromTurn <= state.turn && state.turn <= x.untilTurn)
     .reduce((t, x) => t + x.amount, 0);
+  return income + (state.economy?.agreements ?? []).reduce((t, a) => t + agreementIncome(state, a, nationId), 0);
+}
+
+function endAgreement(state: CampaignState, a: TradeAgreement, lastTurn: number): void {
+  a.untilTurn = Math.min(a.untilTurn, lastTurn);
+  if (a.tradeCut) {
+    const buyer = state.nations[a.buyer];
+    if (buyer && !buyer.tradeWith.includes(a.seller)) buyer.tradeWith.push(a.seller);
+    a.tradeCut = false;
+  }
+}
+
+/** The suspended trade agreement between two powers this season, if there is one (for the lifelines view). */
+export function suspendedAgreement(state: CampaignState, buyer: string, seller: string): TradeAgreement | undefined {
+  return (state.economy?.agreements ?? []).find((a) => a.buyer === buyer && a.seller === seller && a.suspended && agreementInForce(state, a));
+}
+
+/**
+ * Start of a season, after the scenario's events: cards' delayed events happen (or not, by their chance), expired
+ * agreements give back the trade they cut, and a seller may suspend an agreement the buyer stalls on.
+ * Returns lines for the season report.
+ */
+export function economySeasonStart(world: World, state: CampaignState): string[] {
+  const eco = state.economy;
+  if (!eco) return [];
+  const notes: string[] = [];
+  const due = (eco.pending ?? []).filter((p) => p.turn <= state.turn);
+  eco.pending = (eco.pending ?? []).filter((p) => p.turn > state.turn);
+  for (const p of due) {
+    if (!conditionMet(state, p.if)) continue;
+    if (hashRandom(state.seed, `event:${p.id}:${state.turn}`) >= p.chance) continue;
+    applyEventOutcome(state, world.map, p.then);
+    notes.push(p.text);
+  }
+  for (const a of eco.agreements ?? []) {
+    if (a.tradeCut && (state.turn > a.untilTurn || !agreementInForce(state, a))) endAgreement(state, a, a.untilTurn);
+    if (!agreementInForce(state, a) || a.suspended || a.suspendChance <= 0 || state.turn === a.fromTurn) continue;
+    if (hashRandom(state.seed, `suspend:${a.id}:${state.turn}`) >= a.suspendChance) continue;
+    a.suspended = true;
+    const buyer = state.nations[a.buyer];
+    if (buyer.tradeWith.includes(a.seller)) {
+      buyer.tradeWith = buyer.tradeWith.filter((n) => n !== a.seller);
+      a.tradeCut = true;
+    }
+    notes.push(`${state.nations[a.seller].name} suspends its deliveries to ${buyer.name}, which has fallen behind on its side of the trade.`);
+  }
+  return notes;
 }
 
 /** Share of an occupied region's industry its occupier draws, by the region's home nation. */
