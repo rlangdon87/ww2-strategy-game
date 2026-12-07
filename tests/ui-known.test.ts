@@ -6,12 +6,12 @@ import { newGame } from '../src/engine/game';
 import { knownForecast } from '../src/engine/combat';
 import { type Hex, neighbors } from '../src/engine/hex';
 import type { GameState, Unit } from '../src/engine/types';
-import { type UI, goalOf, isKnownGame, marks, marksNote, resetSelection, stopPursuit } from '../src/ui/core';
+import { type UI, feedbackUrl, goalOf, isKnownGame, marks, marksNote, resetSelection, stopPursuit } from '../src/ui/core';
 import { commanderCard, optionsLine, pickOptions, renderSetupExtras, signatureMoment } from '../src/ui/options';
-import { ZONES, chunkName, knownBody, meaning, pursuitTargets, reserveButton, reserveLine, reservePill, revealHtml, zoneOf, zoneTrack } from '../src/ui/known-ui';
+import { ZONES, chunkName, knownBody, meaning, pursuitTargets, renderKnownTop, reserveButton, reserveLine, reservePill, revealHtml, zoneOf, zoneTrack } from '../src/ui/known-ui';
 import { effectLine, orderLine } from '../src/ui/orders';
 import { challengeUrl, parseChallenge } from '../src/ui/challenge';
-import { oddsInWords } from '../src/ui/panels';
+import { modTitle, oddsInWords } from '../src/ui/panels';
 import { previewCombat } from '../src/engine/combat';
 import { readFileSync } from 'node:fs';
 
@@ -341,5 +341,31 @@ describe('round 12: bug tester fixes', () => {
   it('buttons on the unit plate take clicks (the plate itself lets them through to the map)', () => {
     const css = readFileSync('src/ui/style.css', 'utf8');
     expect(css).toMatch(/\.ucard button[^{]*\{[^}]*pointer-events:\s*auto/);
+  });
+});
+
+describe('path to 10, screens stage 1', () => {
+  it('reserve rings are drawn again over the labels, so a city name never hides one', () => {
+    const g = known();
+    const foe = g.units.find((u) => u.side === 'allied' && u.onMap && !world.rules.unitTypes[u.type].hq)!;
+    const top = renderKnownTop(uiFor(g), [foe.id]);
+    expect(top).toContain('kn-ring maybe');
+    expect(top).toContain('kn-q-tag');
+  });
+
+  it('the feedback link asks the playtest questions and names the combat setting', () => {
+    const g = known();
+    const url = decodeURIComponent(feedbackUrl(uiFor(g)));
+    expect(url).toContain('Combat: known results');
+    expect(url).toContain('Ease (1-10)');
+    expect(decodeURIComponent(feedbackUrl(uiFor(dice())))).toContain('Combat: dice');
+  });
+
+  it('every planner factor explains itself on hover, without odds', () => {
+    const river = modTitle({ text: 'Attacking across the Meuse: odds 2 steps worse', shift: -2, kind: 'river', chosen: false });
+    expect(river).toMatch(/^Attacking across the Meuse\. Rivers favour the defender\..*bridge/);
+    expect(river).not.toMatch(/odds/);
+    const own = modTitle({ text: 'Tanks alone in the city: odds 1 step worse (add infantry to remove this)', shift: -1, kind: 'arms', chosen: false });
+    expect(own).toBe('Tanks alone in the city (add infantry to remove this). Each + or − is one step on the result.');
   });
 });

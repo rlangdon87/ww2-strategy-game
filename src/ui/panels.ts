@@ -617,6 +617,9 @@ export function renderStatus(ui: UI) {
   const t = terrainAt(world, h);
   const place = placeAt(world, h);
   const u = unitAt(game, h);
+  // The unit being planned against: the planner already says it all, so no box over the map repeats it (round 11
+  // UX review: a stale hover box stayed beside the planner).
+  if (u && ui.target === u.id) { el.textContent = ''; el.classList.remove('on'); return; }
   const seenU = u && visibleIds(ui).has(u.id) ? u : undefined;
   const rivers = new Set<string>();
   let open = 0;
@@ -894,6 +897,30 @@ export function renderEndCheck(ui: UI): string {
 }
 
 // Plain words for an odds factor, for the planner and the result card.
+// Hover help for a planner factor: what it is and how to change it (path to 10: "hover help on every planner
+// modifier"). The engine's own text often already says how to beat it, in brackets; then only the what is added.
+const MOD_HELP: Record<string, string> = {
+  terrain: 'Ground favours the defender. Attack it on open ground, or go round.',
+  river: 'Rivers favour the defender. Cross at a bridge or build a pontoon (Orders), or attack from the same bank.',
+  supply: 'A unit cut off from its supply roads is weaker. Get behind it to cut them.',
+  air: 'Air support. Play an air strike (Orders) before you attack.',
+  order: 'An order you played this turn (Orders step).',
+  plan: 'From your secret plan or a turning-point card.',
+  arms: 'Tanks and infantry attacking together do better; tanks alone in towns, forests and hills do worse.',
+  reserve: 'A reserve beside the defender joins an attack that would succeed and takes the first loss. Air reconnaissance or a probe finds it.',
+  trait: 'Something about this unit: its armour or morale.',
+  doctrine: 'How the armies fought in 1940: German radios against Allied command delay and fire plans.',
+  style: 'A Prepared attack is declared a turn ahead and hits harder.',
+  cap: 'However much stacks up, an attack moves only a few steps either way.',
+  note: 'Already counted in the strength numbers.',
+};
+export function modHelp(m: Modifier): string {
+  const own = /\([^)]*\)\s*$/.test(m.text);
+  const step = m.shift ? ` Each + or − is one step on the result.` : '';
+  return own && m.kind !== 'cap' ? `${step.trim()}` : `${MOD_HELP[m.kind] ?? ''}${step}`.trim();
+}
+export const modTitle = (m: Modifier): string => `${plainMod(m)}.${modHelp(m) ? ` ${modHelp(m)}` : ''}`.replace(/\.\./g, '.').replace(/"/g, '&quot;');
+
 export function plainMod(m: Modifier): string {
   const cap = m.text.match(/^(Penalties|Bonuses) capped: at most (\d+) steps (worse|better) in total \((\d+) ignored\)/);
   if (cap) return cap[1] === 'Penalties'

@@ -12,6 +12,7 @@ import { type World, enemyOf, placeAt } from '../engine/world';
 import { type UI, dateOf, geo, half, hexPoints, isKnownGame, sideName, viewer } from './core';
 import { ic } from './glyphs';
 import { shortName } from './combat-ui';
+import { modTitle } from './panels';
 
 // The five zones of the track, worst to best; Stand fast's "holds with a loss" results sit beside their retreat.
 export const ZONES: { r: CombatResult; label: string }[] = [
@@ -57,7 +58,7 @@ export function knownBody(ui: UI, kf: KnownForecast, attackers: Unit[], target: 
   const world = ui.world!, game = ui.game!;
   const p = kf.preview;
   const probe = p.style === 'probe';
-  const chips = kf.chunks.map((m) => `<span class="kchip ${m.shift > 0 ? 'up' : 'down'}" title="${m.text.replace(/"/g, '&quot;')}">${chunkName(m.text)} ${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)}</span>`).join('');
+  const chips = kf.chunks.map((m) => `<span class="kchip ${m.shift > 0 ? 'up' : 'down'}" title="${modTitle(m)}">${chunkName(m.text)} ${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)}</span>`).join('');
   const r = kf.reserve;
   let res = '';
   const joinTip = 'A hidden reserve joins only an attack that would succeed, and only one; then it is used up.';
@@ -209,6 +210,16 @@ export function renderKnownTop(ui: UI, candidates: string[] = []): string {
   if (!isKnownGame(game)) return '';
   const g = geo(world);
   const out: string[] = [];
+  // The rings again, over city names and the aim line, so a label never hides one (round 11 UX review). These
+  // ignore the mouse; the rings under the units keep their hover titles.
+  const L = reserveList(world, game, viewer(game));
+  const top = (h: Hex, cls: string) => { const [x, y] = g.center(h); return `<g class="kn-ring ${cls}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(g.R * 0.92).toFixed(2)}"/></g>`; };
+  for (const e of L.own) out.push(top(e.hex, `own${e.ready ? '' : ' wait'}`));
+  for (const e of L.enemySpotted) out.push(top(e.hex, `foe${e.ready ? '' : ' wait'}`));
+  for (const id of candidates) {
+    const u = game.units.find((x) => x.id === id);
+    if (u?.onMap) out.push(top(u.hex, 'maybe'));
+  }
   for (const id of candidates) {
     const u = game.units.find((x) => x.id === id);
     if (!u?.onMap) continue;
