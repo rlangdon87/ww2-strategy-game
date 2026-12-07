@@ -171,8 +171,9 @@ function hexCenter(ui: UI, key: string): [number, number] | null {
 }
 
 const FACE = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M4 14c0-5 4-8 9-8s9 3 9 8z" fill="#2c3530"/><rect x="3" y="13" width="20" height="3" rx="1.5" fill="#1e2420"/><circle cx="13" cy="10" r="1.6" fill="#c9cfc0"/><path d="M8 17c0 4 2 7 5 7s5-3 5-7z" fill="#d9c3a5"/></svg>';
-// The Allied lesson's coach: General Blanchard (French 1st Army), in a horizon-blue Adrian helmet with its crest.
-const FACE_FR = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M4 14c0-5 4-8 9-8s9 3 9 8z" fill="#6f8aa6"/><path d="M12 6.2c.4-1.6 1.6-1.6 2 0z" fill="#56708c"/><rect x="2" y="13" width="22" height="2.6" rx="1.3" fill="#56708c"/><circle cx="13" cy="10" r="1.5" fill="#d8c27a"/><path d="M8 17c0 4 2 7 5 7s5-3 5-7z" fill="#d9c3a5"/></svg>';
+// The Allied lesson's coach: General Blanchard (French 1st Army) as he looked in 1940: a dark general's kepi with
+// its gold oak-leaf band and a khaki tunic (horizon blue was the 1914-18 colour; history thread, round 11.3).
+const FACE_FR = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M3.5 26c1-3.4 4.4-4.8 9.5-4.8s8.5 1.4 9.5 4.8z" fill="#a08a4c"/><path d="M11 21.4l2 2.2 2-2.2z" fill="#6f5f33"/><path d="M8.6 13.6c0 4.6 2 7.6 4.4 7.6s4.4-3 4.4-7.6z" fill="#d9c3a5"/><path d="M8.4 3.6h9.2l.9 8.6H7.5z" fill="#1d2230"/><rect x="7.3" y="9" width="11.4" height="3.4" rx=".5" fill="#c9a24a"/><path d="M8.6 10.7h1.6M11.2 10.7h1.6M13.8 10.7h1.6M16.2 10.7h1.4" stroke="#8a6a22" stroke-width=".9" stroke-linecap="round"/><path d="M8.6 4.6h8.8" stroke="#c9a24a" stroke-width=".6"/><path d="M6.6 12.2q6.4 2.6 12.8 0l-.3 1.3q-6.1 2.4-12.2 0z" fill="#0f1116"/></svg>';
 const coachOf = (ui: UI) => (viewer(ui.game!) === 'allied' ? { face: FACE_FR, name: 'Blanchard' } : { face: FACE, name: 'Guderian' });
 
 function bubbleHtml(ui: UI, say: string, btn: string, shake: boolean): string {
@@ -261,6 +262,9 @@ export function placeGuide(ui: UI, shake = false) {
   if (place === 'left') { x = r.x - bw - 24; y = r.y + r.h / 2 - bh / 2; }
   if (place === 'top') { x = W - bw - 24; y = 112; }
   if (place === 'dock') { x = W - bw - 90; y = H - bh - 120; }
+  // Docked while the replay runs: sit above the replay bar, never over its buttons (round 11.4, seen at 1280 wide).
+  const bar = place === 'dock' ? ui.root.querySelector('.replay-bar')?.getBoundingClientRect() : undefined;
+  if (bar && x < bar.right && x + bw > bar.left && y + bh > bar.top) { x = bar.right - bw; y = bar.top - bh - 12; }
   x = Math.max(8, Math.min(W - bw - 8, x));
   y = Math.max(60, Math.min(H - bh - 8, y));
   bub.style.left = `${x}px`;

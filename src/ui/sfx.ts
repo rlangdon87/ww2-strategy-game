@@ -4,13 +4,14 @@
 // Rob's rule: sound is ON at low volume by default, until the player turns it off.
 import { type Bus, play as playSound, getBusVolume, getVolume, isMuted, setBusVolume, setMuted, setVolume, setIntensity, startAmbience, startTheme, stopAmbience, stopMusic } from '../audio';
 import type { PlayOptions } from '../audio';
+import manifest from '../../assets/sound/sounds.json';
 import { score } from '../engine/game';
 import { distance } from '../engine/hex';
 import type { GameState, Side } from '../engine/types';
 import { type World, liveUnits } from '../engine/world';
 
 export type Cue = 'order' | 'dice' | 'stamp' | 'bell' | 'alarm' | 'radio' | 'air' | 'rail' | 'destroyed' | 'move' | 'march'
-  | 'select' | 'denied' | 'turn' | 'victory' | 'defeat' | 'click' | 'combat';
+  | 'select' | 'denied' | 'turn' | 'victory' | 'defeat' | 'click' | 'combat' | 'reveal';
 
 export { type Bus, getBusVolume, getVolume, isMuted, setBusVolume, setMuted, setVolume };
 
@@ -23,6 +24,13 @@ export function orderCue(text: string): Cue {
   if (/blow|demoli/i.test(text)) return 'destroyed';
   return 'order';
 }
+
+// A hidden reserve turning over (round 11.4): its own sound once the kit has 'reveal', until then the alarm bell for
+// a reserve nobody saw coming and a card slap for one you had found. Played as the card turns, then the stamp.
+export function revealCue(hidden: boolean): Cue {
+  return 'reveal' in manifest.sounds ? 'reveal' : hidden ? 'alarm' : 'click';
+}
+export function playReveal(hidden: boolean, delayMs: number): void { play(revealCue(hidden), { delay: delayMs / 1000 }); }
 
 // Tanks and lorries rumble, foot soldiers march.
 export function moveCue(world: World, type: string): Cue {

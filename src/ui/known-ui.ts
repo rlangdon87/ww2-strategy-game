@@ -10,7 +10,7 @@ import { reserveBlock, reserveList } from '../engine/reserves';
 import type { CombatResult, GameState, Unit } from '../engine/types';
 import { type World, enemyOf, placeAt } from '../engine/world';
 import { type UI, dateOf, geo, half, hexPoints, isKnownGame, sideName, viewer } from './core';
-import { ic } from './glyphs';
+import { ic, mapGlyph } from './glyphs';
 import { shortName } from './combat-ui';
 import { modTitle } from './panels';
 
@@ -109,6 +109,23 @@ function hiddenWhat(kf: KnownForecast): string {
   return bits.length ? `hidden ${bits.join(', ').replace(/, ([^,]*)$/, ' or $1')}` : 'something hidden';
 }
 
+// The reserve reveal's clock (round 11.4): the "?" holds for a moment, then turns over to show the unit, on the
+// result card and on the map at once. The screens re-render often, so each reveal remembers when it was first
+// drawn and a redraw carries the flip on from where it was (a negative animation delay) instead of starting again.
+export const FLIP_HOLD = 350, FLIP_TURN = 600; // ms: the "?" alone, then the turn
+const firstSeen = new WeakMap<object, number>();
+export function flipAge(key: object, now = Date.now()): number {
+  if (!firstSeen.has(key)) firstSeen.set(key, now);
+  return now - firstSeen.get(key)!;
+}
+// Start a reveal's flip again (a replay step shown again turns its "?" over again).
+export function restartFlip(key: object): void { firstSeen.delete(key); }
+// ' anim' plus the style that carries the flip on, or nothing once it is over (the card then simply shows the unit).
+export function flipAttrs(key: object, now = Date.now()): { cls: string; style: string } {
+  const age = flipAge(key, now);
+  return age >= FLIP_HOLD + FLIP_TURN ? { cls: '', style: '' } : { cls: ' anim', style: ` style="--flip-at:${FLIP_HOLD - age}ms"` };
+}
+
 // The result card's reveal: the "?" turned over, or "no reserve came".
 export function revealHtml(world: World, game: GameState, o: NonNullable<UI['lastOutcome']>): string {
   const r = o.reserve;
@@ -117,7 +134,8 @@ export function revealHtml(world: World, game: GameState, o: NonNullable<UI['las
   if (!r) return o.said && o.said !== o.result ? `<div class="kn-changed small">The planner showed <b>${KNOWN_WORD[o.said]}</b>: something the enemy hid changed it. See why below.</div>` : '';
   if (r.joined) {
     const dir = r.from && o.at ? directionWord(world, r.from, o.at) : '';
-    return `<div class="kn-reveal"><span class="kn-q" aria-hidden="true">?</span><span class="kn-arrow" aria-hidden="true">→</span><span class="kn-card">${shortName(r.name ?? 'Reserve')}</span>
+    const f = flipAttrs(o);
+    return `<div class="kn-reveal"><div class="kn-flip${f.cls}"${f.style} aria-hidden="true"><div class="kn-flip-in"><span class="kn-face kn-front">?</span><span class="kn-face kn-back">${shortName((r.name ?? 'Reserve').replace(/ \(.*\)$/, ''))}</span></div></div>
       <div class="small">${r.hidden ? 'A hidden reserve was waiting' : 'The reserve you saw joined'}: <b>${r.name}</b> came in${dir ? ` from the ${dir}` : ''} and ${o.reserveLost ? `took the first loss${o.reserveLost > 1 ? ` (${o.reserveLost} steps)` : ''}` : 'joined the defence'}. It is used up now: another attack near it goes in clean.</div></div>`;
   }
   if (o.said && o.said !== o.result) return `<div class="kn-changed small">The planner showed <b>${KNOWN_WORD[o.said]}</b>: something the enemy hid changed it${r.hadRisk ? ' (no reserve came)' : ''}. See why below.</div>`;
@@ -234,8 +252,29 @@ export function renderKnownTop(ui: UI, candidates: string[] = []): string {
     const c = g.R * 0.32;
     out.push(`<g class="kn-pursue" data-hex="${h.join(',')}"><polygon points="${hexPoints(x, y, g.R * 0.9)}"/><path d="M${-c} ${-c} L0 0 L${-c} ${c} M${c * 0.1} ${-c} L${c * 1.1} 0 L${c * 0.1} ${c}" transform="translate(${(x - Math.cos(a * Math.PI / 180) * c * 0.4).toFixed(2)} ${(y - Math.sin(a * Math.PI / 180) * c * 0.4).toFixed(2)}) rotate(${a.toFixed(1)})"/><title>Pursue into this hex</title></g>`);
   }
+  // The reserve that just joined, under the result card.
+  const r = ui.lastOutcome?.reserve;
+  if (r?.joined && r.from && ui.lastOutcome?.at) out.push(`<defs>${REVEAL_DEFS}</defs>${revealMark(world, ui.lastOutcome, r.from, ui.lastOutcome.at)}`);
   return out.length ? `<g class="kn-top">${out.join('')}</g>` : '';
 }
+
+// On the map, the reserve that joined (round 11.4): its "?" turns over beside it at the moment the result card's
+// does, and a light-blue arrow runs to the unit it backed up. Shown under the result card, and on the replay step
+// where your own hidden reserve joined a defence. `key` is the outcome or replay step (its clock, see flipAge).
+export function revealMark(world: World, key: object, from: Hex, to: Hex): string {
+  const g = geo(world);
+  const [x1, y1] = g.center(from), [x2, y2] = g.center(to);
+  const L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L, uy = (y2 - y1) / L;
+  const tx = x1 + g.R * 0.72, ty = y1 - g.R * 0.66, r = g.R * 0.42;
+  const f = flipAttrs(key);
+  const c = (n: number) => n.toFixed(2);
+  return `<g class="kn-reveal-map${f.cls}"${f.style} pointer-events="none">
+    <line class="kr-line" x1="${c(x1 + ux * g.R * 0.55)}" y1="${c(y1 + uy * g.R * 0.55)}" x2="${c(x2 - ux * g.R * 0.75)}" y2="${c(y2 - uy * g.R * 0.75)}" marker-end="url(#kr-head)"/>
+    <circle class="kr-halo" cx="${c(x1)}" cy="${c(y1)}" r="${c(g.R * 0.95)}"/>
+    <g class="kr-front"><circle cx="${c(tx)}" cy="${c(ty)}" r="${c(r)}"/><text x="${c(tx)}" y="${c(ty + g.R * 0.02)}">?</text></g>
+    <g class="kr-back"><circle cx="${c(tx)}" cy="${c(ty)}" r="${c(r)}"/>${mapGlyph('shield', tx, ty, r * 1.15)}</g></g>`;
+}
+export const REVEAL_DEFS = '<marker id="kr-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5bc0eb"/></marker>';
 
 // Where the pursuing unit may go: the engine's hexes, minus the one it came from (pursuit goes forward or sideways).
 export function pursuitTargets(ui: UI): Hex[] {
