@@ -20,6 +20,33 @@ Before, every campaign played out the same way. Now each one tells a different s
 June 1940 or hold into 1941, Barbarossa can stall at the border or reach Leningrad, and Libya changes hands in
 about a third of games.
 
+## Neutrals on a lean and the Balkan crises as history (politics step P1, December 2026)
+
+Spain, Turkey, Yugoslavia and Greece now lean between the sides (`politics` in `v2-start-1939.json`, `rules.politics`).
+History plays out by default through dated events, which the crisis cards (step P3) will let a side change:
+
+- Mussolini invades Greece from autumn 1940 to spring 1941 once Italy is at war (45% a season), and Greece joins the Allies.
+- The Belgrade pact, spring 1941, once Bulgaria is in the Axis: a coup with a 60% chance, rolled once (Yugoslavia joins
+  the Allies and Germany may invade), otherwise Yugoslavia signs and joins the Axis.
+- With France beaten, Spain moves a step toward the Axis (non-belligerence) and Turkey's treaty with France lapses.
+
+Resolve moves only when a neutral is won over by its lean (+1 for the side it joins, -1 for the other). It does not move
+when a neutral is attacked or dragged in by an event: with resolve on those too, Italy asked for terms in 17% of
+campaigns and the Allies won 55%.
+
+| Measure (400 campaigns, seeds 1-400 / 401-800) | Before | Now | Target |
+| --- | --- | --- | --- |
+| Winner | Axis 33/36, Allies 45/43, draw 22/21 | Axis 37/37, Allies 44/42, draw 19/21 | each side 30-45% |
+| Greece at war by winter 1940 | 0% | 64% / 67% (84% by the end) | 50-70% |
+| Yugoslavia | invaded by Germany 85% | coup and war 61% / 58%, signs the pact 33% / 35% | at war 40-70% |
+| Bulgaria joins by spring 1941 | 83% | 83% | over 70% |
+| Spain / Turkey join | 0% / 0% | 0% / 7-8% (late, by Turkey's lean) | under 15% / under 10% |
+| Asks for terms: Italy, Germany, Britain | 7%, 1%, 5% | 7% / 3%, 2% / 4%, 6% / 5% | rare before 1942 |
+
+Germany keeps Yugoslavia as a possible target from spring 1941: without it, Yugoslavia stayed neutral whenever the pact
+never came up (France not beaten), Germany missed its industry and the Allies won 48%. The sims report a new line,
+"Neutrals in the war", with each neutral's side and how many were in by winter 1940 and by spring 1941.
+
 ## The France offensive from the outcome table (December 2026)
 
 Germany's Major offensives into France and the Low Countries are auto-resolved from a table of real

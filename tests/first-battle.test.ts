@@ -88,8 +88,9 @@ describe('guided first battle', () => {
     const turn = g.log.slice(report.logFrom).filter((l) => l.side === 'allied').map((l) => l.text);
     expect(turn[0]).toMatch(/^Order: .* on 1st Panzer Division: disrupted\.$/); // noLoss: no step lost
     expect(U(g, 'g-t-1pz').steps).toBe(3);
-    expect(report.moves).toEqual([{ unitId: 'a-t-laf', from: [23, 39], to: [23, 36] }]);
-    expect(report.attacks).toEqual([{ defender: 'g-t-1pz', attackers: ['a-t-laf'], style: 'hasty', inFocus: false, rushed: true }]);
+    expect(report.moves.map(({ at: _at, n: _n, ...m }) => m)).toEqual([{ unitId: 'a-t-laf', from: [23, 39], to: [23, 36] }]);
+    expect(report.attacks.map(({ at: _at, n: _n, ...a }) => a)).toEqual([{ defender: 'g-t-1pz', attackers: ['a-t-laf'], style: 'hasty', inFocus: false, rushed: true }]);
+    expect([report.moves[0].n, report.attacks[0].n]).toEqual([0, 1]); // the move, then the attack
     expect(turn.some((t) => /Roll: 2/.test(t))).toBe(true);
     expect(U(g, 'a-t-laf').steps).toBe(2); // thrown back: AL
     expect(g.scriptRolls).toEqual([0, 1]);

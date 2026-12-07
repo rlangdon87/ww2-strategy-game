@@ -91,7 +91,7 @@ function glyph(t: ArmyToken, x: number, y: number, s: number): string {
 }
 
 export function renderFrontLayer(ui: UI): string {
-  if (!frontOn(ui)) return '';
+  if (!frontOn(ui) || ui.film) return ''; // the enemy-turn film plays corps by corps
   const world = ui.world!, game = ui.game!;
   const toks = armyTokens(world, game, viewer(game), visibleIds(ui), ui.zoom);
   const fs = Math.max(2.6, 12 / ui.zoom);
