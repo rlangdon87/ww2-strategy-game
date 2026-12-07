@@ -23,7 +23,17 @@
    "name": "Germany",
    "supplyEdge": "east",
    "color": "#5b6b5a",
-   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +8 to win."
+   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +8 to win.",
+   "commander": {
+    "id": "rundstedt",
+    "name": "Gerd von Rundstedt",
+    "style": "methodical",
+    "blurb": "Methodical: picks one point of main effort and masses there before he attacks.",
+    "signature": {
+     "name": "Schwerpunkt",
+     "text": "The attack he massed for goes in with everything behind it."
+    }
+   }
   },
   "allied": {
    "name": "Allies",
@@ -36,7 +46,17 @@
     "Charleville"
    ],
    "color": "#16306b",
-   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +4 or less."
+   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +4 or less.",
+   "commander": {
+    "id": "gamelin",
+    "name": "Maurice Gamelin",
+    "style": "rigid",
+    "blurb": "Slow to react and rigid: he waits to be sure of the German axis, then holds every line.",
+    "signature": {
+     "name": "Conquer or die",
+     "text": "When the breach is plain, the reserves go to it and the line is told to hold to the last."
+    }
+   }
   }
  },
  "commandPoints": {
@@ -950,5 +970,120 @@
     "26,37"
    ]
   }
+ },
+ "whatIfs": [
+  {
+   "id": "grounded",
+   "name": "Fog over the Meuse",
+   "side": "allied",
+   "text": "Low cloud on the first day: no Stuka strikes, paratroops or Luftwaffe cover on turn 1.",
+   "effects": [
+    {
+     "kind": "blockOrder",
+     "id": "stuka",
+     "side": "german",
+     "from": 1,
+     "to": 1
+    },
+    {
+     "kind": "blockOrder",
+     "id": "paras",
+     "side": "german",
+     "from": 1,
+     "to": 1
+    },
+    {
+     "kind": "blockOrder",
+     "id": "luftwaffe-cover",
+     "side": "german",
+     "from": 1,
+     "to": 1
+    }
+   ]
+  },
+  {
+   "id": "b1-fuelled",
+   "name": "The B1 bis are fuelled",
+   "side": "allied",
+   "text": "The heavy tanks of the DCRs have their fuel trucks with them: they lose Fuel-hungry.",
+   "effects": [
+    {
+     "kind": "traits",
+     "filter": {
+      "side": "allied",
+      "ids": [
+       "a-1dcr",
+       "a-2dcr",
+       "a-3dcr",
+       "a-4dcr"
+      ]
+     },
+     "remove": [
+      "fuelHungry"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bridging-ready",
+   "name": "The bridging columns are up front",
+   "side": "german",
+   "text": "Kleist's bridging trains got through the Ardennes jams: Pontoon bridge is free on turn 1.",
+   "effects": [
+    {
+     "kind": "freeOrder",
+     "id": "pontoon",
+     "side": "german",
+     "from": 1,
+     "to": 1
+    }
+   ]
+  }
+ ],
+ "commanders": {
+  "german": [
+   {
+    "id": "rundstedt",
+    "name": "Gerd von Rundstedt",
+    "style": "methodical",
+    "blurb": "Methodical: picks one point of main effort and masses there before he attacks.",
+    "signature": {
+     "name": "Schwerpunkt",
+     "text": "The attack he massed for goes in with everything behind it."
+    }
+   },
+   {
+    "id": "guderian",
+    "name": "Heinz Guderian",
+    "style": "bold",
+    "blurb": "Fast and bold: takes risks, prefers hasty attacks and outruns his supply.",
+    "signature": {
+     "name": "Drive on",
+     "text": "Once over the Meuse, his panzers drive on past their orders: +1 movement for one turn."
+    }
+   }
+  ],
+  "allied": [
+   {
+    "id": "gamelin",
+    "name": "Maurice Gamelin",
+    "style": "rigid",
+    "blurb": "Slow to react and rigid: he waits to be sure of the German axis, then holds every line.",
+    "signature": {
+     "name": "Conquer or die",
+     "text": "When the breach is plain, the reserves go to it and the line is told to hold to the last."
+    }
+   },
+   {
+    "id": "georges",
+    "name": "Alphonse Georges",
+    "style": "counterpuncher",
+    "blurb": "Counterpuncher: keeps his armour back and throws it at any panzer that runs ahead.",
+    "signature": {
+     "name": "Counterstroke",
+     "text": "A panzer unit runs ahead of its support: Counterattack is free that turn."
+    }
+   }
+  ]
  }
 }

@@ -49,9 +49,16 @@ function jobs(): Job[] {
   return out;
 }
 
+// Round 11d: WHATIF=<id,id> plays every game with those what-ifs; CMD=german:guderian,allied:georges with those commanders.
+function options() {
+  const whatIfs = env.WHATIF ? env.WHATIF.split(',') : undefined;
+  const commanders = env.CMD ? Object.fromEntries(env.CMD.split(',').map((x) => x.split(':'))) : undefined;
+  return whatIfs || commanders ? { whatIfs, commanders } : undefined;
+}
+
 function play(job: Job): Rec {
   const w = world(job.scn === 'quick' ? quickJson : campaignJson);
-  const s = newGame(w, job.seed * seedBase, undefined, { german: job.g, allied: job.a });
+  const s = newGame(w, job.seed * seedBase, undefined, { german: job.g, allied: job.a }, options());
   if (kind === 'matchups') {
     playOut(w, s);
     return { ...job, score: score(w, s).total };

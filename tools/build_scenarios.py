@@ -657,6 +657,70 @@ quick["history"] = {
     },
 }
 
+# ---------- round 11d: what-if dials and enemy commanders ----------
+# What-ifs are off by default; the player turns them on at the start (newGame options.whatIfs). Each changes the
+# opening through the plan effects interpreter. side: the side it helps. Texts are placeholders.  # history: please check
+# Sim numbers (average score change against the same games without it, AI v AI Normal) are in the comment beside each.
+DCRS = ["a-1dcr", "a-2dcr", "a-3dcr", "a-4dcr"]
+WHATIF_GROUNDED = {"id": "grounded", "name": "Fog over the Meuse", "side": AL,
+                   "text": "Low cloud on the first day: no Stuka strikes, paratroops or Luftwaffe cover on turn 1.",  # history: please check
+                   "effects": [{"kind": "blockOrder", "id": i, "side": DE, "from": 1, "to": 1} for i in ("stuka", "paras", "luftwaffe-cover")]}
+WHATIF_B1 = {"id": "b1-fuelled", "name": "The B1 bis are fuelled", "side": AL,
+             "text": "The heavy tanks of the DCRs have their fuel trucks with them: they lose Fuel-hungry.",  # history: please check
+             "effects": [{"kind": "traits", "filter": {"side": AL, "ids": DCRS}, "remove": ["fuelHungry"]}]}
+campaign["whatIfs"] = [
+    # sim: SIMS_GEORGES
+    {"id": "georges-reserve", "name": "Gamelin listens to Georges", "side": AL,
+     "text": "A real reserve: the 2e and 4e DCR and the 6th Army arrive a turn earlier, and Rail reserves costs 1 less on turns 1 to 5.",  # history: please check
+     "effects": [{"kind": "arrival", "ids": ["a-2dcr", "a-4dcr", "a-6a", "a-6a-vii"], "delta": -1},
+                 {"kind": "orderCost", "id": "rail", "side": AL, "delta": -1, "from": 1, "to": 5}]},
+    # sim: SIMS_BELGIUM
+    {"id": "belgium-early", "name": "Belgium lets the French in early", "side": AL,
+     "text": "Brussels drops its neutrality in time: the Belgian army is dug in on turns 1 and 2, and Allied infantry moves 1 further on those turns.",  # history: please check
+     "effects": [{"kind": "dig", "filter": {"side": AL, "nation": "be"}, "from": 1, "to": 2},
+                 {"kind": "moveBonus", "filter": {"side": AL, "foot": True}, "amount": 1, "from": 1, "to": 2}]},
+    # sim: SIMS_GROUNDED
+    WHATIF_GROUNDED,
+    # sim: SIMS_B1
+    WHATIF_B1,
+    # sim: SIMS_NOHALT
+    {"id": "no-halt", "name": "No halt orders", "side": DE,
+     "text": "Hitler trusts his generals: the two halt-order turning points never come up.",  # history: please check
+     "effects": [{"kind": "skipCards", "ids": ["halt1", "haltorder"]}]},
+    # sim: SIMS_RESERVES
+    {"id": "okh-reserves", "name": "OKH releases its reserves at once", "side": DE,
+     "text": "XL and XLIV Corps and the SS-Totenkopf Division arrive a turn earlier.",  # history: please check
+     "effects": [{"kind": "arrival", "ids": ["g-xl", "g-xliv", "g-xxxix"], "delta": -1}]},
+]
+quick["whatIfs"] = [
+    # sim: SIMS_Q_GROUNDED
+    WHATIF_GROUNDED,
+    # sim: SIMS_Q_B1
+    WHATIF_B1,
+    # sim: SIMS_Q_PONTOONS
+    {"id": "bridging-ready", "name": "The bridging columns are up front", "side": DE,
+     "text": "Kleist's bridging trains got through the Ardennes jams: Pontoon bridge is free on turn 1.",  # history: please check
+     "effects": [{"kind": "freeOrder", "id": "pontoon", "side": DE, "from": 1, "to": 1}]},
+]
+# Commanders: the computer plays the side in its commander's style (knobs in src/engine/commanders.ts). The first of
+# each list is the default, with neutral knobs: the computer as it was. Texts are placeholders.  # history: please check
+CMD_RUNDSTEDT = {"id": "rundstedt", "name": "Gerd von Rundstedt", "style": "methodical",
+                 "blurb": "Methodical: picks one point of main effort and masses there before he attacks.",  # history: please check
+                 "signature": {"name": "Schwerpunkt", "text": "The attack he massed for goes in with everything behind it."}}  # history: please check
+CMD_GUDERIAN = {"id": "guderian", "name": "Heinz Guderian", "style": "bold",
+                "blurb": "Fast and bold: takes risks, prefers hasty attacks and outruns his supply.",  # history: please check
+                "signature": {"name": "Drive on", "text": "Once over the Meuse, his panzers drive on past their orders: +1 movement for one turn."}}  # history: please check
+CMD_GAMELIN = {"id": "gamelin", "name": "Maurice Gamelin", "style": "rigid",
+               "blurb": "Slow to react and rigid: he waits to be sure of the German axis, then holds every line.",  # history: please check
+               "signature": {"name": "Conquer or die", "text": "When the breach is plain, the reserves go to it and the line is told to hold to the last."}}  # history: please check
+CMD_GEORGES = {"id": "georges", "name": "Alphonse Georges", "style": "counterpuncher",
+               "blurb": "Counterpuncher: keeps his armour back and throws it at any panzer that runs ahead.",  # history: please check
+               "signature": {"name": "Counterstroke", "text": "A panzer unit runs ahead of its support: Counterattack is free that turn."}}  # history: please check
+for _scn in (campaign, quick):
+    _scn["sides"]["german"]["commander"] = CMD_RUNDSTEDT
+    _scn["sides"]["allied"]["commander"] = CMD_GAMELIN
+    _scn["commanders"] = {"german": [CMD_RUNDSTEDT, CMD_GUDERIAN], "allied": [CMD_GAMELIN, CMD_GEORGES]}
+
 check(campaign["units"]); check(quick["units"])
 for name, data in (("france-1940", campaign), ("sedan-1940", quick)):
     with open(f"src/data/{name}.json", "w") as f:

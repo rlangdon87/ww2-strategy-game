@@ -45,7 +45,17 @@
    "name": "Germany",
    "supplyEdge": "east",
    "color": "#5b6b5a",
-   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +40 to win."
+   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +40 to win.",
+   "commander": {
+    "id": "rundstedt",
+    "name": "Gerd von Rundstedt",
+    "style": "methodical",
+    "blurb": "Methodical: picks one point of main effort and masses there before he attacks.",
+    "signature": {
+     "name": "Schwerpunkt",
+     "text": "The attack he massed for goes in with everything behind it."
+    }
+   }
   },
   "allied": {
    "name": "Allies",
@@ -62,7 +72,17 @@
     "Amsterdam"
    ],
    "color": "#16306b",
-   "goal": "Hold the line and keep Germany at +8 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
+   "goal": "Hold the line and keep Germany at +8 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris.",
+   "commander": {
+    "id": "gamelin",
+    "name": "Maurice Gamelin",
+    "style": "rigid",
+    "blurb": "Slow to react and rigid: he waits to be sure of the German axis, then holds every line.",
+    "signature": {
+     "name": "Conquer or die",
+     "text": "When the breach is plain, the reserves go to it and the line is told to hold to the last."
+    }
+   }
   }
  },
  "commandPoints": {
@@ -3768,5 +3788,190 @@
     "35,42"
    ]
   }
+ },
+ "whatIfs": [
+  {
+   "id": "georges-reserve",
+   "name": "Gamelin listens to Georges",
+   "side": "allied",
+   "text": "A real reserve: the 2e and 4e DCR and the 6th Army arrive a turn earlier, and Rail reserves costs 1 less on turns 1 to 5.",
+   "effects": [
+    {
+     "kind": "arrival",
+     "ids": [
+      "a-2dcr",
+      "a-4dcr",
+      "a-6a",
+      "a-6a-vii"
+     ],
+     "delta": -1
+    },
+    {
+     "kind": "orderCost",
+     "id": "rail",
+     "side": "allied",
+     "delta": -1,
+     "from": 1,
+     "to": 5
+    }
+   ]
+  },
+  {
+   "id": "belgium-early",
+   "name": "Belgium lets the French in early",
+   "side": "allied",
+   "text": "Brussels drops its neutrality in time: the Belgian army is dug in on turns 1 and 2, and Allied infantry moves 1 further on those turns.",
+   "effects": [
+    {
+     "kind": "dig",
+     "filter": {
+      "side": "allied",
+      "nation": "be"
+     },
+     "from": 1,
+     "to": 2
+    },
+    {
+     "kind": "moveBonus",
+     "filter": {
+      "side": "allied",
+      "foot": true
+     },
+     "amount": 1,
+     "from": 1,
+     "to": 2
+    }
+   ]
+  },
+  {
+   "id": "grounded",
+   "name": "Fog over the Meuse",
+   "side": "allied",
+   "text": "Low cloud on the first day: no Stuka strikes, paratroops or Luftwaffe cover on turn 1.",
+   "effects": [
+    {
+     "kind": "blockOrder",
+     "id": "stuka",
+     "side": "german",
+     "from": 1,
+     "to": 1
+    },
+    {
+     "kind": "blockOrder",
+     "id": "paras",
+     "side": "german",
+     "from": 1,
+     "to": 1
+    },
+    {
+     "kind": "blockOrder",
+     "id": "luftwaffe-cover",
+     "side": "german",
+     "from": 1,
+     "to": 1
+    }
+   ]
+  },
+  {
+   "id": "b1-fuelled",
+   "name": "The B1 bis are fuelled",
+   "side": "allied",
+   "text": "The heavy tanks of the DCRs have their fuel trucks with them: they lose Fuel-hungry.",
+   "effects": [
+    {
+     "kind": "traits",
+     "filter": {
+      "side": "allied",
+      "ids": [
+       "a-1dcr",
+       "a-2dcr",
+       "a-3dcr",
+       "a-4dcr"
+      ]
+     },
+     "remove": [
+      "fuelHungry"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "no-halt",
+   "name": "No halt orders",
+   "side": "german",
+   "text": "Hitler trusts his generals: the two halt-order turning points never come up.",
+   "effects": [
+    {
+     "kind": "skipCards",
+     "ids": [
+      "halt1",
+      "haltorder"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "okh-reserves",
+   "name": "OKH releases its reserves at once",
+   "side": "german",
+   "text": "XL and XLIV Corps and the SS-Totenkopf Division arrive a turn earlier.",
+   "effects": [
+    {
+     "kind": "arrival",
+     "ids": [
+      "g-xl",
+      "g-xliv",
+      "g-xxxix"
+     ],
+     "delta": -1
+    }
+   ]
+  }
+ ],
+ "commanders": {
+  "german": [
+   {
+    "id": "rundstedt",
+    "name": "Gerd von Rundstedt",
+    "style": "methodical",
+    "blurb": "Methodical: picks one point of main effort and masses there before he attacks.",
+    "signature": {
+     "name": "Schwerpunkt",
+     "text": "The attack he massed for goes in with everything behind it."
+    }
+   },
+   {
+    "id": "guderian",
+    "name": "Heinz Guderian",
+    "style": "bold",
+    "blurb": "Fast and bold: takes risks, prefers hasty attacks and outruns his supply.",
+    "signature": {
+     "name": "Drive on",
+     "text": "Once over the Meuse, his panzers drive on past their orders: +1 movement for one turn."
+    }
+   }
+  ],
+  "allied": [
+   {
+    "id": "gamelin",
+    "name": "Maurice Gamelin",
+    "style": "rigid",
+    "blurb": "Slow to react and rigid: he waits to be sure of the German axis, then holds every line.",
+    "signature": {
+     "name": "Conquer or die",
+     "text": "When the breach is plain, the reserves go to it and the line is told to hold to the last."
+    }
+   },
+   {
+    "id": "georges",
+    "name": "Alphonse Georges",
+    "style": "counterpuncher",
+    "blurb": "Counterpuncher: keeps his armour back and throws it at any panzer that runs ahead.",
+    "signature": {
+     "name": "Counterstroke",
+     "text": "A panzer unit runs ahead of its support: Counterattack is free that turn."
+    }
+   }
+  ]
  }
 }

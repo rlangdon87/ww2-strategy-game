@@ -131,7 +131,9 @@ export interface Scenario {
   description: string;
   turns: number;
   firstSide: Side;
-  sides: Record<Side, { name: string; supplyEdge: Edge | Edge[]; supplyCities?: string[]; color: string; goal: string }>;
+  sides: Record<Side, { name: string; supplyEdge: Edge | Edge[]; supplyCities?: string[]; color: string; goal: string; commander?: Commander }>;
+  commanders?: Partial<Record<Side, Commander[]>>; // round 11d: every commander the computer can play for a side (the default included)
+  whatIfs?: WhatIf[]; // round 11d: optional what-if dials, chosen with newGame options.whatIfs
   supplyRange?: number;
   focus?: [number, number]; // longitude, latitude the map opens on
   commandPoints: Record<Side, number>;
@@ -151,6 +153,14 @@ export interface Scenario {
   startEffects?: PlanEffect[]; // applied once at the start, after the opening plans (v2 bridge)
   scoring: { germanPointsPerAlliedStep?: number; maxStepPoints?: number; pocketBonus?: number; germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
 }
+
+// ---------- round 11d: what-if dials and enemy commanders ----------
+// A what-if: a change to the opening situation, off by default. side: the side it helps (for the dial card).
+export interface WhatIf { id: string; name: string; text: string; side?: Side; effects: PlanEffect[] }
+// The computer's commander. style names a knob set in ai.ts (COMMANDER_STYLES); signature is the move the log tags
+// (LogEntry.tag 'signature') the turn it fires. Commanders change how the computer plays, not how strong it is.
+export interface Commander { id: string; name: string; style: CommanderStyleId; blurb?: string; signature: { name: string; text: string } }
+export type CommanderStyleId = 'methodical' | 'rigid' | 'bold' | 'counterpuncher';
 
 // ---------- guided battles ----------
 // Where a scripted step aims: a unit by id, or whatever unit stands in a place.
@@ -186,6 +196,8 @@ export type PlanEffect =
   | ({ kind: 'moveBonus'; filter: UnitFilter; amount: number } & Span)
   | { kind: 'steps'; filter: UnitFilter; delta: number; max?: number }
   | { kind: 'arrival'; ids: string[]; delta: number }
+  | { kind: 'traits'; filter: UnitFilter; add?: Trait[]; remove?: Trait[] } // round 11d: change unit traits (what-ifs)
+  | { kind: 'skipCards'; ids: string[] } // round 11d: these turning-point cards never come up
   | { kind: 'relocate'; id: string; near: 'frontArmour' }
   | { kind: 'surrenderNeed'; nation: string; delta: number }
   | { kind: 'surrenderNow'; nation: string }
@@ -321,6 +333,8 @@ export interface LogEntry {
   turn: number;
   side: Side;
   text: string;
+  tag?: 'signature'; // round 11d: the computer commander's signature move fired (text names it)
+  commander?: string; // with tag 'signature': the commander's id
 }
 
 // A unit's service record (round 11b): attacks it took part in, how many hurt or moved the defender, the enemy steps
@@ -331,6 +345,8 @@ export interface UnitStats { attacks: number; wins: number; stepsDealt: number; 
 // Game options chosen on the start screen (round 11b).
 export interface GameOptions {
   steadyLuck?: boolean; // a side's attack at 4+ good results in 6 can't fail twice running (default: on for Easy)
+  whatIfs?: string[]; // round 11d: ids of scenario.whatIfs in play (default none)
+  commanders?: Partial<Record<Side, string>>; // round 11d: commander id per side (default scenario.sides[side].commander)
 }
 
 export interface GameState {
@@ -386,5 +402,6 @@ export interface GameState {
   luckStreak?: Partial<Record<Side, number>>; // steady luck: good-odds attacks in a row that failed
   ordersUsed?: Record<string, number>; // initiative id -> times played this game
   scriptRolls?: number[]; // indexes of scenario.script.rolls already used
+  signatures?: { side: Side; commander: string; turn: number }[]; // round 11d: signature moves that fired (once per game each)
   unitStats?: Record<string, UnitStats>; // unit id -> its service record (older saves: missing, read as {}) // one char per hex (row * cols + col): g german, a allied, - none
 }
