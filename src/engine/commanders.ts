@@ -14,9 +14,10 @@ export interface CommanderKnobs {
   reserveRange: number; // Allied tanks wait this many hexes behind the front as a mobile reserve
   pounce: number; // multiplies how much Allied tanks want to counterattack exposed or weak enemies
   doubt: number; // added to the turns the Allied computer treats the Ardennes as a feint (slow to react)
+  strike: number; // known results: the least result value (ai.ts RESULT_VALUE) an Allied strike at a spearhead must reach
 }
 
-export const NEUTRAL_KNOBS: CommanderKnobs = { aggression: 1, caution: 1, oddsShift: 0, prepares: 0, supplyRisk: 1, reserveRange: 3, pounce: 1, doubt: 0 };
+export const NEUTRAL_KNOBS: CommanderKnobs = { aggression: 1, caution: 1, oddsShift: 0, prepares: 0, supplyRisk: 1, reserveRange: 3, pounce: 1, doubt: 0, strike: 1 };
 
 // Sims (AI v AI Normal, round 11d, score change against the default commander, + is better for Germany):
 // Guderian -0.9 in the campaign (54 games) and -0.1 in the quick battle (160 games); Georges -2.3 (54) and -0.1 (160).

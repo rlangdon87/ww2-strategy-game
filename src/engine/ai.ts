@@ -9,7 +9,7 @@ import { type CommanderKnobs, NEUTRAL_KNOBS, commanderOf, fireSignature, knobsOf
 import { advanceAfterCombat, attack, controlAt, endTurn, moveUnit, nextPhase, pursueAfterCombat, pursuitHexes, visibleEnemies } from './game';
 import { type Hex, distance, hexKey, neighbors } from './hex';
 import { availableInitiatives, initiativeTargets, orderCost, playInitiative, pontoonEdges, riverEdgesOf } from './initiatives';
-import { reachableHexes } from './movement';
+import { reachableHexes, unitMaxMoves } from './movement';
 import { streamSeed } from './rng';
 import { suppliedHexes } from './supply';
 import type { CombatResult, GameState, ScriptStep, ScriptTarget, Side, Unit } from './types';
@@ -66,6 +66,18 @@ export const AI_TUNING = {
   driveRange: 5, // the drive is on while the objective is further than this
   aimOrderBonus: 3, // value added to a German air strike (and half to a Schwerpunkt) on the defender of the plan's objective
   alliedHqBack: 6, // Allied headquarters' distance from the nearest German unit they can see (hidden panzers)
+  hqDanger: 10, // value taken off a headquarters hex an enemy unit seen (or last seen) could reach and attack next move
+  hqDangerMargin: 1, // extra hexes of reach allowed to enemy tanks for that (Blitz, a breakout)
+  pursuitAdvance: 1, // value of advancing into a hex that opens a pursuit (known results, after a Broken result)
+  pursuitGround: 0.3, // value of each pursuit hex taken on enemy-held ground
+  pursuitMin: 0.2, // a pursuit hex must be worth at least this (the advance weighing: ground against counterattack)
+  soakMinFlip: 0.5, // soak a possible reserve only when it would cost the main attack at least this much (result value)
+  soakLossCost: 0.6,
+  soakChanceFloor: 0.35, // the least chance of a hidden reserve the soak weighing assumes // how much a step the soaking unit may lose weighs against that
+  counterstroke: true, // the Allies plan strikes on over-extended panzer spearheads (round 12 AI)
+  reconMinChance: 0.5, // air reconnaissance only where it is at least this likely to find a hidden reserve
+  reconTouchingWeight: 0.15, // how much a unit touching ours looks like a hidden reserve (one can't be set touching)
+  hqAlone: 2, // value taken off a headquarters hex with no friendly combat unit within 2 hexes (never parked alone)
   hqFollow: 2, // how hard German headquarters keep within 3 hexes of the nearest panzers (they are mobile depots)
   driveGuard: 0.2, // how much German armour on the drive still cares about guarding cities already taken
   driveFlankAttack: 0.8, // value taken off an attack by armour on the drive on a unit not in its way (it can't exploit after)
@@ -86,6 +98,20 @@ export interface AiMove { unitId: string; from: Hex; to: Hex }
 // rushed: a Hasty attack with command delay (an Allied unit without radio moved first).
 export interface AiAttack { defender: string; attackers: string[]; style: 'hasty' | 'prepared' | 'probe'; inFocus: boolean; rushed: boolean }
 export interface AiReport { moves: AiMove[]; logFrom: number; attacks: AiAttack[] }
+// For sims and tests only (no effect on play): each attack the computer makes, with what it knew beforehand.
+// exposedTank: the defender was an enemy tank or motorised unit that was cut off, alone or disrupted.
+// purpose: 'main' (the best attack on offer), 'soak' (a cheap attack to draw out a hidden reserve first), 'focus'
+// (the attack a Counterattack or Schwerpunkt was bought for), 'probe'.
+export interface AiAttackEvent { side: Side; turn: number; defender: string; attackers: string[]; exposedTank: boolean; purpose: 'main' | 'soak' | 'focus' | 'probe' }
+export const aiObservers: ((e: AiAttackEvent) => void)[] = [];
+function observe(world: World, state: GameState, defender: Unit, attackers: Unit[], purpose: AiAttackEvent['purpose']): void {
+  if (!aiObservers.length) return;
+  const t = world.rules.unitTypes[defender.type];
+  const exposedTank = !!t.exploits && t.attackPerStep > 0 && (!defender.inSupply || isExposed(world, state, defender) || state.effects.some((x) => x.kind === 'disrupt' && x.unitId === defender.id));
+  const e: AiAttackEvent = { side: state.side, turn: state.turn, defender: defender.id, attackers: attackers.map((a) => a.id), exposedTank, purpose };
+  for (const f of aiObservers) f(e);
+}
+
 // What a Counterattack or Schwerpunkt was bought for: the units that will make the attack hold still for it.
 interface FocusPlan { hex: Hex; attackers: string[]; victims: string[] }
 
@@ -117,12 +143,16 @@ function playAiTurn(world: World, state: GameState, difficulty: Difficulty): AiR
   const minSuccess = AI_STYLE[side].minSuccess + d.attackBonus + K.oddsShift;
   let focusPlan: FocusPlan | undefined;
   let withdrawn: string[] = [];
+  let strike: Counterstroke | undefined;
   if (state.phase === 'command') {
     if (isKnown(state)) releaseReserves(world, state);
     if (d.bonusCp) state.commandPoints[side] = Math.min(world.rules.command.maxBanked + d.bonusCp, state.commandPoints[side] + d.bonusCp);
     setDefenceOrders(world, state, rand);
     signatureBeforeOrders(world, state);
-    focusPlan = playOrders(world, state, d.ordersPerTurn, d.firePlanAir, minSuccess, !!d.carefulOrders);
+    // Round 12 AI: the Allies strike at an over-extended panzer spearhead when the units in reach can break it.
+    strike = side === 'allied' && AI_TUNING.counterstroke ? planCounterstroke(world, state, minSuccess - d.exposedRelax) : undefined;
+    const used = strike ? openCounterstroke(world, state, strike) : 0;
+    focusPlan = playOrders(world, state, d.ordersPerTurn - used, d.firePlanAir, minSuccess, !!d.carefulOrders);
     nextPhase(world, state);
   }
   if (state.phase === 'move') {
@@ -141,13 +171,14 @@ function playAiTurn(world: World, state: GameState, difficulty: Difficulty): AiR
     const paraIds = world.rules.initiatives.filter((i) => i.effect === 'paratroopers').map((i) => `${side}-${i.id}-${state.turn}`);
     withdrawn.push(...liveUnits(state, side).filter((u) => paraIds.includes(u.id)).map((u) => u.id));
     for (const id of withdrawn) { const u = state.units.find((x) => x.id === id); if (u) u.movesLeft = 0; }
+    if (strike) moveCounterstroke(world, state, report, strike);
     // Known results: hide the reserves before moving, from units already standing behind the line.
     if (isKnown(state)) placeReserves(world, state, rand, true);
     moveAll(world, state, report, d.noise, rand, false, undefined, undefined, d.careful, d.rearMoves);
     nextPhase(world, state);
   }
   if (state.phase === 'combat') {
-    fight(world, state, report, minSuccess, d.exposedRelax, focusPlan);
+    fight(world, state, report, minSuccess, d.exposedRelax, focusPlan, strike);
     if (d.probes) probeOnce(world, state, report);
     const prep = Math.max(0, d.prepares + K.prepares);
     if (prep) prepareAttacks(world, state, prep, minSuccess, d.massArms);
@@ -531,15 +562,15 @@ function playOrders(world: World, state: GameState, limit: number, firePlanAir =
           break;
         }
         case 'recon': {
-          // Known results: fly over the sector where a hidden Allied reserve could spoil the most attacks.
-          const hidden = reservesOf(state, enemyOf(side)).filter((u) => !u.reserveSpotted).length;
-          if (!hidden) break;
-          const reach = knownRules(world).reserveReach[enemyOf(side)];
-          const maybe = possibleReserves(world, state, enemyOf(side)).filter((u) => !u.reserveSpotted
-            && adjacentPairs.some((p) => p.e.id !== u.id && distance(p.e.hex, u.hex) <= reach));
+          // Known results: fly over the sector most likely to hold a hidden reserve that would spoil an attack we want
+          // this turn. Each unit that might be a reserve is weighed by how a reserve is really placed: behind the line,
+          // not touching our units, backing up friends in contact. No flight unless one is likely to be found.
+          const plan = reconPlan(world, state, adjacentPairs.map((p) => p.m));
+          if (!plan) break;
           for (const h of targets) {
-            const n = maybe.filter((u) => distance(u.hex, h) <= (ini.range ?? 3)).length;
-            consider(ini.id, n ? 1.5 + Math.min(n, 4) * 0.6 + aimBonus(h) * 0.5 : 0, h);
+            const r = plan.chanceAt(h, ini.range ?? 3);
+            if (r.any < AI_TUNING.reconMinChance || r.spoil <= 0) continue;
+            consider(ini.id, 1.5 + r.spoil * 3 + r.any * 0.5 + aimBonus(h) * 0.5, h);
           }
           break;
         }
@@ -562,6 +593,62 @@ function playOrders(world: World, state: GameState, limit: number, firePlanAir =
   return focusPlan;
 }
 
+// ---------- round 12 AI: air reconnaissance ----------
+// The enemy's hidden reserves as the computer can judge them, for choosing where to fly. weight: how much each unit that
+// might be a reserve looks like one (a reserve can't be set touching the enemy, and is put where it backs up the most
+// friends in contact). spoilers: units that might be the reserve behind a defender of an attack we want this turn,
+// where the reserve would turn a success into a worse result. chanceAt: the chance a flight over a hex finds a hidden
+// reserve (any), and finds one of the spoilers (spoil).
+interface ReconPlan { chanceAt: (h: Hex, range: number) => { any: number; spoil: number } }
+function reconPlan(world: World, state: GameState, attackers: Unit[]): ReconPlan | undefined {
+  const side = state.side, enemy = enemyOf(side);
+  const hidden = reservesOf(state, enemy).filter((u) => !u.reserveSpotted).length;
+  if (!hidden) return undefined;
+  const reach = knownRules(world).reserveReach[enemy];
+  const ours = liveUnits(state, side).filter((u) => !world.rules.unitTypes[u.type].hq);
+  const theirs = liveUnits(state, enemy).filter((u) => !world.rules.unitTypes[u.type].hq);
+  const maybe = possibleReserves(world, state, enemy).filter((u) => !u.reserveSpotted);
+  const weight = new Map<string, number>();
+  for (const u of maybe) {
+    const touching = ours.some((m) => distance(m.hex, u.hex) === 1);
+    const backs = theirs.filter((f) => f.id !== u.id && distance(f.hex, u.hex) <= reach && ours.some((m) => distance(m.hex, f.hex) <= 2)).length;
+    let w = touching ? AI_TUNING.reconTouchingWeight : 1;
+    w *= backs ? 1 + Math.min(backs, 4) * 0.5 : 0.25;
+    w *= 1 + (reserveShiftOf(world, u) - 1) * 0.3;
+    weight.set(u.id, w);
+  }
+  const total = [...weight.values()].reduce((a, b) => a + b, 0);
+  if (!total) return undefined;
+  const pOf = (id: string) => Math.min(0.95, (hidden * (weight.get(id) ?? 0)) / total);
+  // The attacks we want: enemies next to our combat units now, attacked by everyone beside them.
+  const spoilers = new Set<string>();
+  const defenders = new Set(theirs.filter((e) => attackers.some((a) => distance(a.hex, e.hex) === 1)).map((e) => e.id));
+  for (const id of defenders) {
+    const e = state.units.find((x) => x.id === id)!;
+    const g = eligibleAttackers(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq);
+    if (!g.length) continue;
+    const clean = previewCombat0(world, g, e, state, { viewer: side });
+    if (clean.known?.reserve !== 'maybe' || clean.known.result === 'AL' || clean.known.result === 'NE') continue;
+    const risk = reserveRisk(world, state, e, side);
+    const shift = Math.max(knownRules(world).reserveShift, ...risk.candidates.map((u) => reserveShiftOf(world, u)));
+    const worst = previewCombat0(world, g, e, state, { viewer: side, assumeReserve: shift });
+    if (RESULT_VALUE[worst.known!.result] >= RESULT_VALUE[clean.known.result]) continue;
+    for (const u of risk.candidates) spoilers.add(u.id);
+  }
+  return {
+    chanceAt(h, range) {
+      let none = 1, noSpoil = 1;
+      for (const u of maybe) {
+        if (distance(u.hex, h) > range) continue;
+        const p = pOf(u.id);
+        none *= 1 - p;
+        if (spoilers.has(u.id)) noSpoil *= 1 - p;
+      }
+      return { any: 1 - none, spoil: 1 - noSpoil };
+    },
+  };
+}
+
 // ---------- movement ----------
 function seenEnemyUnits(world: World, state: GameState): Unit[] {
   const ids = visibleEnemies(world, state, state.side);
@@ -579,12 +666,32 @@ function knownEnemyUnits(world: World, state: GameState, remember: boolean): Uni
   for (const [id, m] of Object.entries(mem)) {
     if (seen.some((e) => e.id === id)) continue;
     const real = state.units.find((u) => u.id === id);
-    if (!real || real.side === state.side || state.turn - m.turn > 2) { delete mem[id]; continue; }
+    // One memory serves both computer sides (computer-vs-computer games): the other side's sightings are left alone.
+    if (real && real.side === state.side) continue;
+    if (!real || !real.onMap || state.turn - m.turn > 2) { delete mem[id]; continue; }
     // A sighting is dropped once our units are close enough to see that the hex is empty.
     if (liveUnits(state, state.side).some((u) => distance(u.hex, m.hex) <= 1) && !unitAt(state, m.hex)) { delete mem[id]; continue; }
     ghosts.push({ ...real, hex: m.hex });
   }
   return [...seen, ...ghosts];
+}
+
+// Hexes where an enemy combat unit seen now, or last seen in the past two turns, could stand beside one of ours after
+// its next move: every hex next to a hex it can reach with a full move (the danger zone for headquarters).
+function dangerZone(world: World, state: GameState, enemies: Unit[]): Set<string> {
+  const out = new Set<string>();
+  const view: GameState = { ...state, phase: 'move' };
+  for (const e of enemies) {
+    const t = world.rules.unitTypes[e.type];
+    if (t.hq || t.attackPerStep <= 0 || t.movement <= 0) continue;
+    const ghost: Unit = { ...e, movesLeft: unitMaxMoves(world, e, view) + (t.exploits ? AI_TUNING.hqDangerMargin : 0) };
+    const reach = [...reachableHexes(world, view, ghost).values()].map((r) => r.hex);
+    for (const h of [e.hex, ...reach]) {
+      out.add(hexKey(h));
+      for (const n of neighbors(h, world.cols, world.rows)) out.add(hexKey(n));
+    }
+  }
+  return out;
 }
 
 // For a person's side: bring up units that are far from the front line, the way a staff officer would.
@@ -750,6 +857,8 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
     }
   }
   const panzers = seen.filter((e) => world.rules.unitTypes[e.type].exploits && world.rules.unitTypes[e.type].attackPerStep > 0);
+  let danger: Set<string> | undefined;
+  const hqDanger = () => (danger ??= dangerZone(world, state, seen));
   // Our units the enemy has visibly marked for a Prepared attack that would likely work, and our own marks.
   const marked = only ? new Map<string, Unit>() : markedTargets(world, state, seen);
   const ourMarks = liveUnits(state, side).filter((u) => u.preparing && u.preparing.turn === state.turn - 1).map((u) => u.preparing!.hex);
@@ -807,6 +916,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         // No enemy in sight: it can't tell where the front will be (panzers hide in forest), so it stays put.
         if (!seen.length && side === 'allied') v += staying ? 3 : 0;
         if (seen.some((e) => distance(e.hex, hex) <= 2)) v -= 5;
+        // Round 12 AI: never where an enemy seen (or last seen) could reach it next move, and never parked alone.
+        if (hqDanger().has(key)) v -= AI_TUNING.hqDanger;
+        if (nearestFriendlyDistance(hex, u.id) > 2) v -= AI_TUNING.hqAlone;
         // German headquarters follow the panzers: a mobile depot keeps the spearhead in supply.
         if (side === 'german' && armourNow.length) {
           // On the drive, the spearhead: the panzers nearest the plan's objective.
@@ -954,12 +1066,13 @@ function nearest(hex: Hex, units: Unit[]): number {
 }
 
 // ---------- combat ----------
-function fight(world: World, state: GameState, report: AiReport, minSuccess: number, exposedRelax = 1, focusPlan?: FocusPlan): void {
+function fight(world: World, state: GameState, report: AiReport, minSuccess: number, exposedRelax = 1, focusPlan?: FocusPlan, strike?: Counterstroke): void {
   const side = state.side;
   const aims = side === 'german' ? germanAims(world, state) : [];
   const planHex = side === 'german' && state.aiPlan ? world.scenario.places.find((p) => p.name === state.aiPlan!.target)?.hex : undefined;
   // Our own Counterattack or Schwerpunkt marker this turn: the attacks it was bought for come first.
   const focus = focusPlan?.hex ?? state.effects.find((x) => x.kind === 'focus' && x.owner === side && x.hex)?.hex;
+  const soakTried = new Set<string>();
   for (let guard = 0; guard < 40; guard++) {
     const seen = seenEnemyUnits(world, state);
     let best: { defender: Unit; attackers: Unit[]; value: number } | null = null;
@@ -982,7 +1095,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
       // Allied units that moved this turn without radio would rush in (command delay): try the attack without them.
       const settled = all.filter((a) => !delayedAttacker(world, [a]));
       if (settled.length && settled.length < all.length) groups.push(settled);
-      const exposed = !e.inSupply || isExposed(world, state, e) || state.effects.some((x) => x.kind === 'disrupt' && x.unitId === e.id);
+      const exposed = !e.inSupply || isExposed(world, state, e) || state.effects.some((x) => x.kind === 'disrupt' && x.unitId === e.id) || strike?.prey === e.id;
       const onAim = aims.some((h) => hexKey(h) === hexKey(e.hex));
       const inFocus = !!focus && distance(focus, e.hex) <= 1;
       for (const g of groups) {
@@ -1012,14 +1125,30 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         const drivers = planHex && (state.turn <= 8 || aimOn(state)) ? g.filter((a) => world.rules.unitTypes[a.type].armour && distance(a.hex, planHex) > AI_TUNING.driveRange
           && distance(e.hex, planHex) >= distance(a.hex, planHex)).length : 0;
         const value = ev * (1 + e.steps * 0.2) + (place && !lastMove ? place.vp * 0.3 : 0) + (exposed ? 0.5 : 0) - g.length * 0.05 - wornIn * 0.4 - worn * 0.3
-          + schwer + (inFocus ? 0.8 : 0) - drivers * AI_TUNING.driveFlankAttack;
+          + schwer + (inFocus ? 0.8 : 0) - drivers * AI_TUNING.driveFlankAttack + (strike?.prey === e.id ? 1 : 0);
         if (value > 0 && (!best || value > best.value)) best = { defender: e, attackers: g, value };
       }
     }
     if (!best) return;
+    // Known results: a hidden reserve may spoil this attack. First draw it out with a cheap attack that still succeeds
+    // on a neighbour within its reach (a reserve joins only one attack, the first that would succeed), then re-plan.
+    if (isKnown(state) && !soakTried.has(best.defender.id)) {
+      soakTried.add(best.defender.id);
+      const soak = soakFor(world, state, best.defender, best.attackers, seen);
+      if (soak) {
+        observe(world, state, soak.e, soak.g, 'soak');
+        const out = attack(world, state, soak.g.map((a) => a.id), soak.e.id);
+        if (out) {
+          report.attacks.push({ defender: soak.e.id, attackers: soak.g.map((a) => a.id), style: out.style ?? 'hasty', inFocus: false, rushed: false });
+          if (out.hexVacated) advanceInto(world, state, report, soak.g, out.hexVacated, aims);
+          continue;
+        }
+      }
+    }
     const target = best.defender;
     const inFocus = !!focus && distance(focus, target.hex) <= 1; // before the attack: the defender may retreat
     const rushed = !!delayedAttacker(world, best.attackers);
+    observe(world, state, target, best.attackers, inFocus ? 'focus' : 'main');
     const out = attack(world, state, best.attackers.map((a) => a.id), target.id);
     if (!out) return;
     report.attacks.push({ defender: target.id, attackers: best.attackers.map((a) => a.id), style: out.style ?? 'hasty', inFocus, rushed: rushed && out.style !== 'prepared' });
@@ -1038,6 +1167,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
     }
     if (pick) {
       const rushed = !!delayedAttacker(world, pick.g);
+      observe(world, state, pick.e, pick.g, 'focus');
       const out = attack(world, state, pick.g.map((a) => a.id), pick.e.id);
       if (out) {
         report.attacks.push({ defender: pick.e.id, attackers: pick.g.map((a) => a.id), style: out.style ?? 'hasty', inFocus: true, rushed: rushed && out.style !== 'prepared' });
@@ -1045,6 +1175,200 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
       }
     }
   }
+}
+
+// ---------- round 12 AI: soaking a hidden reserve ----------
+// The main attack on target would be spoiled if a hidden reserve joined it. Find the cheapest one-unit attack on another
+// enemy within reach of the units that might be that reserve, whose result is a success without the reserve (so a
+// reserve there would join it instead). Weighed: how much of the risk it covers times what the main attack stands to
+// lose, against the step the soaking unit may lose if the reserve joins. Undefined: no soak worth making.
+function soakFor(world: World, state: GameState, target: Unit, main: Unit[], seen: Unit[]): { e: Unit; g: Unit[] } | undefined {
+  const side = state.side;
+  const risk = reserveRisk(world, state, target, side);
+  if (risk.status === 'none' || !risk.candidates.length) return undefined;
+  let r0: CombatResult | undefined, rWorst: CombatResult | undefined;
+  let shift = knownRules(world).reserveShift;
+  if (risk.status === 'seen' && risk.unit) {
+    // A reserve we have spotted backs it up: the result with it (as the planner shows) against the result without it.
+    const r = risk.unit, set = r.reserveSet;
+    rWorst = previewCombat0(world, main, target, state, { viewer: side }).known?.result;
+    delete r.reserveSet;
+    r0 = previewCombat0(world, main, target, state, { viewer: side }).known?.result;
+    r.reserveSet = set;
+    shift = reserveShiftOf(world, r);
+  } else {
+    const clean = previewCombat0(world, main, target, state, { viewer: side });
+    if (clean.known?.reserve !== 'maybe') return undefined;
+    r0 = clean.known.result;
+    shift = Math.max(shift, ...risk.candidates.map((u) => reserveShiftOf(world, u)));
+    rWorst = previewCombat0(world, main, target, state, { viewer: side, assumeReserve: shift }).known?.result;
+  }
+  if (!r0 || !rWorst || r0 === 'AL' || r0 === 'NE') return undefined;
+  const flip = RESULT_VALUE[r0] - RESULT_VALUE[rWorst];
+  if (flip < AI_TUNING.soakMinFlip) return undefined;
+  const reach = knownRules(world).reserveReach[target.side];
+  // A unit of the main attack can soak too, if the main attack still gets its result without it.
+  const spare = (a: Unit) => {
+    if (!main.some((m) => m.id === a.id)) return true;
+    if (main.length < 2) return false;
+    const r = previewCombat0(world, main.filter((m) => m.id !== a.id), target, state, { viewer: side }).known?.result;
+    return !!r && RESULT_VALUE[r] >= RESULT_VALUE[r0];
+  };
+  const spare2 = (g: Unit[]) => {
+    const rest = main.filter((m) => !g.some((a) => a.id === m.id));
+    if (!rest.length) return false;
+    const r = previewCombat0(world, rest, target, state, { viewer: side }).known?.result;
+    return !!r && RESULT_VALUE[r] >= RESULT_VALUE[r0];
+  };
+  let best: { e: Unit; g: Unit[]; v: number } | undefined;
+  for (const e of seen) {
+    if (e.id === target.id || (world.rules.unitTypes[e.type].movement === 0 && e.inSupply)) continue;
+    // Units that might be the reserve within its reach of e; attacking a possible reserve itself also commits it.
+    const covers = risk.candidates.filter((c) => c.id === e.id || distance(c.hex, e.hex) <= reach).length;
+    if (!covers) continue;
+    const pool = eligibleAttackers(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq && !needsRefit(world, a) && !wornOut(world, a) && spare(a));
+    // One unit, or two if one alone can't do it. Attacking a possible reserve itself commits it whatever the result,
+    // so a Stalled attack on it is enough; on anyone else the attack must succeed for a reserve to join it.
+    const isCand = risk.candidates.some((c) => c.id === e.id);
+    const groups: Unit[][] = pool.map((a) => [a]);
+    for (let i = 0; i < pool.length; i++) for (let j = i + 1; j < pool.length; j++) groups.push([pool[i], pool[j]]);
+    for (const g of groups) {
+      if (g.length > 1 && main.filter((m) => g.some((a) => a.id === m.id)).length > 0 && !spare2(g)) continue;
+      const pc = previewCombat0(world, g, e, state, { viewer: side }).known?.result;
+      if (!pc || pc === 'AL' || (pc === 'NE' && !isCand)) continue;
+      const pw = previewCombat0(world, g, e, state, { viewer: side, assumeReserve: shift }).known!.result;
+      const loss = pw === 'AL' ? AI_TUNING.soakLossCost * (g.some((a) => a.steps <= 1) ? 2 : 1) : 0;
+      // A strong player soaks whenever the main attack matters: the chance of a reserve counts at least soakChanceFloor.
+      const chance = Math.max(risk.chance, AI_TUNING.soakChanceFloor);
+      const extra = g.filter((a) => !main.some((m) => m.id === a.id)).length * 0.05 + (g.length - 1) * 0.1;
+      const v = (covers / risk.candidates.length) * flip * chance - loss * risk.chance - extra;
+      if (v > 0 && (!best || v > best.v)) best = { e, g, v };
+      if (g.length === 1 && v > 0) break;
+    }
+  }
+  return best;
+}
+
+// ---------- round 12 AI: Allied counterstrokes on over-extended spearheads ----------
+// An enemy tank or motorised unit that has run ahead: cut off, alone, disrupted, or with no infantry of its own within
+// 3 hexes and at most one friend within 2.
+function overExtended(world: World, state: GameState, e: Unit): boolean {
+  const t = world.rules.unitTypes[e.type];
+  if (!t.exploits || t.attackPerStep <= 0 || t.hq) return false;
+  if (!e.inSupply || isExposed(world, state, e) || state.effects.some((x) => x.kind === 'disrupt' && x.unitId === e.id)) return true;
+  const friends = liveUnits(state, e.side).filter((f) => f.id !== e.id && !world.rules.unitTypes[f.type].hq && world.rules.unitTypes[f.type].movement > 0);
+  const foot = friends.some((f) => !world.rules.unitTypes[f.type].exploits && distance(f.hex, e.hex) <= 3);
+  return !foot && friends.filter((f) => distance(f.hex, e.hex) <= 2).length <= 1;
+}
+
+// prey: the enemy unit; moves: our units and the hex beside it each goes to; air/counter: orders bought for it.
+export interface Counterstroke { prey: string; moves: { id: string; hex: Hex }[]; air: boolean; counter: boolean; value: number }
+
+// At the start of the Allied turn: for each over-extended enemy spearhead in sight, the units that can reach a hex
+// beside it this turn (strongest first, best ground, never tanks across an unbridged river) and the cheapest orders
+// (Counterattack, an air strike) that make the attack succeed. Known results: a result of Pushed back with a loss or
+// better (the commander's strike knob); dice: enough good results. The best such strike, or undefined.
+function planCounterstroke(world: World, state: GameState, need: number): Counterstroke | undefined {
+  const side = state.side;
+  const prey = seenEnemyUnits(world, state).filter((e) => overExtended(world, state, e));
+  if (!prey.length) return undefined;
+  const known = isKnown(state);
+  const view: GameState = { ...state, phase: 'move' };
+  const cp = state.commandPoints[side];
+  const ini = (effect: string) => availableInitiatives(world, state).find((o) => o.canPlay && o.initiative.effect === effect)?.initiative;
+  const airIni = ini('airStrike'), counterIni = ini('focus');
+  const pool = liveUnits(state, side).filter((u) => {
+    const t = world.rules.unitTypes[u.type];
+    return !t.hq && t.attackPerStep > 0 && t.movement > 0 && u.inSupply && !u.garrison && u.steps >= 1 && !needsRefit(world, u) && !u.preparing;
+  });
+  let best: Counterstroke | undefined;
+  for (const p of prey) {
+    const mech = world.rules.river.mechanizedNeedBridge;
+    const ring = neighbors(p.hex, world.cols, world.rows).filter((h) => !terrainAt(world, h).impassable);
+    const opts: { u: Unit; hexes: Hex[] }[] = [];
+    for (const u of pool) {
+      if (distance(u.hex, p.hex) > 8) continue;
+      const tanks = world.rules.unitTypes[u.type].exploits;
+      const ok = (h: Hex) => !(tanks && mech && unbridgedRiver(world, state, h, p.hex));
+      if (distance(u.hex, p.hex) === 1) { if (ok(u.hex)) opts.push({ u, hexes: [u.hex] }); continue; }
+      if (u.reserveSet !== undefined && u.reserveSet !== state.turn && !known) continue;
+      const ghost: Unit = { ...u, movesLeft: unitMaxMoves(world, u, view) };
+      const hexes = [...reachableHexes(world, view, ghost).values()].map((r) => r.hex).filter((h) => !unitAt(state, h) && ring.some((k) => hexKey(k) === hexKey(h)) && ok(h));
+      if (hexes.length) opts.push({ u, hexes });
+    }
+    if (!opts.length) continue;
+    opts.sort((a, b) => attackStrength(world, b.u, state) - attackStrength(world, a.u, state));
+    const taken = new Set<string>();
+    const group: Unit[] = [];
+    const moves: { id: string; hex: Hex }[] = [];
+    for (const o of opts) {
+      if (group.length >= 4) break;
+      const free = o.hexes.filter((h) => !taken.has(hexKey(h)) || hexKey(h) === hexKey(o.u.hex));
+      if (!free.length) continue;
+      // Best ground to attack from (and to hold next turn), no river between it and the target.
+      const h = free.sort((a, b) => (riverBetween(world, a, p.hex) ? 1 : 0) - (riverBetween(world, b, p.hex) ? 1 : 0) || terrainAt(world, b).defenseShift - terrainAt(world, a).defenseShift)[0];
+      taken.add(hexKey(h));
+      const moved = hexKey(h) !== hexKey(o.u.hex);
+      group.push({ ...o.u, hex: [...h] as Hex, hexesMoved: moved ? 1 : o.u.hexesMoved, moved: moved || o.u.moved, reserveSet: undefined, movesLeft: 0 });
+      if (moved) moves.push({ id: o.u.id, hex: [...h] as Hex });
+    }
+    if (!group.length) continue;
+    // The cheapest orders that make it work.
+    const tries: { air: boolean; counter: boolean }[] = [{ air: false, counter: false }];
+    if (counterIni && cp >= orderCost(state, counterIni)) tries.push({ air: false, counter: true });
+    if (airIni && cp >= orderCost(state, airIni)) tries.push({ air: true, counter: false });
+    if (airIni && counterIni && cp >= orderCost(state, airIni) + orderCost(state, counterIni)) tries.push({ air: true, counter: true });
+    for (const t of tries) {
+      const fx = [
+        ...(t.counter ? [{ kind: 'focus' as const, owner: side, name: counterIni!.name, hex: [...p.hex] as Hex }] : []),
+        ...(t.air ? [{ kind: 'disrupt' as const, owner: side, name: airIni!.name, unitId: p.id }] : []),
+      ];
+      state.effects.push(...fx);
+      const pv = previewCombat(world, group, p, state, { viewer: side });
+      for (const f of fx) state.effects.splice(state.effects.indexOf(f), 1);
+      const r = pv.known?.result;
+      const ok = known ? !!r && RESULT_VALUE[r] >= K.strike && goodFaces(pv) >= 4 : goodFaces(pv) >= need;
+      if (!ok) continue;
+      const ev = pv.outcomes.reduce((acc, o) => acc + o.chance * RESULT_VALUE[o.result], 0) / 6;
+      const value = ev * (1 + p.steps * 0.25) + (p.inSupply ? 0 : 0.5) - (t.air ? 0.6 : 0) - (t.counter ? 0.3 : 0) - moves.length * 0.05;
+      if (!best || value > best.value) best = { prey: p.id, moves, air: t.air, counter: t.counter, value };
+      break;
+    }
+  }
+  return best;
+}
+
+// Buys the strike's orders (air strike on the spearhead, Counterattack on its hex) and frees reserves it needs.
+// Returns how many orders were played.
+function openCounterstroke(world: World, state: GameState, strike: Counterstroke): number {
+  const prey = state.units.find((u) => u.id === strike.prey);
+  if (!prey?.onMap) return 0;
+  let played = 0;
+  for (const m of strike.moves) {
+    const u = state.units.find((x) => x.id === m.id);
+    if (u?.reserveSet !== undefined) setReserve(world, state, u.id, false);
+  }
+  const play = (effect: string) => {
+    const o = availableInitiatives(world, state).find((x) => x.canPlay && x.initiative.effect === effect);
+    if (o && playInitiative(world, state, o.initiative.id, [...prey.hex] as Hex).ok) played++;
+  };
+  if (strike.air) play('airStrike');
+  if (strike.counter && prey.onMap) play('focus');
+  state.log.push({ turn: state.turn, side: state.side, text: `The ${state.side === 'allied' ? 'Allies' : 'Germans'} gather to strike at ${prey.name}, which has run ahead of its support.` });
+  return played;
+}
+
+// Moves the strike's units to their hexes beside the spearhead (first, before the rest of the army), and holds them.
+function moveCounterstroke(world: World, state: GameState, report: AiReport, strike: Counterstroke): void {
+  const prey = state.units.find((u) => u.id === strike.prey);
+  if (!prey?.onMap) return;
+  for (const m of strike.moves) {
+    const u = state.units.find((x) => x.id === m.id);
+    if (!u?.onMap || u.movesLeft <= 0 || unitAt(state, m.hex)) continue;
+    const from: Hex = [...u.hex] as Hex;
+    if (moveUnit(world, state, u.id, m.hex)) { report.moves.push({ unitId: u.id, from, to: [...m.hex] as Hex }); u.movesLeft = 0; }
+  }
+  for (const u of liveUnits(state, state.side)) if (distance(u.hex, prey.hex) === 1 && !world.rules.unitTypes[u.type].hq) u.movesLeft = 0;
 }
 
 // ---------- round 11b: worn panzers pull back ----------
@@ -1182,6 +1506,7 @@ function probeOnce(world: World, state: GameState, report: AiReport): void {
     if (aim ? distance(e.hex, aim) > 3 : !placeAt(world, e.hex)) continue;
     const prober = eligibleAttackers(world, state, e).filter((a) => a.steps >= 3 && !world.rules.unitTypes[a.type].hq && !needsRefit(world, a))[0];
     if (!prober) continue;
+    observe(world, state, e, [prober], 'probe');
     const out = attack(world, state, [prober.id], e.id, 'probe');
     if (out) report.attacks.push({ defender: e.id, attackers: [prober.id], style: 'probe', inFocus: false, rushed: false });
     if (out?.hexVacated) advanceInto(world, state, report, [prober], out.hexVacated, state.side === 'german' ? germanAims(world, state) : []);
@@ -1280,6 +1605,10 @@ function advanceBest(world: World, state: GameState, attackers: Unit[], hex: Hex
     if (!u.onMap || type.movement <= 0 || type.hq) continue;
     // Gain: a city, a river crossing (a bridgehead), and ground toward the objective.
     let gain = 0.4; // pursuit: keeps the defender from settling back in
+    // Known results: the hex a Broken defender left opens a pursuit, worth taking for the ground beyond.
+    if (state.pursuit && state.pursuit.side === side && hexKey(state.pursuit.hex) === hexKey(hex)) gain += AI_TUNING.pursuitAdvance;
+    // Pursuing deeper: enemy-held ground taken from under the enemy's feet.
+    if (u.advanced && controlAt(world, state, hex) === enemyOf(side)) gain += AI_TUNING.pursuitGround;
     if (place && state.owners[hexKey(hex)] !== side && !lastMove) gain += 1 + place.vp * 0.8;
     if (riverBetween(world, u.hex, hex)) gain += 1.2;
     if (aims.length) {
@@ -1314,7 +1643,7 @@ function pursueOn(world: World, state: GameState, report: AiReport, u: Unit, aim
       const r = advanceBest(world, state, [u], h, aims);
       if (r && (!best || r.v > best.v)) best = { h, v: r.v };
     }
-    if (!best || best.v < 0.6) return;
+    if (!best || best.v < AI_TUNING.pursuitMin) return;
     const from: Hex = [...u.hex] as Hex;
     if (!pursueAfterCombat(world, state, u.id, best.h)) return;
     report.moves.push({ unitId: u.id, from, to: [...best.h] as Hex });

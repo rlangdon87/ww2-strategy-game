@@ -1,0 +1,199 @@
+// AI lane measuring kit: plays one computer-vs-computer game and records the numbers the round 11 AI review asks for.
+// Bundled and run on every core by tools/ai-sims/run.mjs; src/ is only read (aiObservers and combatObservers are
+// sims-only hooks with no effect on play).
+import mapJson from '../../src/data/france-1940-map.json';
+import rulesJson from '../../src/data/rules.json';
+import campaignJson from '../../src/data/france-1940.json';
+import quickJson from '../../src/data/sedan-1940.json';
+import { AI_TUNING, type AiAttackEvent, type Difficulty, aiObservers, isExposed, runAiTurn } from '../../src/engine/ai';
+import { combatObservers } from '../../src/engine/combat';
+import { newGame, nextPhase, score, scoringFor } from '../../src/engine/game';
+import { distance, hexKey } from '../../src/engine/hex';
+import { reachableHexes, unitMaxMoves } from '../../src/engine/movement';
+import { isKnown, knownRules, reserveBlock, reservesOf, setReserve } from '../../src/engine/reserves';
+import type { CombatMode, GameState, MapData, Rules, Scenario, Side, Unit } from '../../src/engine/types';
+import { type World, liveUnits, makeWorld, placeAt } from '../../src/engine/world';
+
+// allied 'static': a person holding a still line (the reviewer's recon test). The Allied side never moves or
+// attacks; at the end of each turn it hides one reserve per headquarters right behind the line, half the time
+// covering the most front units, half the time on a random unit behind the line.
+export interface Job { scn: 'quick' | 'campaign'; combat: CombatMode; diff: Difficulty; g: string; a: string; cmdG?: string; cmdA?: string; allied?: 'ai' | 'static'; seed: number; label: string; tune?: string }
+
+type PerSide<T> = Record<Side, T>;
+export interface Rec {
+  label: string; scn: string; seed: number; g: string; a: string;
+  score: number; result: 'G' | 'D' | 'A';
+  hqReachT1: boolean; // after the first Allied turn, an Allied HQ sits where a German combat unit can reach it next move
+  hqLost: number[]; // turns on which an Allied HQ was destroyed
+  hqReachTurns: number; alliedTurns: number; // Allied turns that ended with an HQ in German reach, of all Allied turns
+  recon: PerSide<{ flown: number; found: number }>;
+  attacks: PerSide<number>; mainAttacks: PerSide<number>; soaks: PerSide<number>; probes: PerSide<number>;
+  stepsLost: PerSide<number>;
+  // Allied attacks on German tanks that were cut off, alone or disrupted; Allied turns that began with one in sight
+  // and in reach of an Allied combat unit (chances), and how many of those turns saw such an attack (taken).
+  exposedHits: number; exposedChances: number; exposedTaken: number;
+  pursuit: PerSide<{ offered: number; taken: number }>;
+  reserves: PerSide<{ joined: number; joinedMain: number; joinedSoak: number }>; // joined against this side's attacks
+  frontDist: PerSide<number>; // average distance of combat units to the nearest enemy at the end of their turns
+  coast?: number; calais?: number; dunkirk?: number; boulogne?: number; abbeville?: number;
+  sig: PerSide<number | undefined>;
+  pocketed: PerSide<number>;
+}
+
+const world = (scn: Job['scn']) => makeWorld(rulesJson as unknown as Rules, (scn === 'quick' ? quickJson : campaignJson) as unknown as Scenario, mapJson as unknown as MapData);
+
+const blankSide = <T>(f: () => T): PerSide<T> => ({ german: f(), allied: f() });
+
+const DEFAULT_TUNING = { ...AI_TUNING };
+// tune: "knob:value;knob:value" overrides AI_TUNING for this game (numbers, true/false).
+export function play(job: Job): Rec {
+  Object.assign(AI_TUNING, DEFAULT_TUNING);
+  for (const kv of (job.tune ?? '').split(';').filter(Boolean)) {
+    const [k, v] = kv.split(':');
+    (AI_TUNING as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : Number(v);
+  }
+  try { return play1(job); } finally { Object.assign(AI_TUNING, DEFAULT_TUNING); }
+}
+
+function play1(job: Job): Rec {
+  const w = world(job.scn);
+  const commanders: Partial<Record<Side, string>> = {};
+  if (job.cmdG) commanders.german = job.cmdG;
+  if (job.cmdA) commanders.allied = job.cmdA;
+  const s = newGame(w, job.seed * 7919 + 13, undefined, { german: job.g, allied: job.a }, { combat: job.combat, ...(job.cmdG || job.cmdA ? { commanders } : {}) });
+  const rec: Rec = {
+    label: job.label, scn: job.scn, seed: job.seed, g: job.g, a: job.a, score: 0, result: 'D', hqReachT1: false, hqLost: [], hqReachTurns: 0, alliedTurns: 0,
+    recon: blankSide(() => ({ flown: 0, found: 0 })), attacks: blankSide(() => 0), mainAttacks: blankSide(() => 0), soaks: blankSide(() => 0), probes: blankSide(() => 0),
+    stepsLost: blankSide(() => 0), exposedHits: 0, exposedChances: 0, exposedTaken: 0,
+    pursuit: blankSide(() => ({ offered: 0, taken: 0 })), reserves: blankSide(() => ({ joined: 0, joinedMain: 0, joinedSoak: 0 })),
+    frontDist: blankSide(() => 0), sig: { german: undefined, allied: undefined }, pocketed: blankSide(() => 0),
+  };
+  let lastPurpose: AiAttackEvent['purpose'] | undefined;
+  const onAi = (e: AiAttackEvent) => {
+    lastPurpose = e.purpose;
+    rec.attacks[e.side]++;
+    if (e.purpose === 'main' || e.purpose === 'focus') rec.mainAttacks[e.side]++;
+    if (e.purpose === 'soak') rec.soaks[e.side]++;
+    if (e.purpose === 'probe') rec.probes[e.side]++;
+    if (e.side === 'allied' && e.exposedTank) rec.exposedHits++;
+  };
+  const onCombat = (o: Parameters<typeof combatObservers[number]>[0]) => {
+    if (o.state !== s) return;
+    const side = o.attackers[0].side;
+    if (w.rules.unitTypes[o.defender.type].hq && o.defender.side === 'allied' && !o.defender.onMap) rec.hqLost.push(s.turn);
+    if (o.state.pursuit && o.state.pursuit.side === side && o.state.pursuit.turn === s.turn) rec.pursuit[side].offered++;
+    if (o.outcome.reserve?.joined) {
+      rec.reserves[side].joined++;
+      if (lastPurpose === 'main' || lastPurpose === 'focus') rec.reserves[side].joinedMain++;
+      if (lastPurpose === 'soak') rec.reserves[side].joinedSoak++;
+    }
+    lastPurpose = undefined;
+  };
+  aiObservers.push(onAi);
+  combatObservers.push(onCombat);
+  try {
+    const coast = ['Abbeville', 'Boulogne', 'Calais', 'Dunkirk'];
+    const front: PerSide<number[]> = { german: [], allied: [] };
+    let alliedTurns = 0, guard = 0;
+    while (!s.gameOver && guard++ < 200) {
+      const side = s.side, turn = s.turn;
+      const chance = side === 'allied' && exposedChance(w, s);
+      const hits = rec.exposedHits;
+      if (side === 'allied' && job.allied === 'static') playStatic(w, s, job.seed);
+      else runAiTurn(w, s, job.diff);
+      if (chance) { rec.exposedChances++; if (rec.exposedHits > hits) rec.exposedTaken++; }
+      if (side === 'allied' && !s.gameOver) {
+        const r = hqInReach(w, s);
+        if (++alliedTurns === 1) rec.hqReachT1 = r;
+        rec.alliedTurns++;
+        if (r) rec.hqReachTurns++;
+      }
+      front[side].push(frontDistance(w, s, side));
+      if (side === 'german') {
+        for (const name of coast) {
+          const p = w.scenario.places.find((x) => x.name === name);
+          if (!p || s.owners[hexKey(p.hex!)] !== 'german') continue;
+          if (rec.coast === undefined) rec.coast = turn;
+          const k = name.toLowerCase() as 'calais';
+          if (rec[k] === undefined) rec[k] = turn;
+        }
+      }
+    }
+    const sc = score(w, s).total;
+    const m = scoringFor(w, s);
+    rec.score = sc;
+    rec.result = sc >= m.germanVictoryAt ? 'G' : sc <= m.alliedVictoryAt ? 'A' : 'D';
+    rec.stepsLost = { ...s.stepsLost };
+    rec.pocketed = { german: s.pocketed?.german ?? 0, allied: s.pocketed?.allied ?? 0 };
+    for (const side of ['german', 'allied'] as Side[]) {
+      const f = front[side];
+      rec.frontDist[side] = f.length ? f.reduce((a, b) => a + b, 0) / f.length : 0;
+      rec.sig[side] = s.signatures?.find((x) => x.side === side)?.turn;
+    }
+    for (const l of s.log) {
+      if (!l.side) continue;
+      if (/found waiting in reserve/.test(l.text)) { rec.recon[l.side].flown++; rec.recon[l.side].found++; }
+      else if (/no hidden reserve within/.test(l.text)) rec.recon[l.side].flown++;
+      if (/ pursues into /.test(l.text)) rec.pursuit[l.side].taken++;
+    }
+  } finally {
+    aiObservers.splice(aiObservers.indexOf(onAi), 1);
+    combatObservers.splice(combatObservers.indexOf(onCombat), 1);
+  }
+  return rec;
+}
+
+const combatUnit = (w: World, u: Unit) => { const t = w.rules.unitTypes[u.type]; return !t.hq && t.attackPerStep > 0 && t.movement > 0; };
+
+// After the Allied turn: could a German combat unit end its next move beside an Allied headquarters?
+function hqInReach(w: World, s: GameState): boolean {
+  const hqs = liveUnits(s, 'allied').filter((u) => w.rules.unitTypes[u.type].hq);
+  if (!hqs.length) return false;
+  const c: GameState = JSON.parse(JSON.stringify(s));
+  c.side = 'german'; c.phase = 'move';
+  for (const u of liveUnits(c, 'german')) {
+    if (!combatUnit(w, u)) continue;
+    u.movesLeft = unitMaxMoves(w, u, c);
+    if (hqs.some((h) => distance(h.hex, u.hex) === 1)) return true;
+    for (const { hex } of reachableHexes(w, c, u).values()) if (hqs.some((h) => distance(h.hex, hex) === 1)) return true;
+  }
+  return false;
+}
+
+// As an Allied turn begins: is an exposed German tank unit in sight with an Allied combat unit within 3 hexes?
+function exposedChance(w: World, s: GameState): boolean {
+  const allies = liveUnits(s, 'allied').filter((u) => combatUnit(w, u));
+  return liveUnits(s, 'german').some((e) => {
+    const t = w.rules.unitTypes[e.type];
+    return t.exploits && t.attackPerStep > 0 && (!e.inSupply || isExposed(w, s, e)) && allies.some((a) => distance(a.hex, e.hex) <= 3);
+  });
+}
+
+function frontDistance(w: World, s: GameState, side: Side): number {
+  const enemies = liveUnits(s, side === 'german' ? 'allied' : 'german');
+  const mine = liveUnits(s, side).filter((u) => combatUnit(w, u));
+  if (!mine.length || !enemies.length) return 0;
+  return mine.reduce((t, u) => t + Math.min(...enemies.map((e) => distance(e.hex, u.hex))), 0) / mine.length;
+}
+
+// A person holding a still line: no moves, no attacks, no orders; hides reserves like a careful human.
+function playStatic(w: World, s: GameState, seed: number): void {
+  let r = (seed * 2654435761 + s.turn * 97) >>> 0;
+  const rand = () => { r = (Math.imul(r ^ (r >>> 15), 2246822507) + 0x9e3779b9) >>> 0; return (r % 10000) / 10000; };
+  while (s.side === 'allied' && !s.gameOver && s.phase !== 'exploit') nextPhase(w, s);
+  if (isKnown(s) && s.side === 'allied' && !s.gameOver) {
+    const enemies = liveUnits(s, 'german');
+    const reach = knownRules(w).reserveReach.allied;
+    for (const u of reservesOf(s, 'allied')) if (enemies.some((e) => distance(e.hex, u.hex) <= 1)) setReserve(w, s, u.id, false);
+    for (let k = 0; k < 4; k++) {
+      const front = liveUnits(s, 'allied').filter((u) => !w.rules.unitTypes[u.type].hq && enemies.some((e) => distance(e.hex, u.hex) <= 2));
+      const ok = liveUnits(s, 'allied').filter((u) => !reserveBlock(w, s, u) && front.some((f) => f.id !== u.id && distance(f.hex, u.hex) <= reach));
+      if (!ok.length) break;
+      const pick = rand() < 0.5
+        ? ok.map((u) => ({ u, v: front.filter((f) => distance(f.hex, u.hex) <= reach).length + (placeAt(w, u.hex) ? 0.5 : 0) + rand() })).sort((a, b) => b.v - a.v)[0].u
+        : ok[Math.floor(rand() * ok.length)];
+      if (!setReserve(w, s, pick.id, true)) break;
+    }
+  }
+  while (s.side === 'allied' && !s.gameOver) nextPhase(w, s);
+}
