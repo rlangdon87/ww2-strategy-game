@@ -38,11 +38,11 @@ const AI_STYLE: Record<Side, Style> = {
 // carefulOrders: spends command points where they pay most. Allied: air strikes only on enemies next to a city it
 // holds, and a Counterattack only for an attack that is all but sure. German: Stuka and Schwerpunkt come before
 // pontoons, which it buys with what is left.
-export interface Level { carefulOrders?: boolean; attackBonus: number; noise: number; ordersPerTurn: number; firePlanAir: number; probes: boolean; prepares: number; exposedRelax: number; massArms: boolean; careful: boolean; bonusCp: number; rearMoves: number }
+export interface Level { decoys?: boolean; carefulOrders?: boolean; attackBonus: number; noise: number; ordersPerTurn: number; firePlanAir: number; probes: boolean; prepares: number; exposedRelax: number; massArms: boolean; careful: boolean; bonusCp: number; rearMoves: number }
 export const DIFFICULTY: Record<Difficulty, Level> = {
   easy: { attackBonus: 1, noise: 7, ordersPerTurn: 1, firePlanAir: 0, probes: false, prepares: 0, exposedRelax: 1, massArms: false, careful: false, bonusCp: 0, rearMoves: 4 },
   normal: { attackBonus: 0, noise: 2, ordersPerTurn: 3, firePlanAir: 1.5, probes: true, prepares: 2, exposedRelax: 1, massArms: false, careful: false, bonusCp: 0, rearMoves: 99 },
-  hard: { attackBonus: 0, noise: 0.5, ordersPerTurn: 6, firePlanAir: 2.5, probes: true, prepares: 3, exposedRelax: 2, massArms: true, careful: true, bonusCp: 1, rearMoves: 99, carefulOrders: true }, // a little noise so Hard isn't the same every reload
+  hard: { attackBonus: 0, noise: 0.5, ordersPerTurn: 6, firePlanAir: 2.5, probes: true, prepares: 3, exposedRelax: 2, massArms: true, careful: true, bonusCp: 1, rearMoves: 99, carefulOrders: true, decoys: true }, // a little noise so Hard isn't the same every reload
 };
 // Per side: a stronger Allied computer is a more selective one. Every Allied step lost scores for Germany, so on
 // Hard the Allies spend no orders on speculative strikes or counterattacks (carefulOrders) and don't chase exposed
@@ -77,9 +77,12 @@ export const AI_TUNING = {
   cutValue: 0.8, // value per Allied step a German tank move would cut off from supply (closing pockets)
   cutCap: 8, // at most this much
   cutTries: 40, // hexes tried for that each phase
+  decoys: 1, // Hard, known results: Allied decoys held still for each real reserve (at most 3)
+  weakestBonus: 2, // how much a reserve prefers to back up our most threatened objective
   portsOnTheWay: true, // on the coast, the German drive takes the Channel ports on its way (round 12 AI)
   counterstroke: true,
-  strikeDiceFaces: 4, // dice games: good results (of 6) a strike at a spearhead needs // the Allies plan strikes on over-extended panzer spearheads (round 12 AI)
+  strikeDiceFaces: 4, // dice games: good results (of 6) a strike at a spearhead needs
+  strikeKnownFaces: 3, // known results: the same, after allowing for a hidden German reserve // the Allies plan strikes on over-extended panzer spearheads (round 12 AI)
   reconMinChance: 0.4, // air reconnaissance only where it is at least this likely to find a hidden reserve
   reconTouchingWeight: 0.15, // how much a unit touching ours looks like a hidden reserve (one can't be set touching)
   hqAlone: 2, // value taken off a headquarters hex with no friendly combat unit within 2 hexes (never parked alone)
@@ -187,6 +190,9 @@ function playAiTurn(world: World, state: GameState, difficulty: Difficulty): AiR
     for (const st of strikes) moveCounterstroke(world, state, report, st);
     // Known results: hide the reserves before moving, from units already standing behind the line.
     if (isKnown(state)) placeReserves(world, state, rand, true);
+    // ... and hold a decoy or two still elsewhere, so the enemy can't tell which is the reserve.
+    // (The defending Allies only: German infantry held back would starve the attack of the mass it needs.)
+    if (isKnown(state) && d.decoys && side === 'allied') for (const id of chooseDecoys(world, state, rand)) { const u = state.units.find((x) => x.id === id); if (u) u.movesLeft = 0; }
     moveAll(world, state, report, d.noise, rand, false, undefined, undefined, d.careful, d.rearMoves);
     nextPhase(world, state);
   }
@@ -217,8 +223,9 @@ function releaseReserves(world: World, state: GameState): void {
   for (const u of reservesOf(state, side)) {
     const d = Math.min(99, ...enemies.map((e) => distance(e.hex, u.hex)));
     const prey = world.rules.unitTypes[u.type].armour && enemies.some((e) => distance(e.hex, u.hex) <= 3 && (!e.inSupply || isExposed(world, state, e)));
-    // A rigid commander keeps his reserves where they stand in the first turns, unless the enemy is touching one.
-    if (state.turn < K.holdReserves && d > 1 && u.inSupply) continue;
+    // A rigid commander keeps his reserves where they stand in the first turns, unless the enemy is touching one
+    // (or, for tanks, a panzer has run ahead within reach).
+    if (state.turn < K.holdReserves && d > 1 && u.inSupply && !prey) continue;
     if (side === 'german' || d <= 1 || d > 6 || !u.inSupply || prey) setReserve(world, state, u.id, false);
   }
 }
@@ -234,6 +241,7 @@ function placeReserves(world: World, state: GameState, rand: () => number, early
   const front = liveUnits(state, side).filter((u) => !world.rules.unitTypes[u.type].hq && enemies.some((e) => distance(e.hex, u.hex) <= 2));
   const covered = new Set<string>();
   for (const u of reservesOf(state, side)) for (const f of front) if (distance(f.hex, u.hex) <= reach) covered.add(f.id);
+  const weakest = weakestObjective(world, state, side);
   for (let guard = 0; guard < 8; guard++) {
     let best: { u: Unit; v: number } | undefined;
     for (const u of liveUnits(state, side)) {
@@ -244,12 +252,57 @@ function placeReserves(world: World, state: GameState, rand: () => number, early
       const cover = front.filter((f) => f.id !== u.id && distance(f.hex, u.hex) <= reach && !covered.has(f.id));
       if (!cover.length) continue;
       const vp = world.scenario.places.filter((p) => p.vp > 0 && state.owners[hexKey(p.hex!)] === side && cover.some((f) => distance(f.hex, p.hex!) <= 0)).reduce((t, p) => t + p.vp, 0);
-      const v = cover.length + vp * 0.3 + reserveShiftOf(world, u) * 0.5 + (t.exploits ? (side === 'german' ? -0.5 : 0.5) : 0) + rand() * 1.5;
+      // Round 12 AI: the reserve goes behind the weakest objective first (the most enemy strength against it per defender).
+      const weak = weakest && (distance(u.hex, weakest) <= reach + 1) ? AI_TUNING.weakestBonus : 0;
+      const v = cover.length + vp * 0.3 + weak + reserveShiftOf(world, u) * 0.5 + (t.exploits ? (side === 'german' ? -0.5 : 0.5) : 0) + rand() * 1.5;
       if (!best || v > best.v) best = { u, v };
     }
     if (!best || !setReserve(world, state, best.u.id, true)) return;
     for (const f of front) if (distance(f.hex, best.u.hex) <= reach) covered.add(f.id);
   }
+}
+
+// Round 12 AI: our objective (a scoring place we hold) under the heaviest threat: enemy attack strength within 3 hexes
+// against our defence on it and next to it. Undefined when no objective is threatened.
+function weakestObjective(world: World, state: GameState, side: Side): Hex | undefined {
+  const enemies = liveUnits(state, enemyOf(side));
+  let best: { h: Hex; r: number } | undefined;
+  for (const p of world.scenario.places) {
+    if (p.vp <= 0 || state.owners[hexKey(p.hex!)] !== side) continue;
+    const threat = enemies.filter((e) => distance(e.hex, p.hex!) <= 3).reduce((t, e) => t + attackStrength(world, e, state), 0);
+    if (!threat) continue;
+    const def = liveUnits(state, side).filter((u) => distance(u.hex, p.hex!) <= 1).reduce((t, u) => t + defenseStrength(world, u), 0);
+    const r = (threat / Math.max(1, def)) * (1 + p.vp * 0.1);
+    if (!best || r > best.r) best = { h: p.hex!, r };
+  }
+  return best?.h;
+}
+
+// Round 12 AI: decoys. Before moving, a few units in places a reserve would stand (behind the line, backing up friends
+// in contact, not touching the enemy) hold still as if they were one, away from the real reserves, so the enemy's
+// planner and air reconnaissance can't tell which is which. Returns their ids (they get no move this turn).
+function chooseDecoys(world: World, state: GameState, rand: () => number): string[] {
+  const side = state.side;
+  const real = reservesOf(state, side);
+  const n = Math.min(AI_TUNING.decoys * real.length, 3);
+  if (!n) return [];
+  const enemies = liveUnits(state, enemyOf(side));
+  const reach = knownRules(world).reserveReach[side];
+  const front = liveUnits(state, side).filter((u) => !world.rules.unitTypes[u.type].hq && enemies.some((e) => distance(e.hex, u.hex) <= 2));
+  const picks: string[] = [];
+  const cands = liveUnits(state, side).filter((u) => {
+    const t = world.rules.unitTypes[u.type];
+    if (t.hq || t.movement <= 0 || t.attackPerStep <= 0 || u.garrison || u.reserveSet !== undefined || u.preparing || !u.inSupply || u.movesLeft <= 0) return false;
+    if (enemies.some((e) => distance(e.hex, u.hex) <= 1)) return false;
+    return front.some((f) => f.id !== u.id && distance(f.hex, u.hex) <= reach) && real.every((r) => distance(r.hex, u.hex) >= 3);
+  }).map((u) => ({ u, v: front.filter((f) => distance(f.hex, u.hex) <= reach).length + rand() * 2 })).sort((a, b) => b.v - a.v);
+  for (const c of cands) {
+    if (picks.length >= n) break;
+    // Spread out: decoys at least 3 hexes apart, so one flight can't clear them all.
+    if (picks.some((id) => distance(state.units.find((x) => x.id === id)!.hex, c.u.hex) < 3)) continue;
+    picks.push(c.u.id);
+  }
+  return picks;
 }
 
 // ---------- round 11d: commanders' signature moves ----------
@@ -1418,7 +1471,7 @@ function planCounterstroke(world: World, state: GameState, need: number, planned
       const pv = previewCombat(world, group, p, state, { viewer: side });
       for (const f of fx) state.effects.splice(state.effects.indexOf(f), 1);
       const r = pv.known?.result;
-      const ok = known ? !!r && RESULT_VALUE[r] >= K.strike && goodFaces(pv) >= 4 : goodFaces(pv) >= Math.max(need, AI_TUNING.strikeDiceFaces);
+      const ok = known ? !!r && RESULT_VALUE[r] >= K.strike && goodFaces(pv) >= AI_TUNING.strikeKnownFaces : goodFaces(pv) >= Math.max(need, AI_TUNING.strikeDiceFaces);
       if (!ok) continue;
       const ev = pv.outcomes.reduce((acc, o) => acc + o.chance * RESULT_VALUE[o.result], 0) / 6;
       const value = ev * (1 + p.steps * 0.25) + (p.inSupply ? 0 : 0.5) - (t.air ? 0.6 : 0) - (t.counter ? 0.3 : 0) - moves.length * 0.05;

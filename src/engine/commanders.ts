@@ -38,11 +38,11 @@ export const COMMANDER_STYLES: Record<CommanderStyleId, CommanderKnobs> = {
   rigid: { ...NEUTRAL_KNOBS, holdReserves: 3 },
   // Bold: fast, takes risks and outruns his supply; hasty attacks rather than set-pieces, attacks into a possible
   // hidden reserve, pursues further.
-  bold: { ...NEUTRAL_KNOBS, aggression: 1.25, caution: 0.75, prepares: -1, supplyRisk: 0.5, riskReserve: 0.4, pursuit: 0, advance: 0.5 },
+  bold: { ...NEUTRAL_KNOBS, aggression: 1.2, caution: 0.8, prepares: -1, supplyRisk: 0.5, riskReserve: 0.6, pursuit: 0.5, advance: 0.7 },
   // Counterpuncher: throws his armour at any panzer that runs ahead of its support, even for a Pushed back, and can
   // plan two such strikes a turn. (Keeping the tanks 4 hexes back instead of 3 cost the Allies about 9 points in the
   // campaign sims, so the reserve distance stays as it was.)
-  counterpuncher: { ...NEUTRAL_KNOBS, pounce: 1.6, strike: 0.6, strikes: 2, aggression: 1.15 },
+  counterpuncher: { ...NEUTRAL_KNOBS, pounce: 1.4, strike: 0.6, strikes: 2, aggression: 1.1 },
 };
 
 // The commander the computer plays for a side: the one chosen in the game options, else the scenario's default.

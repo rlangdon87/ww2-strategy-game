@@ -7,19 +7,28 @@ import quickJson from '../src/data/sedan-1940.json';
 import { hexKey } from '../src/engine/hex';
 import { newGame, visibleEnemies } from '../src/engine/game';
 import { runAiTurn } from '../src/engine/ai';
+import { type CombatObservation, combatObservers } from '../src/engine/combat';
 import type { MapData, Rules, Scenario } from '../src/engine/types';
 import { makeWorld } from '../src/engine/world';
 
 const W = makeWorld(rulesJson as unknown as Rules, quickJson as unknown as Scenario, mapJson as unknown as MapData);
 
 describe('computer opponent in known-results games', () => {
-  it('pursues after Broken results', () => {
-    let pursuits = 0;
-    for (let seed = 1; seed <= 8; seed++) {
-      const s = newGame(W, seed, undefined, undefined, { combat: 'known' });
-      for (let k = 0; k < 8 && !s.gameOver; k++) runAiTurn(W, s, 'hard');
-      pursuits += s.log.filter((l) => / pursues into /.test(l.text)).length;
+  it('pursues after Broken results ', () => {
+    let pursuits = 0, offers = 0;
+    const watch = (o: CombatObservation) => { if (o.state.pursuit && o.state.pursuit.turn === o.state.turn && o.state.pursuit.side === o.attackers[0].side) offers++; };
+    combatObservers.push(watch);
+    try {
+      for (let seed = 1; seed <= 12; seed++) {
+        const s = newGame(W, seed, undefined, undefined, { combat: 'known' });
+        for (let k = 0; k < 12 && !s.gameOver; k++) runAiTurn(W, s, 'hard');
+        pursuits += s.log.filter((l) => / pursues into /.test(l.text)).length;
+      }
+    } finally {
+      combatObservers.splice(combatObservers.indexOf(watch), 1);
     }
+    // Some offers have no hex to go on to (rivers, units) or only a hex where the counterattack would cost too much.
+    expect(offers).toBeGreaterThan(0);
     expect(pursuits).toBeGreaterThan(0);
   }, 300_000);
 

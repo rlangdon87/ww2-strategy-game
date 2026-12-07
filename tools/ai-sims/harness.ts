@@ -7,6 +7,7 @@ import campaignJson from '../../src/data/france-1940.json';
 import quickJson from '../../src/data/sedan-1940.json';
 import { AI_TUNING, type AiAttackEvent, type Difficulty, aiObservers, isExposed, runAiTurn } from '../../src/engine/ai';
 import { combatObservers } from '../../src/engine/combat';
+import { COMMANDER_STYLES } from '../../src/engine/commanders';
 import { newGame, nextPhase, score, scoringFor } from '../../src/engine/game';
 import { distance, hexKey } from '../../src/engine/hex';
 import { reachableHexes, unitMaxMoves } from '../../src/engine/movement';
@@ -17,7 +18,7 @@ import { type World, liveUnits, makeWorld, placeAt } from '../../src/engine/worl
 // allied 'static': a person holding a still line (the reviewer's recon test). The Allied side never moves or
 // attacks; at the end of each turn it hides one reserve per headquarters right behind the line, half the time
 // covering the most front units, half the time on a random unit behind the line.
-export interface Job { scn: 'quick' | 'campaign'; combat: CombatMode; diff: Difficulty; g: string; a: string; cmdG?: string; cmdA?: string; allied?: 'ai' | 'static'; seed: number; label: string; tune?: string }
+export interface Job { scn: 'quick' | 'campaign'; combat: CombatMode; diff: Difficulty; g: string; a: string; cmdG?: string; cmdA?: string; allied?: 'ai' | 'static'; seed: number; label: string; tune?: string; knobs?: string }
 
 type PerSide<T> = Record<Side, T>;
 export interface Rec {
@@ -45,6 +46,8 @@ const world = (scn: Job['scn']) => makeWorld(rulesJson as unknown as Rules, (scn
 const blankSide = <T>(f: () => T): PerSide<T> => ({ german: f(), allied: f() });
 
 const DEFAULT_TUNING = { ...AI_TUNING };
+const DEFAULT_STYLES = JSON.parse(JSON.stringify(COMMANDER_STYLES));
+const resetStyles = () => { for (const k of Object.keys(COMMANDER_STYLES)) Object.assign((COMMANDER_STYLES as Record<string, object>)[k], DEFAULT_STYLES[k]); };
 // tune: "knob:value;knob:value" overrides AI_TUNING for this game (numbers, true/false).
 export function play(job: Job): Rec {
   Object.assign(AI_TUNING, DEFAULT_TUNING);
@@ -52,7 +55,15 @@ export function play(job: Job): Rec {
     const [k, v] = kv.split(':');
     (AI_TUNING as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : Number(v);
   }
-  try { return play1(job); } finally { Object.assign(AI_TUNING, DEFAULT_TUNING); }
+  // knobs: "style.knob:value;..." overrides a commander style's knobs for this game (A/B tests of commanders).
+  resetStyles();
+  for (const kv of (job.knobs ?? '').split(';').filter(Boolean)) {
+    const [path, v] = kv.split(':');
+    const [style, knob] = path.split('.');
+    const k = (COMMANDER_STYLES as Record<string, Record<string, number>>)[style];
+    if (k === COMMANDER_STYLES.methodical || k === COMMANDER_STYLES.rigid || k) (COMMANDER_STYLES as Record<string, Record<string, number>>)[style] = { ...k, [knob]: Number(v) };
+  }
+  try { return play1(job); } finally { Object.assign(AI_TUNING, DEFAULT_TUNING); resetStyles(); }
 }
 
 function play1(job: Job): Rec {

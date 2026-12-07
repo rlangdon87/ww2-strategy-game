@@ -127,16 +127,19 @@ describe('what-if dials', () => {
 });
 
 describe('enemy commanders', () => {
-  it('each side of each scenario has a default commander with neutral knobs, and a second one with a style', () => {
+  it('each side of each scenario has a default commander with neutral strength knobs, and a second one with another style', () => {
     for (const w of [campaign, quick]) {
       for (const side of ['german', 'allied'] as const) {
         const def = w.scenario.sides[side].commander!;
         expect(def.name && def.signature.name && def.signature.text).toBeTruthy();
-        expect(COMMANDER_STYLES[def.style]).toEqual(NEUTRAL_KNOBS);
+        // Round 12 AI: the default commanders play in a style of their own too (Rundstedt masses his tanks, Gamelin holds
+        // his reserves), but their weights on aggression, caution and odds are the computer's own.
+        const k = COMMANDER_STYLES[def.style];
+        expect([k.aggression, k.caution, k.oddsShift, k.supplyRisk]).toEqual([NEUTRAL_KNOBS.aggression, NEUTRAL_KNOBS.caution, NEUTRAL_KNOBS.oddsShift, NEUTRAL_KNOBS.supplyRisk]);
         const list = w.scenario.commanders![side]!;
         expect(list[0].id).toBe(def.id);
         expect(list.length).toBeGreaterThanOrEqual(2);
-        for (const c of list.slice(1)) expect(COMMANDER_STYLES[c.style]).not.toEqual(NEUTRAL_KNOBS);
+        for (const c of list.slice(1)) expect(COMMANDER_STYLES[c.style]).not.toEqual(k);
       }
     }
     const g = newGame(campaign, 1);
