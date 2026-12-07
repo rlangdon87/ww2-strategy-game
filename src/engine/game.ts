@@ -1,15 +1,17 @@
 import { type Hex, distance, hexKey, neighbors, sameHex } from './hex';
-import { bonusPoints, checkCards, checkObjectives, cpBaseBonus, pickPlan, placeVpDelta, runLater, setupPlans, surrenderBonus, surrenderNeedDelta } from './plans';
+import { applyEffects, bonusPoints, checkCards, checkObjectives, cpBaseBonus, pickPlan, placeVpDelta, runLater, setupPlans, surrenderBonus, surrenderNeedDelta } from './plans';
 import { type CombatOutcome, resolveCombat } from './combat';
 import { reachableHexes, unitMaxMoves } from './movement';
 import { suppliedHexes, updateSupply } from './supply';
 import { coolOrders } from './initiatives';
-import type { AttackStyle, GameState, Side, Unit } from './types';
+import type { AttackStyle, GameOptions, GameState, Side, Unit } from './types';
 import { revealContacts, wearAndRefit } from './tactics';
 import { type World, enemyOf, liveUnits, placeAt, terrainAt, unitAt } from './world';
 
 // plans: each side's opening plan id, or 'auto' for the computer's pick. Missing: the historical plan.
-export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameState['ai'], plans?: Partial<Record<Side, string>>): GameState {
+// options: start-screen options (steady luck defaults to on for Easy). The same seed, plans, options and player
+// actions always give the same game: each side's dice come from its own stream (rng.ts).
+export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameState['ai'], plans?: Partial<Record<Side, string>>, options?: GameOptions): GameState {
   const { scenario, rules } = world;
   const state: GameState = {
     scenarioId: scenario.id,
@@ -45,9 +47,11 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
     effects: [],
     usedOnce: [],
     playedThisTurn: [],
-    bridgesBlown: [],
+    bridgesBlown: [...(scenario.bridgesBlown ?? [])],
     bridgesBuilt: [],
     ai,
+    seed,
+    options: { ...options, steadyLuck: options?.steadyLuck ?? ai?.difficulty === 'easy' },
   };
   if (scenario.plans) {
     state.plans = {};
@@ -59,6 +63,8 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
     }
     setupPlans(world, state);
   }
+  // A scenario's own opening effects (the wider-war bridge): applied once, after the plans.
+  if (scenario.startEffects?.length) applyEffects(world, state, scenario.firstSide, scenario.startEffects, scenario.name);
   state.control = initialControl(world, state);
   updateControl(world, state);
   updateSupply(world, state, 'german');
@@ -415,6 +421,39 @@ export function endTurn(world: World, state: GameState): void {
   state.side = nextSide;
   startSideTurn(world, state);
   updateSupply(world, state, enemyOf(state.side));
+}
+
+// Everything about how a battle went, in one object (for the wider-war bridge): who holds each place (by name),
+// the territory string, steps lost, units pocketed (counts and ids), strength evacuated, nations out of the war and
+// whether France asked for terms. Copies: changing the result doesn't change the game.
+export interface BattleSummary {
+  turn: number;
+  gameOver: boolean;
+  owners: Record<string, Side>;
+  control: string;
+  stepsLost: Record<Side, number>;
+  pocketed: Record<Side, number>;
+  pocketedIds: string[];
+  evacuatedSteps: number;
+  surrendered: string[];
+  armistice: boolean;
+}
+
+export function battleSummary(world: World, state: GameState): BattleSummary {
+  const owners: Record<string, Side> = {};
+  for (const p of world.scenario.places) owners[p.name] = state.owners[hexKey(p.hex!)] ?? p.owner;
+  return {
+    turn: state.turn,
+    gameOver: state.gameOver,
+    owners,
+    control: state.control ?? '',
+    stepsLost: { ...state.stepsLost },
+    pocketed: { german: state.pocketed?.german ?? 0, allied: state.pocketed?.allied ?? 0 },
+    pocketedIds: [...(state.pocketedIds ?? [])],
+    evacuatedSteps: state.evacuatedSteps ?? 0,
+    surrendered: [...(state.surrendered ?? [])],
+    armistice: !!state.armistice,
+  };
 }
 
 export interface Score {

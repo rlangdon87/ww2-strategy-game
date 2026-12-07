@@ -173,7 +173,7 @@ CAMPAIGN_PLANS = {
          "gain": "Blitz advance is free on turn 1.", "give": "Little armour in the north: no second punch if the Meuse holds.",
          "watch": "An Allied reserve waiting behind the Meuse.",
          "effects": [{"kind": "freeOrder", "id": "blitz", "from": 1, "to": 1}],
-         "objective": {"label": "Reach the sea", "hold": ["Abbeville", "Boulogne", "Calais", "Dunkirk"], "any": True, "atEndOfTurn": 6, "points": 5},
+         "objective": {"label": "Reach the sea", "hold": ["Abbeville", "Boulogne", "Calais", "Dunkirk"], "any": True, "atEndOfTurn": 8, "points": 5},
          "reveal": {"unitsNear": {"places": ["Sedan", "Dinant", "Charleville"], "radius": 1, "mech": True}},
          "aiTargets": ["Sedan", "Abbeville"], "aiRoutes": {"g-xix": "Sedan", "g-xli": "Sedan", "g-xiv": "Sedan", "g-xv": "Namur"},
          "history": "Manstein's plan, issued 24 February 1940. It worked: the best Allied armies walked into Belgium and were cut off."},
@@ -186,7 +186,7 @@ CAMPAIGN_PLANS = {
                      {"kind": "orderCost", "id": "stuka", "delta": -1, "from": 1, "to": 2},
                      {"kind": "columnShift", "shift": 1, "from": 1, "to": 2, "attacker": {"mech": True}, "area": area(["Brussels", "Gembloux", "Liege", "Maastricht", "Leuven", "Namur", "Antwerp"], 4)},
                      {"kind": "surrenderBonus", "nation": "be", "points": 4}],
-         "objective": {"label": "Knock out Belgium", "hold": ["Brussels", "Antwerp"], "atEndOfTurn": 5, "points": 4},
+         "objective": {"label": "Knock out Belgium", "hold": ["Brussels", "Antwerp"], "any": True, "atEndOfTurn": 7, "points": 4},
          "reveal": {"unitsNear": {"places": ["Gembloux", "Brussels"], "radius": 3, "mech": True}},
          "aiTargets": ["Brussels", "Antwerp"],
          "history": "Halder's first plan, October 1939. Over the winter Hitler and Manstein pushed the weight south."},
@@ -222,12 +222,11 @@ CAMPAIGN_PLANS = {
          "history": "General Georges's alternative: he asked for the 7th Army to go back into the general reserve."},
         {"id": "a3", "name": "Escaut", "aiWeight": 35,
          "blurb": "Stay short on the Escaut and keep the army whole; Belgium fights alone on the Dyle.",
-         "gain": "Units on the Escaut are dug in on turns 1 to 3.", "give": "Belgium surrenders at 2 of its 4 cities instead of 3.",
+         "gain": "Units on the Escaut are dug in on turns 1 to 3.", "give": "Belgium fights alone on the Dyle, far ahead of your line.",
          "watch": "Germany takes Belgium early and turns south with time to spare.",
          "setup": {"at": {"a-bef1": H(3.40, 50.62), "a-bef2": H(3.58, 50.85), "a-bef3": H(3.72, 51.02), "a-cc": H(3.55, 50.45),
                           "a-1-iii": H(3.50, 50.33), "a-1dlm": H(2.95, 50.45), "a-7-i": H(2.78, 50.29), "a-7-xvi": H(3.10, 50.55)}},
-         "effects": [{"kind": "dig", "filter": {"side": "allied", "ids": ["a-bef1", "a-bef2", "a-bef3", "a-cc", "a-1-iii"]}, "from": 1, "to": 3},
-                     {"kind": "surrenderNeed", "nation": "be", "delta": -1}],
+         "effects": [{"kind": "dig", "filter": {"side": "allied", "ids": ["a-bef1", "a-bef2", "a-bef3", "a-cc", "a-1-iii"]}, "from": 1, "to": 3}],
          "objective": {"label": "Army in being", "hold": ["Lille", "Arras"], "atEndOfTurn": "end", "points": 5,
                        "maxPocketed": {"count": 1, "nations": ["fr", "uk"]}},
          "reveal": {"endOfTurn": 1}, "aiAdvance": None,
@@ -249,7 +248,7 @@ QUICK_PLANS = {
          "gain": "Pontoon bridge is free on turns 1 and 2; Schwerpunkt is free on turn 1.", "give": "Each crossing gets less air support.",
          "watch": "A defender dug in on the riverbank everywhere.",
          "effects": [{"kind": "freeOrder", "id": "pontoon", "from": 1, "to": 2}, {"kind": "freeOrder", "id": "schwerpunkt", "from": 1, "to": 1}],
-         "objective": {"label": "Two bridgeheads", "hold": ["Sedan", "Charleville"], "atEndOfTurn": 3, "points": 1, "supplied": True},
+         "objective": {"label": "Two bridgeheads", "hold": ["Sedan", "Charleville"], "atEndOfTurn": 4, "points": 1, "supplied": True},
          "aiTargets": ["Charleville", "Sedan", "Montcornet"], "history": "Reinhardt's XLI Corps crossed at Monthermé on 13 May but was pinned for two days."},
     ],
     "allied": [
@@ -266,7 +265,7 @@ QUICK_PLANS = {
          "gain": "2e DCR arrives on turn 1; the 55e DI and reserves start on the Stonne heights.", "give": "Sedan is left to a screen.",
          "watch": "Two cheap crossings that you can't hit everywhere.",
          "setup": {"at": {"a-55di": H(4.93, 49.55), "a-xxi": H(4.82, 49.50), "a-3dcr": H(5.00, 49.48)}, "arrive": {"a-2dcr": 1}},
-         "objective": {"label": "Hold the heights", "hold": ["Stonne", "Montcornet", "Laon", "Reims"], "atEndOfTurn": "end", "points": 1, "supplied": True},
+         "objective": {"label": "Hold the heights", "hold": ["Stonne", "Montcornet", "Laon", "Reims"], "count": 3, "atEndOfTurn": "end", "points": 1, "supplied": True},
          "history": "A what-if: in fact Huntziger kept his troops on the bank, and the 55e DI broke there on 13 May."},
     ],
 }
@@ -278,14 +277,14 @@ ADVICE = {
         A(1, 1, "Play the free Blitz advance first, then drive XIX Panzer down the Ardennes roads to within two hexes of Sedan. It is a long way: every move counts."),
         A(2, 2, "Cross at Sedan on 13 May: Pontoon bridge on XIX, Stuka strike on the Sedan defender, then attack and advance in. Holding Sedan at the end of this turn pays +2."),
         A(3, 4, "Don't wait for the infantry. Drive west for Abbeville by 22 May (tempo bonus) and leave infantry to hold the flank at Stonne."),
-        A(5, 6, "Reach the sea by 25 May, then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."),
-        A(7, 9, "Take Dunkirk by 3 June before they get away by sea. Every unit you trap counts double."),
+        A(5, 7, "Reach the sea by 31 May (Abbeville, Boulogne, Calais or Dunkirk), then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."),
+        A(8, 9, "Take Dunkirk by 3 June before they get away by sea. Every unit you trap counts double."),
         A(10, 15, "Turn south over the Somme. Paris by 12 June is worth a big tempo bonus, and it may end the war."),
     ]),
     "g2": ("General Franz Halder, Chief of the General Staff", [
         A(1, 2, "Mass the panzers north of Namur. Schwerpunkt is free there: put it where the Belgians are weakest."),
-        A(3, 4, "Brussels and Antwerp by 22 May knock Belgium out. Hit them before the French dig in on the Dyle."),
-        A(5, 8, "With Belgium gone, swing south-west on Lille and Arras. Keep a corps watching your southern flank."),
+        A(3, 6, "Brussels or Antwerp by 28 May: either one opens Belgium. Hit them before the French dig in on the Dyle."),
+        A(7, 8, "With Belgium gone, swing south-west on Lille and Arras. Keep a corps watching your southern flank."),
         A(9, 15, "Now drive on Paris. The Somme and the Aisne are the last lines."),
     ]),
     "g3": ("General Gerd von Rundstedt, Army Group A", [
@@ -318,8 +317,8 @@ ADVICE = {
     ]),
     "gq2": ("General Georg-Hans Reinhardt, XLI Panzer Corps", [
         A(1, 1, "Cross at Sedan and at Charleville together. Pontoon bridges are free: put one at each crossing."),
-        A(2, 3, "Hold both Sedan and Charleville, each with a unit in supply, at the end of 18 May for the Two bridgeheads goal."),
-        A(4, 4, "Break out west to Montcornet by 21 May, then threaten Laon."),
+        A(2, 3, "Take Sedan and Charleville, then push west. You need a unit in supply in each at the end of 21 May for the Two bridgeheads goal."),
+        A(4, 4, "Keep both bridgeheads and break out west to Montcornet by 21 May, then threaten Laon."),
         A(5, 5, "Last turn: hold what you have. Cities taken on the very last move don't count."),
     ]),
     "aq1": ("General Charles Huntziger, 2nd Army", [
@@ -330,7 +329,7 @@ ADVICE = {
     "aq2": ("General Charles Huntziger, 2nd Army", [
         A(1, 2, "Give up the bank. Dig in on the Stonne heights and bring the 2e DCR forward."),
         A(3, 4, "Strike panzers that run west past Stonne. Their flank is open."),
-        A(5, 5, "Keep a unit in supply in Stonne, Montcornet, Laon and Reims to the end for your secret goal."),
+        A(5, 5, "Keep a unit in supply in three of Stonne, Montcornet, Laon and Reims to the end for your secret goal."),
     ]),
 }
 for _plans in (CAMPAIGN_PLANS, QUICK_PLANS):
@@ -452,7 +451,11 @@ CAMPAIGN_CARDS = [
       "Gort sent the 5th Division north on 25 May. The evacuation saved about 338,000 men."),
     C("leopold", AL, "Leopold's decision", "28 May", [6, 15],
       "Brussels has fallen, and one more city will finish Belgium. King Leopold can surrender the army or fight on to the Yser.",
-      O("Capitulate", "Belgium surrenders now and Germany scores its points.", [{"kind": "surrenderNow", "nation": "be"}], historical=True, ai=1),
+      O("Capitulate", "Belgium surrenders now and Germany scores its points. The ceasefire holds the Germans in Belgium: German units near Brussels, Antwerp and Ghent can't move or attack next turn. Your units in the north get +2 movement now, and Evacuate by sea is free for 2 turns.",
+        [{"kind": "surrenderNow", "nation": "be"},
+         {"kind": "freeze", "filter": {"side": DE, "area": area(["Brussels", "Antwerp", "Ghent"], 4)}, "turns": 2, "mayAttack": False},
+         {"kind": "moveBonus", "filter": {"side": AL, "area": area(NORTH + ["Ghent", "Lille"], 6)}, "amount": 2, "turns": 1},
+         {"kind": "freeOrder", "id": "evacuate", "turns": 2}], historical=True, ai=1),
       O("Fight on to the Yser", "Belgium needs one more city to surrender and its units dig in for 2 turns; when it falls, Germany scores 3 extra.",
         [{"kind": "surrenderNeed", "nation": "be", "delta": 1}, {"kind": "surrenderBonus", "nation": "be", "points": 3},
          {"kind": "dig", "filter": {"side": AL, "nation": "be"}, "turns": 2}], ai=1),
@@ -507,7 +510,7 @@ campaign = {
     "plans": CAMPAIGN_PLANS, "cards": CAMPAIGN_CARDS,
     "ports": ["Dunkirk", "Calais", "Boulogne", "Antwerp"],
     "surrender": [
-        {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 2, "vp": 3},
+        {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 1, "vp": 3},
         {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4},
     ],
     "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 40, "germanDecisiveAt": 65, "alliedVictoryAt": 5, "alliedDecisiveAt": -25,
@@ -542,9 +545,9 @@ quick = {
     "turns": 5, "dates": dates(12, 5, 5), "firstSide": "allied", "supplyRange": 14, "focus": [4.9, 49.7],
     "sides": {
         "german": {"name": "Germany", "supplyEdge": "east", "color": "#5b6b5a",
-                   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +6 to win."},
+                   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +8 to win."},
         "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Reims", "Charleville"], "color": "#16306b",
-                   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +2 or less."},
+                   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +4 or less."},
     },
     "commandPoints": {"german": 3, "allied": 2},
     "places": [{"name": "Sedan", "vp": 1, "owner": "allied", "early": {"by": 2, "vp": 1}}, {"name": "Charleville", "vp": 1, "owner": "allied"}, {"name": "Stonne", "vp": 2, "owner": "allied"},
@@ -552,7 +555,7 @@ quick = {
     "units": quick_units,
     "plans": QUICK_PLANS, "cards": QUICK_CARDS,
     "disabledInitiatives": ["paras", "evacuate"],
-    "scoring": {"germanPointsPerAlliedStep": 1, "maxStepPoints": 4, "germanVictoryAt": 6, "germanDecisiveAt": 10, "alliedVictoryAt": 2, "alliedDecisiveAt": -2},
+    "scoring": {"germanPointsPerAlliedStep": 1, "maxStepPoints": 4, "germanVictoryAt": 8, "germanDecisiveAt": 12, "alliedVictoryAt": 4, "alliedDecisiveAt": 0},
 }
 check(campaign["units"]); check(quick["units"])
 for name, data in (("france-1940", campaign), ("sedan-1940", quick)):
@@ -587,7 +590,9 @@ TUT_UNITS = [
     {"id": "g-t-gd", "name": "Grossdeutschland Regiment", "side": "german", "type": "infantry", "quality": "veteran", "hex": T(24, 35), "steps": 3, "nation": "de"},
     {"id": "a-t-55di", "name": "55e DI", "side": "allied", "type": "infantry", "quality": "green", "hex": T(23, 35), "steps": 2, "nation": "fr"},
     # Lafontaine's group (213e RI and the FCM tanks of the 7e BCC) waits out of sight in the woods south of Bulson.
-    {"id": "a-t-laf", "name": "Lafontaine group", "side": "allied", "type": "armor", "quality": "regular", "hex": T(23, 39), "steps": 3, "nation": "fr"},
+    # Motorised infantry with tanks attached, not a tank division: with round 11b's tougher tanks (defence 3 per step)
+    # an armour counter here would change the coach's turn-2 odds (3:1, 4:1 after a Stuka strike).
+    {"id": "a-t-laf", "name": "Lafontaine group", "side": "allied", "type": "motorized", "quality": "regular", "hex": T(23, 39), "steps": 3, "nation": "fr"},
 ]
 TUT_PLAN = {"id": "t1", "name": "Cross at Sedan", "historical": True, "aiWeight": 1,
             "blurb": "Bridge the Meuse, take Sedan, hold it.", "gain": "", "give": "", "watch": "A French counterattack from the south.",

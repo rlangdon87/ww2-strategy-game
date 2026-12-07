@@ -23,7 +23,7 @@
    "name": "Germany",
    "supplyEdge": "east",
    "color": "#5b6b5a",
-   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +6 to win."
+   "goal": "Cross the Meuse, bridge it so the tanks can follow, and break out west toward Montcornet and Laon. You need +8 to win."
   },
   "allied": {
    "name": "Allies",
@@ -36,7 +36,7 @@
     "Charleville"
    ],
    "color": "#16306b",
-   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +2 or less."
+   "goal": "Hold the Meuse, blow the bridges, and counterattack with your armoured divisions before the bridgehead grows. Keep Germany at +4 or less."
   }
  },
  "commandPoints": {
@@ -425,7 +425,7 @@
       "Sedan",
       "Charleville"
      ],
-     "atEndOfTurn": 3,
+     "atEndOfTurn": 4,
      "points": 1,
      "supplied": true
     },
@@ -445,12 +445,12 @@
      {
       "from": 2,
       "to": 3,
-      "text": "Hold both Sedan and Charleville, each with a unit in supply, at the end of 18 May for the Two bridgeheads goal."
+      "text": "Take Sedan and Charleville, then push west. You need a unit in supply in each at the end of 21 May for the Two bridgeheads goal."
      },
      {
       "from": 4,
       "to": 4,
-      "text": "Break out west to Montcornet by 21 May, then threaten Laon."
+      "text": "Keep both bridgeheads and break out west to Montcornet by 21 May, then threaten Laon."
      },
      {
       "from": 5,
@@ -557,6 +557,7 @@
       "Laon",
       "Reims"
      ],
+     "count": 3,
      "atEndOfTurn": "end",
      "points": 1,
      "supplied": true
@@ -577,7 +578,7 @@
      {
       "from": 5,
       "to": 5,
-      "text": "Keep a unit in supply in Stonne, Montcornet, Laon and Reims to the end for your secret goal."
+      "text": "Keep a unit in supply in three of Stonne, Montcornet, Laon and Reims to the end for your secret goal."
      }
     ]
    }
@@ -851,9 +852,9 @@
  "scoring": {
   "germanPointsPerAlliedStep": 1,
   "maxStepPoints": 4,
-  "germanVictoryAt": 6,
-  "germanDecisiveAt": 10,
-  "alliedVictoryAt": 2,
-  "alliedDecisiveAt": -2
+  "germanVictoryAt": 8,
+  "germanDecisiveAt": 12,
+  "alliedVictoryAt": 4,
+  "alliedDecisiveAt": 0
  }
 }

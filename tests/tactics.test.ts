@@ -207,7 +207,7 @@ describe('round 10 extras', () => {
     let routed = false;
     for (let seed = 1; seed < 40 && !routed; seed++) {
       const { s, d, att } = fight('a-2-x', ['g-xix', 'g-x']);
-      s.rngSeed = seed;
+      s.seed = seed; // a different die each time (round 11b: luck comes from the seed's streams)
       s.effects.push({ kind: 'shaken', owner: 'allied', name: 'test', unitId: d.id });
       const out = resolveCombat(W, s, att, d);
       if (/routs/.test(out.text)) routed = true;

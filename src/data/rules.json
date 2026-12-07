@@ -71,7 +71,7 @@
     "armor": {
       "name": "Armour",
       "attackPerStep": 3,
-      "defensePerStep": 2,
+      "defensePerStep": 3,
       "movement": 7,
       "maxSteps": 3,
       "exploits": true,
@@ -131,10 +131,12 @@
     "turnsCutOffBeforeStepLoss": 2,
     "defenderOutOfSupplyShift": 1,
     "depotAfterTurns": 1,
-    "surrenderAfterTurns": 3
+    "surrenderAfterTurns": 3,
+    "enemyGroundCost": 1,
+    "_enemyGroundCost": "Supply trace cost of one hex of enemy-held ground (normal ground costs 1)."
   },
   "movement": {
-    "exploitMovementMultiplier": 0.5,
+    "exploitMovementMultiplier": 1.0,
     "leaveEnemyZoneExtraCost": 1,
     "exploitZocBreakout": true,
     "zocBreakoutCost": 1,
@@ -453,6 +455,8 @@
     ],
     "wearLimit": 3,
     "wornAttackMultiplier": 0.75,
+    "refitToSteps": 2,
+    "_refit": "refitToSteps: a tank or motorised unit below this many steps that spends a whole turn resting (no move, no attack) in supply with no enemy next to it regains one step. Remove to turn the step refit off.",
     "_about2": "wearLimit: tanks and motorised units that attack this many turns without a quiet turn in supply are worn out (attack x wornAttackMultiplier). Blooded: winning an attack at 1:1 or worse raises a green or regular attacker one level, once. Rout: a Shaken unit given a retreat result loses one more step. Garrisons: 1 step detached from a 2+ step unit, can't attack, can rejoin."
   }
 }
