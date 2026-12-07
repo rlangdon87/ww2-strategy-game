@@ -30,14 +30,17 @@ export interface IncomeForecast {
 const LEVELS: Mobilisation[] = ['peace', 'war', 'total'];
 
 /** The coming season's income for a major power, at its current mobilisation or at the one given. Ignores this
- *  season's events (they are not known in advance). */
-export function forecastIncome(world: World, state: CampaignState, nationId: string, mobilisation?: Mobilisation): IncomeForecast {
+ *  season's events (they are not known in advance). A switch to total war pays only part of its gain in the first
+ *  season; `ramped` asks for the season after, when it pays in full. */
+export function forecastIncome(world: World, state: CampaignState, nationId: string, mobilisation?: Mobilisation, ramped = false): IncomeForecast {
   const { map, rules, scenario } = world;
   const nation = state.nations[nationId];
   const level = mobilisation ?? nation.mobilisation;
-  const view: CampaignState = level === nation.mobilisation
+  const switching = level === 'total' && nation.mobilisation !== 'total';
+  const totalSince = switching ? state.turn - (ramped ? 1 : 0) : ramped ? undefined : nation.totalSince;
+  const view: CampaignState = level === nation.mobilisation && totalSince === nation.totalSince
     ? state
-    : { ...state, nations: { ...state.nations, [nationId]: { ...nation, mobilisation: level } } };
+    : { ...state, nations: { ...state.nations, [nationId]: { ...nation, mobilisation: level, totalSince } } };
   const inc = incomeFor(view, map, rules, scenario, nationId);
 
   // Split the rounded base over home, occupied and the iron loss; the rounding remainder goes to home.
@@ -72,9 +75,15 @@ export interface MobilisationOption {
   total: number;
   /** Against the current level's total. */
   change: number;
+  /** The season after, once total war pays in full (the same as total at the other levels). */
+  later: number;
   /** National will lost each season at this level, and the extra loss while losing without a victory. */
   willCost: number;
   willCostIfLosing: number;
+  /** Will lost once on moving up to this level (0 if already there). */
+  willCostOnSwitch: number;
+  /** Extra will lost for every Major offensive lost at this level. */
+  lostMajorExtraWill: number;
 }
 
 /** The three mobilisation levels for a major power, with what each gives next season and what it costs. */
@@ -82,19 +91,24 @@ export function mobilisationOptions(world: World, state: CampaignState, nationId
   const nation = state.nations[nationId];
   const now = forecastIncome(world, state, nationId).total;
   const won = !!state.flags[`won:${nationId}`];
+  const atWar = nation.alignment !== 'neutral';
   return LEVELS.map((level) => {
-    const allowed = canChangeMobilisation(nation.mobilisation, level, won);
+    const allowed = canChangeMobilisation(nation.mobilisation, level, won, atWar);
     const m = world.rules.mobilisation[level];
     const total = forecastIncome(world, state, nationId, level).total;
+    const why = level === 'peace' && atWar ? 'At war: peace is no longer a choice' : 'Total war can only be stepped down after a victory';
     return {
       level,
       current: level === nation.mobilisation,
       allowed,
-      ...(allowed ? {} : { why: 'Total war can only be stepped down after a victory' }),
+      ...(allowed ? {} : { why }),
       total,
       change: total - now,
+      later: level === 'total' ? forecastIncome(world, state, nationId, level, true).total : total,
       willCost: m.willCost ?? 0,
       willCostIfLosing: m.willCostIfLosing ?? 0,
+      willCostOnSwitch: level === nation.mobilisation ? 0 : m.willCostOnSwitch ?? 0,
+      lostMajorExtraWill: m.lostMajorExtraWill ?? 0,
     };
   });
 }

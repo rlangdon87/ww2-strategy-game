@@ -61,10 +61,14 @@ export interface NationState {
   status: 'active' | 'surrendered' | 'conquered';
   capital?: string;
   mobilisation: Mobilisation;
+  /** The season this power went to total war: its income climbs over two seasons (see rules.mobilisation.total). */
+  totalSince?: number;
   /** National will 0-10, or null where it is not tracked yet. */
   will: number | null;
   /** Will lost when the capital falls (design: Paris -3). */
   capitalLostWill: number;
+  /** Share of every loss of will it actually takes (absent = all of it). Will can then sit on halves. */
+  willLossShare?: number;
   /** Unspent Industry points carried between seasons. */
   bank: number;
   /** Last season's income, for the briefing and the AI. */

@@ -6,6 +6,8 @@ export interface MajorSetup {
   mobilisation: string;
   will: number | null;
   capitalLostWill?: number;
+  /** Share of every loss of will this power actually takes (default 1): a dictatorship's grip makes it slower to break. */
+  willLossShare?: number;
   tradeWith?: string[];
 }
 

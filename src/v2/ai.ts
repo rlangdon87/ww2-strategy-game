@@ -18,7 +18,7 @@ import type { AiKnobs } from './rules';
 import { majorSlots, type World } from './season';
 import { hashRandom } from './random';
 import { cardsOnOffer, planCards } from './cards';
-import type { Attack, CampaignState, Move, Purchase, ResultBand, Side, SideOrders, Unit } from './types';
+import type { Attack, CampaignState, Mobilisation, Move, Purchase, ResultBand, Side, SideOrders, Unit } from './types';
 
 const DEFAULT_KNOBS: AiKnobs = {
   majorMinWin: 0.55, minorMinWin: 0.85, jitter: 0.25, holdRatio: 0.8, capitalValue: 4, willValue: 2,
@@ -531,12 +531,34 @@ function spendFor(world: World, state: CampaignState, nations: string[], front: 
 export function planOrders(world: World, input: CampaignState, side: Side): SideOrders {
   const state: CampaignState = structuredClone(input);
   const cards = planCards(world, input, side);
-  const orders = new Planner(world, state, side).plan();
+  const mobilisation = planMobilisation(world, input, side);
+  const planned = new Planner(world, state, side).plan();
+  const orders = Object.keys(mobilisation).length ? { ...planned, mobilisation } : planned;
   if (!Object.keys(cards).length) return orders;
   // A card that spends the season's Major offensive (Norway) turns the planned Majors into ordinary attacks.
   const spent = cardsOnOffer(world, input).some((o) => cards[o.card.id] && o.card.options[cards[o.card.id]].effects.some((e) => e.kind === 'noMajor'));
   const attacks = spent ? orders.attacks?.map((a) => ({ ...a, major: false })) : orders.attacks;
   return { ...orders, attacks, cards };
+}
+
+/**
+ * The computer's mobilisation: from a set season, a power at war goes over to total war with a fixed chance each season
+ * (rules.ai.totalWar), drawn from the campaign seed. It never steps back down, and it does not make the bet once its
+ * resolve is down to minWill.
+ */
+export function planMobilisation(world: World, state: CampaignState, side: Side): Record<string, Mobilisation> {
+  const out: Record<string, Mobilisation> = {};
+  const policy = world.rules.ai?.totalWar ?? {};
+  const switchCost = world.rules.mobilisation.total.willCostOnSwitch ?? 0;
+  for (const id of activeMajors(state)) {
+    const n = state.nations[id];
+    const p = policy[id];
+    if (!p || sideOf(state, id) !== side || n.mobilisation !== 'war') continue;
+    if (state.turn < turnOf(p.from)) continue;
+    if (n.will !== null && n.will <= Math.max(switchCost + 1, p.minWill ?? 0)) continue;
+    if (hashRandom(state.seed, `total:${id}:${state.turn}`) < p.chance) out[id] = 'total';
+  }
+  return out;
 }
 
 /**

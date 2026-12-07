@@ -7,13 +7,15 @@
     "germany": {
       "capital": "berlin",
       "mobilisation": "war",
-      "will": null,
+      "will": 9,
+      "capitalLostWill": 3,
+      "willLossShare": 0.5,
       "tradeWith": ["romania", "ussr", "sweden"]
     },
     "uk": {"capital": "southeast_england", "mobilisation": "war", "will": 7, "capitalLostWill": 3},
     "france": {"capital": "paris", "mobilisation": "war", "will": 5, "capitalLostWill": 3},
-    "italy": {"capital": "central_italy", "mobilisation": "peace", "will": null, "tradeWith": ["romania"]},
-    "ussr": {"capital": "moscow", "mobilisation": "war", "will": null, "capitalLostWill": 2}
+    "italy": {"capital": "central_italy", "mobilisation": "peace", "will": 6, "capitalLostWill": 3, "tradeWith": ["romania"]},
+    "ussr": {"capital": "moscow", "mobilisation": "war", "will": 10, "capitalLostWill": 2, "willLossShare": 0.5}
   },
   "nationStatus": {"poland": "conquered"},
   "control": {"west_poland": "germany", "warsaw": "germany", "south_poland": "germany", "east_poland": "ussr"},

@@ -63,6 +63,7 @@ if (battles === 'table') {
 
 /** Regions that count as "how far into the Soviet Union": its 1939 lands plus what it took under the pact. */
 const FRANCE_THEATRE = new Set(['netherlands', 'belgium', 'luxembourg', 'france_north', 'france_east', 'paris']);
+const MAJORS = ['germany', 'italy', 'ussr', 'uk', 'france'];
 const SOVIET = world.map.regionIds.filter((id) => world.map.regions[id].nation === 'ussr' || id === 'east_poland' || id === 'baltic_states');
 
 interface Row {
@@ -97,6 +98,10 @@ interface Row {
   /** First season Germany / Britain was at total war. */
   germanyTotal: number | null;
   ukTotal: number | null;
+  /** First season each major power asked for terms (resolve at 0, or an armistice). */
+  terms: Record<string, number>;
+  /** Each major power's resolve at the end. */
+  willEnd: Record<string, number | null>;
 }
 
 /** Card options forced on the computer (both sides), e.g. --force plunder-or-harness=a. */
@@ -114,7 +119,7 @@ function play(seed: number, trace = false): Row {
   const row: Row = {
     seed, winner: '', reason: '', margin: 0, turns: 0, franceFalls: null, italyJoins: null, barbarossa: null,
     sovietLost: 0, sovietLostPeak: 0, moscow: false, leningrad: false, lowCountries: null, franceBattles: [], balkansAxis: 0,
-    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [], cut: {}, germanyNoOil: 0, cards: {}, cardSide: {}, goldGone: false, germanyTotal: null, ukTotal: null,
+    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [], cut: {}, germanyNoOil: 0, cards: {}, cardSide: {}, goldGone: false, germanyTotal: null, ukTotal: null, terms: {}, willEnd: {},
   };
   const sovietLost = (st: CampaignState) => SOVIET.filter((r) => regionSide(st, r) === 'axis').length;
   for (let i = 0; i < rules.campaign.turns && !s.over; i++) {
@@ -130,6 +135,7 @@ function play(seed: number, trace = false): Row {
     if (ll !== undefined && s.turn < ll && (s.economy?.gold?.uk ?? 1) <= 0) row.goldGone = true;
     if (row.germanyTotal === null && s.nations.germany.mobilisation === 'total') row.germanyTotal = turn;
     if (row.ukTotal === null && s.nations.uk.mobilisation === 'total') row.ukTotal = turn;
+    for (const id of MAJORS) if (row.terms[id] === undefined && s.nations[id].status === 'surrendered') row.terms[id] = turn;
     if (row.franceFalls === null && s.nations.france.status !== 'active') row.franceFalls = turn;
     if (row.italyJoins === null && s.nations.italy.alignment === 'axis') row.italyJoins = turn;
     if (row.barbarossa === null && s.nations.ussr.alignment === 'allies') row.barbarossa = turn;
@@ -153,6 +159,7 @@ function play(seed: number, trace = false): Row {
   row.egyptLost = regionSide(s, 'egypt') === 'axis';
   row.libyaLost = regionSide(s, 'libya') === 'allies';
   row.ukWill = s.nations.uk.will;
+  for (const id of MAJORS) row.willEnd[id] = s.nations[id].will;
   if (trace) console.log(JSON.stringify(r));
   return row;
 }
@@ -230,6 +237,10 @@ function summary(rows: Row[]): string {
       + `Germany out of oil at least one season ${pct(count((r) => r.germanyNoOil > 0), n)}`,
     `Britain's imports stop before Lend-Lease (gold gone): ${pct(count((r) => r.goldGone), n)}; Germany at total war before 1942: ${pct(count((r) => r.germanyTotal !== null), n)}; `
       + `Britain at total war by autumn 1940: ${pct(count((r) => r.ukTotal !== null && r.ukTotal <= 5), n)}`,
+    `Asks for terms (average resolve at the end, where still fighting): ${MAJORS.map((id) => {
+      const left = rows.map((r) => r.willEnd[id]).filter((w): w is number => w !== null && w > 0);
+      return `${id} ${pct(count((r) => r.terms[id] !== undefined), n)} (${avg(left).toFixed(1)})`;
+    }).join(', ')}`,
     `Economic cards (dealt; option a picked): ${economicCards.map((c) => {
       const dealt = rows.filter((r) => r.cards[c.id]?.length);
       const a = dealt.filter((r) => r.cards[c.id][0] === 'a').length;
