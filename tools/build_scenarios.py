@@ -665,7 +665,9 @@ quick["history"] = {
 # ---------- round 11d: what-if dials and enemy commanders ----------
 # What-ifs are off by default; the player turns them on at the start (newGame options.whatIfs). Each changes the
 # opening through the plan effects interpreter. side: the side it helps. Texts are placeholders.  # history: please check
-# Sim numbers (average score change against the same games without it, AI v AI Normal) are in the comment beside each.
+# Sim numbers: the average score change (+ is better for Germany) against the same games without it, AI v AI Normal,
+# round 11d data (campaign: matchups 4, 36 games; quick: matchups 40, 160 games). A changed opening changes the whole
+# game, so a campaign figure is only good to about +-9 points; the quick battle's to about +-1.
 DCRS = ["a-1dcr", "a-2dcr", "a-3dcr", "a-4dcr"]
 WHATIF_GROUNDED = {"id": "grounded", "name": "Fog over the Meuse", "side": AL,
                    "text": "Low cloud on the first day: no Stuka strikes, paratroops or Luftwaffe cover on turn 1.",  # history: please check
@@ -674,42 +676,42 @@ WHATIF_B1 = {"id": "b1-fuelled", "name": "The B1 bis are fuelled", "side": AL,
              "text": "The heavy tanks of the DCRs have their fuel trucks with them: they lose Fuel-hungry.",  # history: please check
              "effects": [{"kind": "traits", "filter": {"side": AL, "ids": DCRS}, "remove": ["fuelHungry"]}]}
 campaign["whatIfs"] = [
-    # sim: SIMS_GEORGES
+    # sim: score change +7.3 (36 games; every game changed)
     {"id": "georges-reserve", "name": "Gamelin listens to Georges", "side": AL,
      "text": "A real reserve: the 2e and 4e DCR and the 6th Army arrive a turn earlier, and Rail reserves costs 1 less on turns 1 to 5.",  # history: please check
      "effects": [{"kind": "arrival", "ids": ["a-2dcr", "a-4dcr", "a-6a", "a-6a-vii"], "delta": -1},
                  {"kind": "orderCost", "id": "rail", "side": AL, "delta": -1, "from": 1, "to": 5}]},
-    # sim: SIMS_BELGIUM
+    # sim: score change -2.0 (36 games; every game changed)
     {"id": "belgium-early", "name": "Belgium lets the French in early", "side": AL,
      "text": "Brussels drops its neutrality in time: the Belgian army is dug in on turns 1 and 2, and Allied infantry moves 1 further on those turns.",  # history: please check
      "effects": [{"kind": "dig", "filter": {"side": AL, "nation": "be"}, "from": 1, "to": 2},
                  {"kind": "moveBonus", "filter": {"side": AL, "foot": True}, "amount": 1, "from": 1, "to": 2}]},
-    # sim: SIMS_GROUNDED
+    # sim: score change +8.1 (36 games; every game changed)
     WHATIF_GROUNDED,
-    # sim: SIMS_B1
+    # sim: score change -0.6 (36 games; 24 changed)
     WHATIF_B1,
-    # sim: SIMS_NOHALT
+    # sim: score change +4.2 (36 games; 21 changed)
     {"id": "no-halt", "name": "No halt orders", "side": DE,
      "text": "Hitler trusts his generals: the two halt-order turning points never come up.",  # history: please check
      "effects": [{"kind": "skipCards", "ids": ["halt1", "haltorder"]}]},
-    # sim: SIMS_RESERVES
+    # sim: score change +1.9 (36 games; every game changed)
     {"id": "okh-reserves", "name": "OKH releases its reserves at once", "side": DE,
      "text": "XL and XLIV Corps and the SS-Totenkopf Division arrive a turn earlier.",  # history: please check
      "effects": [{"kind": "arrival", "ids": ["g-xl", "g-xliv", "g-xxxix"], "delta": -1}]},
 ]
 # The quick battle is short, so its dials are a little stronger than the campaign's.
 quick["whatIfs"] = [
-    # sim: SIMS_Q_GROUNDED
+    # sim: score change +0.0 (160 games; 124 changed)
     {"id": "grounded", "name": "Fog over the Meuse", "side": AL,
      "text": "Two days of low cloud: no Stuka strikes or Luftwaffe cover on turns 1 and 2.",  # history: please check
      "effects": [{"kind": "blockOrder", "id": i, "side": DE, "from": 1, "to": 2} for i in ("stuka", "luftwaffe-cover")]},
-    # sim: SIMS_Q_B1
+    # sim: score change -0.9 (160 games; 116 changed)
     {"id": "b1-fuelled", "name": "The B1 bis are fuelled", "side": AL,
      "text": "The 2e and 3e DCR come up complete, with their fuel trucks: full strength, and they lose Fuel-hungry.",  # history: please check
      "effects": [{"kind": "traits", "filter": {"side": AL, "ids": DCRS}, "remove": ["fuelHungry"]},
                  {"kind": "steps", "filter": {"side": AL, "ids": ["a-3dcr"]}, "delta": 1},
                  {"kind": "later", "delay": 1, "effects": [{"kind": "steps", "filter": {"side": AL, "ids": ["a-2dcr"]}, "delta": 1}]}]},
-    # sim: SIMS_Q_PONTOONS
+    # sim: score change +0.1 (160 games; 65 changed)
     {"id": "bridging-ready", "name": "The bridging columns are up front", "side": DE,
      "text": "Kleist's bridging trains got through the Ardennes jams: Pontoon bridge is free on turns 1 and 2.",  # history: please check
      "effects": [{"kind": "freeOrder", "id": "pontoon", "side": DE, "from": 1, "to": 2}]},
@@ -726,7 +728,7 @@ CMD_GAMELIN = {"id": "gamelin", "name": "Maurice Gamelin", "style": "rigid",
                "blurb": "Slow to react and rigid: he waits to be sure of the German axis, then holds every line.",  # history: please check
                "signature": {"name": "Conquer or die", "text": "When the breach is plain, the reserves go to it and the line is told to hold to the last."}}  # history: please check
 CMD_GEORGES = {"id": "georges", "name": "Alphonse Georges", "style": "counterpuncher",
-               "blurb": "Counterpuncher: keeps his armour back and throws it at any panzer that runs ahead.",  # history: please check
+               "blurb": "Counterpuncher: throws his armour at any panzer that runs ahead of its support.",  # history: please check
                "signature": {"name": "Counterstroke", "text": "A panzer unit runs ahead of its support: Counterattack is free that turn."}}  # history: please check
 for _scn in (campaign, quick):
     _scn["sides"]["german"]["commander"] = CMD_RUNDSTEDT

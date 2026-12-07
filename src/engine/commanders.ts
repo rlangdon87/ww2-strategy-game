@@ -18,8 +18,9 @@ export interface CommanderKnobs {
 
 export const NEUTRAL_KNOBS: CommanderKnobs = { aggression: 1, caution: 1, oddsShift: 0, prepares: 0, supplyRisk: 1, reserveRange: 3, pounce: 1, doubt: 0 };
 
-// Sims (AI against AI, see the round 11d PR): bold and counterpuncher averages stay within about 2 points of the
-// neutral default in both scenarios.
+// Sims (AI v AI Normal, round 11d, score change against the default commander, + is better for Germany):
+// Guderian -0.9 in the campaign (54 games) and -0.1 in the quick battle (160 games); Georges -2.3 (54) and -0.1 (160).
+// A campaign figure is only good to about +-8 points, the quick battle's to about +-1.
 export const COMMANDER_STYLES: Record<CommanderStyleId, CommanderKnobs> = {
   // Methodical: one point of main effort, massed before it attacks. This is the German computer as it was.
   methodical: NEUTRAL_KNOBS,
@@ -27,8 +28,9 @@ export const COMMANDER_STYLES: Record<CommanderStyleId, CommanderKnobs> = {
   rigid: NEUTRAL_KNOBS,
   // Bold: fast, takes risks and outruns his supply; hasty attacks rather than set-pieces.
   bold: { ...NEUTRAL_KNOBS, aggression: 1.2, caution: 0.8, prepares: -1, supplyRisk: 0.5 },
-  // Counterpuncher: keeps the armour back as a reserve and throws it at any panzer that runs ahead; reads the axis sooner.
-  counterpuncher: { ...NEUTRAL_KNOBS, reserveRange: 4, pounce: 1.2, doubt: -1, caution: 1.1 },
+  // Counterpuncher: throws his armour at any panzer that runs ahead of its support. (Keeping the tanks 4 hexes back
+  // instead of 3 cost the Allies about 9 points in the campaign sims, so the reserve distance stays as it was.)
+  counterpuncher: { ...NEUTRAL_KNOBS, pounce: 1.3 },
 };
 
 // The commander the computer plays for a side: the one chosen in the game options, else the scenario's default.

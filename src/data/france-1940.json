@@ -4001,7 +4001,7 @@
     "id": "georges",
     "name": "Alphonse Georges",
     "style": "counterpuncher",
-    "blurb": "Counterpuncher: keeps his armour back and throws it at any panzer that runs ahead.",
+    "blurb": "Counterpuncher: throws his armour at any panzer that runs ahead of its support.",
     "signature": {
      "name": "Counterstroke",
      "text": "A panzer unit runs ahead of its support: Counterattack is free that turn."
