@@ -101,7 +101,7 @@ Run 3's notes, kept for the comparison:
   army gone.
 
 Rebuilding the table: change `tools/v2/battle-table.json` (bump `run` to rebuild with no other change) and push on a
-branch, or run the "v2 battle outcome table" workflow by hand. It takes about 45 minutes on 12 GitHub machines. Then
+branch named `claude/v2-table-...` (other branches never start it), or run the "v2 battle outcome table" workflow by hand. It takes about 45 minutes on 12 GitHub machines. Then
 `node tools/v2/fetch-table.mjs <run id> src/v2/data/battle-outcomes-france.json`. The sims print a warning when the
 battle rules or France scenario changed since the table was built. Rebuild after any engine AI or rules change.
 
