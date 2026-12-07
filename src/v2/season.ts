@@ -4,15 +4,16 @@
 // It never touches the UI, so whole campaigns can run headless in tests and sims.
 import { nextRandom } from '../engine/rng';
 import { seasonOf, turnOf } from './calendar';
-import { applyLosses, battleOdds, defenceMultiplier, forcePower, isWin, resultBand } from './combat';
+import { applyLosses, battleOdds, defenceMultiplier, forcePower, isWin, resultBand, weatherFactor } from './combat';
 import { applyPurchase, canChangeMobilisation, deployBuilds, incomeFor, resourceAccess } from './economy';
 import { landNeighbours } from './map';
+import { overlandReach, seaReach, zoneReach } from './movement';
 import { activeMajors, enemyOf, heldRegions, isLand, landUnitsAt, regionSide, sideOf, unitById } from './state';
 import { suppliedRegions } from './supply';
 import type { Rules } from './rules';
 import type { EventCondition, Scenario } from './scenario';
 import type {
-  Attack, BattleReport, CampaignState, Move, SeasonReport, Side, SideOrders, StrategicMap, Unit,
+  Alignment, Attack, BattleReport, CampaignState, Move, SeasonReport, Side, SideOrders, StrategicMap, Unit,
 } from './types';
 
 export interface World {
@@ -21,7 +22,8 @@ export interface World {
   scenario: Scenario;
 }
 
-export type Orders = Partial<Record<Side, SideOrders>>;
+/** Each side's orders. `neutral` is spending only, for major powers not yet at war (Italy, the Soviet Union). */
+export type Orders = Partial<Record<Side | 'neutral', SideOrders>>;
 
 /** Plays one season and returns the new state. The input state is not changed. */
 export function runSeason(world: World, input: CampaignState, orders: Orders): CampaignState {
@@ -38,6 +40,8 @@ class SeasonContext {
   private won = new Set<string>();
   private losing = new Set<string>();
   private acted = new Set<string>();
+  /** Nations dragged into the war this season: caught by surprise. */
+  private surprised = new Set<string>();
 
   constructor(private world: World, private state: CampaignState) {
     const info = seasonOf(state.turn);
@@ -59,6 +63,7 @@ class SeasonContext {
     this.collectIncome();
     this.report.events.push(...deployBuilds(this.state));
     for (const side of ['axis', 'allies'] as Side[]) this.spend(side, orders[side]);
+    this.spend('neutral', orders.neutral);
     const first = scenario.initiative;
     for (const side of [first, enemyOf(first)]) {
       this.moveAll(side, orders[side]?.moves ?? []);
@@ -81,6 +86,8 @@ class SeasonContext {
     }
     for (const [n, status] of Object.entries(c.status ?? {})) if (s.nations[n].status !== status) return false;
     for (const [r, side] of Object.entries(c.controls ?? {})) if (regionSide(s, r) !== side) return false;
+    for (const [n, side] of Object.entries(c.alignment ?? {})) if (sideOf(s, n) !== side) return false;
+    for (const [f, on] of Object.entries(c.flags ?? {})) if (!!s.flags[f] !== on) return false;
     return true;
   }
 
@@ -96,6 +103,14 @@ class SeasonContext {
       for (const [n, m] of Object.entries(e.then.mobilise ?? {})) s.nations[n].mobilisation = m as CampaignState['nations'][string]['mobilisation'];
       for (const [n, d] of Object.entries(e.then.will ?? {})) this.changeWill(n, d);
       Object.assign(s.flags, e.then.flags ?? {});
+      for (const [r, n] of Object.entries(e.then.control ?? {})) {
+        const old = s.regions[r].controller;
+        s.regions[r].controller = n;
+        s.units = s.units.filter((u) => !(u.location === r && u.nation === old));
+        if (old !== n && heldRegions(s, this.world.map, old).home.length === 0 && s.nations[old].status === 'active' && !s.nations[old].major) {
+          s.nations[old].status = 'conquered';
+        }
+      }
       this.report.events.push(e.text);
     }
   }
@@ -126,8 +141,9 @@ class SeasonContext {
     }
   }
 
-  private spend(side: Side, orders: SideOrders | undefined): void {
-    const supplied = suppliedRegions(this.state, this.world.map, side);
+  private spend(side: Alignment, orders: SideOrders | undefined): void {
+    if (!orders?.purchases?.length) return;
+    const supplied = side === 'neutral' ? undefined : suppliedRegions(this.state, this.world.map, side);
     for (const p of orders?.purchases ?? []) {
       if (sideOf(this.state, p.nation) !== side) { this.reject(`${p.nation}: not yours to spend`); continue; }
       const r = applyPurchase(this.state, this.world.map, this.world.rules, p, supplied);
@@ -142,66 +158,31 @@ class SeasonContext {
     return !!u && sideOf(this.state, u.nation) === side;
   }
 
-  /** Regions reachable within `steps` moves through regions the side holds. */
-  private reach(side: Side, from: string, steps: number, viaSea: boolean): Set<string> {
-    const { map } = this.world;
-    const seen = new Set([from]);
-    let frontier = [from];
-    for (let i = 0; i < steps; i++) {
-      const next: string[] = [];
-      for (const id of frontier) {
-        const around = [...landNeighbours(map, id)];
-        if (viaSea) for (const z of map.regions[id].sea) around.push(...map.seaZones[z].coast);
-        for (const n of around) {
-          if (seen.has(n) || regionSide(this.state, n) !== side) continue;
-          seen.add(n);
-          next.push(n);
-        }
-      }
-      frontier = next;
-    }
-    return seen;
-  }
-
-  private zoneReach(from: string, steps: number): Set<string> {
-    const { map } = this.world;
-    const seen = new Set([from]);
-    let frontier = [from];
-    for (let i = 0; i < steps; i++) {
-      frontier = frontier.flatMap((z) => map.seaZones[z].sea).filter((z) => !seen.has(z));
-      frontier.forEach((z) => seen.add(z));
-    }
-    return seen;
-  }
-
   private moveAll(side: Side, moves: Move[]): void {
-    const { rules } = this.world;
+    const { map, rules } = this.world;
     const moved = new Set<string>();
+    let seaLifts = rules.movement.seaLift ?? 0;
     for (const m of moves) {
       const u = unitById(this.state, m.unit);
       if (!this.ownsUnit(side, u)) { this.reject(`move ${m.unit}: not your unit`); continue; }
       if (moved.has(u.id)) { this.reject(`move ${u.id}: already moved`); continue; }
-      const steps = rules.movement[u.kind];
       let ok: boolean;
-      if (u.kind === 'fleet' || u.kind === 'uboat') ok = m.to in this.world.map.seaZones && this.zoneReach(u.location, steps).has(m.to);
-      else ok = m.to in this.world.map.regions && this.reach(side, u.location, steps, u.kind === 'air').has(m.to);
+      if (u.kind === 'fleet' || u.kind === 'uboat') ok = m.to in map.seaZones && zoneReach(map, u.location, rules.movement[u.kind]).has(m.to);
+      else {
+        ok = m.to in map.regions && overlandReach(this.state, map, rules, side, u).has(m.to);
+        if (!ok && isLand(u) && seaLifts > 0 && seaReach(this.state, map, side, u.location).has(m.to)) {
+          ok = true;
+          seaLifts -= 1;
+        }
+      }
       if (!ok) { this.reject(`move ${u.id} to ${m.to}: out of reach or not friendly`); continue; }
       u.location = m.to;
       moved.add(u.id);
     }
   }
 
-  private majorSlots(side: Side): number {
-    const { rules } = this.world;
-    let slots = rules.majorOffensives.perSide;
-    for (const x of rules.majorOffensives.extra) {
-      if (this.state.turn >= turnOf(x.from) && sideOf(this.state, x.nation) === side) slots += x.count;
-    }
-    return slots;
-  }
-
   private attackAll(side: Side, attacks: Attack[]): void {
-    let majorsLeft = this.majorSlots(side);
+    let majorsLeft = majorSlots(this.world, this.state, side);
     for (const a of attacks) {
       if (this.state.over) return;
       let major = a.major;
@@ -237,6 +218,7 @@ class SeasonContext {
       n.alignment = enemyOf(side);
       if (n.major && n.mobilisation === 'peace') n.mobilisation = 'war';
       if (defenderNation === 'ussr') s.flags.pact = false;
+      this.surprised.add(defenderNation);
       this.report.events.push(`${n.name} is attacked and joins the ${enemyOf(side) === 'axis' ? 'Axis' : 'Allies'}.`);
     }
     const defSide = enemyOf(side);
@@ -251,7 +233,9 @@ class SeasonContext {
     const defOil = resourceAccess(s, map, scenario, defenderNation).oil;
     const neutralHome = map.regions[a.target].nation === defenderNation && !s.nations[defenderNation].major;
     const def = { units: defenders, air: airOf(a.target, defSide), supplied: neutralHome || defSupplied.has(a.target), oil: defOil };
-    const { attack, defence } = battleOdds(att, def, map.regions[a.target].terrain, s.regions[a.target].fortLevel, rules);
+    const odds = battleOdds(att, def, map.regions[a.target].terrain, s.regions[a.target].fortLevel, rules);
+    const attack = odds.attack * weatherFactor(rules, seasonOf(s.turn).season, map.regions[a.target].nation, attackerNation);
+    const defence = odds.defence * (this.surprised.has(defenderNation) ? rules.combat.surpriseDefence ?? 1 : 1);
 
     let band = resultBand(attack, defence, this.random(), rules);
     if (!a.major && band === 'decisiveWin') band = 'win';
@@ -330,6 +314,13 @@ class SeasonContext {
       this.changeWill(n, -rules.combat.encircledWillLoss);
     }
     this.removeDead();
+
+    // Key regions lost.
+    for (const [n, points] of Object.entries(this.world.scenario.willHits?.[regionId] ?? {})) {
+      if (sideOf(s, n) !== loserSide) continue;
+      report.notes.push(`${s.nations[n].name} loses heart as ${map.regions[regionId].name} falls`);
+      this.changeWill(n, -points);
+    }
 
     // Capital lost.
     const loserNation = s.nations[loser];
@@ -456,6 +447,17 @@ class SeasonContext {
     this.report.rejected.push(msg);
     return false;
   }
+}
+
+/** Major offensives a side may launch this season. */
+export function majorSlots(world: World, state: CampaignState, side: Side): number {
+  const { rules } = world;
+  let slots = rules.majorOffensives.perSide;
+  for (const x of rules.majorOffensives.extra) {
+    if (state.turn < turnOf(x.from) || (x.to && state.turn > turnOf(x.to))) continue;
+    if (sideOf(state, x.nation) === side) slots += x.count;
+  }
+  return slots;
 }
 
 export function industryOfSide(state: CampaignState, map: StrategicMap, side: Side): number {

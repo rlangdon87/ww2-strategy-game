@@ -1,49 +1,98 @@
 {
-  "_readme": "Balance values for the v2 grand-strategy layer. Starting points from the design doc, to be tuned by AI-vs-AI campaign sims. Combat numbers are a placeholder auto-resolve until the battle bridge lands.",
-  "campaign": { "turns": 10 },
+  "_readme": "Balance values for the v2 grand-strategy layer, tuned by AI-vs-AI campaign sims (npx vite-node tools/v2/sims.ts; report in src/v2/BALANCE.md). Combat numbers are a placeholder auto-resolve until the battle bridge lands.",
+  "campaign": {"turns": 10},
   "mobilisation": {
-    "peace": { "share": 0.15, "willCost": 0 },
-    "war": { "share": 0.35, "willCostIfLosing": 1 },
-    "total": { "share": 0.55, "willCost": 1 }
+    "peace": {"share": 0.15, "willCost": 0},
+    "war": {"share": 0.35, "willCostIfLosing": 1},
+    "total": {"share": 0.55, "willCost": 1}
   },
   "occupiedIndustryShare": 0.5,
   "tributeShare": 0.25,
   "carryOverIP": true,
-  "costs": { "infantry": 2, "armour": 4, "air": 4, "fleet": 5, "uboat": 3, "fort": 3, "repair": 1 },
-  "buildDelay": { "infantry": 1, "armour": 2, "air": 1, "fleet": 2, "uboat": 1, "fort": 1 },
-  "maxStrength": { "infantry": 8, "armour": 8, "air": 6, "fleet": 8, "uboat": 8 },
+  "costs": {"infantry": 2, "armour": 4, "air": 4, "fleet": 5, "uboat": 3, "fort": 3, "repair": 1},
+  "buildDelay": {"infantry": 1, "armour": 2, "air": 1, "fleet": 2, "uboat": 1, "fort": 1},
+  "maxStrength": {"infantry": 8, "armour": 8, "air": 6, "fleet": 8, "uboat": 8},
   "maxFortLevel": 3,
   "fortressStartLevel": 2,
-  "movement": { "infantry": 1, "armour": 2, "air": 2, "fleet": 2, "uboat": 2 },
+  "movement": {
+    "infantry": 1,
+    "armour": 2,
+    "air": 2,
+    "fleet": 2,
+    "uboat": 2,
+    "_rail": "Land units move up to this many regions by rail, as long as they don't pass through a region next to the enemy.",
+    "rail": 3,
+    "_seaLift": "Land units each side may ship between friendly ports per season, through sea zones the enemy fleet does not dominate.",
+    "seaLift": 2
+  },
   "majorOffensives": {
     "perSide": 1,
-    "extra": [{ "nation": "ussr", "from": "1941-summer", "count": 1 }]
+    "_extra": "Barbarossa: from summer 1941 Germany and the Soviet Union each launch two big pushes a season.",
+    "extra": [
+      {"nation": "ussr", "from": "1941-summer", "count": 1},
+      {"nation": "germany", "from": "1941-summer", "count": 1}
+    ]
   },
   "combat": {
     "armourFactor": 1.5,
     "airSupportPerStrength": 0.5,
-    "terrainDefence": { "clear": 1, "forest": 1.25, "hills": 1.25, "mountain": 1.5, "marsh": 1.25, "desert": 1, "arctic": 1.5 },
+    "terrainDefence": {
+      "clear": 1,
+      "forest": 1.25,
+      "hills": 1.25,
+      "mountain": 1.5,
+      "marsh": 1.25,
+      "desert": 1,
+      "arctic": 1.5
+    },
     "fortDefencePerLevel": 0.25,
     "outOfSupplyFactor": 0.5,
     "noOilFactor": 0.5,
-    "noise": 0.5,
-    "bandThresholds": { "decisiveWin": 1.0, "win": 0.2, "loss": -0.7 },
+    "noise": 0.65,
+    "bandThresholds": {"decisiveWin": 1.0, "win": 0.2, "loss": -0.7},
     "losses": {
-      "decisiveWin": { "attacker": 0.1, "defender": 0.6 },
-      "win": { "attacker": 0.2, "defender": 0.35 },
-      "loss": { "attacker": 0.3, "defender": 0.15 },
-      "decisiveLoss": { "attacker": 0.45, "defender": 0.05 }
+      "decisiveWin": {"attacker": 0.1, "defender": 0.6},
+      "win": {"attacker": 0.2, "defender": 0.35},
+      "loss": {"attacker": 0.3, "defender": 0.15},
+      "decisiveLoss": {"attacker": 0.45, "defender": 0.05}
     },
     "willLoss": {
-      "decisiveWin": { "attacker": 0, "defender": 2 },
-      "win": { "attacker": 0, "defender": 1 },
-      "loss": { "attacker": 1, "defender": 0 },
-      "decisiveLoss": { "attacker": 2, "defender": 0 }
+      "decisiveWin": {"attacker": 0, "defender": 2},
+      "win": {"attacker": 0, "defender": 1},
+      "loss": {"attacker": 1, "defender": 0},
+      "decisiveLoss": {"attacker": 2, "defender": 0}
     },
-    "encircledWillLoss": 1
+    "encircledWillLoss": 1,
+    "surpriseDefence": 0.5,
+    "_surpriseDefence": "A country invaded while neutral defends at this share in that season (Belgium 1940, the Soviet Union 1941)."
   },
-  "supply": { "attrition": 1 },
-  "resources": { "ironCutIndustryFactor": 0.8 },
-  "shipping": { "start": 8, "fullAt": 8, "halfAt": 4, "importBonus": { "uk": 3 } },
-  "victory": { "drawMargin": 4 }
+  "supply": {"attrition": 1},
+  "resources": {"ironCutIndustryFactor": 0.8},
+  "shipping": {"start": 8, "fullAt": 8, "halfAt": 4, "importBonus": {"uk": 3}},
+  "victory": {"drawMargin": 2},
+  "weather": {
+    "_readme": "Attack multipliers by season. Harsh: attacks into these countries, except by armies at home in that climate. Mild: everywhere else.",
+    "harsh": {
+      "nations": ["ussr", "finland", "norway", "sweden", "baltic_states"],
+      "usedToIt": ["ussr", "finland"],
+      "attack": {"autumn": 0.85, "winter": 0.5, "spring": 0.75}
+    },
+    "mild": {"attack": {"winter": 0.85}}
+  },
+  "ai": {
+    "_readme": "Knobs for the baseline computer opponent (src/v2/ai.ts). Values are chances (0-1), shares of enemy strength, or points of value on the same scale as Industry.",
+    "majorMinWin": 0.45,
+    "minorMinWin": 0.85,
+    "holdRatio": 0.65,
+    "capitalHold": 1.0,
+    "jitter": 0.25,
+    "moodSwing": {"holdRatio": 0.2, "majorMinWin": 0.05},
+    "capitalValue": 4,
+    "willValue": 2,
+    "resourceValue": 3,
+    "strengthValue": 0.6,
+    "armourEvery": {"default": 3, "germany": 2, "ussr": 4, "italy": 5},
+    "stagingLead": 3,
+    "newUnitsPerSeason": 2
+  }
 }

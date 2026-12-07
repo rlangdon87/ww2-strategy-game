@@ -117,7 +117,8 @@ export function applyPurchase(state: CampaignState, map: StrategicMap, rules: Ru
   const nation = state.nations[p.nation];
   if (!nation || !nation.major || nation.status !== 'active') return { ok: false, cost: 0, reason: `${p.nation} cannot buy` };
   const side = sideOf(state, p.nation);
-  const inSupply = supplied ?? (side === 'neutral' ? new Set(heldRegions(state, map, p.nation).home) : suppliedRegions(state, map, side));
+  const held = heldRegions(state, map, p.nation);
+  const inSupply = supplied ?? (side === 'neutral' ? new Set([...held.home, ...held.occupied]) : suppliedRegions(state, map, side));
 
   if (p.kind === 'repair') {
     const unit = p.target ? unitById(state, p.target) : undefined;
