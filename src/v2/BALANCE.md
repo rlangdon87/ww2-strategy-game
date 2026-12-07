@@ -1,0 +1,81 @@
+# v2 balance report
+
+How the grand-strategy campaign plays when the computer runs both sides, and what was tuned to get there.
+Run it yourself: `npx vite-node tools/v2/sims.ts -- --n 400` (about 20 seconds). Try a value without editing
+files: `-- --rules '{"combat":{"noise":0.5}}'`. Watch one campaign season by season: `-- --trace 7 --armies`.
+
+## Where it stands (400 campaigns, December 2026)
+
+| Measure | Before | Now | Target (design doc) |
+| --- | --- | --- | --- |
+| Winner | Allies 100% | Axis 32%, Allies 36%, draw 32% | Even, narrow draw if both copy history |
+| Axis Industry against real Dec 1941 (median) | -21 | 0 (middle half -5 to +3) | about 0 |
+| France falls | spring 1941, every time | summer 1940 43%, autumn 28%, winter 12%, 1941 or never 17% | mostly 1940, can hold with good play |
+| Italy joins | spring 1941 | summer 1940 68%, autumn 24% | June 1940 |
+| Soviet Union at war | never | summer 1941 84%, later 14%, never 2% | June 1941 |
+| Soviet regions taken (of 10) | 0 | 4.5 on average; Leningrad falls 15%, Moscow 9% | about 5; Moscow holds |
+| Balkans in the Axis (of 5) | 0 | 4.0 | 5 |
+
+Before, every campaign played out the same way. Now each one tells a different story: France can collapse in
+June 1940 or hold into 1941, Barbarossa can stall at the border or reach Leningrad, and Libya changes hands in
+about a third of games.
+
+## What was wrong
+
+1. The computer spent Germany's one Major offensive a season on Luxembourg, because it ranked attacks by odds
+   alone. It never massed on the Soviet border, so Barbarossa never happened.
+2. Britain could not ship troops anywhere, so its money sat in England as idle armies.
+3. Italy and the Soviet Union banked their income while neutral and spent it all at once on entering the war.
+4. With no randomness until battles, all 20 campaigns followed one path, and any small change to a setting
+   flipped every campaign at once.
+5. Nothing made Barbarossa a summer job, and the Balkans, Finland and the Baltic states could only change
+   sides by conquest, so the Axis could never match its real December 1941 position.
+
+## What changed
+
+Rules (all values in `src/v2/data/v2-rules.json`):
+
+- **Rail moves**: away from the fighting, land units travel up to 3 regions (`movement.rail`).
+- **Sea lift**: each side ships 2 land units a season between friendly ports, through seas the enemy fleet
+  does not dominate (`movement.seaLift`).
+- **Weather**: attacks into the Soviet Union and the north lose punch in autumn mud (x0.85), winter (x0.5)
+  and spring thaw (x0.75); everywhere else winter is x0.85. The Red Army and the Finns are used to it.
+- **Surprise**: a neutral invaded this season defends at half strength (Belgium 1940, the USSR 1941).
+- **Barbarossa**: from summer 1941 Germany, like the Soviet Union, launches two Major offensives a season.
+  This is a design change worth a look: the design doc gave the second one to the USSR only.
+- **Combat noise** 0.5 to 0.65, so a 2:1 attack is likely but not certain to be decisive.
+- **Draw margin** 4 to 2 Industry points either side of history.
+
+Scenario (`src/v2/data/v2-start-1939.json`):
+
+- Phoney War: the German computer waits for spring 1940, like the Allies.
+- The Meuse crossings and Belgium cost France 1 will each when they fall (from the design doc's will table).
+- Scripted politics until phase 2's neutral lean tracks: the Soviet Union takes the Baltic states in
+  summer 1940 under the pact; Hungary and Romania join the Axis once France is beaten, Bulgaria in 1941;
+  Finland joins when the Soviet Union is at war; the USSR goes to total war when invaded.
+- Alsace-Lorraine (`france_east`) added to the real December 1941 Axis position, since the armistice terms
+  hand it to Germany, as happened.
+- War aims for the computer: Germany values France and the Low Countries three times over in 1940, the
+  Soviet Union two and a half times from summer 1941.
+
+Computer opponent (`src/v2/ai.ts`, knobs under `ai` in the rules file):
+
+- Ranks attacks by expected payoff: the region's worth times the chance of taking it, plus the likely trade
+  in losses, minus the will a failed Major costs. A target a minor attack would take anyway does not get the
+  Major.
+- Gathers troops and air for its Majors from regions that can spare them, leaves a garrison behind, keeps
+  threatened capitals held, stages armies on a border three seasons before a planned invasion, ships troops
+  by sea and moves fleets to contest seas next to its coasts.
+- Neutral great powers arm at home while they wait.
+- A season-to-season mood swing on how bold each side is (`ai.moodSwing`) keeps campaigns apart. Without
+  it the results jump around with tiny setting changes; with it they move smoothly, so tuning works.
+
+## Known gaps
+
+- Combat is still the placeholder auto-resolve. The battle bridge will replace the France 1940 result with
+  the outcome spread of the real Battle of France.
+- No invasions across the sea, so Britain cannot fall to Sea Lion and Norway cannot be reached; Britain makes
+  peace in about 1% of campaigns, through lost battles.
+- The Soviet computer piles new armies into Moscow and sometimes leaves Kiev thin.
+- `tests/v2/balance.test.ts` guards wide bands (France falls in 1940 in at least half of 60 campaigns, each
+  side wins 15% to 60%) so a change that breaks the war fails CI.
