@@ -868,6 +868,11 @@ WHATIF_B1 = {"id": "b1-fuelled", "name": "The B1 bis are fuelled", "side": AL,
 # Army Group C waits (round 11 historian): the Saar front holds still until Operation Tiger (14 June), so the
 # Maginot Line can't break in May. 1st Army may not move or attack until turn 12.
 campaign["startEffects"] = [{"kind": "freeze", "filter": {"side": DE, "ids": ["g-1a"]}, "mayAttack": False, "from": 1, "to": 11}]
+# Huntziger holds the Stonne heights (path to 10, quick battle pace): on 14-15 May the 2nd Army called off 3e DCR's
+# massed counterattack and spread it with XXI Corps along the Stonne heights to guard the Maginot flank, which left
+# the road west to Montcornet open (Kempf reached it on 16 May). 3e DCR and XXI Corps may not move on turns 1-2 but
+# may attack next to them. Huntziger's choice (turn 3 or 4) can still swing the 2nd Army west.
+quick["startEffects"] = [{"kind": "freeze", "filter": {"side": AL, "ids": ["a-3dcr", "a-xxi"]}, "mayAttack": True, "from": 1, "to": 2}]
 campaign["whatIfs"] = [
     # sim: score change +7.3 (36 games; every game changed)
     {"id": "georges-reserve", "name": "Gamelin listens to Georges", "side": AL,
