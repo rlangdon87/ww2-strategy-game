@@ -20,18 +20,52 @@ export const typeIcon = (type: string, size = 13) => ic(TYPE_ICON[type] ?? 'infa
 export const FACE_WORD: Record<string, string> = { AL: 'you lose 1', NE: 'nothing', DR: 'retreat', DL: 'loses 1', DLR: '1 + back', DL2: 'loses 2', DB: 'broken' };
 export const STAMP_WORD: Record<string, string> = { AL: 'YOU LOSE 1', NE: 'NO EFFECT', DR: 'RETREATS', DL: 'LOSES 1', DLR: 'LOSES 1 + BACK', DL2: 'LOSES 2', DB: 'BROKEN' };
 
+// Fairer luck, shown before the roll: the likely result (the most common face) and the worst case, with how
+// often each comes up. Faces ranked from the attacker's side: losing strength is worst, breaking the enemy best.
+const FACE_RANK: Record<string, number> = { AL: 0, NE: 1, DR: 2, DL: 3, DLR: 4, DL2: 5, DB: 6 };
+export function luckOf(faces: string[]) {
+  const count = new Map<string, number>();
+  for (const f of faces) count.set(f, (count.get(f) ?? 0) + 1);
+  const ranked = [...count.entries()].sort((a, b) => b[1] - a[1] || (FACE_RANK[a[0]] ?? 0) - (FACE_RANK[b[0]] ?? 0));
+  const worst = [...count.entries()].sort((a, b) => (FACE_RANK[a[0]] ?? 0) - (FACE_RANK[b[0]] ?? 0))[0];
+  return { likely: ranked[0][0], likelyN: ranked[0][1], worst: worst[0], worstN: worst[1] };
+}
+export function luckRow(p: CombatPreview): string {
+  const l = luckOf(p.faces);
+  const bad = (r: string) => (r === 'AL' ? 'bad' : r === 'NE' ? 'meh' : 'good');
+  return `<div class="luck-row"><span class="lchip ${bad(l.likely)}" title="The most common result: ${l.likelyN} of the 6 rolls">${ic('die', 12)}likely <b>${FACE_WORD[l.likely]}</b></span>${l.worst !== l.likely ? `<span class="lchip ${bad(l.worst)}" title="The worst that can happen: ${l.worstN} of the 6 rolls">${ic('warn', 12)}worst <b>${FACE_WORD[l.worst]}</b> <i>${l.worstN} in 6</i></span>` : ''}</div>`;
+}
+
+// After a roll that did nothing or cost you: one line on why, so luck never feels invisible.
+export function badRollWhy(p: CombatPreview, roll: number, result: string): string {
+  if (result !== 'AL' && result !== 'NE') return '';
+  const { good } = goodChances(p);
+  const fail = 6 - good;
+  if (good >= 4) return `Bad luck: only ${fail} roll${fail > 1 ? 's' : ''} in 6 fail at ${p.columnLabel}, and you rolled ${roll}.`;
+  const fix = !p.arms.tanks ? 'Tanks alongside' : !p.arms.support ? 'An air strike first' : !p.arms.infantry ? 'Infantry alongside' : 'More units';
+  return `At ${p.columnLabel} this fails ${fail} times in 6. ${fix} would shift the odds.`;
+}
+
 export function goodChances(p: CombatPreview) {
   const good = p.outcomes.filter((o) => o.result !== 'AL' && o.result !== 'NE').reduce((s, o) => s + o.chance, 0);
   const loss = p.outcomes.filter((o) => o.result === 'AL').reduce((s, o) => s + o.chance, 0);
   return { good, loss };
 }
 
-// "Good · 5 in 6" with a tick, "Bad · 2 in 6" with a cross: shape as well as colour.
+// The verdict comes straight from the six die faces, in the words the guided battle's coach uses too:
+// "Sure win: all 6 rolls work", "Good: 1 roll in 6 fails", "Risky: 2 rolls in 6 fail", "Long shot: 4 rolls in 6 fail".
+// Shape as well as colour (tick, warning, cross).
+export function verdictWords(good: number): { cls: string; word: string; icon: string; text: string } {
+  const fail = 6 - good;
+  const [cls, word, icon] = good >= 6 ? ['good', 'Sure win', 'check'] : good === 5 ? ['good', 'Good', 'check'] : good >= 3 ? ['risky', 'Risky', 'warn'] : ['bad', 'Long shot', 'cross'];
+  const text = fail <= 0 ? 'all 6 rolls work' : `${fail} roll${fail > 1 ? 's' : ''} in 6 fail${fail > 1 ? '' : 's'}`;
+  return { cls, word, icon, text };
+}
 export function verdictChip(p: CombatPreview): string {
   const { good, loss } = goodChances(p);
   if (p.style === 'probe') return `<span class="vchip probe" title="A careful look, not a real attack. ${loss} in 6 your unit loses a step. Either way you learn its traits, orders and any reserve.">${ic('eye', 12)}Probe</span>`;
-  const [cls, word, icon] = good >= 5 ? ['good', 'Good', 'check'] : good === 4 ? ['fair', 'Fair', 'check'] : good >= 3 ? ['risky', 'Risky', 'warn'] : ['bad', 'Bad', 'cross'];
-  return `<span class="vchip ${cls}" title="It works ${good} times in 6${loss ? `; ${loss} in 6 you lose strength` : ''}.">${ic(icon, 12)}${word} · ${good} in 6</span>`;
+  const v = verdictWords(good);
+  return `<span class="vchip ${v.cls}" title="It works ${good} times in 6${loss ? `; ${loss} in 6 you lose strength` : ''}.">${ic(v.icon, 12)}${v.word}: ${v.text}</span>`;
 }
 
 // One "why" line from the biggest factors: "Why: combined arms and Schwerpunkt outweigh the river."
@@ -83,6 +117,7 @@ export function renderPlanner(ui: UI): string {
     body = `${styles.length > 1 ? `<div class="segs">${styles.map((st) => `<button class="seg ${p.style === st ? 'on' : ''}" data-action="attack-style" data-style="${st}" title="${STYLE_TEXT[st]}">${st[0].toUpperCase() + st.slice(1)}</button>`).join('')}</div>` : ''}
       ${p.style !== 'probe' ? `<div class="tug-bar" title="Raw strength ${half(p.attack)} against ${half(p.defense)}, before bonuses and penalties.${next ? ` ${half(Math.ceil(need * 2) / 2)} more strength for ${next.label}.` : ''}"><span class="tug-a" style="width:${pct}%;background:${sideColor(world, chosen[0].side)}">${half(p.attack)}</span><span class="tug-d" style="background:${sideColor(world, target.side)}">${half(p.defense)}</span></div>` : ''}
       <div class="odds-row"><span class="big" title="${GLOSS.odds}">${p.style === 'probe' ? '' : p.columnLabel}</span>${verdictChip(p)}${warn}</div>
+      ${p.style !== 'probe' ? luckRow(p) : ''}
       ${p.style !== 'probe' ? `<div class="arms-h small muted">${firstUse('arms', 'Lit = bonus earned')}</div><div class="arms">${slot(arms.tanks, 'tank', 'Tanks', tHint)}${slot(arms.infantry, 'infantry', 'Inf', iHint)}${slot(arms.support, 'plane', 'Air', sHint)}</div>` : ''}
       ${dieFacesWords(p)}
       ${why ? `<div class="why1 small">${why}</div>` : ''}
@@ -139,8 +174,9 @@ export function renderResult(ui: UI): string {
   const found = o.text.match(/Found: .*$/)?.[0];
   const myObj = game.objectives?.find((x) => x.source === `plan:${me}` && !x.done);
   const aimBit = place && myObj?.hold.includes(place.name) ? ` ${place.name} counts toward "${myObj.label}" if you still hold it ${myObj.atEndOfTurn === 'end' ? 'at the end' : `on ${dateOf(world, myObj.atEndOfTurn)}`}.` : '';
-  return `<div class="card result stamp-card ${ok ? 'good' : 'bad'}" data-budget="12" data-panel="result">
+  return `<div class="card result stamp-card ${ok ? 'good' : 'bad'}" data-budget="${ok ? 12 : 28}" data-panel="result">
     <div class="stamp-row"><div class="stamp ${ok ? 'good' : o.result === 'AL' ? 'bad' : 'meh'}">${stamp}</div><span class="roll" title="You rolled ${o.roll}">${ic('die', 18)}${o.roll}</span></div>
+    ${o.style !== 'probe' && badRollWhy(p, o.roll, o.result) ? `<div class="bad-why">${ic('die', 13)}${badRollWhy(p, o.roll, o.result)}</div>` : ''}
     ${def ? `<div class="res-def">${typeIcon(def.type)}${shortName(def.name)} <span class="spips">${pips}</span>${lost ? `<span class="chip down">−${lost}</span>` : ''}${!def.onMap || def.steps <= 0 ? `<span class="chip down">${ic('cross', 10)}gone</span>` : ''}${o.pts ? `<span class="pts ${o.pts > 0 ? 'good' : 'bad'}">${fmtPts(o.pts)}</span>` : ''}</div>` : ''}
     <div class="row res-btns">${best ? `<button class="primary" data-action="advance" data-unit="${best.u.id}" title="Move ${best.u.name} into ${place?.name ?? 'the gap'}">Advance ▸${gain ? ` <span class="gain">${fmtPts(me === 'german' ? gain : gain)}</span>` : ''}</button>${risk}` : ''}${risks[1] ? `<button data-action="advance" data-unit="${risks[1].u.id}" title="Move ${risks[1].u.name} in instead${risks[1].ex ? ' (it would be alone)' : ''}">${shortName(risks[1].u.name)}</button>` : ''}
     <button ${best ? '' : 'class="primary"'} data-action="dismiss">${best ? 'Stay' : 'OK'}</button></div>

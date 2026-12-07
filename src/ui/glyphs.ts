@@ -42,6 +42,9 @@ export const GLYPH: Record<string, string> = {
   boxSelect: '<rect x="3" y="3" width="15" height="15" rx="1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.2"/><path d="M13 12l8 3-3.4 1.3 2.6 3.4-1.6 1.2-2.6-3.4L14 20z" fill="currentColor"/>',
   hqPip: '<path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="currentColor"/><path d="M9.5 17V7.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M10 7.5h5.5l-1.4 2 1.4 2H10z" fill="#fff"/>',
   crackedPip: '<path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12.5 3l-2.5 6 3.5 3-3 4.5 1 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
+  // Restart this turn (a circular arrow) and go back to an earlier turn (two back arrows).
+  retry: '<path d="M19 12a7 7 0 11-2.1-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M18.5 2.5v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  rewind: '<path d="M11 6L4 12l7 6zM20 6l-7 6 7 6z" fill="currentColor"/>',
   wall: '<path d="M2 7h20v4H2zM2 13h20v4H2zM2 19h20v2H2zM2 3h20v2H2z" fill="currentColor"/>',
   supply: '<rect x="3" y="8" width="13" height="9" rx="1.5" fill="currentColor"/><path d="M16 11h3.5l2.5 3v3h-6z" fill="currentColor"/><circle cx="7" cy="19" r="2" fill="currentColor"/><circle cx="18" cy="19" r="2" fill="currentColor"/><path d="M6 5h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 };

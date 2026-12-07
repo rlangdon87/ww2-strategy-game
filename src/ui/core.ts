@@ -14,6 +14,7 @@ import {
 import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
+import { noteTurnStart } from './turns';
 import europeJson from '../data/europe-context.json';
 
 export const EUROPE = europeJson as { bounds: number[]; land: string; borders: string; bordersAll: string; countries: Record<string, string>; labels: { name: string; at: number[]; size: number }[]; cities: { name: string; at: number[] }[]; fronts: { name: string; when: string; at: number[] }[] };
@@ -21,7 +22,7 @@ export const EUROPE = europeJson as { bounds: number[]; land: string; borders: s
 export const SAVE_KEY = 'ww2-save-v2';
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 10.5c.3';
+export const GAME_VERSION = 'Round 10.6';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -126,6 +127,7 @@ export interface UI {
   hlPin?: string | null; // a highlight pinned by a tap; tap again or Esc clears it
   orderPin?: string | null; // the order tile tapped open in the Orders hand
   boxMode?: boolean; // the Select button: the next drag on the map draws a box instead of panning
+  confirmBack?: number | null; // a turn to go back to, waiting for a second click to confirm
 }
 
 // The enemy's turn as the screen keeps it: the computer's report plus the score story and the Since card.
@@ -169,6 +171,7 @@ export function hexPoints(cx: number, cy: number, r: number): string {
 // ---------- save / load ----------
 export function save(ui: UI) {
   if (!ui.world || !ui.game) return;
+  noteTurnStart(ui);
   try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: ui.world.scenario.id, game: ui.game, undo: ui.undo.slice(-5), lastOutcome: ui.lastOutcome, tutorial: ui.tutorial, aiReport: ui.aiReport, planPick: ui.overlay === 'plan', hold: ui.hold ?? null })); } catch { /* blocked */ }
 }
 

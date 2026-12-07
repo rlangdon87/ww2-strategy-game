@@ -2,7 +2,7 @@
 // reach it, plus cueFrame(), which listens for things that happen on the board (a city changes hands, an HQ is lost
 // or cut off, a unit is destroyed, your turn starts, the battle ends) and plays the matching sound once.
 // Rob's rule: sound is ON at low volume by default, until the player turns it off.
-import { play as playSound, getVolume, isMuted, setMuted, setVolume, setIntensity, startAmbience, startTheme, stopAmbience, stopMusic } from '../audio';
+import { type Bus, play as playSound, getBusVolume, getVolume, isMuted, setBusVolume, setMuted, setVolume, setIntensity, startAmbience, startTheme, stopAmbience, stopMusic } from '../audio';
 import type { PlayOptions } from '../audio';
 import { score } from '../engine/game';
 import { distance } from '../engine/hex';
@@ -12,7 +12,7 @@ import { type World, liveUnits } from '../engine/world';
 export type Cue = 'order' | 'dice' | 'stamp' | 'bell' | 'alarm' | 'radio' | 'air' | 'rail' | 'destroyed' | 'move' | 'march'
   | 'select' | 'denied' | 'turn' | 'victory' | 'defeat' | 'click' | 'combat';
 
-export { getVolume, isMuted, setMuted, setVolume };
+export { type Bus, getBusVolume, getVolume, isMuted, setBusVolume, setMuted, setVolume };
 
 export function play(cue: Cue, opts?: PlayOptions): void { playSound(cue, opts); }
 
@@ -49,6 +49,9 @@ function intensityOf(game: GameState): number {
   for (const u of g) if (a.some((e) => distance(e.hex, u.hex) === 1)) contact++;
   return Math.min(1, 0.2 + contact / 15);
 }
+
+// After a jump (undo, restart, going back a turn): the next frame is a fresh start, with no sounds.
+export function quietFrame() { last = null; }
 
 // Called after every render. Plays each board event once, by comparing with the last frame.
 export function cueFrame(world: World | null, game: GameState | null, me: Side | null, onStart: boolean, vsComputer: boolean): void {
