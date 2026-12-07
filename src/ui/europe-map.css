@@ -49,3 +49,5 @@ svg.map { overflow: visible; }
 .atlas-ctl.a-depth { mix-blend-mode: multiply; opacity: .6; }
 .atlas-on .deco { opacity: .5; }
 .atlas-on .river { stroke-width: .7; }
+.atlas-ctl.d { mix-blend-mode: color; }
+.atlas-ctl.d-depth { mix-blend-mode: multiply; opacity: .5; }

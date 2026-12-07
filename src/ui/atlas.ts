@@ -16,12 +16,12 @@ const BASE = {
   paper: [new URL('../../assets/map/atlas-paper.webp', import.meta.url).href, new URL('../../assets/map/atlas-paper-inner.webp', import.meta.url).href],
 };
 
-export type Look = 'a' | 'b' | 'c';
-// The look Rob picked; ?look=a|b|c in the address shows the others for comparison.
-export const DEFAULT_LOOK: Look = 'a';
+export type Look = 'a' | 'b' | 'c' | 'd';
+// The look Rob picked; ?look=a|b|c|d in the address shows the others for comparison.
+export const DEFAULT_LOOK: Look = 'd';
 export function atlasLook(): Look {
   const l = new URLSearchParams(location.search).get('look');
-  return l === 'a' || l === 'b' || l === 'c' ? l : DEFAULT_LOOK;
+  return l === 'a' || l === 'b' || l === 'c' || l === 'd' ? l : DEFAULT_LOOK;
 }
 
 const D = detailJson as unknown as { sides: Record<string, string>; borders: string };
@@ -133,7 +133,7 @@ function blur(buf: Float32Array, r: number, passes: number) {
 }
 
 // Side colours per look (German, Allied). A takes the hue only, so it can be strong; B multiplies onto paper.
-const INK: Record<Look, [string, string]> = { a: ['#6b6e75', '#4470b8'], b: ['#85827c', '#3f78d0'], c: [SIDE_COLORS.axis.fill[0], SIDE_COLORS.allies.fill[0]] };
+const INK: Record<Look, [string, string]> = { a: ['#6b6e75', '#4470b8'], b: ['#85827c', '#3f78d0'], c: [SIDE_COLORS.axis.fill[0], SIDE_COLORS.allies.fill[0]], d: ['#6b6e75', '#4470b8'] };
 
 const STYLE: Record<Look, { alpha: (dKm: number) => number; blur: number }> = {
   // A: each side's colour soaks into the real map (hue only, the relief stays); the front is a soft blend.
@@ -142,6 +142,8 @@ const STYLE: Record<Look, { alpha: (dKm: number) => number; blur: number }> = {
   b: { alpha: (d) => 0.36 + 0.24 * Math.exp(-d / 5), blur: 1 },
   // C: the colour glows from the fronts and borders and fades inland, so the real map shows through.
   c: { alpha: (d) => 0.09 + 0.5 * Math.exp(-d / 9), blur: 1 },
+  // D, between A and C: a lighter version of A's colour everywhere, deepening towards the front.
+  d: { alpha: (d) => 0.24 + 0.36 * Math.exp(-d / 10), blur: 2 },
 };
 
 export function atlasControl(world: World, game: GameState, look: Look): string {
@@ -172,7 +174,7 @@ export function atlasControl(world: World, game: GameState, look: Look): string 
     cache = { key, url: cv.toDataURL('image/png') };
   }
   const img = (cls: string) => `<image class="atlas-ctl ${cls}" href="${cache!.url}" x="${ATLAS.x0}" y="${ATLAS.y0}" width="${ATLAS.x1 - ATLAS.x0}" height="${ATLAS.y1 - ATLAS.y0}" preserveAspectRatio="none" pointer-events="none"/>`;
-  return look === 'a' ? img('a-depth') + img('a') : img(look);
+  return look === 'a' || look === 'd' ? img(`${look}-depth`) + img(look) : img(look);
 }
 
 export const atlasBorders = () => `<path class="atlas-border" d="${D.borders}"/>`;
