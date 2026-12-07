@@ -26,6 +26,7 @@ import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, roll
 import { drawFocus } from './focus';
 import { canPreview, previewKey } from './move-preview';
 import { forgetPlan, notePlans } from './plan-vs';
+import { endStudy, showStudy, startStudy, studyLine, studyStep } from './study';
 import { hqCanMove, isHq } from './hq';
 import { isMuted, moveCue, orderCue, play, playReveal, quietFrame, setBusVolume, setMuted, setVolume } from './sfx';
 import { canRestart, clearTurns, goBackTo, loadTurns, pinTurnStart, restartsAfterRecon, turnsBack } from './turns';
@@ -87,6 +88,7 @@ export function startApp(root: HTMLElement): void {
     else if (ui.reading) { ui.reading = false; }
     else if (ui.cabinet) { ui.cabinet = false; }
     else if (ui.replay) { stopReplay(ui); }
+    else if (ui.studyView) endStudy(ui);
     else if (ui.moreOpen) ui.moreOpen = false;
     else if (ui.endCheck) ui.endCheck = false;
     else if (ui.pursuer) { stopPursuit(ui); ui.notice = null; }
@@ -334,6 +336,7 @@ export function setupPan(ui: UI) {
 }
 
 export function startScenario(ui: UI, id: string, seed?: number, plan?: string) {
+  endStudy(ui);
   ui.ghosts.clear();
   ui.tutorial = null;
   ui.challenge = null;
@@ -505,6 +508,8 @@ export function handleAction(ui: UI, action: string, el: Element) {
   if (action !== 'restart-turn' && action !== 'back-to') ui.confirmBack = null;
   if (action !== 'menu' && action !== 'mute') ui.menu = false;
   if (action !== 'more') ui.moreOpen = false;
+  // Anything but looking around ends the replay of the move that would have won, so it acts on the real game.
+  if (ui.studyView && !/^(study-|menu$|mute$|more$|key|zoom-|fullscreen$|howto$|panels$)/.test(action)) endStudy(ui);
   const { world, game } = ui;
   switch (action) {
     case 'pick': {
@@ -654,6 +659,13 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'howto': ui.overlay = 'howto'; return;
     case 'review': ui.reviewing = true; resetSelection(ui); return;
     case 'review-end': ui.reviewing = false; return;
+    // The move that would have won (round 11.15): start the study, play it on the map, step, switch lines, back.
+    case 'study-start': startStudy(ui); return;
+    case 'study-show': showStudy(ui); resetSelection(ui); return;
+    case 'study-next': studyStep(ui, 1); return;
+    case 'study-prev': studyStep(ui, -1); return;
+    case 'study-line': studyLine(ui); return;
+    case 'study-done': endStudy(ui); return;
     case 'verdict-all': ui.verdictAll = !ui.verdictAll; return;
     case 'cabinet': ui.cabinet = true; ui.menu = false; return;
     case 'close-cabinet': ui.cabinet = false; return;

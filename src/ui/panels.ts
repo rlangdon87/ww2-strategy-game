@@ -27,6 +27,7 @@ import { divisionsHtml, readingLink, showReading } from './reading';
 import { canRestart, restartsAfterRecon, turnsBack } from './turns';
 import { advanceGuide, afterRender as afterGuide, isGuided, renderGuideEnd } from './guide';
 import { frontTurn, paceLine } from './ghost-1940';
+import { maybeAutoStudy, renderStudyBar } from './study';
 import { renderCabinet } from './medals';
 import { animateTug, noteTug, projectText, renderAdvice, renderAimStrip, renderGoal, renderTug } from './aim';
 import { renderOrdersHand, freeOrders } from './orders';
@@ -107,6 +108,7 @@ export function render(ui: UI) {
     return;
   }
   const { world, game } = ui;
+  if (game.gameOver && !ui.overlay && !ui.reviewing) maybeAutoStudy(ui); // a quick battle's study starts with the end screen
   advanceCoach(ui);
   advanceGuide(ui);
   firstUseTurn(`${world.scenario.id}|${game.turn}|${game.side}`);
@@ -517,6 +519,8 @@ export function renderActionBar(ui: UI): string {
     text = hint(ui);
   }
   const live = game.side === viewer(game) && !game.gameOver;
+  // The move that would have won, played on the map (round 11.15).
+  if (ui.studyView) return renderStudyBar(ui);
   // The final map after the battle: look only. No live-turn buttons, and a way back to the result.
   if (game.gameOver) {
     return `<div class="actionbar"><div class="ab-text"><div class="ab-title">The battle is over: the final map</div><div class="ab-sub">${frontTurn(world, game) !== null ? `<span class="f40-key"></span> Grey dots: the real front on ${dateOf(world, frontTurn(world, game)!)} 1940.` : 'Drag and zoom to look around. Nothing can move any more.'}</div></div>
