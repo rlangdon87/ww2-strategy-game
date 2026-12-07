@@ -357,7 +357,7 @@
   },
   {
    "id": "together",
-   "say": "3:2. Risky: three rolls in six fail. Tick them back.",
+   "say": "3:2. Risky: only three rolls in six take Sedan. Tick them back.",
    "spot": {
     "ui": "attacker",
     "unit": "g-t-gd"

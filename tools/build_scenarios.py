@@ -659,7 +659,7 @@ TUT_GUIDE = [
     G("to-attack", "Everyone's moved. Next: Attack.", {"ui": "next"}, "phase:combat"),
     G("odds", "Tap the French to see your odds.", {"unit": "a-t-55di"}, "plan:a-t-55di", hint="Tap the French unit in Sedan."),
     G("alone", "Untick the infantry. Watch the odds.", {"ui": "attacker", "unit": "g-t-gd"}, "untick:g-t-gd"),
-    G("together", "3:2. Risky: three rolls in six fail. Tick them back.", {"ui": "attacker", "unit": "g-t-gd"}, "tick:g-t-gd"),
+    G("together", "3:2. Risky: only three rolls in six take Sedan. Tick them back.", {"ui": "attacker", "unit": "g-t-gd"}, "tick:g-t-gd"),
     G("attack", "6:1. Sure win: every roll takes the hex. Attack!", {"ui": "attack"}, "attack"),
     G("advance", "They broke. Move your tanks in.", {"ui": "advance", "unit": "g-t-1pz"}, "advance:g-t-1pz"),
     G("to-exploit", "Next: Exploit, a bonus move.", {"ui": "next"}, "phase:exploit"),
