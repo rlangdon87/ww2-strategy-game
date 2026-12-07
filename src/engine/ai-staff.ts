@@ -14,7 +14,8 @@ import { type World, enemyOf, liveUnits, riverBetween, unbridgedRiver } from './
 
 export type OpJob = 'breakthrough' | 'pin' | 'take' | 'hold' | 'fallBack';
 export type Push = 'careful' | 'steady' | 'allout';
-export type OpWhen = { kind: 'now' } | { kind: 'turn'; turn: number } | { kind: 'after'; place: string };
+// When it starts: now, or on a given turn (Rob 2026-12-07: no links between arrows).
+export type OpWhen = { kind: 'now' } | { kind: 'turn'; turn: number };
 
 export interface Operation {
   id: string;
@@ -32,35 +33,34 @@ export interface Operation {
 }
 
 // How hard to push, as changes to the commander's knobs (ai.ts styleOf). Steady is the computer as it plays today.
-// Multipliers apply to aggression, caution, supplyRisk, riskReserve, advance and pursuit; oddsShift is added to the
+// All-out drives harder for the objective (drive) and pursues and outruns supply more; it does not lower the odds bar,
+// which made units stop to fight and was slower (sims). Careful closes up, fights only at better odds and keeps supplied.
+// Campaign sims, 36 games each: careful first port T9, Germany lost 19 steps; all-out T7 and 39 steps; steady T6, 30.
+// Multipliers apply to aggression, caution, supplyRisk, riskReserve, advance, pursuit and drive; oddsShift is added to the
 // good results (of 6) an attack needs.
 export const PUSH_KNOBS: Record<Push, Partial<CommanderKnobs>> = {
-  careful: { aggression: 0.75, caution: 1.4, oddsShift: 1, supplyRisk: 1.8, riskReserve: 1.4, advance: 1.5, pursuit: 1.5 },
+  careful: { aggression: 0.8, caution: 1.4, oddsShift: 1, supplyRisk: 1.8, riskReserve: 1.4, advance: 1.5, pursuit: 1.5, drive: 0.7 },
   steady: {},
-  allout: { aggression: 1.5, caution: 0.55, oddsShift: -1, supplyRisk: 0.4, riskReserve: 0.6, advance: 0.5, pursuit: 0.5 },
+  allout: { aggression: 1.2, caution: 0.75, supplyRisk: 0.5, riskReserve: 0.7, advance: 0.5, pursuit: 0.5, drive: 2.2 },
 };
 
 // A unit's knobs under an operation: its commander's knobs changed by the push. Hold always fights at the careful bar.
-// A unit falling back attacks only for a sure thing (two more good results than careful).
+// A unit falling back attacks only for a sure thing (two more good results than careful); hold and pin fight at the
+// careful bar (a pin keeps the enemy busy at low cost).
 export function pushKnobs(base: CommanderKnobs, op: Operation): CommanderKnobs {
   const back = op.job === 'fallBack';
-  const p = PUSH_KNOBS[op.job === 'hold' || back ? 'careful' : op.push];
+  const p = PUSH_KNOBS[op.job === 'hold' || op.job === 'pin' || back ? 'careful' : op.push];
   if (!Object.keys(p).length) return base;
-  const mul = (k: 'aggression' | 'caution' | 'supplyRisk' | 'riskReserve' | 'advance' | 'pursuit') => base[k] * (p[k] ?? 1);
+  const mul = (k: 'aggression' | 'caution' | 'supplyRisk' | 'riskReserve' | 'advance' | 'pursuit' | 'drive') => base[k] * (p[k] ?? 1);
   return { ...base, aggression: mul('aggression'), caution: mul('caution'), supplyRisk: mul('supplyRisk'), riskReserve: mul('riskReserve'),
-    advance: mul('advance'), pursuit: mul('pursuit'), oddsShift: base.oddsShift + (p.oddsShift ?? 0) + (back ? 2 : 0) };
+    advance: mul('advance'), pursuit: mul('pursuit'), drive: mul('drive'), oddsShift: base.oddsShift + (p.oddsShift ?? 0) + (back ? 2 : 0) };
 }
 
 // Whether an operation runs this turn. Before its start (or after `until`) its units hold.
-export function opActive(world: World, state: GameState, op: Operation): boolean {
+export function opActive(_world: World, state: GameState, op: Operation): boolean {
   if (op.until !== undefined && state.turn > op.until) return false;
   const w = op.when ?? { kind: 'now' };
-  if (w.kind === 'turn') return state.turn >= w.turn;
-  if (w.kind === 'after') {
-    const p = world.scenario.places.find((x) => x.name === w.place);
-    return !!p?.hex && state.owners[`${p.hex[0]},${p.hex[1]}`] === op.side;
-  }
-  return true;
+  return w.kind !== 'turn' || state.turn >= w.turn;
 }
 
 // The opening plan as operations: the computer's own plan, so a staff turn with these plays exactly as the computer
@@ -125,7 +125,7 @@ export function runStaffTurn(world: World, state: GameState, side: Side, ops: Op
 
 // Staff notes: one plain line per operation after a turn, from the staff's own checks. An operation that has not reached
 // its place says what stopped it (supply, a river with no bridge, an enemy it can't beat, worn-out units).
-export type StaffNoteKind = 'reached' | 'onWay' | 'noSupply' | 'river' | 'heldUp' | 'worn' | 'waiting' | 'finished' | 'holding' | 'gone' | 'choosing';
+export type StaffNoteKind = 'reached' | 'pinning' | 'onWay' | 'noSupply' | 'river' | 'heldUp' | 'worn' | 'waiting' | 'finished' | 'holding' | 'gone' | 'choosing';
 export interface StaffNote { opId: string; kind: StaffNoteKind; text: string; hex?: Hex }
 
 const placeName = (world: World, hex: Hex, within = 2) => {
@@ -147,7 +147,7 @@ export function staffNotes(world: World, state: GameState, side: Side, ops: Oper
     if (op.until !== undefined && state.turn > op.until) { note('finished', `Finished on turn ${op.until}; its units hold.`); continue; }
     if (!opActive(world, state, op)) {
       const w = op.when;
-      note('waiting', w?.kind === 'turn' ? `Starts on turn ${w.turn}.` : w?.kind === 'after' ? `Starts once ${w.place} is ours.` : 'Waiting.');
+      note('waiting', w?.kind === 'turn' ? `Starts on turn ${w.turn}.` : 'Waiting.');
       continue;
     }
     const units = op.unitIds.map((id) => state.units.find((u) => u.id === id)).filter((u): u is Unit => !!u && u.onMap && u.steps > 0 && !world.rules.unitTypes[u.type].hq);
@@ -163,6 +163,7 @@ export function staffNotes(world: World, state: GameState, side: Side, ops: Oper
     }
     const lead = [...units].sort((a, b) => distance(a.hex, tgt) - distance(b.hex, tgt))[0];
     const d = distance(lead.hex, tgt);
+    if (op.job === 'pin' && d <= 1) { note('pinning', `Keeping the enemy at ${label} busy.`, tgt); continue; }
     const where = placeName(world, lead.hex);
     if (!lead.inSupply) { note('noSupply', `${lead.name} is out of supply${where ? ` ${where}` : ''}, ${d} hexes from ${label}.`, lead.hex); continue; }
     if (wears(world, lead) && (lead.wear ?? 0) >= tr(world).wearLimit) { note('worn', `${lead.name} is worn out and must rest a turn, ${d} hexes from ${label}.`, lead.hex); continue; }

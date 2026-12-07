@@ -50,6 +50,9 @@ const blankSide = <T>(f: () => T): PerSide<T> => ({ german: f(), allied: f() });
 const DEFAULT_TUNING = { ...AI_TUNING };
 const DEFAULT_STYLES = JSON.parse(JSON.stringify(COMMANDER_STYLES));
 const resetStyles = () => { for (const k of Object.keys(COMMANDER_STYLES)) Object.assign((COMMANDER_STYLES as Record<string, object>)[k], DEFAULT_STYLES[k]); };
+const DEFAULT_PUSH = JSON.parse(JSON.stringify(PUSH_KNOBS));
+// Each game starts from the push levels as written (a worker plays games from several configs in turn).
+const resetPush = () => { for (const k of Object.keys(PUSH_KNOBS) as Push[]) { for (const f of Object.keys(PUSH_KNOBS[k])) delete (PUSH_KNOBS[k] as Record<string, number>)[f]; Object.assign(PUSH_KNOBS[k], DEFAULT_PUSH[k]); } };
 // tune: "knob:value;knob:value" overrides AI_TUNING for this game (numbers, true/false).
 export function play(job: Job): Rec {
   Object.assign(AI_TUNING, DEFAULT_TUNING);
@@ -58,6 +61,7 @@ export function play(job: Job): Rec {
     (AI_TUNING as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : Number(v);
   }
   // pushKnobs: "push.knob:value;..." overrides what a push level changes (commander play A/B tests).
+  resetPush();
   for (const kv of (job.pushKnobs ?? '').split(';').filter(Boolean)) {
     const [path, v] = kv.split(':');
     const [push, knob] = path.split('.');
@@ -71,7 +75,7 @@ export function play(job: Job): Rec {
     const k = (COMMANDER_STYLES as Record<string, Record<string, number>>)[style];
     if (k === COMMANDER_STYLES.methodical || k === COMMANDER_STYLES.rigid || k) (COMMANDER_STYLES as Record<string, Record<string, number>>)[style] = { ...k, [knob]: Number(v) };
   }
-  try { return play1(job); } finally { Object.assign(AI_TUNING, DEFAULT_TUNING); resetStyles(); }
+  try { return play1(job); } finally { Object.assign(AI_TUNING, DEFAULT_TUNING); resetStyles(); resetPush(); }
 }
 
 function play1(job: Job): Rec {

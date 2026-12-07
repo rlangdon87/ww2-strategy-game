@@ -1,3 +1,3 @@
-# Commander play: computer (pocket search off) vs the staff at each push, and with the main arrow sent elsewhere.
-8 scn=campaign scn=campaign,pushG=steady,label=staff-steady scn=campaign,pushG=careful,label=staff-careful scn=campaign,pushG=allout,label=staff-allout scn=campaign,pushG=allout,pushKnobs=allout.oddsShift:-2,label=staff-allout-strong scn=campaign,targetG=Paris,label=to-Paris scn=campaign,targetG=Amiens,label=to-Amiens scn=campaign,targetG=Reims,label=to-Reims scn=campaign,diffG=normal,diffA=easy
-10 scn=quick scn=quick,pushG=steady,label=q-staff-steady scn=quick,pushG=careful,label=q-careful scn=quick,pushG=allout,label=q-allout scn=quick,targetG=Laon,label=q-to-Laon scn=quick,targetG=Reims,label=q-to-Reims
+# Commander play: push levels as "drive harder" (careful / steady / all-out), a gentler all-out, and the computer.
+8 scn=campaign scn=campaign,pushG=steady,label=staff-steady scn=campaign,pushG=careful,label=staff-careful scn=campaign,pushG=allout,label=staff-allout scn=campaign,pushG=allout,pushKnobs=allout.aggression:1;allout.caution:0.9;allout.supplyRisk:0.7;allout.riskReserve:0.8,label=staff-allout-gentle scn=campaign,targetG=Paris,pushG=allout,label=to-Paris-allout
+10 scn=quick scn=quick,pushG=steady,label=q-staff-steady scn=quick,pushG=careful,label=q-careful scn=quick,pushG=allout,label=q-allout
