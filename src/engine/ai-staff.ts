@@ -23,7 +23,7 @@ export type { OpJob, Operation, OpWhen, Push } from './types';
 export const PUSH_KNOBS: Record<Push, Partial<CommanderKnobs>> = {
   careful: { aggression: 0.8, caution: 1.4, oddsShift: 1, supplyRisk: 1.8, riskReserve: 1.4, advance: 1.5, pursuit: 1.5, drive: 0.7 },
   steady: {},
-  allout: { aggression: 1.2, caution: 0.75, supplyRisk: 0.5, riskReserve: 0.7, advance: 0.5, pursuit: 0.5, drive: 2.2 },
+  allout: { aggression: 1.2, caution: 0.75, riskReserve: 0.7, advance: 0.5, pursuit: 0.5, drive: 3 },
 };
 
 // A unit's knobs under an operation: its commander's knobs changed by the push. Hold always fights at the careful bar.

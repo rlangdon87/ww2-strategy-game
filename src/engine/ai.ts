@@ -80,12 +80,8 @@ export const AI_TUNING = {
   cutValue: 0,
   cutCap: 8, // at most this much
   cutTries: 40, // hexes tried for that each phase
-  driveFoot: true, // commander play: an operation's push (drive) also hurries its infantry along the aim
-  driveAside: true, // ...and makes its panzers pass by enemies off to the side
-  driveSteady: true, // ...and strengthens the panzers' steady pull toward a far aim
-  driveOp: true, // ...and strengthens the pull of the operation's own target
-  driveMain: true, // ...and strengthens the panzers' pull toward their aim (near it most)
-  driveInExploit: false, // ...also in the exploitation move after the fighting (off: panzers ran past Sedan before it was held)
+  driveInExploit: false, // commander play: an operation's push (drive) also counts in the exploitation move after the fighting
+  // (off since round 14: on all-out, XIX ran on past Sedan before the town was held, and the Allies took it back behind him)
   opPull: 30, // commander play: how hard an operation's target place pulls its units (a 10-point city pulls 30)
   garrisonRange: 3, // round 13: our cities this close to enemy ground keep a garrison even with no enemy in sight...
   garrisonValue: 3, // ...worth this much per point of the city to the unit standing in it
@@ -107,8 +103,10 @@ export const AI_TUNING = {
   hqFollow: 2, // how hard German headquarters keep within 3 hexes of the nearest panzers (they are mobile depots)
   corridorValue: 4, // round 14: a German foot unit standing on a hex of a panzer corps' supply route that an enemy stands beside
   reliefRelax: 1, // round 14: German attacks on a unit next to a cut-off German unit need this many fewer good results (break the ring)
-  reliefValue: 1.5, // ...and are worth this much more; supplied German units within reliefRange make for cut-off friends
+  reliefValue: 1.5, // ...and are worth this much more
+  reliefPull: 1.5, // supplied German units within reliefRange make for cut-off friends (more the longer they have been cut off)
   reliefRange: 5,
+  reliefPanzers: true, // ...panzers too (false: only the foot troops; the panzers keep driving)
   corridorPull: 1.5, // ...and how hard foot units within a few hexes make for such a hex (the shoulders of the breach)
   hqOwnLine: 3, // round 13: value taken off a headquarters hex that supply reaches only through a headquarters (its own line is thin)
   hqBreakOut: 1.5, // round 13: a cut-off headquarters heads for the nearest hex its own line reaches, this much per hex
@@ -1361,10 +1359,10 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       if (side === 'german' && !u.inSupply && !type.hq && AI_TUNING.pocketBreakOut) v -= Math.min(8, awayFromSupply(hex)) * AI_TUNING.pocketBreakOut;
       // Round 14: supplied German combat units nearby make for cut-off friends, to open the way back (the paras at
       // Rotterdam, a panzer corps pocketed on the coast). The longer a friend has been cut off, the harder they go.
-      if (side === 'german' && AI_TUNING.reliefValue && !type.hq && type.attackPerStep > 0 && u.inSupply && cutFriends.length) {
+      if (side === 'german' && AI_TUNING.reliefPull && !type.hq && (AI_TUNING.reliefPanzers || !type.exploits) && type.attackPerStep > 0 && u.inSupply && cutFriends.length) {
         const f = cutFriends.reduce((b, x) => (distance(x.hex, hex) < distance(b.hex, hex) ? x : b));
         const d = distance(f.hex, hex);
-        if (d <= AI_TUNING.reliefRange) v += (AI_TUNING.reliefValue * (1 + f.turnsCutOff)) / (1 + d);
+        if (d <= AI_TUNING.reliefRange) v += (AI_TUNING.reliefPull * (1 + f.turnsCutOff)) / (1 + d);
       }
       if (side === 'german' && !type.exploits && !type.hq && type.movement > 0 && type.attackPerStep > 0 && u.inSupply && thinHexes().length) {
         if (onCorridor(hex)) v += AI_TUNING.corridorValue;
@@ -1430,7 +1428,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       if (opHex) {
         const pin = op?.job === 'pin';
         const dist = pin ? Math.abs(distance(hex, opHex) - 1) : distance(hex, opHex);
-        v += (AI_TUNING.opPull * (keepOff ? 1 : style.aggression * (AI_TUNING.driveOp ? knobs.drive : 1))) / (1 + dist) + (dist === 0 && !pin ? AI_TUNING.opPull : 0);
+        v += (AI_TUNING.opPull * (keepOff ? 1 : style.aggression * knobs.drive)) / (1 + dist) + (dist === 0 && !pin ? AI_TUNING.opPull : 0);
       }
       // Enemies: the attacker wants to touch weak ones; everyone fears strong stacks next to them.
       const adj = seen.filter((e) => distance(e.hex, hex) === 1);
@@ -1466,7 +1464,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
           if (mech && unbridgedRiver(world, state, hex, e.hex)) continue; // tanks can't attack over a river
           if (world.rules.unitTypes[e.type].movement === 0 && e.inSupply) continue; // forts are not worth touching
           // Panzers on the drive don't stop to fight units off to the side: only ones in the way.
-          const aside = driveAim && distance(e.hex, driveAim) >= distance(hex, driveAim) ? AI_TUNING.driveFlankValue / (AI_TUNING.driveAside ? knobs.drive : 1) : 1;
+          const aside = driveAim && distance(e.hex, driveAim) >= distance(hex, driveAim) ? AI_TUNING.driveFlankValue / knobs.drive : 1;
           v += style.aggression * (attackStrength(world, u, state) / Math.max(1, defenseStrength(world, e))) * 0.8 * rushed * aside;
         }
       }
@@ -1480,10 +1478,10 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         // Tanks measure the road, not the crow's flight: an unbridged river in the way is a long detour.
         const d = type.exploits && side === 'german' ? roadDistance(aim.hex!, hex) : distance(hex, aim.hex!);
         const pushOn = !exploit || AI_TUNING.driveInExploit;
-        const drive = pushOn && ((type.exploits && AI_TUNING.driveMain) || (!type.exploits && AI_TUNING.driveFoot)) ? knobs.drive : 1;
+        const drive = pushOn ? knobs.drive : 1;
         v += (type.exploits ? (state.turn <= 6 ? 12 : 6) : 2.5) * style.aggression * drive / (1 + d / 2);
         // Mission command: the panzers keep driving even when the goal is far off (a steady pull, not just near it).
-        if (side === 'german' && type.exploits) v -= d * 0.6 * style.aggression * (pushOn && AI_TUNING.driveSteady ? knobs.drive : 1);
+        if (side === 'german' && type.exploits) v -= d * 0.6 * style.aggression * (pushOn ? knobs.drive : 1);
       }
       // Round 12 AI: German armour closes pockets: a hex that cuts Allied units off from supply.
       if (side === 'german' && type.exploits && type.attackPerStep > 0 && !worn) v += Math.min(AI_TUNING.cutCap, cutAt(hex) * AI_TUNING.cutValue);
