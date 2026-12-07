@@ -406,6 +406,18 @@ export function renderMap(ui: UI): string {
     const [x, y] = g.center(ui.lastOutcome.hexVacated);
     o.push(`<polygon class="vacated" points="${hexPoints(x, y, g.R * 0.86)}" pointer-events="none"/>`);
   }
+  // The result stamp's retreat arrow: where the defender was pushed to.
+  const lo = ui.lastOutcome;
+  if (lo?.at && lo.defId) {
+    const d = game.units.find((u) => u.id === lo.defId);
+    if (d?.onMap && !sameHex(d.hex, lo.at)) {
+      const [x1, y1] = g.center(lo.at), [x2, y2] = g.center(d.hex);
+      const L = Math.hypot(x2 - x1, y2 - y1) || 1;
+      o.push(`<line class="retreat" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${(x2 - ((x2 - x1) / L) * g.R * 0.6).toFixed(1)}" y2="${(y2 - ((y2 - y1) / L) * g.R * 0.6).toFixed(1)}" marker-end="url(#arrow)" pointer-events="none"/>`);
+    }
+  }
+  // Hover-to-map highlights (focus.ts) draw here, on top of everything, without redrawing the map.
+  o.push('<g id="hl-layer" pointer-events="none"></g>');
   o.push('</svg>');
   return o.join('');
 }
