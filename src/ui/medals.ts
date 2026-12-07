@@ -55,7 +55,7 @@ export function medalsFor(world: World): Medal[] {
   const quick: Medal[] = id !== 'sedan-1940' ? [] : [
     { id: 'q-meuse', name: 'Over the Meuse', text: `Take Sedan on the first turn (${d(1)}).`, icon: 'bridge', tier: 'bronze', side: 'german', scenario: id, test: (c) => tookBy(c, 'Sedan', 1), clock: { places: ['Sedan'], by: 1 } },
     { id: 'q-race', name: 'Race to Montcornet', text: `Take Montcornet by ${d(2)}.`, icon: 'speed', tier: 'silver', side: 'german', scenario: id, test: (c) => tookBy(c, 'Montcornet', 2), clock: { places: ['Montcornet'], by: 2 } },
-    { id: 'q-reims', name: 'Beyond 1940', text: 'Take Reims, which held out in 1940.', icon: 'advance', tier: 'gold', side: 'german', scenario: id, test: (c) => owner(c, 'Reims') === 'german' },
+    { id: 'q-reims', name: 'Beyond 1940', text: 'Take Reims, which held out through May 1940.', icon: 'advance', tier: 'gold', side: 'german', scenario: id, test: (c) => owner(c, 'Reims') === 'german' },
     { id: 'q-stonne', name: 'Stonne holds', text: 'Hold Stonne to the end.', icon: 'fort', tier: 'silver', side: 'allied', scenario: id, test: (c) => c.held('Stonne') },
     { id: 'q-line', name: 'The Meuse line', text: `Keep Sedan until ${d(3)}.`, icon: 'wall', tier: 'silver', side: 'allied', scenario: id, test: (c) => !tookBy(c, 'Sedan', 2), clock: { places: ['Sedan'], by: 2, keep: true } },
     { id: 'q-laon', name: 'Laon stands', text: 'Hold Laon to the end.', icon: 'shield', tier: 'bronze', side: 'allied', scenario: id, test: (c) => c.held('Laon') },

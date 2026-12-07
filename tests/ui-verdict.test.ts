@@ -7,7 +7,7 @@ import type { GameState } from '../src/engine/types';
 import type { World } from '../src/engine/world';
 import type { UI } from '../src/ui/core';
 import { noteTrail } from '../src/ui/core';
-import { firstTaken, frontTurn, renderFront1940, renderVerdict, verdictOf } from '../src/ui/verdict';
+import { firstTaken, frontTurn, renderFront1940, renderVerdict, turnSpan, verdictOf } from '../src/ui/verdict';
 
 const mem = new Map<string, string>();
 (globalThis as any).localStorage = {
@@ -61,7 +61,7 @@ describe("History's verdict", () => {
     expect(v.tone).toBe('bad');
     expect(v.headline).toBe('Behind 1940');
     // Behind, so it leads with the shortfall: the most valuable place that never fell (Stonne, worth 2).
-    expect(v.line).toMatch(/^Stonne fell on .* in 1940, but not to you, though you took Montcornet 3 days sooner\.$/);
+    expect(v.line).toMatch(/^Stonne fell 15–17 May in 1940, but not to you, though you took Montcornet 3 days sooner\.$/);
   });
 
   it('says "ahead" when Germany beats the 1940 timetable', () => {
@@ -112,5 +112,18 @@ describe("History's verdict", () => {
     expect(Object.keys(ui.trail!).map(Number)).toEqual([1, 2, 3]);
     g.turn = 2; noteTrail(ui);
     expect(Object.keys(ui.trail!).map(Number)).toEqual([1, 2]);
+  });
+});
+
+describe('1940 dates as turn spans (history thread, round 11 historian)', () => {
+  it('gives the days a turn covers, since history records the turn a place fell, not the day', () => {
+    const w = base; // Sedan: 12, 15, 18, 21, 24 May, three days a turn
+    expect(turnSpan(w, 1)).toBe('12–14 May');
+    expect(turnSpan(w, 2)).toBe('15–17 May');
+    expect(turnSpan(w, 5)).toBe('24–26 May'); // the last turn lasts as long as the one before
+    const campaign = SCENARIOS.find((s) => s.id === 'france-1940')!.make();
+    expect(turnSpan(campaign, 8)).toBe('31 May–2 Jun');
+    const guided = SCENARIOS.find((s) => s.id === 'first-battle-1940')?.make();
+    if (guided) expect(turnSpan(guided, 1)).toBe('13 May'); // one day a turn: just the day
   });
 });
