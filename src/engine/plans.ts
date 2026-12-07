@@ -374,10 +374,6 @@ const TRIGGERS: Record<string, (world: World, state: GameState) => boolean> = {
   },
   fallrot: () => true,
   // History pass cards (tools/build_scenarios.py).
-  rotterdam: (w, s) => !s.surrendered?.includes('nl') && anyNear(w, s, 'german', ['Rotterdam'], 2),
-  dowding: () => true,
-  calais: (w, s) => mechNear(w, s, 'german', ['Calais'], 3) && held(w, s, 'allied', 'Calais'),
-  paris: (w, s) => anyNear(w, s, 'german', ['Paris'], 3) && held(w, s, 'allied', 'Paris'),
   sedanCounter: (w, s) => held(w, s, 'german', 'Sedan') || held(w, s, 'german', 'Charleville'),
   huntziger: (w, s) => anyNear(w, s, 'german', ['Stonne'], 2) || held(w, s, 'german', 'Stonne'),
 };
