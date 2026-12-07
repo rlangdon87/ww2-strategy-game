@@ -4,10 +4,11 @@ import { type CombatOutcome, resolveCombat } from './combat';
 import { reachableHexes, unitMaxMoves } from './movement';
 import { suppliedHexes, updateSupply } from './supply';
 import { coolOrders } from './initiatives';
-import type { AttackStyle, GameOptions, GameState, Side, Unit } from './types';
+import type { AttackStyle, GameOptions, GameState, ScoringMarks, Side, Unit } from './types';
+import { checkReserves, isKnown } from './reserves';
 import { unitStat } from './stats';
 import { revealContacts, wearAndRefit } from './tactics';
-import { type World, enemyOf, liveUnits, placeAt, riverBetween, terrainAt, unitAt } from './world';
+import { type World, enemyOf, liveUnits, placeAt, riverBetween, terrainAt, unbridgedRiver as unbridgedRiverAt, unitAt } from './world';
 
 // plans: each side's opening plan id, or 'auto' for the computer's pick. Missing: the historical plan.
 // options: start-screen options (steady luck defaults to on for Easy). The same seed, plans, options and player
@@ -54,7 +55,7 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
     seed,
     ordersUsed: {},
     unitStats: {},
-    options: { ...options, steadyLuck: options?.steadyLuck ?? ai?.difficulty === 'easy' },
+    options: { ...options, steadyLuck: options?.steadyLuck ?? ai?.difficulty === 'easy', ...(options?.commanders ? { commanders: { ...options.commanders } } : {}) },
   };
   if (scenario.plans) {
     state.plans = {};
@@ -68,12 +69,19 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
   }
   // A scenario's own opening effects (the wider-war bridge): applied once, after the plans.
   if (scenario.startEffects?.length) applyEffects(world, state, scenario.firstSide, scenario.startEffects, scenario.name);
+  // Round 11d: what-if dials chosen on the start screen (none by default). Unknown ids are dropped.
+  const whatIfs = (options?.whatIfs ?? []).map((id) => scenario.whatIfs?.find((w) => w.id === id)).filter((w) => !!w);
+  for (const w of whatIfs) applyEffects(world, state, w.side ?? scenario.firstSide, w.effects, `What if: ${w.name}`);
+  if (state.options) {
+    if (whatIfs.length) state.options.whatIfs = whatIfs.map((w) => w.id); else delete state.options.whatIfs;
+  }
   state.control = initialControl(world, state);
   updateControl(world, state);
   updateSupply(world, state, 'german');
   updateSupply(world, state, 'allied');
   const first = scenario.sides[state.side].name;
   log(state, `${scenario.name} begins. ${first} ${/s$/.test(first) ? 'move' : 'moves'} first.`);
+  if (whatIfs.length) log(state, `What if: ${whatIfs.map((w) => w.name).join('; ')}.`);
   startSideTurn(world, state);
   return state;
 }
@@ -135,6 +143,11 @@ function startSideTurn(world: World, state: GameState): void {
     u.advanced = false;
     u.reserve = false;
   }
+  if (isKnown(state)) {
+    delete state.pursuit;
+    const dropped = checkReserves(world, state, state.side);
+    if (dropped.length) log(state, `Too few headquarters in supply: ${dropped.join(', ')} ${dropped.length > 1 ? 'leave' : 'leaves'} reserve.`);
+  }
   checkCards(world, state);
 }
 
@@ -173,6 +186,8 @@ export function commandIncome(world: World, state: GameState, side: Side) {
 
 // Units that stood still last turn, in supply and away from the enemy, back up nearby defenders.
 function markReserves(world: World, state: GameState): void {
+  // Known results: reserves are hidden and chosen (reserves.ts), not automatic.
+  if (isKnown(state)) return;
   const enemies = liveUnits(state, enemyOf(state.side));
   for (const u of liveUnits(state, state.side)) {
     const t = world.rules.unitTypes[u.type];
@@ -317,9 +332,16 @@ export function attack(world: World, state: GameState, attackerIds: string[], de
   const defender = state.units.find((u) => u.id === defenderId && u.onMap && u.side !== state.side);
   const attackers = state.units.filter((u) => attackerIds.includes(u.id) && u.side === state.side && u.onMap && !u.hasAttacked);
   if (!defender || !attackers.length || attackers.some((a) => distance(a.hex, defender.hex) !== 1)) return null;
+  const at: Hex = [...defender.hex] as Hex;
   const outcome = resolveCombat(world, state, attackers, defender, style);
   updateControl(world, state);
   log(state, outcome.text);
+  // Known results: a reserve that joined gets its own log line, for the reveal on screen.
+  const r = outcome.reserve;
+  if (r?.joined) {
+    state.log.push({ turn: state.turn, side: state.side, tag: 'reserve', text: `${r.hidden ? 'Hidden reserve revealed: ' : ''}${r.name} joins the defence of ${defender.name}${placeAt(world, at) ? ` at ${placeAt(world, at)!.name}` : ''}.`,
+      reserve: { unitId: r.unitId!, defenderId: defender.id, from: r.from!, at, hidden: r.hidden } });
+  }
   return outcome;
 }
 
@@ -340,12 +362,43 @@ export function advanceAfterCombat(world: World, state: GameState, unitId: strin
   return true;
 }
 
+// Known results: hexes a unit that advanced into a Broken defender's hex may pursue into (state.pursuit): empty,
+// passable, next to it, not across a river without a bridge for tanks. Empty when there is no pursuit.
+export function pursuitHexes(world: World, state: GameState, unitId: string): Hex[] {
+  const p = state.pursuit, u = state.units.find((x) => x.id === unitId);
+  if (!p || !u || p.left <= 0 || p.side !== state.side || p.turn !== state.turn || !sameHex(u.hex, p.hex) || !u.advanced) return [];
+  const mech = world.rules.unitTypes[u.type].exploits;
+  return neighbors(u.hex, world.cols, world.rows).filter((h) => !unitAt(state, h) && !terrainAt(world, h).impassable
+    && !(mech && world.rules.river.mechanizedNeedBridge && unbridgedRiverAt(world, state, u.hex, h)));
+}
+
+// Pursue one hex further (known results, after advancing into a Broken defender's hex).
+export function pursueAfterCombat(world: World, state: GameState, unitId: string, hex: Hex): boolean {
+  if (!pursuitHexes(world, state, unitId).some((h) => sameHex(h, hex))) return false;
+  const u = state.units.find((x) => x.id === unitId)!;
+  u.hex = [...hex] as Hex;
+  u.hexesMoved = (u.hexesMoved ?? 0) + 1;
+  state.pursuit = { ...state.pursuit!, hex: [...hex] as Hex, left: state.pursuit!.left - 1 };
+  if (state.pursuit.left <= 0) delete state.pursuit;
+  updateOwnership(world, state, u);
+  updateControl(world, state);
+  log(state, `${u.name} pursues into ${placeAt(world, hex)?.name ?? terrainAt(world, hex).name.toLowerCase()}.`);
+  return true;
+}
+
+// The win marks for this game: scenario.scoring, with scoring.known over it in known-results games.
+export function scoringFor(world: World, state?: GameState): ScoringMarks {
+  const sc = world.scenario.scoring;
+  const base = { germanVictoryAt: sc.germanVictoryAt, germanDecisiveAt: sc.germanDecisiveAt, alliedVictoryAt: sc.alliedVictoryAt, alliedDecisiveAt: sc.alliedDecisiveAt };
+  return isKnown(state) && sc.known ? { ...base, ...sc.known } : base;
+}
+
 export function nextPhase(world: World, state: GameState): void {
   if (state.gameOver) return;
   if (state.phase === 'command') {
     state.phase = 'move';
     // A unit marked Preparing this turn stands still.
-    for (const u of liveUnits(state, state.side)) u.movesLeft = u.preparing?.turn === state.turn ? 0 : unitMaxMoves(world, u, state);
+    for (const u of liveUnits(state, state.side)) u.movesLeft = u.preparing?.turn === state.turn || u.reserveSet !== undefined ? 0 : unitMaxMoves(world, u, state);
   } else if (state.phase === 'move') {
     state.phase = 'combat';
     updateSupply(world, state, state.side);
@@ -357,7 +410,7 @@ export function nextPhase(world: World, state: GameState): void {
     for (const u of liveUnits(state, state.side)) if (u.preparing && u.preparing.turn < state.turn) delete u.preparing;
     // Only units that did not attack, or that advanced into a gap they opened, can exploit.
     // A garrison detached this turn has just taken up its post.
-    for (const u of liveUnits(state, state.side)) u.movesLeft = (u.hasAttacked && !u.advanced) || u.preparing?.turn === state.turn || (u.garrison && u.arrivesTurn === state.turn) ? 0 : unitMaxMoves(world, u, state);
+    for (const u of liveUnits(state, state.side)) u.movesLeft = (u.hasAttacked && !u.advanced) || u.preparing?.turn === state.turn || (u.garrison && u.arrivesTurn === state.turn) || u.reserveSet !== undefined ? 0 : unitMaxMoves(world, u, state);
   } else {
     endTurn(world, state);
   }
@@ -407,7 +460,7 @@ export function endTurn(world: World, state: GameState): void {
   }
   if (state.side === 'german' && !state.gameOver) {
     const paris = scenario.places.find((p) => p.name === 'Paris');
-    if (paris && state.owners[hexKey(paris.hex!)] === 'german' && score(world, state).total >= scenario.scoring.germanVictoryAt) {
+    if (paris && state.owners[hexKey(paris.hex!)] === 'german' && score(world, state).total >= scoringFor(world, state).germanVictoryAt) {
       state.armistice = true;
       state.gameOver = true;
       log(state, `With Paris lost and the armies broken, France asks for an armistice. ${score(world, state).gradeText}`);
@@ -529,7 +582,7 @@ export function score(world: World, state: GameState): Score {
   german += bonusPoints(state, 'german');
   allied += bonusPoints(state, 'allied');
   const total = german - allied;
-  const sc = world.scenario.scoring;
+  const sc = scoringFor(world, state);
   let grade = 'Draw';
   if (total >= sc.germanDecisiveAt) grade = 'Decisive German victory';
   else if (total >= sc.germanVictoryAt) grade = 'German victory';

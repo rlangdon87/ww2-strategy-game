@@ -45,7 +45,17 @@
    "name": "Germany",
    "supplyEdge": "east",
    "color": "#5b6b5a",
-   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +40 to win."
+   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +40 to win.",
+   "commander": {
+    "id": "rundstedt",
+    "name": "Gerd von Rundstedt",
+    "style": "methodical",
+    "blurb": "Methodical: picks one point of main effort and masses there before he attacks.",
+    "signature": {
+     "name": "Schwerpunkt",
+     "text": "The attack he massed for goes in with everything behind it."
+    }
+   }
   },
   "allied": {
    "name": "Allies",
@@ -62,7 +72,17 @@
     "Amsterdam"
    ],
    "color": "#16306b",
-   "goal": "Hold the line and keep Germany at +8 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
+   "goal": "Hold the line and keep Germany at +8 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris.",
+   "commander": {
+    "id": "gamelin",
+    "name": "Maurice Gamelin",
+    "style": "rigid",
+    "blurb": "Slow to react and rigid: he waits to be sure of the German axis, then holds every line.",
+    "signature": {
+     "name": "Conquer or die",
+     "text": "When the breach is plain, the reserves go to it and the line is told to hold to the last."
+    }
+   }
   }
  },
  "commandPoints": {
@@ -1258,8 +1278,10 @@
     },
     "aiTargets": [
      "Sedan",
-     "Abbeville"
+     "Abbeville",
+     "Dunkirk"
     ],
+    "aiAimUntil": 10,
     "aiRoutes": {
      "g-xix": "Sedan",
      "g-xli": "Sedan",
@@ -1306,7 +1328,7 @@
     "name": "Gelb I",
     "aiWeight": 30,
     "blurb": "The 1914 road: all four panzer corps through central Belgium.",
-    "gain": "Schwerpunkt is free north of Namur on turns 1 to 3; Stuka strike costs 1 less on turns 1 and 2; your massed panzers attack one column better in Belgium on turns 1 and 2; Belgium is worth 4 more points if it gives up.",
+    "gain": "Schwerpunkt is free north of Namur on turns 1 to 3; Stuka strike costs 1 less on turns 1 and 2; your massed panzers attack one column better in Belgium on turns 1 and 2; Belgium is worth 4 more points if it gives up, and from turn 7 it gives up when you hold 2 of its cities (not 3).",
     "give": "Only infantry and XIV Motorised in the Ardennes.",
     "watch": "A full Allied line on the Dyle, head-on on open ground.",
     "setup": {
@@ -1376,6 +1398,17 @@
       "kind": "surrenderBonus",
       "nation": "be",
       "points": 4
+     },
+     {
+      "kind": "later",
+      "delay": 6,
+      "effects": [
+       {
+        "kind": "surrenderNeed",
+        "nation": "be",
+        "delta": -1
+       }
+      ]
      }
     ],
     "objective": {
@@ -1400,8 +1433,11 @@
     },
     "aiTargets": [
      "Brussels",
-     "Antwerp"
+     "Antwerp",
+     "Lille",
+     "Dunkirk"
     ],
+    "aiAimUntil": 10,
     "history": "Halder's first plan, October 1939. Over the winter Hitler and Manstein pushed the weight south.",
     "advisor": "General Franz Halder, Chief of the General Staff",
     "advice": [
@@ -1418,7 +1454,7 @@
      {
       "from": 7,
       "to": 8,
-      "text": "With Belgium gone, swing south-west on Lille and Arras. Keep a corps watching your southern flank."
+      "text": "With Brussels taken, swing west on Lille and the coast at Dunkirk. Keep a corps watching your southern flank."
      },
      {
       "from": 9,
@@ -1461,7 +1497,8 @@
       "Sedan",
       "Brussels"
      ],
-     "atEndOfTurn": 4,
+     "reach": true,
+     "atEndOfTurn": 7,
      "points": 4
     },
     "reveal": {
@@ -1477,11 +1514,29 @@
      "Sedan",
      "Brussels"
     ],
+    "aiAimUntil": 7,
     "aiRoutes": {
      "g-xix": "Sedan",
-     "g-xli": "Sedan",
+     "g-xiv": "Sedan",
+     "g-xli": "Brussels",
+     "g-xv": "Brussels",
      "g-xvi": "Brussels",
      "g-9pz": "Antwerp"
+    },
+    "aiLegs": {
+     "g-xix": [
+      "Laon",
+      "Abbeville"
+     ],
+     "g-xiv": [
+      "Laon"
+     ],
+     "g-xli": [
+      "Lille"
+     ],
+     "g-xvi": [
+      "Lille"
+     ]
     },
     "history": "Hitler's own idea of November 1939: a thrust toward Sedan beside the main attack in Belgium.",
     "advisor": "General Gerd von Rundstedt, Army Group A",
@@ -1493,11 +1548,11 @@
      },
      {
       "from": 2,
-      "to": 4,
-      "text": "Hold Sedan and Brussels by 19 May. Whichever door opens wider, send the reserves through it."
+      "to": 7,
+      "text": "Hold Sedan and Brussels together at the end of any turn up to 28 May. Whichever door opens wider, send the reserves through it."
      },
      {
-      "from": 5,
+      "from": 8,
       "to": 9,
       "text": "Join the two thrusts. Any Allied units caught between them can be cut off and made to surrender."
      },
@@ -2410,6 +2465,15 @@
         "atEndOfTurn": 8,
         "points": 2
        }
+      },
+      {
+       "kind": "aiAim",
+       "places": [
+        "Boulogne",
+        "Calais",
+        "Dunkirk"
+       ],
+       "turns": 5
       }
      ],
      "aiWeight": 1,
@@ -3036,7 +3100,13 @@
   "germanDecisiveAt": 65,
   "alliedVictoryAt": 8,
   "alliedDecisiveAt": -22,
-  "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."
+  "known": {
+   "germanVictoryAt": 47,
+   "germanDecisiveAt": 72,
+   "alliedVictoryAt": -5,
+   "alliedDecisiveAt": -35
+  },
+  "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw. In games with known results, scoring.known replaces the marks."
  },
  "history": {
   "taken": {
@@ -3768,5 +3838,190 @@
     "35,42"
    ]
   }
+ },
+ "whatIfs": [
+  {
+   "id": "georges-reserve",
+   "name": "Gamelin listens to Georges",
+   "side": "allied",
+   "text": "A real reserve: the 2e and 4e DCR and the 6th Army arrive a turn earlier, and Rail reserves costs 1 less on turns 1 to 5.",
+   "effects": [
+    {
+     "kind": "arrival",
+     "ids": [
+      "a-2dcr",
+      "a-4dcr",
+      "a-6a",
+      "a-6a-vii"
+     ],
+     "delta": -1
+    },
+    {
+     "kind": "orderCost",
+     "id": "rail",
+     "side": "allied",
+     "delta": -1,
+     "from": 1,
+     "to": 5
+    }
+   ]
+  },
+  {
+   "id": "belgium-early",
+   "name": "Belgium lets the French in early",
+   "side": "allied",
+   "text": "Brussels drops its neutrality in time: the Belgian army is dug in on turns 1 and 2, and Allied infantry moves 1 further on those turns.",
+   "effects": [
+    {
+     "kind": "dig",
+     "filter": {
+      "side": "allied",
+      "nation": "be"
+     },
+     "from": 1,
+     "to": 2
+    },
+    {
+     "kind": "moveBonus",
+     "filter": {
+      "side": "allied",
+      "foot": true
+     },
+     "amount": 1,
+     "from": 1,
+     "to": 2
+    }
+   ]
+  },
+  {
+   "id": "grounded",
+   "name": "Fog over the Meuse",
+   "side": "allied",
+   "text": "Low cloud on the first day: no Stuka strikes, paratroops or Luftwaffe cover on turn 1.",
+   "effects": [
+    {
+     "kind": "blockOrder",
+     "id": "stuka",
+     "side": "german",
+     "from": 1,
+     "to": 1
+    },
+    {
+     "kind": "blockOrder",
+     "id": "paras",
+     "side": "german",
+     "from": 1,
+     "to": 1
+    },
+    {
+     "kind": "blockOrder",
+     "id": "luftwaffe-cover",
+     "side": "german",
+     "from": 1,
+     "to": 1
+    }
+   ]
+  },
+  {
+   "id": "b1-fuelled",
+   "name": "The B1 bis are fuelled",
+   "side": "allied",
+   "text": "The heavy tanks of the DCRs have their fuel trucks with them: they lose Fuel-hungry.",
+   "effects": [
+    {
+     "kind": "traits",
+     "filter": {
+      "side": "allied",
+      "ids": [
+       "a-1dcr",
+       "a-2dcr",
+       "a-3dcr",
+       "a-4dcr"
+      ]
+     },
+     "remove": [
+      "fuelHungry"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "no-halt",
+   "name": "No halt orders",
+   "side": "german",
+   "text": "Hitler trusts his generals: the two halt-order turning points never come up.",
+   "effects": [
+    {
+     "kind": "skipCards",
+     "ids": [
+      "halt1",
+      "haltorder"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "okh-reserves",
+   "name": "OKH releases its reserves at once",
+   "side": "german",
+   "text": "XL and XLIV Corps and the SS-Totenkopf Division arrive a turn earlier.",
+   "effects": [
+    {
+     "kind": "arrival",
+     "ids": [
+      "g-xl",
+      "g-xliv",
+      "g-xxxix"
+     ],
+     "delta": -1
+    }
+   ]
+  }
+ ],
+ "commanders": {
+  "german": [
+   {
+    "id": "rundstedt",
+    "name": "Gerd von Rundstedt",
+    "style": "methodical",
+    "blurb": "Methodical: picks one point of main effort and masses there before he attacks.",
+    "signature": {
+     "name": "Schwerpunkt",
+     "text": "The attack he massed for goes in with everything behind it."
+    }
+   },
+   {
+    "id": "guderian",
+    "name": "Heinz Guderian",
+    "style": "bold",
+    "blurb": "Fast and bold: takes risks, prefers hasty attacks and outruns his supply.",
+    "signature": {
+     "name": "Drive on",
+     "text": "Once over the Meuse, his panzers drive on past their orders: +1 movement for one turn."
+    }
+   }
+  ],
+  "allied": [
+   {
+    "id": "gamelin",
+    "name": "Maurice Gamelin",
+    "style": "rigid",
+    "blurb": "Slow to react and rigid: he waits to be sure of the German axis, then holds every line.",
+    "signature": {
+     "name": "Conquer or die",
+     "text": "When the breach is plain, the reserves go to it and the line is told to hold to the last."
+    }
+   },
+   {
+    "id": "georges",
+    "name": "Alphonse Georges",
+    "style": "counterpuncher",
+    "blurb": "Counterpuncher: throws his armour at any panzer that runs ahead of its support.",
+    "signature": {
+     "name": "Counterstroke",
+     "text": "A panzer unit runs ahead of its support: Counterattack is free that turn."
+    }
+   }
+  ]
  }
 }

@@ -179,20 +179,23 @@ CAMPAIGN_PLANS = {
          "effects": [{"kind": "freeOrder", "id": "blitz", "from": 1, "to": 1}],
          "objective": {"label": "Reach the sea", "hold": ["Abbeville", "Boulogne", "Calais", "Dunkirk"], "any": True, "reach": True, "atEndOfTurn": 8, "points": 5},
          "reveal": {"unitsNear": {"places": ["Sedan", "Dinant", "Charleville"], "radius": 1, "mech": True}},
-         "aiTargets": ["Sedan", "Abbeville"], "aiRoutes": {"g-xix": "Sedan", "g-xli": "Sedan", "g-xiv": "Sedan", "g-xv": "Namur"},
+         "aiTargets": ["Sedan", "Abbeville", "Dunkirk"], "aiAimUntil": 10, "aiRoutes": {"g-xix": "Sedan", "g-xli": "Sedan", "g-xiv": "Sedan", "g-xv": "Namur"},
          "history": "Manstein's plan, issued 24 February 1940. It worked: the best Allied armies walked into Belgium and were cut off."},
         {"id": "g2", "name": "Gelb I", "aiWeight": 30,
          "blurb": "The 1914 road: all four panzer corps through central Belgium.",
-         "gain": "Schwerpunkt is free north of Namur on turns 1 to 3; Stuka strike costs 1 less on turns 1 and 2; your massed panzers attack one column better in Belgium on turns 1 and 2; Belgium is worth 4 more points if it gives up.", "give": "Only infantry and XIV Motorised in the Ardennes.",
+         "gain": "Schwerpunkt is free north of Namur on turns 1 to 3; Stuka strike costs 1 less on turns 1 and 2; your massed panzers attack one column better in Belgium on turns 1 and 2; Belgium is worth 4 more points if it gives up, and from turn 7 it gives up when you hold 2 of its cities (not 3).", "give": "Only infantry and XIV Motorised in the Ardennes.",
          "watch": "A full Allied line on the Dyle, head-on on open ground.",
          "setup": {"at": {"g-xix": H(6.40, 50.85), "g-xli": H(6.30, 50.72), "g-xv": H(6.35, 50.55)}},
          "effects": [{"kind": "freeOrder", "id": "schwerpunkt", "from": 1, "to": 3, "area": area(["Brussels", "Gembloux", "Liege", "Maastricht", "Leuven", "Namur", "Antwerp"], 4)},
                      {"kind": "orderCost", "id": "stuka", "delta": -1, "from": 1, "to": 2},
                      {"kind": "columnShift", "shift": 1, "from": 1, "to": 2, "attacker": {"mech": True}, "area": area(["Brussels", "Gembloux", "Liege", "Maastricht", "Leuven", "Namur", "Antwerp"], 4)},
-                     {"kind": "surrenderBonus", "nation": "be", "points": 4}],
+                     {"kind": "surrenderBonus", "nation": "be", "points": 4},
+                     # Round 11d: Belgium's will breaks by 28 May (turn 7). Sims, 18 games each: from turn 6 Gelb I averaged
+                     # +30, from turn 7 +5, never -3 (Normal AI v AI).
+                     {"kind": "later", "delay": 6, "effects": [{"kind": "surrenderNeed", "nation": "be", "delta": -1}]}],
          "objective": {"label": "Knock out Belgium", "hold": ["Brussels", "Antwerp"], "any": True, "atEndOfTurn": 7, "points": 4},
          "reveal": {"unitsNear": {"places": ["Gembloux", "Brussels"], "radius": 3, "mech": True}},
-         "aiTargets": ["Brussels", "Antwerp"],
+         "aiTargets": ["Brussels", "Antwerp", "Lille", "Dunkirk"], "aiAimUntil": 10,
          "history": "Halder's first plan, October 1939. Over the winter Hitler and Manstein pushed the weight south."},
         {"id": "g3", "name": "Two thrusts", "aiWeight": 35,
          "blurb": "Sedan and the Belgian plain: XIX Panzer and XIV Motorised at Sedan, XLI and XV Panzer join XVI in the north.",
@@ -200,9 +203,11 @@ CAMPAIGN_PLANS = {
          "watch": "A reserve behind Sedan, or a full Dyle line.",
          "setup": {"at": {"g-xli": H(6.30, 50.72), "g-xv": H(6.35, 50.55)}},
          "effects": [{"kind": "freeOrder", "id": "schwerpunkt", "from": 1, "to": 2}],
-         "objective": {"label": "Both doors", "hold": ["Sedan", "Brussels"], "atEndOfTurn": 4, "points": 4},
+         "objective": {"label": "Both doors", "hold": ["Sedan", "Brussels"], "reach": True, "atEndOfTurn": 7, "points": 4},
          "reveal": {"unitsNear": {"places": ["Gembloux"], "radius": 3, "mech": True}},
-         "aiTargets": ["Sedan", "Brussels"], "aiRoutes": {"g-xix": "Sedan", "g-xli": "Sedan", "g-xvi": "Brussels", "g-9pz": "Antwerp"},
+         "aiTargets": ["Sedan", "Brussels"], "aiAimUntil": 7,
+         "aiRoutes": {"g-xix": "Sedan", "g-xiv": "Sedan", "g-xli": "Brussels", "g-xv": "Brussels", "g-xvi": "Brussels", "g-9pz": "Antwerp"},
+         "aiLegs": {"g-xix": ["Laon", "Abbeville"], "g-xiv": ["Laon"], "g-xli": ["Lille"], "g-xvi": ["Lille"]},
          "history": "Hitler's own idea of November 1939: a thrust toward Sedan beside the main attack in Belgium."},
     ],
     "allied": [
@@ -288,13 +293,13 @@ ADVICE = {
     "g2": ("General Franz Halder, Chief of the General Staff", [
         A(1, 2, "Mass the panzers north of Namur. Schwerpunkt is free there: put it where the Belgians are weakest."),
         A(3, 6, "Brussels or Antwerp by 28 May: either one opens Belgium. Hit them before the French dig in on the Dyle."),
-        A(7, 8, "With Belgium gone, swing south-west on Lille and Arras. Keep a corps watching your southern flank."),
+        A(7, 8, "With Brussels taken, swing west on Lille and the coast at Dunkirk. Keep a corps watching your southern flank."),  # history: please check
         A(9, 15, "Now drive on Paris. The Somme and the Aisne are the last lines."),
     ]),
     "g3": ("General Gerd von Rundstedt, Army Group A", [
         A(1, 1, "Two blows: XIX Panzer at Sedan, the rest in Belgium. Use the free Schwerpunkt where the line looks thinnest."),
-        A(2, 4, "Hold Sedan and Brussels by 19 May. Whichever door opens wider, send the reserves through it."),
-        A(5, 9, "Join the two thrusts. Any Allied units caught between them can be cut off and made to surrender."),
+        A(2, 7, "Hold Sedan and Brussels together at the end of any turn up to 28 May. Whichever door opens wider, send the reserves through it."),  # history: please check
+        A(8, 9, "Join the two thrusts. Any Allied units caught between them can be cut off and made to surrender."),
         A(10, 15, "Finish the north, then go for Paris before 12 June."),
     ]),
     "a1": ("General Gaston Billotte, 1st Army Group", [
@@ -440,7 +445,8 @@ CAMPAIGN_CARDS = [
       "The panzers have reached the sea. The Allied armies in the north are cut off, and France lies open to the south.",
       O("Wheel north to the ports", "Armour near the coast gets +2 movement now; +2 points if you hold Boulogne and Calais at the end of turn 8.",
         [{"kind": "moveBonus", "filter": {"side": DE, "mech": True, "area": area(COAST, 4)}, "amount": 2, "turns": 1},
-         {"kind": "objective", "objective": {"label": "Take the Channel ports", "hold": ["Boulogne", "Calais"], "atEndOfTurn": 8, "points": 2}}], historical=True, ai=1),
+         {"kind": "objective", "objective": {"label": "Take the Channel ports", "hold": ["Boulogne", "Calais"], "atEndOfTurn": 8, "points": 2}},
+         {"kind": "aiAim", "places": ["Boulogne", "Calais", "Dunkirk"], "turns": 5}], historical=True, ai=1),
       O("Strike south over the Somme", "Pontoon bridge and Schwerpunkt are free on the Somme now; the 10th Army arrives late. For 2 turns, Allied evacuation costs 1 less.",
         [{"kind": "freeOrder", "id": "pontoon", "turns": 1, "area": area(["Abbeville", "Amiens"], 3)},
          {"kind": "freeOrder", "id": "schwerpunkt", "turns": 1, "area": area(["Abbeville", "Amiens"], 3)},
@@ -559,7 +565,9 @@ campaign = {
         {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4},
     ],
     "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 40, "germanDecisiveAt": 65, "alliedVictoryAt": 8, "alliedDecisiveAt": -22,
-                "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."},
+                # Known results and hidden reserves (options.combat 'known'): marks retuned by sim (engine-combat).
+                "known": {"germanVictoryAt": 47, "germanDecisiveAt": 72, "alliedVictoryAt": -5, "alliedDecisiveAt": -35},
+                "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw. In games with known results, scoring.known replaces the marks."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15
 quick_units = [u for u in GERMAN if u["id"] in {"g-xix", "g-xli", "g-xiv", "g-vi", "g-xviii"}] + \
@@ -603,7 +611,9 @@ quick = {
     "units": quick_units,
     "plans": QUICK_PLANS, "cards": QUICK_CARDS,
     "disabledInitiatives": ["paras", "evacuate"],
-    "scoring": {"germanPointsPerAlliedStep": 1, "maxStepPoints": 4, "germanVictoryAt": 8, "germanDecisiveAt": 12, "alliedVictoryAt": 4, "alliedDecisiveAt": 0},
+    "scoring": {"germanPointsPerAlliedStep": 1, "maxStepPoints": 4, "germanVictoryAt": 8, "germanDecisiveAt": 12, "alliedVictoryAt": 4, "alliedDecisiveAt": 0,
+                # Known results and hidden reserves (options.combat 'known'): marks retuned by sim (engine-combat).
+                "known": {"germanVictoryAt": 9, "germanDecisiveAt": 13, "alliedVictoryAt": 5, "alliedDecisiveAt": 1}},
 }
 # ---------- what happened in 1940, for the History's verdict end screen ----------
 # taken: the turn in which Germany took each place in 1940 (campaign turns are 3 days from 10 May; quick battle turns are
@@ -656,6 +666,79 @@ quick["history"] = {
         5: front_hexes([(3.4, 49.62), (3.65, 49.55), (3.9, 49.5), (4.37, 49.5), (4.75, 49.5), (4.92, 49.52), (5.1, 49.58), (5.35, 49.55)]),
     },
 }
+
+# ---------- round 11d: what-if dials and enemy commanders ----------
+# What-ifs are off by default; the player turns them on at the start (newGame options.whatIfs). Each changes the
+# opening through the plan effects interpreter. side: the side it helps. Texts are placeholders.  # history: please check
+# Sim numbers: the average score change (+ is better for Germany) against the same games without it, AI v AI Normal,
+# round 11d data (campaign: matchups 4, 36 games; quick: matchups 40, 160 games). A changed opening changes the whole
+# game, so a campaign figure is only good to about +-9 points; the quick battle's to about +-1.
+DCRS = ["a-1dcr", "a-2dcr", "a-3dcr", "a-4dcr"]
+WHATIF_GROUNDED = {"id": "grounded", "name": "Fog over the Meuse", "side": AL,
+                   "text": "Low cloud on the first day: no Stuka strikes, paratroops or Luftwaffe cover on turn 1.",  # history: please check
+                   "effects": [{"kind": "blockOrder", "id": i, "side": DE, "from": 1, "to": 1} for i in ("stuka", "paras", "luftwaffe-cover")]}
+WHATIF_B1 = {"id": "b1-fuelled", "name": "The B1 bis are fuelled", "side": AL,
+             "text": "The heavy tanks of the DCRs have their fuel trucks with them: they lose Fuel-hungry.",  # history: please check
+             "effects": [{"kind": "traits", "filter": {"side": AL, "ids": DCRS}, "remove": ["fuelHungry"]}]}
+campaign["whatIfs"] = [
+    # sim: score change +7.3 (36 games; every game changed)
+    {"id": "georges-reserve", "name": "Gamelin listens to Georges", "side": AL,
+     "text": "A real reserve: the 2e and 4e DCR and the 6th Army arrive a turn earlier, and Rail reserves costs 1 less on turns 1 to 5.",  # history: please check
+     "effects": [{"kind": "arrival", "ids": ["a-2dcr", "a-4dcr", "a-6a", "a-6a-vii"], "delta": -1},
+                 {"kind": "orderCost", "id": "rail", "side": AL, "delta": -1, "from": 1, "to": 5}]},
+    # sim: score change -2.0 (36 games; every game changed)
+    {"id": "belgium-early", "name": "Belgium lets the French in early", "side": AL,
+     "text": "Brussels drops its neutrality in time: the Belgian army is dug in on turns 1 and 2, and Allied infantry moves 1 further on those turns.",  # history: please check
+     "effects": [{"kind": "dig", "filter": {"side": AL, "nation": "be"}, "from": 1, "to": 2},
+                 {"kind": "moveBonus", "filter": {"side": AL, "foot": True}, "amount": 1, "from": 1, "to": 2}]},
+    # sim: score change +8.1 (36 games; every game changed)
+    WHATIF_GROUNDED,
+    # sim: score change -0.6 (36 games; 24 changed)
+    WHATIF_B1,
+    # sim: score change +4.2 (36 games; 21 changed)
+    {"id": "no-halt", "name": "No halt orders", "side": DE,
+     "text": "Hitler trusts his generals: the two halt-order turning points never come up.",  # history: please check
+     "effects": [{"kind": "skipCards", "ids": ["halt1", "haltorder"]}]},
+    # sim: score change +1.9 (36 games; every game changed)
+    {"id": "okh-reserves", "name": "OKH releases its reserves at once", "side": DE,
+     "text": "XL and XLIV Corps and the SS-Totenkopf Division arrive a turn earlier.",  # history: please check
+     "effects": [{"kind": "arrival", "ids": ["g-xl", "g-xliv", "g-xxxix"], "delta": -1}]},
+]
+# The quick battle is short, so its dials are a little stronger than the campaign's.
+quick["whatIfs"] = [
+    # sim: score change +0.0 (160 games; 124 changed)
+    {"id": "grounded", "name": "Fog over the Meuse", "side": AL,
+     "text": "Two days of low cloud: no Stuka strikes or Luftwaffe cover on turns 1 and 2.",  # history: please check
+     "effects": [{"kind": "blockOrder", "id": i, "side": DE, "from": 1, "to": 2} for i in ("stuka", "luftwaffe-cover")]},
+    # sim: score change -0.9 (160 games; 116 changed)
+    {"id": "b1-fuelled", "name": "The B1 bis are fuelled", "side": AL,
+     "text": "The 2e and 3e DCR come up complete, with their fuel trucks: full strength, and they lose Fuel-hungry.",  # history: please check
+     "effects": [{"kind": "traits", "filter": {"side": AL, "ids": DCRS}, "remove": ["fuelHungry"]},
+                 {"kind": "steps", "filter": {"side": AL, "ids": ["a-3dcr"]}, "delta": 1},
+                 {"kind": "later", "delay": 1, "effects": [{"kind": "steps", "filter": {"side": AL, "ids": ["a-2dcr"]}, "delta": 1}]}]},
+    # sim: score change +0.1 (160 games; 65 changed)
+    {"id": "bridging-ready", "name": "The bridging columns are up front", "side": DE,
+     "text": "Kleist's bridging trains got through the Ardennes jams: Pontoon bridge is free on turns 1 and 2.",  # history: please check
+     "effects": [{"kind": "freeOrder", "id": "pontoon", "side": DE, "from": 1, "to": 2}]},
+]
+# Commanders: the computer plays the side in its commander's style (knobs in src/engine/commanders.ts). The first of
+# each list is the default, with neutral knobs: the computer as it was. Texts are placeholders.  # history: please check
+CMD_RUNDSTEDT = {"id": "rundstedt", "name": "Gerd von Rundstedt", "style": "methodical",
+                 "blurb": "Methodical: picks one point of main effort and masses there before he attacks.",  # history: please check
+                 "signature": {"name": "Schwerpunkt", "text": "The attack he massed for goes in with everything behind it."}}  # history: please check
+CMD_GUDERIAN = {"id": "guderian", "name": "Heinz Guderian", "style": "bold",
+                "blurb": "Fast and bold: takes risks, prefers hasty attacks and outruns his supply.",  # history: please check
+                "signature": {"name": "Drive on", "text": "Once over the Meuse, his panzers drive on past their orders: +1 movement for one turn."}}  # history: please check
+CMD_GAMELIN = {"id": "gamelin", "name": "Maurice Gamelin", "style": "rigid",
+               "blurb": "Slow to react and rigid: he waits to be sure of the German axis, then holds every line.",  # history: please check
+               "signature": {"name": "Conquer or die", "text": "When the breach is plain, the reserves go to it and the line is told to hold to the last."}}  # history: please check
+CMD_GEORGES = {"id": "georges", "name": "Alphonse Georges", "style": "counterpuncher",
+               "blurb": "Counterpuncher: throws his armour at any panzer that runs ahead of its support.",  # history: please check
+               "signature": {"name": "Counterstroke", "text": "A panzer unit runs ahead of its support: Counterattack is free that turn."}}  # history: please check
+for _scn in (campaign, quick):
+    _scn["sides"]["german"]["commander"] = CMD_RUNDSTEDT
+    _scn["sides"]["allied"]["commander"] = CMD_GAMELIN
+    _scn["commanders"] = {"german": [CMD_RUNDSTEDT, CMD_GUDERIAN], "allied": [CMD_GAMELIN, CMD_GEORGES]}
 
 check(campaign["units"]); check(quick["units"])
 for name, data in (("france-1940", campaign), ("sedan-1940", quick)):
