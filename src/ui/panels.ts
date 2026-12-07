@@ -23,7 +23,7 @@ import {
   isHeld, nationWord, noteLessonShown, rollCall, stuckReason, threatsTo, townName,
 } from './clarity';
 import { sinceLive } from './overlay';
-import { canRestart, turnsBack } from './turns';
+import { canRestart, restartsAfterRecon, turnsBack } from './turns';
 import { advanceGuide, afterRender as afterGuide, isGuided, renderGuideEnd } from './guide';
 import { frontTurn } from './verdict';
 import { renderCabinet } from './medals';
@@ -316,7 +316,7 @@ function turnsMenu(ui: UI): string {
   const earlier = turnsBack(ui).filter((t) => t < game.turn);
   const ask = ui.confirmBack;
   const restart = canRestart(ui)
-    ? `<button data-action="restart-turn" class="${ask === game.turn ? 'danger' : ''}">${ic('retry', 15)} ${ask === game.turn ? `Click again to restart turn ${game.turn}` : 'Restart this turn'}</button>` : '';
+    ? `<button data-action="restart-turn" class="${ask === game.turn ? 'danger' : ''}"${restartsAfterRecon(ui) ? ' title="Starts again from just after your air reconnaissance: what it found stays found."' : ''}>${ic('retry', 15)} ${ask === game.turn ? `Click again to restart turn ${game.turn}` : 'Restart this turn'}</button>` : '';
   const back = earlier.length && !game.gameOver
     ? `<div class="menu-back"><span>${ic('rewind', 15)} Back to turn</span>${earlier.map((t) => `<button class="tchip ${ask === t ? 'danger' : ''}" data-action="back-to" data-turn="${t}" title="${dateOf(world, t)}${ask === t ? ': click again to go back' : ''}">${ask === t ? `${t}?` : t}</button>`).join('')}</div>` : '';
   return restart || back ? `<div class="menu-turns">${restart}${back}</div>` : '';
@@ -722,12 +722,12 @@ export function traitLine(game: GameState, u: Unit, me: Side): string {
   return parts.join(' ');
 }
 
-export function oddsInWords(world: World, p: ReturnType<typeof previewCombat>): string {
+export function oddsInWords(world: World, p: ReturnType<typeof previewCombat>, known = false): string {
   const raw = world.rules.combat.columns[p.baseColumn].label;
   const a = half(p.attack), d = half(p.defense);
   // Shown strengths are rounded, so give the exact ratio too: 15.5 against 4.5 is 3.4 to 1, which is the 3:1 column.
   const ratio = p.defense > 0 ? ` (exactly ${(p.attack / p.defense).toFixed(1)} to 1)` : '';
-  if (p.column === p.baseColumn) return `Strength ${a} against ${d}${ratio}: odds ${raw}.`;
+  if (p.column === p.baseColumn) return `Strength ${a} against ${d}${ratio}: ${known ? `a ${raw} attack` : `odds ${raw}`}.`;
   return `Strength ${a} against ${d}${ratio} is ${raw}; the bonuses and penalties (see why) make it ${p.columnLabel} (${p.column > p.baseColumn ? 'better' : 'worse'}).`;
 }
 

@@ -721,6 +721,9 @@ svg.ic.gold { color: var(--accent); }
 .spips i.fall { background: #ff8a80; border-color: #ff8a80; animation: pip-fall 1.2s ease-in .5s forwards; }
 @keyframes pip-fall { to { transform: translateY(14px) rotate(40deg); opacity: 0; } }
 .res-def .pts { margin-left: auto; font-weight: 800; }
+.res-def .rd-name { flex: 0 1 auto; min-width: 0; }
+.res-def .chip, .res-def .pts, .res-def .spips { flex: none; white-space: nowrap; }
+.res-def .chip { display: inline-flex; align-items: center; gap: 2px; }
 .res-def .pts.good { color: #6fd39a; }
 .res-def .pts.bad { color: #ff8a80; }
 .res-btns { align-items: center; }
@@ -954,6 +957,7 @@ svg.ic.gold { color: var(--accent); }
 .gd-tail.right { left: -8px; transform: rotate(-45deg); }
 .gd-tail.left { right: -8px; transform: rotate(135deg); }
 .gd-card { pointer-events: auto; left: 50%; top: 26%; transform: translateX(-50%); background: #1b222d; color: #f4f1e8; border: 1.5px solid #f2b233; border-radius: 18px; padding: 22px 30px; box-shadow: 0 20px 50px rgba(0,0,0,.55); text-align: center; min-width: 380px; }
+.gd-card.asking .gd-row { justify-content: center; margin-top: 14px; }
 .gd-kicker { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #a9b0ba; }
 .gd-title { font-size: 26px; font-weight: 800; margin: 8px 0 4px; }
 .gd-sub { font-size: 14px; color: #cfd4da; }
@@ -1203,6 +1207,8 @@ svg.ic.gold { color: var(--accent); }
 .kn-changed { color: #f6d58a; margin: 6px 0; }
 .res-pill { position: absolute; top: 46px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; background: rgba(20, 26, 33, .9); border: 1px solid #2f7f9e; color: var(--text); white-space: nowrap; }
 .rs-btn.on { border-color: #5bc0eb; color: #bdeefe; }
+/* The plate lets clicks through to the map, except on its own buttons (round 12: Hold in reserve could not be clicked). */
+.ucard button, .ucard a, .ucard [data-action] { pointer-events: auto; }
 .uc-res { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; }
 .uc-res .rs-btn { padding: 2px 8px; font-size: 12px; }
 .uc-res .link { color: #bdeefe; }

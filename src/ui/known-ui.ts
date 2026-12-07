@@ -34,7 +34,7 @@ export function meaning(world: World, game: GameState, kf: Pick<KnownForecast, '
   // The planner's header already names the defender, so the sentence says "it".
   if (r === 'AL') return `${strongest ? shortName(strongest.name) : 'Your strongest unit'} loses a step; ${def} holds.`;
   if (r === 'NE') return 'Nothing gives: nobody loses a step.';
-  if (kf.wipedOut || (kf.outcome === 'take' && !retreats)) return `It is wiped out${gain}.`;
+  if (kf.wipedOut || (kf.outcome === 'take' && !retreats)) return `It is wiped out${gain}.${kf.pursuit ? ` Then pursue ${kf.pursuit} hex.` : ''}`;
   if (r === 'DB') return `It breaks: ${lost.replace('loses', '')} lost, and it falls back${gain}.${kf.pursuit ? ` Then pursue ${kf.pursuit} hex.` : ''}`.replace(':  ', ': ');
   if (retreats) return loss ? `It ${lost} and falls back${gain}.` : `It falls back a hex${gain}.`;
   return `It ${lost} but holds.`;
@@ -141,10 +141,10 @@ function directionWord(world: World, from: Hex, to: Hex): string {
 // The unit plate's reserve button (known games, your own units).
 export function reserveButton(world: World, game: GameState, u: Unit): string {
   if (!isKnownGame(game) || u.side !== viewer(game) || game.side !== u.side || game.gameOver) return '';
-  if (u.reserveSet !== undefined) return `<button class="ghost-btn rs-btn on" data-action="reserve" data-unit="${u.id}" title="In reserve: it holds still and backs up friends near it. Release it to move it again.">${ic('shield', 13)} In reserve · release</button>`;
+  if (u.reserveSet !== undefined) return `<button class="ghost-btn rs-btn on" data-action="reserve" data-unit="${u.id}" title="In reserve: it holds still and backs up friends near it. Release it to move it again. Key: R">${ic('shield', 13)} In reserve · release</button>`;
   const why = reserveBlock(world, game, u);
   if (why === "Headquarters, forts and garrisons can't be a reserve") return '';
-  return `<button class="ghost-btn rs-btn" data-action="reserve" data-unit="${u.id}" ${why ? `disabled title="${why}."` : `title="Hold it in reserve: it stays put and backs up friends ${game.side === 'german' ? 'within 2 hexes from the next enemy turn' : 'beside it from the second enemy turn'}. The enemy sees the unit, not the order."`}>${ic('shield', 13)} Hold in reserve</button>`;
+  return `<button class="ghost-btn rs-btn" data-action="reserve" data-unit="${u.id}" ${why ? `disabled title="${why}."` : `title="Hold it in reserve: it stays put and backs up friends ${game.side === 'german' ? 'within 2 hexes from the next enemy turn' : 'beside it from the second enemy turn'}. The enemy sees the unit, not the order. Key: R"`}>${ic('shield', 13)} Hold in reserve</button>`;
 }
 
 // The unit plate's reserve row (known games): the button for your own units in every phase, and what a reserve does
@@ -159,7 +159,7 @@ export function reserveLine(world: World, game: GameState, u: Unit): string {
     const L = reserveList(world, game, viewer(game));
     const e = [...L.own, ...L.enemySpotted].find((x) => x.unitId === u.id);
     const when = !e || e.ready ? 'now' : `from ${dateOf(world, e.readyTurn)}`;
-    const release = mine && game.side === u.side ? ` <button class="link rs-btn on" data-action="reserve" data-unit="${u.id}" title="Release it: it can move again${u.reserveSet === game.turn ? ' this turn' : ' next turn'}.">release</button>` : '';
+    const release = mine && game.side === u.side ? ` <button class="link rs-btn on" data-action="reserve" data-unit="${u.id}" title="Release it: it can move again${u.reserveSet === game.turn ? ' this turn' : ' next turn'}. Key: R">release</button>` : '';
     return `<div class="uc-res">${ic('shield', 13)} <b>${mine ? 'In reserve' : 'Enemy reserve (found)'}</b>: backs up ${mine ? 'friends' : 'its side'} ${within} ${when}; holds still.${release}</div>`;
   }
   if (!mine || game.side !== u.side) return '';

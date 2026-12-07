@@ -143,6 +143,6 @@ export function phaseTip(ui: UI): Tip | null {
 export function tipChip(tip: Tip | null, lead = 'Try'): string {
   if (!tip) return '';
   const data = tip.foe ? `data-foe="${tip.foe}"` : `data-unit="${tip.unit ?? ''}"`;
-  const title = tip.foe ? 'The attack most likely to take a hex. Hover to see the odds, click to plan it.' : 'Hover to see it on the map, click to pick the unit.';
+  const title = tip.foe ? 'The attack most likely to take a hex. Hover to see what it would do, click to plan it.' : 'Hover to see it on the map, click to pick the unit.';
   return `<button class="ab-chip tip" data-action="tip" data-key="${tip.key}" data-hl="${tip.key}" ${data} title="${title}"><span class="tip-lead">${lead}:</span> ${tip.text}</button>`;
 }

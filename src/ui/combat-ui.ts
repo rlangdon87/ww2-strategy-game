@@ -2,7 +2,7 @@
 // bar, the odds with a one-word verdict, the arms slots ("lit = bonus earned"), the six die faces in words, one
 // "why" line and factor chips; the full reasoning sits behind "why, in words". Result: a stamp (RETREATS,
 // LOSES 1, BROKEN...), the roll, the defender's strength pips with the lost one falling, Advance + risk chip.
-import { type CombatPreview, attackStrength, canProbe, defenseStrength, eligibleAttackers, forecastFromPreview, knownForecast, previewCombat, STEADY_MIN_GOOD, shortMod, KNOWN_WORD } from '../engine/combat';
+import { type CombatPreview, attackStrength, canProbe, defenseStrength, eligibleAttackers, forecastFromPreview, knownForecast, previewCombat, STEADY_MIN_GOOD, shortMod, KNOWN_WORD, WIPED_OUT_WORD } from '../engine/combat';
 import { knownBody, revealHtml } from './known-ui';
 import { canPrepare, preparedBy } from '../engine/tactics';
 import { distance, hexKey } from '../engine/hex';
@@ -194,7 +194,7 @@ export function renderPlanner(ui: UI): string {
     ].filter(Boolean).join('');
     const segs = styles.length > 1 ? `<div class="segs">${styles.map((st) => `<button class="seg ${p.style === st ? 'on' : ''}" data-action="attack-style" data-style="${st}" title="${styleText(st, isKnownGame(game))}">${st[0].toUpperCase() + st.slice(1)}</button>`).join('')}</div>` : '';
     const armsHtml = p.style !== 'probe' ? `<div class="arms-h small muted">${firstUse('arms', 'Lit = bonus earned')}</div><div class="arms">${slot(arms.tanks, 'tank', 'Tanks', tHint)}${slot(arms.infantry, 'infantry', 'Inf', iHint)}${slot(arms.support, 'plane', 'Air', sHint)}</div>` : '';
-    const why = p.modifiers.length && p.style !== 'probe' ? `<details class="mods-d"><summary class="small">why, in words</summary><div class="small muted">${oddsInWords(world, p)}</div><ul class="mods">${sortedMods(p.modifiers).map((m) => `<li><b class="chip ${m.shift > 0 ? 'up' : m.shift < 0 ? 'down' : 'note'}">${m.shift ? `${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)}` : '·'}</b> ${plainMod(m)}</li>`).join('')}</ul><div class="small muted">${styleText(p.style, isKnownGame(game))}</div></details>` : '';
+    const why = p.modifiers.length && p.style !== 'probe' ? `<details class="mods-d"><summary class="small">why, in words</summary><div class="small muted">${oddsInWords(world, p, isKnownGame(game))}</div><ul class="mods">${sortedMods(p.modifiers).map((m) => `<li><b class="chip ${m.shift > 0 ? 'up' : m.shift < 0 ? 'down' : 'note'}">${m.shift ? `${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)}` : '·'}</b> ${plainMod(m)}</li>`).join('')}</ul><div class="small muted">${styleText(p.style, isKnownGame(game))}</div></details>` : '';
     const foot = `<div class="row planner-foot"><button class="primary" data-action="attack">${p.style === 'probe' ? 'Probe' : 'Attack'}</button>${prepUnits.length && game.turn < world.scenario.turns ? `<button data-action="prepare" title="${prepUnits.map((u) => u.name).join(', ')} stand still this turn and get ready. Next turn an attack on this hex that includes ${prepUnits.length > 1 ? 'one of them' : 'it'} is 1 step better and ignores thick armour. The enemy sees the marker.">${ic('aim', 13)}Prepare</button>` : ''}<button data-action="cancel-attack">Cancel</button>`;
     // Known results: one result on a track, no dice (known-ui.ts).
     const kf = isKnownGame(game) ? knownForecast(world, chosen, target, game, { style: ui.attackStyle ?? undefined, viewer: me }) : undefined;
@@ -234,7 +234,9 @@ export function renderResult(ui: UI): string {
   const after = def && def.onMap ? def.steps : 0;
   const lost = Math.max(0, before - after);
   const pips = def ? Array.from({ length: maxSteps }, (_, i) => `<i class="${i < after ? 'on' : i < before ? 'fall' : ''}"></i>`).join('') : '';
-  const stamp = o.style === 'probe' ? 'PROBED' : o.known ? KNOWN_WORD[o.result].toUpperCase() : STAMP_WORD[o.result] ?? o.result;
+  // Known results: the planner's own word, "Wiped out" when the defender is destroyed (round 12: the card said "Pushed back").
+  const wiped = ok && !!def && (!def.onMap || def.steps <= 0);
+  const stamp = o.style === 'probe' ? 'PROBED' : o.known ? (wiped ? WIPED_OUT_WORD : KNOWN_WORD[o.result]).toUpperCase() : STAMP_WORD[o.result] ?? o.result;
   // The follow-up: the unit least at risk moves in; the risk is an icon and a number.
   const risks = adv.map((u) => ({ u, ex: exposureIfMoved(world, game, u.id, o.hexVacated!) }));
   risks.sort((a, b) => Number(!!a.ex) - Number(!!b.ex) || b.u.steps - a.u.steps);
@@ -261,7 +263,7 @@ export function renderResult(ui: UI): string {
     ${revealHtml(world, game, o)}
     ${o.steadied ? `<div class="steady-why">${ic('shield', 13)}Steady luck: your last good-odds attack failed, so this one couldn't.</div>` : ''}
     ${o.style !== 'probe' && !o.known && badRollWhy(p, o.roll, o.result) ? `<div class="bad-why">${ic('die', 13)}${badRollWhy(p, o.roll, o.result)}${!ok && game.options?.steadyLuck && goodChances(p).good >= STEADY_MIN_GOOD ? ' Steady luck: your next good-odds attack can\'t fail.' : ''}</div>` : ''}
-    ${def ? `<div class="res-def">${typeIcon(def.type)}${shortName(def.name)} <span class="spips">${pips}</span>${lost && def.onMap && def.steps > 0 ? `<span class="chip down" title="Strength steps it lost">−${lost} step${lost > 1 ? 's' : ''}</span>` : ''}${!def.onMap || def.steps <= 0 ? `<span class="chip down">${ic('cross', 10)}destroyed</span>` : ''}${o.pts ? `<span class="pts ${o.pts > 0 ? 'good' : 'bad'}" title="What this attack did to the score">${fmtPts(o.pts)} score</span>` : ''}</div>` : ''}
+    ${def ? `<div class="res-def">${typeIcon(def.type)}<span class="rd-name">${shortName(def.name)}</span> <span class="spips">${pips}</span>${lost && def.onMap && def.steps > 0 ? `<span class="chip down" title="Strength steps it lost">−${lost} step${lost > 1 ? 's' : ''}</span>` : ''}${!def.onMap || def.steps <= 0 ? `<span class="chip down">${ic('cross', 10)}destroyed</span>` : ''}${o.pts ? `<span class="pts ${o.pts > 0 ? 'good' : 'bad'}" title="What this attack did to the score">${fmtPts(o.pts)} score</span>` : ''}</div>` : ''}
     <div class="row res-btns">${best ? `<button class="primary" data-action="advance" data-unit="${best.u.id}" title="Move ${best.u.name} into ${place?.name ?? 'the gap'}">Advance ▸${gain ? ` <span class="gain">${fmtPts(me === 'german' ? gain : gain)}</span>` : ''}</button>${risk}` : ''}${risks[1] ? `<button data-action="advance" data-unit="${risks[1].u.id}" title="Move ${risks[1].u.name} in instead${risks[1].ex ? ' (it would be alone)' : ''}">${shortName(risks[1].u.name)}</button>` : ''}
     <button ${best ? '' : 'class="primary"'} data-action="dismiss">${best ? 'Stay' : 'OK'}</button></div>
     <details class="why-d"><summary class="small">why</summary><ul class="why-list">${rows.join('')}</ul>
