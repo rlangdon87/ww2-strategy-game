@@ -44,6 +44,7 @@ import { danger, earlyOpen, movesNote, reachMark, renderEurope, renderMap, unitB
 import { serviceLine } from './service';
 import { renderKey } from './key';
 import { keepClear } from './keep-clear';
+import { anyCoachSeen, coachFrame } from './known-coach';
 import { signatureMoment } from './options';
 import { pursueCard, reserveButton, reserveLine, reservePill } from './known-ui';
 import { objMet, objPlaces, objText, objVerb, renderBriefing, renderCard, renderGameOver, renderHandoff, renderHowTo, renderPlanPick, renderReport, renderStart } from './screens';
@@ -107,6 +108,7 @@ export function render(ui: UI) {
   advanceCoach(ui);
   advanceGuide(ui);
   firstUseTurn(`${world.scenario.id}|${game.turn}|${game.side}`);
+  coachFrame();
   const mapSvg = renderMap(ui);
   ui.root.innerHTML = `
     ${renderTopBar(ui)}
@@ -286,6 +288,7 @@ export function renderTopBar(ui: UI): string {
         <button data-action="howto">How to play</button>
         ${hasGuided() ? '<button data-action="tutorial">Play the guided battle</button>' : ''}
         ${hasGuidedAllies() ? '<button data-action="tutorial-allies">Guided battle: the Allies</button>' : ''}
+        ${anyCoachSeen() ? '<button data-action="coach-reset">Show the coach\'s tips again</button>' : ''}
         <button data-action="cabinet">Medals</button>
         ${readingLink('')}
         <button data-action="log">${ui.log ? 'Hide' : 'Show'} battle log</button>

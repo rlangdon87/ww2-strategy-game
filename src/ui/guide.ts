@@ -174,7 +174,7 @@ const FACE = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M4 14c0-5 4-8
 // The Allied lesson's coach: General Blanchard (French 1st Army) as he looked in 1940: a dark general's kepi with
 // its gold oak-leaf band and a khaki tunic (horizon blue was the 1914-18 colour; history thread, round 11.3).
 const FACE_FR = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M3.5 26c1-3.4 4.4-4.8 9.5-4.8s8.5 1.4 9.5 4.8z" fill="#a08a4c"/><path d="M11 21.4l2 2.2 2-2.2z" fill="#6f5f33"/><path d="M8.6 13.6c0 4.6 2 7.6 4.4 7.6s4.4-3 4.4-7.6z" fill="#d9c3a5"/><path d="M8.4 3.6h9.2l.9 8.6H7.5z" fill="#1d2230"/><rect x="7.3" y="9" width="11.4" height="3.4" rx=".5" fill="#c9a24a"/><path d="M8.6 10.7h1.6M11.2 10.7h1.6M13.8 10.7h1.6M16.2 10.7h1.4" stroke="#8a6a22" stroke-width=".9" stroke-linecap="round"/><path d="M8.6 4.6h8.8" stroke="#c9a24a" stroke-width=".6"/><path d="M6.6 12.2q6.4 2.6 12.8 0l-.3 1.3q-6.1 2.4-12.2 0z" fill="#0f1116"/></svg>';
-const coachOf = (ui: UI) => (viewer(ui.game!) === 'allied' ? { face: FACE_FR, name: 'Blanchard' } : { face: FACE, name: 'Guderian' });
+export const coachOf = (ui: UI): { face: string; name: string } => (viewer(ui.game!) === 'allied' ? { face: FACE_FR, name: 'Blanchard' } : { face: FACE, name: 'Guderian' });
 
 function bubbleHtml(ui: UI, say: string, btn: string, shake: boolean): string {
   const st = ui.guide!, n = guideBeats(ui)!.length;

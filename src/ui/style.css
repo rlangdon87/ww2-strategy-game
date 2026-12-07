@@ -1367,3 +1367,14 @@ svg.ic.gold { color: var(--accent); }
 
 /* The second guided lesson, under "New here?" on the start screen. */
 .start .tut-2 { display: block; margin: 6px 0 12px; font-size: 13px; }
+
+/* Round 11.9: the coach's one-line tips in a first Known game, inside the card that shows the thing. */
+.kc-line { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; padding: 7px 8px; border-radius: 8px; background: rgba(242, 178, 51, .13); border: 1px solid rgba(242, 178, 51, .55); font-size: 12.5px; line-height: 1.35; animation: kc-in .35s ease-out; }
+.kc-line .kc-face { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #56645a; border: 1.5px solid #c9cfc0; display: grid; place-items: center; }
+.kc-line .kc-face svg { width: 18px; height: 18px; }
+.kc-line .kc-say { flex: 1; }
+.kc-line .kc-say b { color: #f2b233; }
+.kc-line .kc-ok { display: inline-block; margin-left: 4px; padding: 1px 8px; font-size: 11.5px; border-radius: 6px; border: 1px solid #f2b233; background: transparent; color: #f2b233; cursor: pointer; pointer-events: auto; }
+.kc-line .kc-ok:hover { background: rgba(242, 178, 51, .2); }
+.kc-line + .kn-track, .kc-line + .kn-res { box-shadow: 0 0 0 2px rgba(242, 178, 51, .7); border-radius: 6px; }
+@keyframes kc-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }

@@ -31,6 +31,7 @@ import { beatNow, guideClick, isGuided, startGuide } from './guide';
 import { keepInvite, readInvite, shareChallenge } from './challenge';
 import { pickOptions } from './options';
 import { FLIP_HOLD, FLIP_TURN, pursuitTargets, restartFlip } from './known-ui';
+import { type CoachStep, coachActed, markCoachSeen, resetCoach } from './known-coach';
 export function startApp(root: HTMLElement): void {
   const saved = load();
   loadTurns(saved?.world.scenario.id ?? null, saved?.game ?? null);
@@ -888,6 +889,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
     }
     case 'cancel-target': ui.targeting = null; ui.orderPin = null; break;
     case 'attack': {
+      coachActed(); // the coach's line was read: doing the thing puts it away
       ui.confirmSkip = false;
       if (!ui.target) break;
       const ids = [...ui.attackers];
@@ -975,7 +977,9 @@ export function handleAction(ui: UI, action: string, el: Element) {
       break;
     }
     case 'dismiss': ui.lastOutcome = null; break;
-    case 'stop-pursuit': stopPursuit(ui); ui.notice = 'Pursuit over: the unit stays where it is.'; break;
+    case 'coach-ok': markCoachSeen(attr('step') as CoachStep); break;
+    case 'coach-reset': resetCoach(); ui.menu = false; ui.notice = "The coach's tips will show again."; break;
+    case 'stop-pursuit': coachActed(); stopPursuit(ui); ui.notice = 'Pursuit over: the unit stays where it is.'; break;
   }
 }
 
@@ -992,6 +996,7 @@ export function clickHex(ui: UI, hex: Hex) {
   if (game.side !== viewer(game) || game.gameOver) return;
   // Known results: pursuit after a Broken result. A click on a gold hex pursues; any other click ends it.
   if (ui.pursuer) {
+    coachActed();
     const who = ui.pursuer;
     const ok = pursuitTargets(ui).some((h) => h[0] === hex[0] && h[1] === hex[1]);
     if (!ok) stopPursuit(ui);
