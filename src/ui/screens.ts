@@ -21,6 +21,7 @@ import { scoreRowHtml, scoreRows } from './panels';
 import { retries, turnsBack } from './turns';
 import { ic } from './glyphs';
 import { renderVerdict } from './verdict';
+import { renderMedalsEnd } from './medals';
 // ---------- overlays ----------
 export function renderStart(ui: UI, overlay: boolean): string {
   const resume = overlay && ui.game && !ui.game.gameOver;
@@ -38,7 +39,7 @@ export function renderStart(ui: UI, overlay: boolean): string {
       </div></div>` : ''}
       <button class="primary" data-action="begin">Start battle</button>
     </div>` : '<p class="small muted">Pick a battle to start.</p>'}
-    <div class="row">${resume ? '<button data-action="close-overlay">Back to my game</button>' : ''}<button data-action="import">Load a saved game</button><a class="feedback" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Send feedback</a></div>
+    <div class="row">${resume ? '<button data-action="close-overlay">Back to my game</button>' : ''}<button data-action="import">Load a saved game</button><button data-action="cabinet">${ic('star', 14)} Medals</button><a class="feedback" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Send feedback</a></div>
     ${ui.notice && !ui.game ? `<p class="small"><b>${ui.notice}</b></p>` : ''}
     <div class="version">${VERSION_LABEL}</div>
     <input type="file" id="import-file" accept=".json" hidden />
@@ -282,6 +283,7 @@ export function renderGameOver(ui: UI): string {
     <h2>${title}</h2>
     <p>Germany finished on <b>${pts(sc.total)}</b>. Germany needed ${pts(S.germanVictoryAt)} or more to win; the Allies needed ${pts(S.alliedVictoryAt)} or less.</p>
     ${renderVerdict(ui)}
+    ${renderMedalsEnd(ui)}
     <table class="obj summary">
       ${scoreRows(world, game).map((r) => scoreRowHtml(r, me)).join('')}
       <tr><td><b>Final score</b></td><td class="num"><b>${pts(sc.total)}</b></td><td></td></tr>
