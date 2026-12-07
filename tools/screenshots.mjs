@@ -183,6 +183,43 @@ await session('known', desktop, [
   }],
 ]);
 
+// Real-mouse checks (round 12): the plate's Hold in reserve and release must take a real click at desktop and
+// tablet widths (the plate lets clicks through to the map, so a button there once could not be clicked).
+// A failure here fails the job, like a page error.
+for (const [w, h] of [[1440, 900], [1024, 768]]) {
+  await session(`mouse-${w}`, { width: w, height: h }, [
+    ['01-hold', async (page) => {
+      await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+      await startBattle('sedan-1940', 'german')(page); // Known results is the default
+      await pickPlan(page);
+      // Select a German unit that can go into reserve, in the Orders step.
+      const id = await page.evaluate(() => {
+        const w = window.__ww2; const g = w.ui.game;
+        for (const u of g.units.filter((x) => x.side === 'german' && x.onMap)) {
+          w.ui.selected = u.id; w.render();
+          if (document.querySelector('.ucard [data-action="reserve"]:not([disabled])')) return u.id;
+        }
+        return null;
+      });
+      if (!id) { errors.push(`mouse-${w}: no unit offers Hold in reserve on its plate`); return; }
+      const box = await page.locator('.ucard [data-action="reserve"]').first().boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(200);
+      const held = await page.evaluate((uid) => window.__ww2.ui.game.units.find((u) => u.id === uid).reserveSet !== undefined, id);
+      if (!held) errors.push(`mouse-${w}: a real click on Hold in reserve did nothing`);
+    }],
+    ['02-release', async (page) => {
+      const btn = page.locator('.ucard [data-action="reserve"]').first();
+      const id = await btn.getAttribute('data-unit');
+      const box = await btn.boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(200);
+      const held = await page.evaluate((uid) => window.__ww2.ui.game.units.find((u) => u.id === uid).reserveSet !== undefined, id);
+      if (held) errors.push(`mouse-${w}: a real click on release did nothing`);
+    }],
+  ]);
+}
+
 await browser.close();
 console.log(`screenshots saved to ${out}`);
 // The word-budget table: on the run's summary page when run in GitHub Actions, and in words.md beside the shots.

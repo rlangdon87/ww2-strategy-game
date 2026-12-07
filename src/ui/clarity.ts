@@ -283,7 +283,7 @@ export const GLOSS: Record<string, string> = {
   disrupted: 'Disrupted: hit by an air strike. Half attack until its next turn, and easier to hit.',
   step: 'Step: one block of a unit\'s strength (the white dots under the counter). A unit with no steps left is destroyed, and each step destroyed scores points.',
   supply: 'Supply: food, fuel and ammunition, traced from your map edge, held cities and HQs. Units cut off fight at half strength and surrender in the end.',
-  odds: 'Odds like 4:1 mean you are about 4 times stronger. Higher odds win more often.',
+  odds: 'Odds like 4:1 mean you are about 4 times stronger. Higher odds give better results.',
 };
 const GLOSS_RE: [RegExp, string][] = [
   [/\b(Exploit)\b/, 'exploit'], [/\b(command points?)\b/i, 'cp'], [/\b(Schwerpunkt)\b/, 'schwerpunkt'], [/\b(disrupted)\b/i, 'disrupted'],

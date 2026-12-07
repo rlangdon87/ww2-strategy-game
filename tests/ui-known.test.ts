@@ -6,11 +6,14 @@ import { newGame } from '../src/engine/game';
 import { knownForecast } from '../src/engine/combat';
 import { type Hex, neighbors } from '../src/engine/hex';
 import type { GameState, Unit } from '../src/engine/types';
-import { type UI, goalOf, isKnownGame, marks, marksNote } from '../src/ui/core';
+import { type UI, goalOf, isKnownGame, marks, marksNote, resetSelection, stopPursuit } from '../src/ui/core';
 import { commanderCard, optionsLine, pickOptions, renderSetupExtras, signatureMoment } from '../src/ui/options';
 import { ZONES, chunkName, knownBody, meaning, pursuitTargets, reserveButton, reserveLine, reservePill, revealHtml, zoneOf, zoneTrack } from '../src/ui/known-ui';
 import { effectLine, orderLine } from '../src/ui/orders';
 import { challengeUrl, parseChallenge } from '../src/ui/challenge';
+import { oddsInWords } from '../src/ui/panels';
+import { previewCombat } from '../src/engine/combat';
+import { readFileSync } from 'node:fs';
 
 const mem = new Map<string, string>();
 (globalThis as any).localStorage = {
@@ -302,5 +305,41 @@ describe('round 11.1: review fixes', () => {
   it('challenge links count a repeated what-if once', () => {
     const ok = `battle=sedan-1940&side=german&seed=5&diff=easy&luck=plain&plan=${gPlan}`;
     expect(parseChallenge(`?${ok}&whatif=grounded,grounded,grounded`)?.whatIfs).toEqual(['grounded']);
+  });
+});
+
+describe('round 12: bug tester fixes', () => {
+  it('a stopped pursuit is gone from the saved game too, so a reload cannot bring it back', () => {
+    const g = known();
+    const u = g.units.find((x) => x.id === 'g-xix')!;
+    g.side = 'german'; g.phase = 'combat';
+    g.pursuit = { hex: [...u.hex] as Hex, left: 1, side: 'german', turn: g.turn };
+    const ui = uiFor(g, { pursuer: u.id, group: new Set() } as Partial<UI>);
+    stopPursuit(ui);
+    expect(ui.pursuer).toBeNull();
+    expect(g.pursuit).toBeUndefined();
+    // Clearing the selection (Escape, a click elsewhere) ends it the same way.
+    g.pursuit = { hex: [...u.hex] as Hex, left: 1, side: 'german', turn: g.turn };
+    ui.pursuer = u.id;
+    resetSelection(ui);
+    expect(g.pursuit).toBeUndefined();
+  });
+
+  it('a Broken result that wipes the defender out still says it can be pursued', () => {
+    const g = known();
+    const { atk, foe } = setUp(g);
+    expect(meaning(world, g, { result: 'DB', outcome: 'take', pursuit: 1, loss: 2, wipedOut: true }, atk, foe)).toBe('It is wiped out. Then pursue 1 hex.');
+  });
+
+  it('the "why, in words" line speaks of odds only with dice', () => {
+    const g = known();
+    const { atk, foe } = setUp(g);
+    const p = previewCombat(world, atk, foe, g);
+    expect(oddsInWords(world, p, true)).not.toMatch(/odds/);
+  });
+
+  it('buttons on the unit plate take clicks (the plate itself lets them through to the map)', () => {
+    const css = readFileSync('src/ui/style.css', 'utf8');
+    expect(css).toMatch(/\.ucard button[^{]*\{[^}]*pointer-events:\s*auto/);
   });
 });

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SCENARIOS } from '../src/ui/scenarios';
 import { newGame, nextPhase } from '../src/engine/game';
 import type { UI } from '../src/ui/core';
-import { TURNS_KEY, canRestart, clearTurns, goBackTo, loadTurns, noteTurnStart, retries, turnsBack } from '../src/ui/turns';
+import { TURNS_KEY, canRestart, clearTurns, goBackTo, loadTurns, noteTurnStart, pinTurnStart, restartsAfterRecon, retries, turnsBack } from '../src/ui/turns';
 
 const mem = new Map<string, string>();
 (globalThis as any).localStorage = {
@@ -75,5 +75,22 @@ describe('turn snapshots', () => {
     expect(turnsBack(ui)).toEqual([1]);
     loadTurns('campaign-1940', ui.game);
     expect(turnsBack(ui)).toEqual([]);
+  });
+});
+
+describe('air reconnaissance and restart (round 12)', () => {
+  beforeEach(() => { mem.clear(); clearTurns(); });
+
+  it('after recon, Restart this turn starts from just after it: what it found stays found', () => {
+    const ui = makeUi();
+    noteTurnStart(ui);
+    const foe = ui.game!.units.find((u) => u.side === 'allied' && u.onMap)!;
+    expect(restartsAfterRecon(ui)).toBe(false);
+    foe.reserveSpotted = true; // what the recon found
+    pinTurnStart(ui);
+    expect(restartsAfterRecon(ui)).toBe(true);
+    ui.game!.units.find((u) => u.id === foe.id)!.reserveSpotted = false;
+    expect(goBackTo(ui, ui.game!.turn)).toBe(true);
+    expect(ui.game!.units.find((u) => u.id === foe.id)!.reserveSpotted).toBe(true);
   });
 });

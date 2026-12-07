@@ -9,7 +9,7 @@ import { enemyOf } from '../engine/world';
 import type { UI } from './core';
 import { quietFrame } from './sfx';
 
-export interface TurnSnap { turn: number; game: GameState; aiReport: AiReport | null }
+export interface TurnSnap { turn: number; game: GameState; aiReport: AiReport | null; after?: 'recon' }
 interface TurnStore { scenarioId: string; snaps: TurnSnap[]; retries: number }
 
 export const TURNS_KEY = 'ww2-turns-v1';
@@ -52,6 +52,17 @@ export function noteTurnStart(ui: UI) {
   store.snaps = store.snaps.slice(-MAX_SNAPS);
   write();
 }
+
+// Air reconnaissance can't be taken back: Restart this turn now starts from just after it, so the point stays
+// spent and what it found stays found (round 12 bug: Restart refunded it and hid the reserve again).
+export function pinTurnStart(ui: UI) {
+  const g = ui.game, s = g ? store?.snaps.find((x) => x.turn === g.turn) : undefined;
+  if (!g || !s) return;
+  s.game = cloneState(g);
+  s.after = 'recon';
+  write();
+}
+export const restartsAfterRecon = (ui: UI) => !!store?.snaps.find((x) => x.turn === ui.game?.turn)?.after;
 
 // The turns you can go back to, oldest first.
 export function turnsBack(ui: UI): number[] {

@@ -199,7 +199,10 @@ export function placeGuide(ui: UI, shake = false) {
     const pc = c ? hexCenter(ui, `${c[0]},${c[1]}`) : null;
     o.push(`<svg class="gd-dim" width="${W}" height="${H}"><defs><mask id="gd-m"><rect width="${W}" height="${H}" fill="white"/>${pc ? `<circle cx="${pc[0]}" cy="${pc[1]}" r="46" fill="black"/>` : ''}</mask></defs><rect width="${W}" height="${H}" mask="url(#gd-m)"/></svg>`);
     if (pc) o.push(`<div class="gd-ring round" style="left:${pc[0] - 46}px;top:${pc[1] - 46}px;width:92px;height:92px"></div>`);
-    o.push(`<div class="gd-card"><div class="gd-kicker">Guided battle · 5 minutes</div><div class="gd-title">${esc(b.say)}</div>${b.card?.sub ? `<div class="gd-sub">${esc(b.card.sub)}</div>` : ''}
+    // "Skip the guide" asks first, on the card itself (round 12 bug: the question only showed after Start).
+    if (st.asking) o.push(`<div class="gd-card asking"><div class="gd-kicker">Guided battle · 5 minutes</div><div class="gd-title">Leave the guide?</div><div class="gd-sub">You can replay it from Menu.</div>
+      <div class="gd-row"><button class="gd-btn" data-action="guide-leave">Leave</button><button class="gd-btn ghost" data-action="guide-stay">Keep going</button></div></div>`);
+    else o.push(`<div class="gd-card"><div class="gd-kicker">Guided battle · 5 minutes</div><div class="gd-title">${esc(b.say)}</div>${b.card?.sub ? `<div class="gd-sub">${esc(b.card.sub)}</div>` : ''}
       <button class="gd-btn big" data-action="guide-next">${esc(b.btn ?? 'Start')} ▸</button><button class="gd-skip inline" data-action="guide-skip">Skip the guide</button></div>`);
     layer.innerHTML = o.join('');
     return;
