@@ -1,0 +1,210 @@
+[
+ {
+  "name": "c-card-recon-0",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "recon": 0
+  }
+ },
+ {
+  "name": "c-card-recon-1",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "recon": 1
+  }
+ },
+ {
+  "name": "c-card-stonne-0",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "stonne": 0
+  }
+ },
+ {
+  "name": "c-card-stonne-1",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "stonne": 1
+  }
+ },
+ {
+  "name": "c-card-dyle-0",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "dyle": 0
+  }
+ },
+ {
+  "name": "c-card-dyle-1",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "dyle": 1
+  }
+ },
+ {
+  "name": "c-card-hoepner-0",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "hoepner": 0
+  }
+ },
+ {
+  "name": "c-card-hoepner-1",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "hoepner": 1
+  }
+ },
+ {
+  "name": "c-card-montcornet-0",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "montcornet": 0
+  }
+ },
+ {
+  "name": "c-card-montcornet-1",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "montcornet": 1
+  }
+ },
+ {
+  "name": "c-card-weygand-0",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "weygand": 0
+  }
+ },
+ {
+  "name": "c-card-weygand-1",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "weygand": 1
+  }
+ },
+ {
+  "name": "c-card-leopold-0",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "leopold": 0
+  }
+ },
+ {
+  "name": "c-card-leopold-1",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "leopold": 1
+  }
+ },
+ {
+  "name": "c-card-fallrot-0",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "fallrot": 0
+  }
+ },
+ {
+  "name": "c-card-fallrot-1",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "fallrot": 1
+  }
+ },
+ {
+  "name": "c-card-gort-0",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "gort": 0
+  }
+ },
+ {
+  "name": "c-card-gort-1",
+  "scn": "campaign",
+  "n": 40,
+  "cards": {
+   "gort": 1
+  }
+ },
+ {
+  "name": "q-card-sedanCounter-0",
+  "scn": "quick",
+  "n": 250,
+  "cards": {
+   "sedanCounter": 0
+  }
+ },
+ {
+  "name": "q-card-sedanCounter-1",
+  "scn": "quick",
+  "n": 250,
+  "cards": {
+   "sedanCounter": 1
+  }
+ },
+ {
+  "name": "q-card-huntziger-0",
+  "scn": "quick",
+  "n": 250,
+  "cards": {
+   "huntziger": 0
+  }
+ },
+ {
+  "name": "q-card-huntziger-1",
+  "scn": "quick",
+  "n": 250,
+  "cards": {
+   "huntziger": 1
+  }
+ },
+ {
+  "name": "q-card-stonne-0",
+  "scn": "quick",
+  "n": 250,
+  "cards": {
+   "stonne": 0
+  }
+ },
+ {
+  "name": "q-card-stonne-1",
+  "scn": "quick",
+  "n": 250,
+  "cards": {
+   "stonne": 1
+  }
+ },
+ {
+  "name": "q-card-halt1-0",
+  "scn": "quick",
+  "n": 250,
+  "cards": {
+   "halt1": 0
+  }
+ },
+ {
+  "name": "q-card-halt1-1",
+  "scn": "quick",
+  "n": 250,
+  "cards": {
+   "halt1": 1
+  }
+ }
+]

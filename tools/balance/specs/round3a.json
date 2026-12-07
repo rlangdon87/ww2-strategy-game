@@ -1,0 +1,118 @@
+[
+ {
+  "name": "q-nocards",
+  "scn": "quick",
+  "n": 250,
+  "noCards": true
+ },
+ {
+  "name": "c-nocards",
+  "scn": "campaign",
+  "n": 40,
+  "noCards": true
+ },
+ {
+  "name": "c-no-stuka",
+  "scn": "campaign",
+  "n": 40,
+  "disable": [
+   "stuka"
+  ]
+ },
+ {
+  "name": "c-no-schwerpunkt",
+  "scn": "campaign",
+  "n": 40,
+  "disable": [
+   "schwerpunkt"
+  ]
+ },
+ {
+  "name": "c-no-blitz",
+  "scn": "campaign",
+  "n": 40,
+  "disable": [
+   "blitz"
+  ]
+ },
+ {
+  "name": "c-no-paras",
+  "scn": "campaign",
+  "n": 40,
+  "disable": [
+   "paras"
+  ]
+ },
+ {
+  "name": "c-no-pontoon",
+  "scn": "campaign",
+  "n": 40,
+  "disable": [
+   "pontoon"
+  ]
+ },
+ {
+  "name": "c-no-luftwaffe-cover",
+  "scn": "campaign",
+  "n": 40,
+  "disable": [
+   "luftwaffe-cover"
+  ]
+ },
+ {
+  "name": "c-no-raf",
+  "scn": "campaign",
+  "n": 40,
+  "disable": [
+   "raf"
+  ]
+ },
+ {
+  "name": "c-no-digin",
+  "scn": "campaign",
+  "n": 40,
+  "disable": [
+   "digin"
+  ]
+ },
+ {
+  "name": "c-no-rail",
+  "scn": "campaign",
+  "n": 40,
+  "disable": [
+   "rail"
+  ]
+ },
+ {
+  "name": "c-no-counter",
+  "scn": "campaign",
+  "n": 40,
+  "disable": [
+   "counter"
+  ]
+ },
+ {
+  "name": "c-no-blow",
+  "scn": "campaign",
+  "n": 40,
+  "disable": [
+   "blow"
+  ]
+ },
+ {
+  "name": "c-no-raf-cover",
+  "scn": "campaign",
+  "n": 40,
+  "disable": [
+   "raf-cover"
+  ]
+ },
+ {
+  "name": "c-no-evacuate",
+  "scn": "campaign",
+  "n": 40,
+  "disable": [
+   "evacuate"
+  ]
+ }
+]
