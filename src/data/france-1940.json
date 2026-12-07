@@ -62,7 +62,7 @@
     "Amsterdam"
    ],
    "color": "#16306b",
-   "goal": "Hold the line and keep Germany at +5 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
+   "goal": "Hold the line and keep Germany at +8 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
   }
  },
  "commandPoints": {
@@ -2766,8 +2766,8 @@
   "germanPointsPerAlliedStep": 1,
   "germanVictoryAt": 40,
   "germanDecisiveAt": 65,
-  "alliedVictoryAt": 5,
-  "alliedDecisiveAt": -25,
+  "alliedVictoryAt": 8,
+  "alliedDecisiveAt": -22,
   "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."
  },
  "history": {

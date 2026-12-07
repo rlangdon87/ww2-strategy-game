@@ -76,7 +76,7 @@ jobs:
         run: |
           {
             echo "## Balance sims"
-            echo "Thresholds (see build notes): quick German win >= 7, Allied win <= 3; campaign >= 50 / <= 30."
+            echo "Thresholds (see build notes): quick German win >= 8, Allied win <= 4; campaign >= 40 / <= 8."
             for s in "matchups quick $QUICK" "matchups campaign $CAMPAIGN" "audit quick $AUDIT_QUICK" "audit campaign $AUDIT_CAMPAIGN"; do
               set -- $s
               echo "### $1, $2 ($3 games per pairing)"
