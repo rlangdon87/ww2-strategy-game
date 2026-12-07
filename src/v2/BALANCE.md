@@ -58,7 +58,7 @@ it, and the lost battles cost Britain its resolve. Dowding's fighters at France 
 | Spain joins the Axis | 0% | 9% / 7% | under 15% |
 | Trust at 0 when Germany attacks | 35% / 39% | 25% / 22% | 20-50% |
 | Barbarossa in summer 1941 | 91% / 92% | 91% / 91% | over 85% |
-| Britain asks for terms | 4% / 5% | 5% / 9% | |
+| Britain asks for terms | 7% / 4% | 5% / 9% | |
 
 ## One card per side (politics step P3a, December 2026)
 
