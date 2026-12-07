@@ -24,9 +24,10 @@ about a third of games.
 
 Germany's Major offensives into France and the Low Countries are auto-resolved from a table of real
 computer-played Battle of France games, instead of the dice (`src/v2/data/battle-outcomes-france.json`,
-4,050 battles: 135 starting situations x 30). Table run 3 (now) was built on main after engine PRs 54 and 56, in
-known results, the battle game's default since round 11.1 (`combat` in `theatres.json`). Runs 1 and 2 used dice.
-Same 400 campaigns:
+4,050 battles: 135 starting situations x 30). Table run 4 (now) was built on main after the engine's Stage 1 batch
+(supply through captured ground and linked depots, the Belgian surrender rule, Army Group C held back), in known
+results, the battle game's default since round 11.1 (`combat` in `theatres.json`). Runs 1 and 2 used dice. Runs 1-3
+were compared on the same 400 campaigns before the economy layer:
 
 | Measure | Dice | Table run 1 | Table run 2 | Table run 3 (now) |
 | --- | --- | --- | --- | --- |
@@ -39,8 +40,25 @@ Same 400 campaigns:
 The war can end in France in the first spring, as it did, or bog down into a second try, which Germany usually wins
 in summer or autumn 1940.
 
+**Run 4**, on the same 400 campaigns with the full economy (eight cards, resolve for every power, the quartermaster):
+
+| Measure | Table run 3 | Table run 4 (now) |
+| --- | --- | --- |
+| Winner | Axis 38%, Allies 40%, draw 22% | Axis 34%, Allies 44%, draw 22% |
+| France falls in spring 1940 | 27% | 31% |
+| France falls by the end of 1940 | 83% | 83% |
+| First German offensive in the west | win 43%, loss 48% (decisive loss 8%) | win 43%, loss 48% (decisive loss 2%) |
+| Germany asks for terms | 7% | 2% |
+
+In the table itself, Germany at historical strength against neutral Low Countries now wins 39% of battles (run 3:
+34%) and almost never loses decisively (3%, was 12%), so the 1940 disasters that let France march into Germany are
+rarer. A second battle with the Low Countries already German got much harder: Germany wins 24% at even strength (was
+50%), and French armistices fall from 44% to 30% of all battles. Allies slightly ahead overall.
+
 What the table says about the battle itself (computer Germany on normal against computer Allies on easy, the
 levels that came closest to history after engine PR 45):
+
+Run 3's notes, kept for the comparison:
 
 - At historical strength with the Low Countries still neutral, Germany wins 35% and France asks for terms in 33%
   (run 1: 46% and 43%; the engine's newer campaign AI is a little slower). At 1.45x Germany wins 74%; at 0.7x, 9%.
