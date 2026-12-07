@@ -50,6 +50,10 @@ it, and the lost battles cost Britain its resolve. Dowding's fighters at France 
 | Back the coup (Britain) | 43% | 44% | 49% |
 | Warn Stalin (Britain) | 45% | 45% | 50% |
 
+The greedy test (`-- --greedy both --n 300`): a side that changes history with every card it can, against the same
+side leaving every card to history. Greedy Axis wins 39% against 31% and does better seed for seed in 53%; greedy Allies
+win 41% against 42%, better in 54%. Target: no better than history in more than three seeds in four.
+
 | Measure (400 campaigns, seeds 1-400 / 401-800) | P3a | P3b | Target |
 | --- | --- | --- | --- |
 | Winner | Axis 40/38, Allies 43/42, draw 18/20 | Axis 38/39, Allies 44/42, draw 18/19 | each side 30-45% |

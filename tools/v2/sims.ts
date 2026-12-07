@@ -8,6 +8,7 @@
 //   npx vite-node tools/v2/sims.ts -- --battles dice     fight theatre Majors with the old dice instead of the tables
 //   npx vite-node tools/v2/sims.ts -- --force plunder-or-harness=a   the computer always picks that card option
 //   npx vite-node tools/v2/sims.ts -- --duel all --n 200  each card (or --duel crises): always option a against always b, same seeds
+//   npx vite-node tools/v2/sims.ts -- --greedy both --n 300  a side changing history with every card against leaving them all
 //
 // --rules and --scenario are JSON patches deep-merged over src/v2/data/*.json (arrays are replaced),
 // so a value can be tried without editing the files. Campaigns take a few milliseconds each.
@@ -25,7 +26,7 @@ import { start1939, type Scenario } from '../../src/v2/scenario';
 import { industryOfSide, runSeason, type World } from '../../src/v2/season';
 import { lifelineDefs, lifelines } from '../../src/v2/lifelines';
 import { oilBombing, resourceAccess } from '../../src/v2/economy';
-import { allCards, crisisCards, economicCards, planCards } from '../../src/v2/cards';
+import { allCards, cardsOnOffer, crisisCards, economicCards, planCards } from '../../src/v2/cards';
 import { initialState } from '../../src/v2/setup';
 import { regionSide } from '../../src/v2/state';
 import type { CampaignState, CardOptionId, Side, SideOrders } from '../../src/v2/types';
@@ -116,8 +117,16 @@ const NEUTRALS = ['greece', 'yugoslavia', 'spain', 'turkey', 'bulgaria', 'hungar
 
 /** Card options forced on the computer (both sides), e.g. --force plunder-or-harness=a. */
 let forced: Record<string, CardOptionId> = Object.fromEntries((arg('force') ?? '').split(',').filter(Boolean).map((x) => x.split('=') as [string, CardOptionId]));
+/** The greedy test's card policy for a side: always change history (the first card due), or never answer a card. */
+let cardPolicy: Partial<Record<Side, 'greedy' | 'history'>> = {};
 const ordersFor = (s: CampaignState, side: Side): SideOrders => {
   const o = planOrders(world, s, side);
+  const policy = cardPolicy[side];
+  if (policy === 'history') return { ...o, cards: {} };
+  if (policy === 'greedy') {
+    const due = cardsOnOffer(world, s).find((x) => x.side === side);
+    return { ...o, cards: due ? { [due.card.id]: due.card.default === 'a' ? 'b' : 'a' } : {} };
+  }
   if (!Object.keys(forced).length) return o;
   // A forced option takes the side's one card when it changes history; a forced default leaves the card alone.
   return { ...o, cards: planCards(world, s, side, allCards, forced) };
@@ -309,9 +318,34 @@ function duel(cardId: string, n: number, first: number): string {
     + (process.argv.includes('--detail') ? `\n  a: ${how(a)}; median margin ${median(a)}\n  b: ${how(b)}; median margin ${median(b)}` : '');
 }
 
+/**
+ * The greedy test (design target): a side that changes history with every card it can, against the same side leaving
+ * every card to history, on the same seeds; the other side plays as usual. Greedy should not do better in more than
+ * three seeds in four.
+ */
+function greedy(side: Side, n: number, first: number): string {
+  const run = (policy: 'greedy' | 'history') => {
+    cardPolicy = { [side]: policy };
+    return Array.from({ length: n }, (_, i) => play(first + i));
+  };
+  const g = run('greedy');
+  const h = run('history');
+  cardPolicy = {};
+  const mine = (r: Row) => (side === 'allies' ? -r.margin : r.margin);
+  const wins = (rows: Row[]) => rows.filter((r) => r.winner === side).length;
+  let better = 0;
+  for (let i = 0; i < n; i++) better += mine(g[i]) > mine(h[i]) ? 1 : mine(g[i]) === mine(h[i]) ? 0.5 : 0;
+  return `Greedy ${side} (changes history with every card) wins ${pct(wins(g), n)}, history ${pct(wins(h), n)}; greedy does better seed for seed in ${pct(better, n)}`;
+}
+
 const traceSeed = arg('trace');
+const greedySide = arg('greedy');
 const duelCard = arg('duel');
-if (duelCard) {
+if (greedySide) {
+  const n = Number(arg('n') ?? 200);
+  const first = Number(arg('seed') ?? 1);
+  for (const side of (greedySide === 'both' ? ['axis', 'allies'] : [greedySide]) as Side[]) console.log(greedy(side, n, first));
+} else if (duelCard) {
   const n = Number(arg('n') ?? 200);
   const first = Number(arg('seed') ?? 1);
   const ids = duelCard === 'all' ? allCards.map((c) => c.id) : duelCard === 'crises' ? crisisCards.map((c) => c.id) : duelCard.split(',');
