@@ -39,10 +39,10 @@ DIVISIONS = {
     "g-viii": ["8th Infantry Division", "28th Infantry Division", "87th Infantry Division", "267th Infantry Division"],
     "g-xv": ["5th Panzer Division", "7th Panzer Division (Rommel)"],
     "g-iii": ["3rd Infantry Division", "23rd Infantry Division", "52nd Infantry Division"],
-    "g-xli": ["6th Panzer Division", "8th Panzer Division"],
+    "g-xli": ["6th Panzer Division", "8th Panzer Division", "2nd Motorised Division"],
     "g-xviii": ["5th Infantry Division", "21st Infantry Division", "25th Infantry Division", "1st Mountain Division"],
     "g-xix": ["1st Panzer Division", "2nd Panzer Division", "10th Panzer Division", "Grossdeutschland Infantry Regiment"],
-    "g-xiv": ["2nd Motorised Division", "13th Motorised Division", "29th Motorised Division"],
+    "g-xiv": ["13th Motorised Division", "29th Motorised Division"],
     "g-vi": ["16th Infantry Division", "24th Infantry Division"],
     "g-vii": ["36th Infantry Division", "68th Infantry Division"],
     "g-xxiii": ["26th Infantry Division", "34th Infantry Division", "58th Infantry Division", "76th Infantry Division"],
@@ -275,7 +275,7 @@ CAMPAIGN_PLANS = {
          "blurb": "Plan D: rush north to the Dyle, and send the 7th Army to Antwerp and Breda.",
          "gain": "The 7th Army starts well forward, toward Antwerp.", "give": "No reserve: your best mobile units are far north.",
          "watch": "A breakthrough in the south, behind your armies.",
-         "setup": {"at": {"a-1dlm": H(3.80, 51.12), "a-7-i": H(3.68, 50.98), "a-7-xvi": H(3.50, 50.92)}},
+         "setup": {"at": {"a-1dlm": H(4.55, 51.45), "a-7-i": H(3.68, 50.98), "a-7-xvi": H(3.50, 50.92)}},  # 1re DLM led the 7th Army to Breda and Tilburg (11 May)
          "objective": {"label": "Hold the Dyle", "hold": ["Antwerp", "Brussels", "Namur"], "atEndOfTurn": 5, "points": 4},
          "reveal": {"unitsNear": {"places": ["Breda", "Antwerp"], "radius": 2}},
          "history": "Plan D, chosen by Gamelin on 9 November 1939 and confirmed by the Allied Supreme War Council on 17 November, with the Breda variant of 12 March 1940."},
@@ -345,32 +345,32 @@ ADVICE = {
     "g1": ("General Heinz Guderian, XIX Panzer Corps", [
         A(1, 1, "Play the free Blitz advance first, then drive XIX Panzer down the Ardennes roads to within two hexes of Sedan. It is a long way: every move counts."),
         A(2, 2, "Cross at Sedan on 13 May: Pontoon bridge on XIX Panzer, Stuka strike on the Sedan defender, then attack and advance in. Holding Sedan at the end of this turn pays +2."),
-        A(3, 4, "Don't wait for the infantry. Drive west for Abbeville by 22 May (tempo bonus) and leave infantry to hold the flank at Stonne."),
-        A(5, 7, "Reach the sea by 31 May: hold Abbeville, Boulogne, Calais or Dunkirk at the end of any turn up to then and the goal is yours. Then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."),
-        A(8, 9, "Take Dunkirk by 3 June before they get away by sea. Every unit that surrenders in a pocket is worth 2 extra points."),
-        A(10, 15, "Turn south over the Somme. Paris by 12 June is worth a big tempo bonus, and it may end the war."),
+        A(3, 4, "Don't wait for the infantry. Drive west for Abbeville by 24 May (tempo bonus) and leave infantry to hold the flank at Stonne."),
+        A(5, 7, "Reach the sea by 2 June: hold Abbeville, Boulogne, Calais or Dunkirk at the end of any turn up to then and the goal is yours. Then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."),
+        A(8, 9, "Take Dunkirk by 5 June before they get away by sea. Every unit that surrenders in a pocket is worth 2 extra points."),
+        A(10, 15, "Turn south over the Somme. Paris by 14 June is worth a big tempo bonus, and it may end the war."),
     ]),
     "g2": ("General Franz Halder, Chief of the General Staff", [
         A(1, 2, "Mass the panzers north of Namur. Schwerpunkt is free there: put it where the Belgians are weakest."),
-        A(3, 6, "Brussels or Antwerp by 28 May: either one opens Belgium. Hit them before the French dig in on the Dyle."),
+        A(3, 6, "Brussels or Antwerp by 30 May: either one opens Belgium. Hit them before the French dig in on the Dyle."),
         A(7, 8, "With Brussels or Antwerp taken, swing west on Lille and the coast at Dunkirk: the Channel coast was always this plan's goal. Keep a corps watching your southern flank."),
         A(9, 15, "Now drive on Paris. The Somme and the Aisne are the last lines."),
     ]),
     "g3": ("General Gerd von Rundstedt, Army Group A", [
         A(1, 1, "Two blows: XIX Panzer at Sedan, the rest in Belgium. Use the free Schwerpunkt where the line looks thinnest."),
-        A(2, 7, "Hold Sedan and Brussels together at the end of any turn by 28 May. Whichever door opens wider, send the reserves through it."),
+        A(2, 7, "Hold Sedan and Brussels together at the end of any turn by 30 May. Whichever door opens wider, send the reserves through it."),
         A(8, 9, "Join the two thrusts. Any Allied units caught between them can be cut off and made to surrender."),
-        A(10, 15, "Finish the north, then go for Paris before 12 June."),
+        A(10, 15, "Finish the north, then go for Paris by 14 June."),
     ]),
     "a1": ("General Gaston Billotte, 1st Army Group", [
-        A(1, 2, "Move fast to the Dyle and Antwerp. Hold Antwerp, Brussels and Namur through 22 May."),
+        A(1, 2, "Move fast to the Dyle and Antwerp. Hold Antwerp, Brussels and Namur through 24 May."),
         A(3, 5, "Watch the south: if the Germans cross at Sedan, use Rail reserves to block the road west."),
         A(6, 9, "If you are being cut off, fall back to the coast and use Evacuate by sea at Dunkirk."),
         A(10, 15, "Hold the Somme and the Aisne, and keep Paris covered."),
     ]),
     "a2": ("General Alphonse Georges, North-East Front", [
         A(1, 3, "Hold the Dyle, but keep the 7th Army behind the Meuse and the Aisne. Rail reserves costs 1 less: use it."),
-        A(4, 7, "Seal the hinge: hold Namur, Laon and Reims through 28 May. Counterattack any panzers that cross the Meuse."),
+        A(4, 7, "Seal the hinge: hold Namur, Laon and Reims through 30 May. Counterattack any panzers that cross the Meuse."),
         A(8, 15, "Keep the line whole and Paris covered. Every turn the Germans lose costs them points."),
     ]),
     "a3": ("General Maurice Gamelin, Commander-in-Chief", [
@@ -381,13 +381,13 @@ ADVICE = {
     "gq1": ("General Heinz Guderian, XIX Panzer Corps", [
         A(1, 1, "Every Stuka on Sedan: Stuka strike on the Sedan defender first, then Schwerpunkt on Sedan (free there), then attack."),
         A(2, 2, "Pontoon bridge on XIX Panzer to get the armour over the Meuse, then hold Sedan at the end of this turn for the bridgehead goal and the tempo bonus."),
-        A(3, 4, "Drive west on Montcornet. Take it by 21 May for the tempo bonus. Leave infantry to hold Stonne."),
+        A(3, 4, "Drive west on Montcornet. Take it by 23 May for the tempo bonus. Leave infantry to hold Stonne."),
         A(5, 5, "Last turn: hold what you have. Cities taken on the very last move don't count."),
     ]),
     "gq2": ("General Georg-Hans Reinhardt, XLI Panzer Corps", [
         A(1, 1, "Cross at Sedan and at Charleville together. Pontoon bridge is free: put one at each crossing."),
-        A(2, 3, "Take Sedan and Charleville, then push west. You need a unit in supply in each at the end of 21 May for the Two bridgeheads goal."),
-        A(4, 4, "Keep both bridgeheads and break out west to Montcornet by 21 May, then threaten Laon."),
+        A(2, 3, "Take Sedan and Charleville, then push west. You need a unit in supply in each at the end of 23 May for the Two bridgeheads goal."),
+        A(4, 4, "Keep both bridgeheads and break out west to Montcornet by 23 May, then threaten Laon."),
         A(5, 5, "Last turn: hold what you have. Cities taken on the very last move don't count."),
     ]),
     "aq1": ("General Charles Huntziger, 2nd Army", [
@@ -605,7 +605,7 @@ QUICK_CARDS = [
 ]
 
 campaign = {
-    "_readme": "Battle of France, 10 May to 21 June 1940. Units are placed by longitude/latitude. Generated by tools/build_scenarios.py.",
+    "_readme": "Battle of France, 10 May to 23 June 1940 (15 turns of three days; armistice signed 22 June). Units are placed by longitude/latitude. Generated by tools/build_scenarios.py.",
     "id": "france-1940", "name": "The Battle of France", "mapId": "france-1940",
     "description": "10 May 1940. Germany attacks the Netherlands, Belgium and France. The Allies expect the main blow in central Belgium. The real one is coming through the Ardennes.",
     "turns": 15, "dates": dates(10, 5, 15), "firstSide": "german", "supplyRange": 14, "focus": [5.0, 50.2],
@@ -663,7 +663,7 @@ for u in quick_units:
     if u["id"] == "a-2dcr": u["arrivesTurn"] = 2
     if u["id"] in ("a-xxi", "a-3dcr"): u["arrivesTurn"] = 1
 quick = {
-    "_readme": "Quick battle: the Meuse crossing at Sedan, 12 to 24 May 1940. Generated by tools/build_scenarios.py.",
+    "_readme": "Quick battle: the Meuse crossing at Sedan, 12 to 26 May 1940 (5 turns of three days). Generated by tools/build_scenarios.py.",
     "id": "sedan-1940", "name": "Quick battle: Sedan", "mapId": "france-1940",
     "description": "12 May 1940. German panzers have come through the Ardennes and reached the Meuse. The French on the far bank are thin and green, but armoured reserves are on the way. The French move first each turn, so the Germans get the last word.",
     "turns": 5, "dates": dates(12, 5, 5), "firstSide": "allied", "supplyRange": 14, "focus": [4.9, 49.7],
@@ -1103,7 +1103,7 @@ CALL_DECK = [
          "On 25 May Gort called off the attack south on his own authority and sent two divisions to close the gap left by the Belgians.", card="gort", when={"germanNear": {"places": ["Abbeville", "Calais"], "radius": 3, "mech": True}, "alliedHolds": ["Lille"]}, whenText="The Allies in the north are cut off and still hold Lille"),
     CALL("call-paris", AL, "Weygand and the government", "11-13 June", 12, "Paris", "Declare it an open city",
          "Defend it street by street", "a",
-         "The government decided on 11 June and declared Paris an open city on 12-13 June.", card="paris", when={"germanNear": {"places": ["Paris"], "radius": 8, "mech": True}, "alliedHolds": ["Paris"]}, whenText="German tanks within reach of Paris"),
+         "The government decided on 11 June and declared Paris an open city on 12-13 June.", card="paris", when={"germanNear": {"places": ["Paris"], "radius": 4}, "turnFrom": 9, "alliedHolds": ["Paris"]}, whenText="German tanks within reach of Paris"),
 ]
 EVENTS_NOT_CALLS = ["Dutch surrender (Winkelman, 14-15 May)", "Belgian surrender (King Leopold, 28 May)",
                     "Bombing of Rotterdam (14 May: history only, never a support chip)"]
