@@ -6,7 +6,7 @@ import { hexKey } from '../engine/hex';
 import { planOf } from '../engine/plans';
 import { type World, enemyOf, liveUnits } from '../engine/world';
 import type { GameState } from '../engine/types';
-import { type UI, dateOf, sideColor, sideName, marks, viewer, visibleIds } from './core';
+import { type UI, dateOf, sideColor, sideName, marks, marksNote, viewer, visibleIds } from './core';
 import { firstUse, generalChip, ic } from './glyphs';
 import { currentAdvice } from './focus';
 import { aimOf } from './panels';
@@ -94,7 +94,7 @@ export function renderTug(ui: UI, from: number, pulse: boolean): string {
   const goalPos = labelLeft ? `right:${(100 - notch + 2).toFixed(1)}%` : `left:${(notch + 2).toFixed(1)}%`;
   const short = me === 'german' ? `+${r.g}` : r.a === 0 ? '0' : fmtPts(r.a);
   const ahead = sc.total > 0 ? 'g' : sc.total < 0 ? 'a' : '';
-  return `<button class="goalbar tug${pulse ? ' pulse' : ''}" data-action="score" title="Score now ${pts} (${sc.grade}). You need ${me === 'german' ? `+${goal} or more` : `${fmtPts(goal)} or less`} after turn ${world.scenario.turns}: Germany wins at +${r.g}, the Allies at ${fmtPts(r.a)} or less. ${projectText(world, game, ui.trail, false)} Click for the breakdown." data-budget="10" data-panel="tug">
+  return `<button class="goalbar tug${pulse ? ' pulse' : ''}" data-action="score" title="Score now ${pts} (${sc.grade}). You need ${me === 'german' ? `+${goal} or more` : `${fmtPts(goal)} or less`} after turn ${world.scenario.turns}: Germany wins at +${r.g}, the Allies at ${fmtPts(r.a)} or less. ${marksNote(world, game)} ${projectText(world, game, ui.trail, false)} Click for the breakdown." data-budget="10" data-panel="tug">
     <span class="tug-side a">${sideName(world, 'allied')}</span>
     <span class="tug-track">
       <span class="tug-fill ${ahead}" style="${fillOf(from)}" data-to="${fillOf(now)}"></span>

@@ -363,7 +363,7 @@ function addOrderPreview(world: World, game: GameState, side: Side, id: string, 
 
 export const ORDER_ICON: Record<string, string> = {
   airStrike: 'plane', focus: 'star', forcedMarch: 'speed', paratroopers: 'chute', buildBridge: 'bridge', fighterCover: 'shieldPlane',
-  digIn: 'dig', rail: 'train', blowBridges: 'boom', evacuate: 'ship',
+  digIn: 'dig', rail: 'train', blowBridges: 'boom', evacuate: 'ship', recon: 'eye',
 };
 // The Allied counterattack is a "focus" order too, but the star means Schwerpunkt only.
 export const orderIcon = (ini: Initiative) => (ini.id === 'counter' || (ini.effect === 'focus' && ini.side === 'allied') ? 'counter' : ORDER_ICON[ini.effect] ?? 'star');

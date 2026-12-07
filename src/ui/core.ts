@@ -25,6 +25,14 @@ export const steadyPick = (p: UI['pick']): boolean => p.steady ?? p.difficulty =
 // The scenario's scoring with this game's win marks (known-results games have their own: engine scoringFor).
 export const marks = (world: World, game?: GameState | null) => ({ ...world.scenario.scoring, ...scoringFor(world, game ?? undefined) });
 export const isKnownGame = (game?: GameState | null): boolean => game?.options?.combat === 'known';
+// Why a known-results game's win targets differ from the dice ones (round 11 newcomer: "+8 Dice, +9 Known, nothing says why").
+export function marksNote(world: World, game?: GameState | null): string {
+  if (!isKnownGame(game)) return '';
+  const S = world.scenario.scoring, M = marks(world, game);
+  if (S.germanVictoryAt === M.germanVictoryAt && S.alliedVictoryAt === M.alliedVictoryAt) return '';
+  const sign = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}`;
+  return `Known results has its own win targets (with dice: Germany ${sign(S.germanVictoryAt)}, the Allies ${sign(S.alliedVictoryAt)}), set so each side wins about as often as with dice.`;
+}
 // A side's goal text with this game's win marks (known-results games move them; the text says the default ones).
 export function goalOf(world: World, game: GameState | null | undefined, side: 'german' | 'allied'): string {
   const text = world.scenario.sides[side].goal ?? '';
@@ -35,7 +43,7 @@ export function goalOf(world: World, game: GameState | null | undefined, side: '
 }
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 11.0';
+export const GAME_VERSION = 'Round 11.1';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -91,7 +99,7 @@ export interface UI {
   target: string | null;
   attackers: Set<string>;
   attackStyle: import('../engine/types').AttackStyle | null; // null: the default (Prepared if ready, else Hasty)
-  lastOutcome: (CombatOutcome & { attackerIds: string[]; tip?: string; at?: Hex; pts?: number; defId?: string; defSteps?: number; said?: CombatResult }) | null;
+  lastOutcome: (CombatOutcome & { attackerIds: string[]; tip?: string; at?: Hex; pts?: number; defId?: string; defSteps?: number; said?: CombatResult; reserveLost?: number }) | null;
   tipTurn?: number; // the turn a battle tip was last shown (one a turn)
   undo: GameState[];
   fog: boolean;
@@ -99,7 +107,7 @@ export interface UI {
   sheetBig?: boolean; // phone: the panel sheet pulled up to 85%
   showDanger?: boolean; // the danger layer (danger.ts): hexes the seen enemy can attack next turn
   overlay: 'start' | 'plan' | 'briefing' | 'howto' | 'handoff' | 'report' | null;
-  // steady: undefined = the difficulty's default (on for Easy). combat: 'dice' (default) or 'known'. whatIfs: ids on.
+  // steady: undefined = the difficulty's default (on for Easy). combat: 'known' (default from Round 11.1) or 'dice'. whatIfs: ids on.
   // cmdr: the computer's commander id (default: the scenario's first).
   pick: { scn: string | null; side: Side | 'both'; difficulty: 'easy' | 'normal' | 'hard'; steady?: boolean; combat?: 'dice' | 'known'; whatIfs?: string[]; cmdr?: string };
   aiReport: AiReport | null;
@@ -156,6 +164,7 @@ export interface UI {
   challenge?: import('./challenge').Challenge | null; // the challenge this game plays (kept with the save)
   challengeLink?: string | null; // the link just made on the end screen
   pursuer?: string | null; // known results: the unit that may pursue after a Broken result (gold hexes on the map)
+  pursueFrom?: Hex | null; // the hex the pursuer advanced from (pursuit never goes back there)
 }
 
 // The enemy's turn as the screen keeps it: the computer's report plus the score story and the Since card.
@@ -243,6 +252,7 @@ export function resetSelection(ui: UI) {
   ui.group.clear();
   ui.target = null;
   ui.attackers.clear();
+  ui.pursuer = null;
 }
 
 export function visibleIds(ui: UI): Set<string> {

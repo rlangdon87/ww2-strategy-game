@@ -16,7 +16,7 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, marks, goalOf, viewer, visibleIds } from './core';
+import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, marks, marksNote, goalOf, viewer, visibleIds } from './core';
 import { scoreRowHtml, scoreRows } from './panels';
 import { retries, turnsBack } from './turns';
 import { ic } from './glyphs';
@@ -307,7 +307,7 @@ export function renderGameOver(ui: UI): string {
   const reverted = game.log.filter((l) => /taken on the last move of the battle/.test(l.text)).map((l) => l.text);
   return `<div class="overlay"><div class="dialog wide">
     <h2>${title}</h2>
-    <p>Germany finished on <b>${pts(sc.total)}</b>. Germany needed ${pts(S.germanVictoryAt)} or more to win; the Allies needed ${pts(S.alliedVictoryAt)} or less.</p>
+    <p>Germany finished on <b>${pts(sc.total)}</b>. Germany needed ${pts(S.germanVictoryAt)} or more to win; the Allies needed ${pts(S.alliedVictoryAt)} or less. <span class="muted small">${marksNote(world, game)}</span></p>
     ${renderChallengeEnd(ui)}
     ${renderVerdict(ui)}
     ${renderMedalsEnd(ui)}

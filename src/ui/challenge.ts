@@ -97,7 +97,7 @@ export function parseChallenge(search: string): Challenge | null {
   // What-ifs and the commander must exist in this build (matched on ids), or the games would differ: then ignore the link.
   const wi = q.get('whatif');
   if (wi) {
-    const ids = wi.split(',');
+    const ids = [...new Set(wi.split(','))]; // a repeated what-if counts once
     if (!ids.every((id) => scnData.whatIfs?.some((w) => w.id === id))) return null;
     c.whatIfs = ids;
   }
@@ -151,7 +151,7 @@ export function renderInvite(ui: UI): string {
   const cm = c.cmdr ? (scn.commanders?.[ai]?.find((x) => x.id === c.cmdr)?.name) : undefined;
   const wi = (c.whatIfs ?? []).map((id) => scn.whatIfs?.find((w) => w.id === id)?.name).filter(Boolean);
   const setup = `<b>${entry.title}</b> as ${sideWord(c.side)} against the ${c.diff} computer${cm ? ` (${cm})` : ''}${planName ? `, plan "${planName}"` : ''}, ${c.combat === 'known' ? 'known results' : c.steady ? 'steady luck' : 'plain dice'}${wi.length ? `, what-if${wi.length > 1 ? 's' : ''}: ${wi.join(', ')}` : ''}.`;
-  const theirs = c.vs !== undefined ? `<p>Your friend finished on <b>${fmt(c.vs)}</b> (${resultWord(c.scn, c.vs, c.side, c.combat === 'known')})${c.back ? `, going back ${c.back} turn${c.back > 1 ? 's' : ''}` : ''}. Same battle, same dice: can you do better?</p>` : '<p>Same battle, same dice as your friend.</p>';
+  const theirs = c.vs !== undefined ? `<p>Your friend finished on <b>${fmt(c.vs)}</b> (${resultWord(c.scn, c.vs, c.side, c.combat === 'known')})${c.back ? `, going back ${c.back} turn${c.back > 1 ? 's' : ''}` : ''}. Same battle, ${c.combat === 'known' ? 'no dice' : 'same dice'}: can you do better?</p>` : `<p>Same battle, ${c.combat === 'known' ? 'known results' : 'same dice'} as your friend.</p>`;
   return `<div class="invite" data-panel="invite" data-budget="50"><div class="card-h">${ic('sword', 15)} A friend challenges you</div>
     <p>${setup}</p>${theirs}
     <div class="row"><button class="primary" data-action="accept-challenge">Accept the challenge</button><button data-action="decline-challenge">Not now</button></div></div>`;
@@ -165,8 +165,8 @@ export async function shareChallenge(ui: UI): Promise<void> {
   ui.challengeLink = url;
   const title = entryOf(c.scn)?.title ?? 'Battle of France';
   const text = c.vs !== undefined
-    ? `I finished ${title} as ${sideWord(c.side)} on ${fmt(c.vs)}. Same battle, same dice: can you beat it?`
-    : `Play ${title} as ${sideWord(c.side)} with the same dice as me.`;
+    ? `I finished ${title} as ${sideWord(c.side)} on ${fmt(c.vs)}. Same battle, ${c.combat === 'known' ? 'no dice' : 'same dice'}: can you beat it?`
+    : `Play ${title} as ${sideWord(c.side)} with the same ${c.combat === 'known' ? 'setup' : 'dice'} as me.`;
   if (isPhone() && typeof navigator.share === 'function') {
     try { await navigator.share({ title: 'Battle of France, 1940', text, url }); ui.toast = 'Challenge sent.'; return; } catch { /* cancelled: copy instead */ }
   }
@@ -177,10 +177,10 @@ export async function shareChallenge(ui: UI): Promise<void> {
 // The end screen's button, and the link once made (so it can be copied by hand if the clipboard was blocked).
 export function challengeButton(ui: UI): string {
   if (!challengeOf(ui)) return '';
-  return `<button data-action="challenge" title="A link to this battle with your plan and the same dice. Your friend sees your score at the end.">${ic('sword', 14)} ${ui.challenge ? 'Send yours back' : 'Challenge a friend'}</button>`;
+  return `<button data-action="challenge" title="A link to this battle with your plan and the same ${ui.game?.options?.combat === 'known' ? 'setup' : 'dice'}. Your friend sees your score at the end.">${ic('sword', 14)} ${ui.challenge ? 'Send yours back' : 'Challenge a friend'}</button>`;
 }
 export function challengeLinkRow(ui: UI): string {
-  return ui.challengeLink ? `<div class="ch-link"><input readonly value="${ui.challengeLink.replace(/"/g, '&quot;')}" aria-label="Challenge link" /><span class="small muted">Same battle, plan and dice. They see your score at the end.</span></div>` : '';
+  return ui.challengeLink ? `<div class="ch-link"><input readonly value="${ui.challengeLink.replace(/"/g, '&quot;')}" aria-label="Challenge link" /><span class="small muted">Same battle, plan and ${ui.game?.options?.combat === 'known' ? 'setup' : 'dice'}. They see your score at the end.</span></div>` : '';
 }
 
 // The end screen's side-by-side: your score and your friend's, who won the challenge, and both games turn by turn.
@@ -198,7 +198,7 @@ export function renderChallengeEnd(ui: UI): string {
     <div class="vs-h">${ic('sword', 16)}<div><div class="vd-kicker">The challenge</div><div class="vs-head">${head}</div></div></div>
     <div class="vs-scores"><div class="vs-s you"><span>You</span><b>${fmt(mine)}</b></div><div class="vs-s friend"><span>Your friend</span><b>${fmt(c.vs)}</b>${c.back ? `<i>went back ${c.back}×</i>` : ''}</div></div>
     ${duelChart(ui, you, c.trail ?? [])}
-    <div class="small muted">${me === 'german' ? 'Higher is better for Germany.' : 'Lower is better for the Allies.'} Same battle, plan and dice.</div>
+    <div class="small muted">${me === 'german' ? 'Higher is better for Germany.' : 'Lower is better for the Allies.'} Same battle, plan and ${c.combat === 'known' ? 'setup' : 'dice'}.</div>
   </div>`;
 }
 
@@ -233,12 +233,12 @@ function duelChart(ui: UI, you: (number | null)[], friend: (number | null)[]): s
 export function challengeBrief(ui: UI): string {
   const c = ui.challenge;
   if (!c) return '';
-  return `<p class="brief-vs">${ic('sword', 14)} <b>Your friend's challenge.</b> Same plan and dice as theirs.${c.vs !== undefined ? ` Score to beat: <b>${fmt(c.vs)}</b>.` : ''}</p>`;
+  return `<p class="brief-vs">${ic('sword', 14)} <b>Your friend's challenge.</b> Same plan and ${c.combat === 'known' ? 'setup' : 'dice'} as theirs.${c.vs !== undefined ? ` Score to beat: <b>${fmt(c.vs)}</b>.` : ''}</p>`;
 }
 export function challengeGoal(ui: UI): string {
   const c = ui.challenge;
   if (!c || c.vs === undefined) return '';
   const T = ui.game?.turn ?? 1;
   const then = c.trail?.[T - 2];
-  return `<div class="goal-vs" title="Your friend played this battle with the same plan and dice.">${ic('sword', 13)}<span>Friend's final score: <b>${fmt(c.vs)}</b>${typeof then === 'number' && T > 1 ? ` · after turn ${T - 1} they had ${fmt(then)}` : ''}</span></div>`;
+  return `<div class="goal-vs" title="Your friend played this battle with the same plan and ${c.combat === 'known' ? 'setup' : 'dice'}.">${ic('sword', 13)}<span>Friend's final score: <b>${fmt(c.vs)}</b>${typeof then === 'number' && T > 1 ? ` · after turn ${T - 1} they had ${fmt(then)}` : ''}</span></div>`;
 }

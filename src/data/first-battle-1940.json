@@ -444,6 +444,17 @@
    "btn": "Next"
   },
   {
+   "id": "bridges",
+   "say": "Each crossing needs its own bridge. To cross anywhere else, build another.",
+   "spot": {
+    "ui": "order",
+    "id": "pontoon"
+   },
+   "wait": "next",
+   "rails": true,
+   "btn": "Got it"
+  },
+  {
    "id": "free",
    "say": "Your call. Hold: a sure win. Stuka, then attack: a bigger win.",
    "spot": {

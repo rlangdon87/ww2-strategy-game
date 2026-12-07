@@ -812,6 +812,8 @@ TUT_GUIDE = [
     G("since", "Their turn. Watch what they did.", {"ui": "replay"}, "replay:done", during="Watch the map.", after="Back to your turn."),
     G("since-read", "Green helped you. Red hurt you.", {"ui": "since"}, "since:ok", btn="Got it"),
     G("aim-ok", "Still on track. Hold Sedan today.", {"ui": "aim"}, "next", btn="Next"),
+    # Round 11 newcomer: in the quick battle, turn 2 tanks could not cross elsewhere and nothing had said why.
+    G("bridges", "Each crossing needs its own bridge. To cross anywhere else, build another.", {"ui": "order", "id": "pontoon"}, "next", btn="Got it"),
     G("free", "Your call. Hold: a sure win. Stuka, then attack: a bigger win.", {"ui": "none"}, "phase:exploit", rails=False),
     G("free-exploit", "Bonus move: tanks can push on. Sedan stays yours.", {"ui": "none"}, "gameover", rails=False),
 ]

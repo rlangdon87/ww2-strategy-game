@@ -5,47 +5,51 @@
 // unit plate, counted at the top of the map, ringed on it, and a Broken result's pursuit is picked on the map.
 import { type KnownForecast, KNOWN_WORD, canProbe } from '../engine/combat';
 import { pursuitHexes } from '../engine/game';
-import { type Hex, hexKey } from '../engine/hex';
+import { type Hex, distance, hexKey } from '../engine/hex';
 import { reserveBlock, reserveList } from '../engine/reserves';
 import type { CombatResult, GameState, Unit } from '../engine/types';
 import { type World, enemyOf, placeAt } from '../engine/world';
-import { type UI, geo, half, hexPoints, isKnownGame, sideName, viewer } from './core';
+import { type UI, dateOf, geo, half, hexPoints, isKnownGame, sideName, viewer } from './core';
 import { ic } from './glyphs';
 import { shortName } from './combat-ui';
 
 // The five zones of the track, worst to best; Stand fast's "holds with a loss" results sit beside their retreat.
 export const ZONES: { r: CombatResult; label: string }[] = [
-  { r: 'AL', label: 'Thrown back' }, { r: 'NE', label: 'Stalled' }, { r: 'DR', label: 'Pushed back' }, { r: 'DLR', label: '+ loss' }, { r: 'DB', label: 'Broken' },
+  { r: 'AL', label: 'Thrown back' }, { r: 'NE', label: 'Stalled' }, { r: 'DR', label: 'Pushed back' }, { r: 'DLR', label: 'Pushed back + loss' }, { r: 'DB', label: 'Broken' },
 ];
 export const zoneOf = (r: CombatResult): number => ({ AL: 0, NE: 1, DR: 2, DL: 2, DLR: 3, DL2: 3, DB: 4 } as Record<CombatResult, number>)[r];
 const toneOf = (o: KnownForecast['outcome']) => (o === 'take' ? 'good' : o === 'hurt' ? 'fair' : 'bad');
 
-// What the result means, in one sentence.
-export function meaning(world: World, game: GameState, kf: Pick<KnownForecast, 'result' | 'outcome' | 'pursuit'>, attackers: Unit[], target: Unit): string {
+// What the result means, in one sentence. kf.loss counts what really happens (a shaken unit's rout, a blocked
+// retreat), so a shaken "Pushed back" says it loses a step, and a unit with too few steps is "wiped out".
+export function meaning(world: World, game: GameState, kf: Pick<KnownForecast, 'result' | 'outcome' | 'pursuit'> & Partial<Pick<KnownForecast, 'loss' | 'wipedOut'>>, attackers: Unit[], target: Unit): string {
   const def = shortName(target.name);
   const pl = placeAt(world, target.hex);
   const gain = pl && game.owners[hexKey(pl.hex!)] !== attackers[0]?.side ? ` and ${pl.name} is yours` : '';
   const strongest = [...attackers].sort((a, b) => b.steps - a.steps)[0];
+  const r = kf.result;
+  const loss = kf.loss ?? (r === 'DL' || r === 'DLR' ? 1 : r === 'DL2' || r === 'DB' ? 2 : 0);
+  const lost = loss === 1 ? 'loses a step' : loss === 2 ? 'loses two steps' : `loses ${loss} steps`;
+  const retreats = r === 'DR' || r === 'DLR' || r === 'DB';
   // The planner's header already names the defender, so the sentence says "it".
-  switch (kf.result) {
-    case 'AL': return `${strongest ? shortName(strongest.name) : 'Your strongest unit'} loses a step; ${def} holds.`;
-    case 'NE': return 'Nothing gives: nobody loses a step.';
-    case 'DR': return `It falls back a hex${gain}.`;
-    case 'DL': return kf.outcome === 'take' ? `It is wiped out${gain}.` : 'It loses a step but holds.';
-    case 'DL2': return kf.outcome === 'take' ? `It is wiped out${gain}.` : 'It loses two steps but holds.';
-    case 'DLR': return `It loses a step and falls back${gain}.`;
-    case 'DB': return `It breaks: two steps lost, and it falls back${gain}.${kf.pursuit ? ` Then pursue ${kf.pursuit} hex.` : ''}`;
-  }
+  if (r === 'AL') return `${strongest ? shortName(strongest.name) : 'Your strongest unit'} loses a step; ${def} holds.`;
+  if (r === 'NE') return 'Nothing gives: nobody loses a step.';
+  if (kf.wipedOut || (kf.outcome === 'take' && !retreats)) return `It is wiped out${gain}.`;
+  if (r === 'DB') return `It breaks: ${lost.replace('loses', '')} lost, and it falls back${gain}.${kf.pursuit ? ` Then pursue ${kf.pursuit} hex.` : ''}`.replace(':  ', ': ');
+  if (retreats) return loss ? `It ${lost} and falls back${gain}.` : `It falls back a hex${gain}.`;
+  return `It ${lost} but holds.`;
 }
 
 // The track: zones up to the result in your colour, the result zone marked, a hatched "?" stretch down to the worst
 // case if the enemy hides something.
 export function zoneTrack(kf: KnownForecast, side: 'german' | 'allied' = 'german'): string {
   const at = zoneOf(kf.result), worst = zoneOf(kf.range.worst);
-  return `<div class="kn-track atk-${side}" role="img" aria-label="Result: ${kf.word}${worst < at ? `; could drop to ${KNOWN_WORD[kf.range.worst]} if the enemy hides something` : ''}">${ZONES.map((z, i) => {
-    const cls = i === at ? `cur ${toneOf(kf.outcome)}` : i < at ? (i >= worst ? 'risk' : 'mine') : 'theirs';
+  // Only the result is coloured; the other zones are neutral (round 11 review: gold below the result read as "earned").
+  const track = `<div class="kn-track atk-${side}" role="img" aria-label="Result: ${kf.word}${worst < at ? `; could drop to ${KNOWN_WORD[kf.range.worst]} if the enemy hides something` : ''}">${ZONES.map((z, i) => {
+    const cls = i === at ? `cur ${toneOf(kf.outcome)}` : i < at && i >= worst ? 'risk' : i < at ? 'below' : 'above';
     return `<span class="kz ${cls}"><i>${z.label}</i>${i === at ? '<b aria-hidden="true">▲</b>' : ''}</span>`;
   }).join('')}</div>`;
+  return worst < at ? `${track}<div class="kn-legend small muted"><span class="kz-sw" aria-hidden="true"></span>could drop this far (${hiddenWhat(kf)})</div>` : track;
 }
 
 // The planner's body for a known-results attack (the attacker chips and style buttons stay as they are).
@@ -62,17 +66,23 @@ export function knownBody(ui: UI, kf: KnownForecast, attackers: Unit[], target: 
     const tip = canProbe(attackers) && p.style !== 'probe' ? '<button class="ghost-btn" data-action="attack-style" data-style="probe">Probe first</button>' : '';
     res = `<div class="kn-res maybe" title="${joinTip}"><b>? A reserve may be near</b> <span class="small">(ringed on the map)</span><div class="small">If one joins: <b>${r.ifJoins.word}</b>${r.flips ? ' instead' : ''}.</div>
       <div class="small muted">Air reconnaissance (Orders) or a probe finds it.</div>${tip ? `<div class="row">${tip}</div>` : ''}</div>`;
-  } else if (!probe && r.status === 'maybe' && r.ifJoins) {
-    res = `<div class="kn-res none small muted" title="${joinTip}">? A reserve may be near (ringed), but it would not change this.</div>`;
   } else if (!probe && r.status === 'seen' && r.unitId) {
     const u = game.units.find((x) => x.id === r.unitId);
-    res = `<div class="kn-res seen">${ic('eye', 13)} <b>${u ? shortName(u.name) : 'A reserve'}</b> backs it up from reserve: it joins and takes the first loss.</div>`;
-  } else if (!probe && r.status === 'none' && reserveList(world, game, viewer(game)).count[target.side]) {
-    res = '<div class="kn-res none small muted">No reserve in reach.</div>';
+    res = `<div class="kn-res seen">${ic('eye', 13)} <b>${u ? shortName(u.name) : 'A reserve'}</b> backs it up from reserve: the result above counts it.</div>`;
+  } else if (!probe && r.status === 'none') {
+    // A reserve you found beside the target that can't join yet looks like a bug unless the planner says why.
+    const L = reserveList(world, game, viewer(game));
+    const waiting = L.enemySpotted.find((e) => !e.ready && distance(e.hex, target.hex) <= e.reach);
+    if (waiting) res = `<div class="kn-res none small">${ic('shield', 13)} <b>${shortName(waiting.name)}</b> is in reserve near it but can't join until ${dateOf(world, waiting.readyTurn)}.</div>`;
+    else if (L.count[target.side]) res = '<div class="kn-res none small muted">No reserve in reach.</div>';
   }
   const others = p.hidden.filter((h) => !/reserve/i.test(h)).map((h) => `<span class="ichip" title="${h.replace(/"/g, '&quot;')}">❓${h.startsWith('Traits') ? 'traits' : 'orders'}</span>`).join('');
+  // A probe has no result to show (it never costs or wins a step in known games): say what it is for instead.
+  const head = probe
+    ? `<div class="kn-word fair">Probe</div><div class="kn-mean">A careful look, no losses. It shows the defender's traits, orders and any reserve beside it. Uses ${attackers.length > 1 ? 'these units\'' : 'this unit\'s'} attack this turn.</div>`
+    : `<div class="kn-word ${toneOf(kf.outcome)}">${kf.word}</div><div class="kn-mean">${meaning(world, game, kf, attackers, target)}</div>`;
   return `${extra.styles}
-    <div class="kn-head"><div class="kn-word ${toneOf(kf.outcome)}">${kf.word}</div><div class="kn-mean">${meaning(world, game, kf, attackers, target)}</div>${others ? `<div class="kn-hid">${others}</div>` : ''}</div>
+    <div class="kn-head">${head}${others ? `<div class="kn-hid">${others}</div>` : ''}</div>
     ${probe ? '' : zoneTrack(kf, attackers[0]?.side ?? 'german')}
     <div class="kn-str"><span>You <b>${half(kf.attack)}</b> vs <b>${half(kf.defense)}</b></span>${chips}</div>
     ${!probe && kf.next ? `<div class="kn-next small">${half(Math.ceil(kf.next.moreAttack * 2) / 2)} more strength: <b>${kf.next.word}</b></div>` : ''}
@@ -80,20 +90,45 @@ export function knownBody(ui: UI, kf: KnownForecast, attackers: Unit[], target: 
     ${probe ? '' : extra.arms}
     ${extra.foot}${extra.why}`;
 }
-const chunkName = (t: string) => t.replace(/:.*$/, '').replace(/\s*\(.*\)$/, '').replace(/^Defender (in|behind) (the )?/i, '').replace(/^./, (c) => c.toUpperCase()).slice(0, 26);
+// A modifier's short name for a chip: the part before the colon, without brackets, never cut mid-word.
+export const chunkName = (t: string): string => {
+  const s = t.replace(/:.*$/, '').replace(/\s*\([^)]*\)?/g, '').replace(/^Defender (in|behind) (the )?/i, '').trim().replace(/^./, (c) => c.toUpperCase());
+  if (s.length <= 30) return s;
+  return `${s.slice(0, 30).replace(/\s+\S*$/, '')}…`;
+};
+
+// What the hatched stretch of the track stands for, from what the planner can't see ("hidden traits or orders").
+function hiddenWhat(kf: KnownForecast): string {
+  const bits: string[] = [];
+  if (kf.reserve.status === 'maybe' && kf.reserve.ifJoins && kf.reserve.ifJoins.result !== kf.result) bits.push('reserve');
+  for (const h of kf.preview.hidden) {
+    if (/^Traits/.test(h) && !bits.includes('traits')) bits.push('traits');
+    else if (/order/i.test(h) && !/reserve/i.test(h) && !bits.includes('orders')) bits.push('orders');
+  }
+  return bits.length ? `hidden ${bits.join(', ').replace(/, ([^,]*)$/, ' or $1')}` : 'something hidden';
+}
 
 // The result card's reveal: the "?" turned over, or "no reserve came".
 export function revealHtml(world: World, game: GameState, o: NonNullable<UI['lastOutcome']>): string {
   const r = o.reserve;
   if (!o.known) return '';
+  if (o.style === 'probe') return probeHtml(o);
   if (!r) return o.said && o.said !== o.result ? `<div class="kn-changed small">The planner showed <b>${KNOWN_WORD[o.said]}</b>: something the enemy hid changed it. See why below.</div>` : '';
   if (r.joined) {
     const dir = r.from && o.at ? directionWord(world, r.from, o.at) : '';
     return `<div class="kn-reveal"><span class="kn-q" aria-hidden="true">?</span><span class="kn-arrow" aria-hidden="true">→</span><span class="kn-card">${shortName(r.name ?? 'Reserve')}</span>
-      <div class="small">${r.hidden ? 'A hidden reserve was waiting' : 'The reserve you saw joined'}: <b>${r.name}</b> came in${dir ? ` from the ${dir}` : ''} and took the first loss. It is used up now: another attack near it goes in clean.</div></div>`;
+      <div class="small">${r.hidden ? 'A hidden reserve was waiting' : 'The reserve you saw joined'}: <b>${r.name}</b> came in${dir ? ` from the ${dir}` : ''} and ${o.reserveLost ? `took the first loss${o.reserveLost > 1 ? ` (${o.reserveLost} steps)` : ''}` : 'joined the defence'}. It is used up now: another attack near it goes in clean.</div></div>`;
   }
   if (o.said && o.said !== o.result) return `<div class="kn-changed small">The planner showed <b>${KNOWN_WORD[o.said]}</b>: something the enemy hid changed it${r.hadRisk ? ' (no reserve came)' : ''}. See why below.</div>`;
   return r.hadRisk ? '<div class="kn-noreserve small">No reserve came: exactly what the planner showed.</div>' : '';
+}
+// After a probe: what it found (the engine's log line says "Found: … has no reserve beside it" or "… waits in reserve beside it").
+function probeHtml(o: NonNullable<UI['lastOutcome']>): string {
+  const def = o.defId ? shortName(o.text.match(/Found: (.*?) has /)?.[1] ?? 'it') : 'it';
+  const res = o.text.match(/and (.+?) waits in reserve beside it/);
+  if (res) return `<div class="kn-probe small">${ic('eye', 13)} Found: <b>${shortName(res[1])}</b> waits in reserve beside ${def}. A full attack now meets it too: hit elsewhere, or come back stronger.</div>`;
+  if (/has no reserve beside it/.test(o.text)) return `<div class="kn-probe small ok">${ic('eye', 13)} No reserve can back up ${def}: a full attack goes in clean.</div>`;
+  return '';
 }
 function directionWord(world: World, from: Hex, to: Hex): string {
   const g = geo(world);
@@ -112,6 +147,28 @@ export function reserveButton(world: World, game: GameState, u: Unit): string {
   return `<button class="ghost-btn rs-btn" data-action="reserve" data-unit="${u.id}" ${why ? `disabled title="${why}."` : `title="Hold it in reserve: it stays put and backs up friends ${game.side === 'german' ? 'within 2 hexes from the next enemy turn' : 'beside it from the second enemy turn'}. The enemy sees the unit, not the order."`}>${ic('shield', 13)} Hold in reserve</button>`;
 }
 
+// The unit plate's reserve row (known games): the button for your own units in every phase, and what a reserve does
+// and from when. Enemy reserves you found say so too. Round 11 review: it was hidden under More ▾ on the bar.
+export function reserveLine(world: World, game: GameState, u: Unit): string {
+  if (!isKnownGame(game) || game.gameOver || !u.onMap) return '';
+  const reach = world.rules.combat.known?.reserveReach?.[u.side] ?? (u.side === 'german' ? 2 : 1);
+  const within = reach > 1 ? `within ${reach} hexes` : 'beside it';
+  const mine = u.side === viewer(game);
+  if (u.reserveSet !== undefined) {
+    if (!mine && !u.reserveSpotted) return '';
+    const L = reserveList(world, game, viewer(game));
+    const e = [...L.own, ...L.enemySpotted].find((x) => x.unitId === u.id);
+    const when = !e || e.ready ? 'now' : `from ${dateOf(world, e.readyTurn)}`;
+    const release = mine && game.side === u.side ? ` <button class="link rs-btn on" data-action="reserve" data-unit="${u.id}" title="Release it: it can move again${u.reserveSet === game.turn ? ' this turn' : ' next turn'}.">release</button>` : '';
+    return `<div class="uc-res">${ic('shield', 13)} <b>${mine ? 'In reserve' : 'Enemy reserve (found)'}</b>: backs up ${mine ? 'friends' : 'its side'} ${within} ${when}; holds still.${release}</div>`;
+  }
+  if (!mine || game.side !== u.side) return '';
+  const why = reserveBlock(world, game, u);
+  if (why === "Headquarters, forts and garrisons can't be a reserve") return '';
+  const from = game.side === 'german' ? 'from the next enemy turn' : 'from the second enemy turn';
+  return `<div class="uc-res">${reserveButton(world, game, u)}<span class="muted small">${why ? `${why}.` : `backs up friends ${within} ${from}`}</span></div>`;
+}
+
 // The count at the top of the map: the enemy's reserves (how many, not where) and yours.
 export function reservePill(ui: UI): string {
   const world = ui.world!, game = ui.game!;
@@ -122,8 +179,9 @@ export function reservePill(ui: UI): string {
   return `<div class="res-pill" title="Known results: each headquarters in supply can hide one reserve. You know how many the enemy holds, not where (air reconnaissance or a probe finds them).">${ic('shield', 13)}<span><b>${sideName(world, them)}</b>: ${L.count[them] ? `${L.count[them]} reserve${L.count[them] > 1 ? 's' : ''}${hidden < L.count[them] ? ` (${L.count[them] - hidden} found)` : ' somewhere'}` : 'no reserves'}</span><span class="muted">· yours ${L.count[me]} of ${L.cap[me]}</span></div>`;
 }
 
-// On the map: your reserves (a ring), enemy reserves you found (a red ring), possible reserves for the attack being
-// planned (dashed rings), and a Broken result's pursuit hexes (gold).
+// On the map, under the units: reserves as light-blue rings (the colour of the "in reserve" dot; purple stays for
+// Schwerpunkt and order targets). Yours solid (dashed until ready), enemy reserves you found solid and thick,
+// possible hidden reserves for the attack being planned dashed. Their "?" tags and pursuit go on top (renderKnownTop).
 export function renderKnownLayer(ui: UI, candidates: string[] = []): string {
   const world = ui.world!, game = ui.game!;
   if (!isKnownGame(game)) return '';
@@ -135,17 +193,53 @@ export function renderKnownLayer(ui: UI, candidates: string[] = []): string {
     return `<g class="kn-ring ${cls}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(g.R * 0.92).toFixed(2)}"/><title>${label}</title></g>`;
   };
   const out: string[] = [];
-  for (const e of L.own) out.push(ring(e.hex, `own${e.ready ? '' : ' wait'}`, `${e.name}: in reserve${e.ready ? '' : ` (backs up others from turn ${e.readyTurn})`}`));
-  for (const e of L.enemySpotted) out.push(ring(e.hex, 'foe', `${e.name}: an enemy reserve you found`));
+  for (const e of L.own) out.push(ring(e.hex, `own${e.ready ? '' : ' wait'}`, `${e.name}: in reserve${e.ready ? '' : `, backs up friends from ${dateOf(world, e.readyTurn)}`}`));
+  for (const e of L.enemySpotted) out.push(ring(e.hex, `foe${e.ready ? '' : ' wait'}`, `${e.name}: an enemy reserve you found${e.ready ? '' : `, can join from ${dateOf(world, e.readyTurn)}`}`));
+  for (const id of candidates) {
+    const u = game.units.find((x) => x.id === id);
+    if (u?.onMap) out.push(ring(u.hex, 'maybe', `${u.name} might be a hidden reserve`));
+  }
+  return out.length ? `<g class="kn-layer">${out.join('')}</g>` : '';
+}
+
+// On top of labels: the "?" tags of possible reserves (never covered by a city name), and pursuit hexes with a
+// chevron pointing the way of the breakthrough.
+export function renderKnownTop(ui: UI, candidates: string[] = []): string {
+  const world = ui.world!, game = ui.game!;
+  if (!isKnownGame(game)) return '';
+  const g = geo(world);
+  const out: string[] = [];
   for (const id of candidates) {
     const u = game.units.find((x) => x.id === id);
     if (!u?.onMap) continue;
     const [x, y] = g.center(u.hex);
-    out.push(ring(u.hex, 'maybe', `${u.name} might be a hidden reserve`).replace('</g>', `<text class="kn-q-tag" x="${(x + g.R * 0.7).toFixed(1)}" y="${(y - g.R * 0.62).toFixed(1)}">?</text></g>`));
+    const tx = x + g.R * 0.72, ty = y - g.R * 0.66;
+    out.push(`<g class="kn-q-tag"><circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="${(g.R * 0.36).toFixed(2)}"/><text x="${tx.toFixed(1)}" y="${(ty + g.R * 0.02).toFixed(1)}">?</text><title>${u.name} might be a hidden reserve</title></g>`);
   }
-  if (ui.pursuer) for (const h of pursuitHexes(world, game, ui.pursuer)) {
-    const [x, y] = g.center(h);
-    out.push(`<polygon class="kn-pursue" data-hex="${h.join(',')}" points="${hexPoints(x, y, g.R * 0.94)}"><title>Pursue into this hex</title></polygon>`);
+  const pu = ui.pursuer && game.phase === 'combat' ? game.units.find((x) => x.id === ui.pursuer) : undefined;
+  if (pu) for (const h of pursuitTargets(ui)) {
+    const [x, y] = g.center(h), [ux, uy] = g.center(pu.hex);
+    const a = (Math.atan2(y - uy, x - ux) * 180) / Math.PI;
+    const c = g.R * 0.32;
+    out.push(`<g class="kn-pursue" data-hex="${h.join(',')}"><polygon points="${hexPoints(x, y, g.R * 0.9)}"/><path d="M${-c} ${-c} L0 0 L${-c} ${c} M${c * 0.1} ${-c} L${c * 1.1} 0 L${c * 0.1} ${c}" transform="translate(${(x - Math.cos(a * Math.PI / 180) * c * 0.4).toFixed(2)} ${(y - Math.sin(a * Math.PI / 180) * c * 0.4).toFixed(2)}) rotate(${a.toFixed(1)})"/><title>Pursue into this hex</title></g>`);
   }
-  return out.length ? `<g class="kn-layer">${out.join('')}</g>` : '';
+  return out.length ? `<g class="kn-top">${out.join('')}</g>` : '';
+}
+
+// Where the pursuing unit may go: the engine's hexes, minus the one it came from (pursuit goes forward or sideways).
+export function pursuitTargets(ui: UI): Hex[] {
+  const world = ui.world!, game = ui.game!;
+  if (!ui.pursuer || game.phase !== 'combat') return [];
+  const from = ui.pursueFrom;
+  return pursuitHexes(world, game, ui.pursuer).filter((h) => !from || h[0] !== from[0] || h[1] !== from[1]);
+}
+
+// The card that takes the result card's place while a pursuit is open: what it is and a way to stop.
+export function pursueCard(ui: UI): string {
+  const game = ui.game!;
+  const u = ui.pursuer ? game.units.find((x) => x.id === ui.pursuer) : undefined;
+  if (!u || !pursuitTargets(ui).length) return '';
+  return `<div class="card result pursue-card"><div class="card-h">Pursue</div>
+    <div class="small"><b>${shortName(u.name)}</b> broke through and can go one hex further: click a gold hex with an arrow.</div>
+    <div class="row"><button data-action="stop-pursuit">Stop here</button></div></div>`;
 }

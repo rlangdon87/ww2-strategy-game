@@ -20,7 +20,7 @@ import europeJson from '../data/europe-context.json';
 import { renderHqLayer } from './hq';
 import { renderSupplyLayer } from './supply-ui';
 import { renderDangerLayer } from './danger';
-import { renderKnownLayer } from './known-ui';
+import { renderKnownLayer, renderKnownTop } from './known-ui';
 import { pennantFor } from './clock';
 import { firstUseOn } from './glyphs';
 import { renderFront1940 } from './verdict';
@@ -246,7 +246,9 @@ export function renderMap(ui: UI): string {
     } else if (orig && blown) o.push(`<path class="blown" d="M${mx - 1.3} ${my - 1.3} l2.6 2.6 M${mx + 1.3} ${my - 1.3} l-2.6 2.6"/>`);
   }
   // First sightings of your own pontoon say what it is (fades after a few turns, like the other glyph words).
-  for (const [x, y] of pontoonLabels.slice(0, 2)) o.push(`<text class="fu-map" x="${x.toFixed(2)}" y="${y.toFixed(2)}" style="font-size:${(g.R * 0.42).toFixed(2)}px" pointer-events="none">your bridge</text>`);
+  // One label per group of planks: a pontoon bridges several edges side by side (round 11 review saw it twice).
+  const labelAt = pontoonLabels.filter((p, i) => pontoonLabels.slice(0, i).every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > g.R * 4));
+  for (const [x, y] of labelAt.slice(0, 2)) o.push(`<text class="fu-map" x="${x.toFixed(2)}" y="${y.toFixed(2)}" style="font-size:${(g.R * 0.42).toFixed(2)}px" pointer-events="none">your bridge</text>`);
   if (targetIni?.effect === 'buildBridge') {
     const edges = new Set([...targets].flatMap((k) => pontoonEdges(world, game, k.split(',').map(Number) as Hex)));
     for (const key of edges) {
@@ -327,11 +329,14 @@ export function renderMap(ui: UI): string {
   if (ui.reviewing && game.gameOver) o.push(renderFront1940(ui));
   o.push(renderDangerLayer(ui)); // under the units, over the ground
   // Known results: reserve rings (yours, found enemy ones, and possible ones for the attack being planned) and pursuit.
+  let knownCands: string[] = [];
   if (isKnownGame(game)) {
     const tgt = ui.target ? game.units.find((u) => u.id === ui.target && u.onMap) : undefined;
     const atk = tgt ? game.units.filter((u) => ui.attackers.has(u.id) && u.onMap) : [];
     const kf = tgt && atk.length ? knownForecast(world, atk, tgt, game, { style: ui.attackStyle ?? undefined, viewer: viewer(game) }) : undefined;
-    o.push(renderKnownLayer(ui, kf?.reserve.ifJoins ? kf.reserve.candidates : [])); // rings only where a reserve could change the result
+    // Rings only where a reserve could change the result.
+    knownCands = kf?.reserve.ifJoins && kf.reserve.ifJoins.result !== kf.result ? kf.reserve.candidates : [];
+    o.push(renderKnownLayer(ui, knownCands));
   }
   // Units, back rows first so figures in front overlap the ones behind, like on a table.
   const look = lookFor(z, g.R);
@@ -430,6 +435,7 @@ export function renderMap(ui: UI): string {
   }
   // The clarity layer (pins, ghosts, danger rings, replay) sits on top as its own layer.
   o.push(renderClarityLayer(ui));
+  o.push(renderKnownTop(ui, knownCands)); // over labels: reserve "?" tags and pursuit
   if (ui.showHex) {
     const [x, y] = g.center(ui.showHex);
     o.push(`<polygon class="show-hex" points="${hexPoints(x, y, g.R * 0.95)}"/>`);
@@ -526,6 +532,7 @@ export function hqNote(world: World, u: Unit): string {
 
 export function movesNote(world: World, game: GameState, u: Unit, m: number): string {
   if (world.rules.unitTypes[u.type].movement === 0) return 'fortress, never moves';
+  if (u.reserveSet !== undefined && u.side === viewer(game)) return 'in reserve: holds still';
   if (u.side !== viewer(game) || game.phase === 'command') return 'per turn';
   if (m > 0) return 'left this turn';
   return game.phase === 'combat' ? 'no moving while attacking' : 'already moved';
