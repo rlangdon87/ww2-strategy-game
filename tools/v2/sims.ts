@@ -25,7 +25,7 @@ import { start1939, type Scenario } from '../../src/v2/scenario';
 import { industryOfSide, runSeason, type World } from '../../src/v2/season';
 import { lifelineDefs, lifelines } from '../../src/v2/lifelines';
 import { oilBombing, resourceAccess } from '../../src/v2/economy';
-import { economicCards } from '../../src/v2/cards';
+import { economicCards, planCards } from '../../src/v2/cards';
 import { initialState } from '../../src/v2/setup';
 import { regionSide } from '../../src/v2/state';
 import type { CampaignState, CardOptionId, Side, SideOrders } from '../../src/v2/types';
@@ -118,10 +118,9 @@ const NEUTRALS = ['greece', 'yugoslavia', 'spain', 'turkey', 'bulgaria', 'hungar
 let forced: Record<string, CardOptionId> = Object.fromEntries((arg('force') ?? '').split(',').filter(Boolean).map((x) => x.split('=') as [string, CardOptionId]));
 const ordersFor = (s: CampaignState, side: Side): SideOrders => {
   const o = planOrders(world, s, side);
-  if (!o.cards) return o;
-  const cards = { ...o.cards };
-  for (const id of Object.keys(cards)) if (forced[id]) cards[id] = forced[id];
-  return { ...o, cards };
+  if (!Object.keys(forced).length) return o;
+  // A forced option takes the side's one card when it changes history; a forced default leaves the card alone.
+  return { ...o, cards: planCards(world, s, side, economicCards, forced) };
 };
 
 function play(seed: number, trace = false): Row {
