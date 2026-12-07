@@ -205,10 +205,17 @@ export function placeStatus(el: HTMLElement) {
   const col = document.querySelector('.right-col.busy') as HTMLElement | null;
   const cards = col ? Array.from(col.children).map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0) : [];
   const right = cards.length ? window.innerWidth - Math.min(...cards.map((r) => r.left)) + 8 : 0;
-  const w = el.offsetWidth || 380;
+  const w = el.offsetWidth || 380, h = el.offsetHeight || 50;
   const fits = mouse.x + 18 + w < window.innerWidth - right;
   const x = fits ? mouse.x + 18 : Math.max(8, mouse.x - 18 - w), y = mouse.y + 20 > window.innerHeight - 140 ? mouse.y - 110 : mouse.y + 20;
-  el.style.transform = `translate(${x}px, ${y}px)`;
+  // Round 11.8: never over the selected unit, the target or the attackers (g.unit.keep). Try the four corners
+  // around the pointer, nearest first; if every one covers them, keep the usual spot.
+  const keep = Array.from(document.querySelectorAll('g.unit.keep .ua-body')).map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+  const clear = (px: number, py: number) => px >= 8 && px + w <= window.innerWidth - right - 4 && py >= 56 && py + h <= window.innerHeight - 8
+    && keep.every((r) => px + w <= r.left || px >= r.right || py + h <= r.top || py >= r.bottom);
+  const spots: [number, number][] = [[x, y], [mouse.x + 18, mouse.y + 20], [mouse.x - 18 - w, mouse.y + 20], [mouse.x + 18, mouse.y - 20 - h], [mouse.x - 18 - w, mouse.y - 20 - h]];
+  const [bx, by] = keep.length ? spots.find(([px, py]) => clear(px, py)) ?? [x, y] : [x, y];
+  el.style.transform = `translate(${bx}px, ${by}px)`;
 }
 
 // Drag the map to pan; a short click still counts as a click.

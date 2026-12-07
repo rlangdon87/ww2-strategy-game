@@ -43,6 +43,7 @@ import { INTENT } from '../engine/arrows';
 import { danger, earlyOpen, movesNote, reachMark, renderEurope, renderMap, unitBadges } from './map';
 import { serviceLine } from './service';
 import { renderKey } from './key';
+import { keepClear } from './keep-clear';
 import { signatureMoment } from './options';
 import { pursueCard, reserveButton, reserveLine, reservePill } from './known-ui';
 import { objMet, objPlaces, objText, objVerb, renderBriefing, renderCard, renderGameOver, renderHandoff, renderHowTo, renderPlanPick, renderReport, renderStart } from './screens';
@@ -157,6 +158,7 @@ export function render(ui: UI) {
   ui.scroll = null;
   fitActionBar();
   placeUnitCard(ui);
+  keepClear(ui); // round 11.8: the selected unit and its target never sit under the HUD
   animateTug(ui.root);
   drawFocus(ui);
   cueFrame(world, game, viewer(game), ui.overlay === 'start' || ui.overlay === 'plan', !!game.ai);

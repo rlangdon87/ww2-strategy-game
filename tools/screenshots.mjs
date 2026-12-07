@@ -435,6 +435,74 @@ await session('key', desktop, [
   }],
 ]);
 
+// Click check for "nothing covered at 1440x900" (round 11.8): the selected unit, the attack target, the attackers and
+// the planner are never under the HUD (top bar, aim strip, reserve pill, dock, right column, zoom, bar, unit plate) or
+// the hover tooltip. Targets are placed under where the planner opens, under the reserve pill and in the middle.
+const coverReport = (tag) => async (page) => page.evaluate((tag) => {
+  const ui = window.__ww2.ui, g = ui.game;
+  const vis = (e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0.05; };
+  const HUD = ['.topbar', '.aimstrip', '.res-pill', '.left-col > *', '.right-col > *', '.zoom', '.key-toggle', '.key', '.status.on', '.actionbar', '.ucard', '.toast', '.replay-bar'];
+  const covers = HUD.flatMap((s) => [...document.querySelectorAll(s)].filter(vis).map((e) => ({ name: s, r: e.getBoundingClientRect(), el: e })));
+  const unitBox = (id) => { const u = g.units.find((x) => x.id === id && x.onMap); const el = u && document.querySelector(`g.unit[data-hex="${u.hex[0]},${u.hex[1]}"] .ua-body`); return el ? { name: u.name, r: el.getBoundingClientRect() } : null; };
+  const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  const things = [['selected', ui.selected], ['target', ui.target], ...[...(ui.attackers ?? [])].map((id) => ['attacker', id])].filter(([, id]) => id).map(([what, id]) => ({ what, ...unitBox(id) })).filter((t) => t.r);
+  const out = [];
+  for (const t of things) {
+    const area = t.r.width * t.r.height;
+    for (const c of covers) { const o = ov(t.r, c.r); if (o / area > 0.15) out.push(`${tag}: ${t.what} ${t.name} is ${Math.round(100 * o / area)}% under ${c.name}`); }
+    if (t.r.right < 0 || t.r.left > innerWidth || t.r.bottom < 52 || t.r.top > innerHeight) out.push(`${tag}: ${t.what} ${t.name} is off screen`);
+  }
+  const planner = document.querySelector('.card.planner');
+  if (planner && vis(planner)) {
+    const pr = planner.getBoundingClientRect();
+    for (const c of covers) { if (c.el === planner || c.el.contains(planner)) continue; if (ov(pr, c.r) / (pr.width * pr.height) > 0.05) out.push(`${tag}: the planner is under ${c.name}`); }
+    if (pr.bottom > innerHeight || pr.top < 52) out.push(`${tag}: the planner runs off the screen`);
+  }
+  return out;
+}, tag);
+await session('cover', desktop, [
+  ['01-move', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    await page.click('[data-action="next"]', { timeout: 5000 });
+    const n = await page.evaluate(() => window.__ww2.ui.game.units.filter((u) => u.side === 'german' && u.onMap).length);
+    for (let i = 0; i < n; i++) { await page.keyboard.press('Tab'); await page.waitForTimeout(200); errors.push(...await coverReport(`cover: Tab to unit ${i + 1}`)(page)); }
+  }],
+  ['02-attack-right', async (page) => {
+    // Two panzers beside an enemy, scrolled to where the planner opens, at the top and in the middle; then a click.
+    await page.keyboard.press('Escape');
+    for (const fid of ['a-9-xi', 'a-9-xli']) for (const [sx, sy] of [[1250, 300], [700, 115], [720, 450]]) {
+      const hex = await page.evaluate(([fid, sx, sy]) => {
+        const w = window.__ww2; const g = w.ui.game;
+        const at = (h) => g.units.find((u) => u.onMap && u.hex[0] === h[0] && u.hex[1] === h[1]);
+        const nb = ([c, r]) => { const o = r & 1 ? [[c, r - 1], [c + 1, r - 1], [c, r + 1], [c + 1, r + 1]] : [[c - 1, r - 1], [c, r - 1], [c - 1, r + 1], [c, r + 1]]; return [[c - 1, r], [c + 1, r], ...o]; };
+        const foe = g.units.find((u) => u.id === fid && u.onMap);
+        if (!foe) return null;
+        const spots = nb(foe.hex).filter((h) => !at(h));
+        ['g-xix', 'g-xli'].forEach((id, i) => { const u = g.units.find((x) => x.id === id); if (u && spots[i]) { u.hex = spots[i]; u.attacked = false; } });
+        g.phase = 'combat'; w.ui.endCheck = null; w.ui.selected = null; w.ui.target = null; w.ui.lastOutcome = null; w.render();
+        const el = document.querySelector(`g.unit[data-hex="${foe.hex[0]},${foe.hex[1]}"]`); const wrap = document.querySelector('.mapwrap'); const r = el.getBoundingClientRect();
+        wrap.scrollLeft += r.x + r.width / 2 - sx; wrap.scrollTop += r.y + r.height / 2 - sy;
+        return foe.hex.join(',');
+      }, [fid, sx, sy]);
+      if (!hex) continue;
+      await page.waitForTimeout(150);
+      const t = page.locator(`g[data-hex="${hex}"] polygon.attackable`).first();
+      if (!(await t.count())) { errors.push(`cover: no red outline on ${fid}`); continue; }
+      await t.dispatchEvent('click');
+      await page.waitForTimeout(250);
+      const box = await page.locator(`g.unit[data-hex="${hex}"] .ua-body`).first().boundingBox();
+      if (box) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); // hover the target: the tooltip shows
+      await page.waitForTimeout(150);
+      errors.push(...await coverReport(`cover: attack on ${fid} placed at ${sx},${sy}`)(page));
+      await page.keyboard.press('Escape');
+    }
+    // Leave the last one open for the screenshot.
+    await page.locator('polygon.attackable').first().dispatchEvent('click');
+  }],
+]);
+
 // Click check for the cost against 1940 (round 11.5): the campaign's end screen folds it away under History's
 // verdict, and a click opens losses, surrenders and the Dunkirk evacuation beside 1940.
 await session('verdict-cost', desktop, [
