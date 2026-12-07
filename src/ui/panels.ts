@@ -306,6 +306,7 @@ export function renderTopBar(ui: UI): string {
         <button data-action="export">Export save</button>
         <button data-action="import">Import save</button>
         <div class="menu-version">${VERSION_LABEL}</div>
+        <div class="menu-credit">Map: ESA WorldCover 2021 (CC BY 4.0), Tilezen terrain tiles, Natural Earth</div>
         <a class="menu-link" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Send feedback or report a bug</a>
         <button data-action="new" class="${ui.confirmNew ? 'danger' : ''}">${ui.confirmNew ? 'Click again to quit this game' : 'New game'}</button>
       </div>` : ''}

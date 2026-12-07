@@ -394,6 +394,7 @@ path.intent.cautious { stroke: #7c3aed; stroke-dasharray: 4 2.5; }
 .dialog.start { position: relative; }
 .dialog.start .version { position: static; margin-top: 12px; text-align: right; }
 .menu-version { padding: 6px 10px 2px; font-size: 11px; opacity: .6; border-top: 1px solid rgba(0,0,0,.08); }
+.menu-credit { padding: 0 10px 4px; font-size: 10px; opacity: .5; }
 
 path.intent { pointer-events: none; }
 .intent-dest.stalled { stroke: #6b7280; stroke-dasharray: none; }

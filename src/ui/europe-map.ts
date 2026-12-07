@@ -12,8 +12,7 @@ import { EUROPE, dateOf, geo, sideColor } from './core';
 import './europe-map.css';
 
 const D = detailJson as {
-  landNear: Record<string, string>; fade: { km: number; box: number[] }; lakes: string; borders: string;
-  rivers: { name: string; rank: number; d: string }[];
+  borders: string;
   sides: Record<string, string>;
   cities: { name: string; at: number[]; pop: number; cap: boolean }[];
 };
@@ -41,7 +40,6 @@ const SIDE_MAY40: Record<string, string> = {
 const REGION_SIDE: Record<string, string> = { east_poland: 'ussr' };
 
 // How far the drawing reaches past the battle (km), so the land never stops, even under the side panels.
-const REACH = 450;
 const SEA = '#b9d4df';
 const KM_LON = 111.32 * Math.cos((50.5 * Math.PI) / 180);
 // Longitude and latitude to the battle map's kilometres (the flat projection of tools/build_map.py).
@@ -82,54 +80,6 @@ export function gridOutline(world: World): string {
   return d;
 }
 
-// Hex outlines just outside the grid, fainter ring by ring, so the hexes dissolve instead of stopping dead.
-function ghostHexes(world: World, rings: number): string {
-  const g = geo(world);
-  const out: string[] = [];
-  for (let ring = 1; ring <= rings; ring++) {
-    let d = '';
-    for (let r = -ring; r < world.rows + ring; r++) for (let c = -ring; c < world.cols + ring; c++) {
-      const dc = c < 0 ? -c : c >= world.cols ? c - world.cols + 1 : 0;
-      const dr = r < 0 ? -r : r >= world.rows ? r - world.rows + 1 : 0;
-      if (Math.max(dc, dr) !== ring) continue;
-      const x = g.km * (c + 0.5 * (((r % 2) + 2) % 2)) + g.km / 2, y = g.R + 1.5 * g.R * r;
-      for (let i = 0; i < 6; i++) {
-        const a = (Math.PI / 180) * (60 * i - 30);
-        d += `${i ? 'L' : 'M'}${(x + g.R * Math.cos(a)).toFixed(1)} ${(y + g.R * Math.sin(a)).toFixed(1)}`;
-      }
-      d += 'Z';
-    }
-    out.push(`<path class="bz-ghost" d="${d}" stroke-opacity="${[0, 0.45, 0.2][ring] ?? 0.1}"/>`);
-  }
-  return out.join('');
-}
-
-// A soft wash outside the battle, going from `from` opacity at its edge to `to` after `ramp` km: four side strips
-// with linear gradients, four corners with radial ones, and a flat frame beyond. Smooth, and cheap to draw.
-function wash(id: string, color: string, from: number, to: number, ramp: number, w: number, h: number): string {
-  const F = ramp, B = REACH + 50;
-  const mid = from + (to - from) * 0.3;
-  const stops = `<stop offset="0" stop-color="${color}" stop-opacity="${from}"/><stop offset=".4" stop-color="${color}" stop-opacity="${mid.toFixed(3)}"/><stop offset="1" stop-color="${color}" stop-opacity="${to}"/>`;
-  const lin = (n: string, x1: number, y1: number, x2: number, y2: number) => `<linearGradient id="${id}-${n}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops}</linearGradient>`;
-  const rad = (n: string, cx: number, cy: number) => `<radialGradient id="${id}-${n}" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${F}">${stops}</radialGradient>`;
-  const rect = (n: string, x: number, y: number, ww: number, hh: number) => `<rect x="${x}" y="${y}" width="${ww}" height="${hh}" fill="url(#${id}-${n})"/>`;
-  return `<defs>${lin('n', 0, 0, 0, -F)}${lin('s', 0, h, 0, h + F)}${lin('w', 0, 0, -F, 0)}${lin('e', w, 0, w + F, 0)}${rad('a', 0, 0)}${rad('b', w, 0)}${rad('c', 0, h)}${rad('d', w, h)}</defs>
-    <g pointer-events="none">${rect('n', 0, -F, w, F)}${rect('s', 0, h, w, F)}${rect('w', -F, 0, F, h)}${rect('e', w, 0, F, h)}${rect('a', -F, -F, F, F)}${rect('b', w, -F, F, F)}${rect('c', -F, h, F, F)}${rect('d', w, h, F, F)}${to > 0 ? `<path fill-rule="evenodd" fill="${color}" fill-opacity="${to}" d="M${-B} ${-B}h${w + 2 * B}v${h + 2 * B}h${-(w + 2 * B)}z M${-F} ${-F}v${h + 2 * F}h${w + 2 * F}v${-(h + 2 * F)}z"/>` : ''}</g>`;
-}
-
-// The battle's paper carries on past its edge and gives way to the country colours over a few dozen km, so there is
-// no seam. The land near the battle comes in nine pieces (the box, four side strips, four corners), each filled with
-// its own paper gradient: the look of a soft mask without the cost of one.
-function paperFade(): string {
-  const F = D.fade.km, [, , w, h] = D.fade.box;
-  const stops = '<stop offset="0" stop-color="#efe8d4"/><stop offset=".45" stop-color="#efe8d4" stop-opacity=".55"/><stop offset="1" stop-color="#efe8d4" stop-opacity="0"/>';
-  const lin = (n: string, x1: number, y1: number, x2: number, y2: number) => `<linearGradient id="bz-f${n}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops}</linearGradient>`;
-  const rad = (n: string, cx: number, cy: number) => `<radialGradient id="bz-f${n}" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${F}">${stops}</radialGradient>`;
-  const fills: Record<string, string> = { in: '#efe8d4', n: 'url(#bz-fn)', s: 'url(#bz-fs)', w: 'url(#bz-fw)', e: 'url(#bz-fe)', nw: 'url(#bz-fnw)', ne: 'url(#bz-fne)', sw: 'url(#bz-fsw)', se: 'url(#bz-fse)' };
-  return `<defs>${lin('n', 0, 0, 0, -F)}${lin('s', 0, h, 0, h + F)}${lin('w', 0, 0, -F, 0)}${lin('e', w, 0, w + F, 0)}${rad('nw', 0, 0)}${rad('ne', w, 0)}${rad('sw', 0, h)}${rad('se', w, h)}</defs>
-    <g pointer-events="none">${Object.entries(D.landNear).map(([k, d]) => `<path d="${d}" fill="${fills[k]}"/>`).join('')}</g>`;
-}
-
 // Big names near the battle, so the land just past the hexes always says where it is.
 const NEAR_LABELS: [string, number, number, number][] = [
   ['GERMANY', 8.4, 50.55, 3], ['FRANCE', 2.6, 48.15, 3], ['ENGLAND', -1.3, 52.25, 2], ['SWITZERLAND', 8.4, 46.6, 2],
@@ -137,7 +87,8 @@ const NEAR_LABELS: [string, number, number, number][] = [
 ];
 const CITY_1940: Record<string, string> = { København: 'Copenhagen', Gent: 'Ghent' };
 
-function labels(w: number, h: number, z: number): string {
+// Names on the land around the battle: cities, and big country and sea names. `z` is the map zoom (pixels per km).
+export function labels(w: number, h: number, z: number): string {
   const o: string[] = [];
   const placed: [number, number, number][] = [];
   for (const c of D.cities) {
@@ -164,17 +115,6 @@ function labels(w: number, h: number, z: number): string {
     o.push(`<text class="bz-name${l.size === 0 ? ' sea' : ''}" style="font-size:${fs.toFixed(1)}px" x="${l.at[0].toFixed(0)}" y="${l.at[1].toFixed(0)}">${l.name}</text>`);
   }
   return `<g pointer-events="none">${o.join('')}</g>`;
-}
-
-// Real Europe around the battle, drawn under the hexes. `z` is the map zoom (screen pixels per km), for label sizes.
-export function renderBeyond(world: World, w: number, h: number, z: number): string {
-  return `<rect x="${-REACH}" y="${-REACH}" width="${w + 2 * REACH}" height="${h + 2 * REACH}" fill="${SEA}"/>
-    <g class="bz-land" pointer-events="none">${Object.entries(D.sides).map(([k, d]) => `<path d="${d}" fill="${(SIDE_COLORS[k] ?? SIDE_COLORS.neutral).fill[0]}"/>`).join('')}
-    <path class="bz-border" d="${D.borders}"/><path class="bz-lake" d="${D.lakes}"/>${D.rivers.map((r) => `<path class="bz-river r${r.rank}" d="${r.d}"/>`).join('')}</g>
-    ${paperFade()}
-    ${ghostHexes(world, 2)}
-    ${wash('bz-lamp', '#1b2430', 0, 0.38, 90, w, h)}
-    ${labels(w, h, z)}`;
 }
 
 // ---------- The war in Europe, board-game style ----------
