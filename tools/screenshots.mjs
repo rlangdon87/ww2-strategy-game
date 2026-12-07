@@ -3,7 +3,7 @@
 //   npm run build && npx vite preview --port 4173 &   then   node tools/screenshots.mjs [outDir]
 // Env: URL (default http://localhost:4173/), CHROME (a Chrome binary, if Playwright's own browser is not installed).
 // Each step is tried on its own; a step that fails is noted and the rest still run, so a UI change never blocks a PR.
-import { mkdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -17,6 +17,19 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
 const failed = [];
 const errors = [];
+// Word budgets (round 10.5c): every panel marked data-budget="N" data-panel="name" has its visible words counted
+// on each screenshot. The biggest count per panel is reported, and a panel over its budget is flagged.
+const words = new Map(); // panel -> { budget, max, where }
+async function countWords(page, where) {
+  const found = await page.evaluate(() => [...document.querySelectorAll('[data-budget]')].filter((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+  }).map((el) => ({ panel: el.getAttribute('data-panel') || '?', budget: Number(el.getAttribute('data-budget')), n: (el.innerText.match(/[A-Za-z][A-Za-z'’-]+/g) || []).length })));
+  for (const f of found) {
+    const cur = words.get(f.panel);
+    if (!cur || f.n > cur.max) words.set(f.panel, { budget: f.budget, max: f.n, where });
+  }
+}
 
 async function session(name, viewport, steps) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
@@ -29,6 +42,7 @@ async function session(name, viewport, steps) {
       await fn(page);
       await page.waitForTimeout(400);
       await page.screenshot({ path: join(out, `${name}-${label}.png`) });
+      await countWords(page, `${name}-${label}`).catch(() => {});
     } catch (e) {
       failed.push(`${name}-${label}: ${String(e.message).split('\n')[0]}`);
     }
@@ -62,8 +76,14 @@ await session('desktop', desktop, [
   ['01-start', async () => {}],
   ['02-plans', startBattle('sedan-1940', 'german')],
   ['03-map', pickPlan],
+  ['03b-orders', async (page) => { await page.click('.dock-tab[data-card="orders"]', { timeout: 5000 }); }],
+  ['03c-order-hover', async (page) => { await page.locator('.otile').nth(3).hover({ timeout: 5000 }); }],
+  ['03d-aim-hover', async (page) => { await page.locator('.aim-main').hover({ timeout: 5000 }); }],
+  ['03e-goal', async (page) => { await page.mouse.move(5, 400); await page.click('.dock-tab[data-card="goal"]', { timeout: 5000 }); }],
+  ['03f-advice', async (page) => { await page.click('.dock-tab[data-card="advice"]', { timeout: 5000 }); }],
   ['04-unit-selected', async (page) => { await page.locator('g.unit.mine').first().click({ timeout: 5000 }); }],
   ['05-next-phase', click('[data-action="next"]')],
+  ['06-enemy-hover', async (page) => { await page.keyboard.press('Escape'); await page.locator('g.unit.foe').first().hover({ timeout: 5000, force: true }); }],
 ]);
 await session('campaign', desktop, [
   ['01-plans', startBattle('france-1940', 'allied')],
@@ -82,6 +102,13 @@ await session('tablet', { width: 1024, height: 768 }, [
 
 await browser.close();
 console.log(`screenshots saved to ${out}`);
+// The word-budget table: on the run's summary page when run in GitHub Actions, and in words.md beside the shots.
+const rows = [...words].sort((a, b) => a[0].localeCompare(b[0])).map(([panel, w]) => `| ${panel} | ${w.max} | ${w.budget} | ${w.max > w.budget ? '⚠ over' : 'ok'} | ${w.where} |`);
+const table = ['### Words on screen per panel (most seen)', '', '| Panel | Words | Budget | | Screenshot |', '|---|---|---|---|---|', ...rows, ''].join('\n');
+writeFileSync(join(out, 'words.md'), table);
+console.log(table);
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${table}\n`);
+for (const [panel, w] of words) if (w.max > w.budget) console.log(`::warning title=Word budget::${panel} shows ${w.max} words (budget ${w.budget}) in ${w.where}`);
 if (failed.length) console.log(`steps that could not run:\n  ${failed.join('\n  ')}`);
 if (errors.length) console.log(`page errors:\n  ${errors.join('\n  ')}`);
 // Page errors are real bugs: fail the job so they show on the PR.
