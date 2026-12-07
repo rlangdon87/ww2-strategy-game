@@ -161,7 +161,7 @@
   },
   {
    "id": "a-9-xli",
-   "name": "XLI Corps (61e DI, 9th Army)",
+   "name": "French XLI Corps (9th Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -173,7 +173,7 @@
   },
   {
    "id": "a-2-x",
-   "name": "X Corps (71e DI, 3e DINA)",
+   "name": "French X Corps (2nd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -200,7 +200,7 @@
   },
   {
    "id": "a-2-col",
-   "name": "Colonial Corps (3rd Army)",
+   "name": "Colonial Corps (2nd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -232,6 +232,24 @@
    "at": [
     4.55,
     49.3
+   ],
+   "steps": 2,
+   "arrivesTurn": 1,
+   "traits": [
+    "thickArmour",
+    "fuelHungry"
+   ],
+   "nation": "fr"
+  },
+  {
+   "id": "a-1dcr",
+   "name": "1re DCR",
+   "side": "allied",
+   "type": "armor",
+   "quality": "regular",
+   "at": [
+    4.2,
+    50.0
    ],
    "steps": 2,
    "arrivesTurn": 1,
@@ -285,7 +303,7 @@
   },
   {
    "id": "a-55di",
-   "name": "55e DI (X Corps, Sedan)",
+   "name": "55e DI (Sedan)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -301,7 +319,7 @@
   },
   {
    "id": "a-102dif",
-   "name": "102e DIF (XLI Corps, Montherm\u00e9)",
+   "name": "102e DIF (fortress infantry)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -310,23 +328,6 @@
     49.77
    ],
    "steps": 2,
-   "nation": "fr"
-  },
-  {
-   "id": "a-lafontaine",
-   "name": "Lafontaine group (213e RI, 7e BCC)",
-   "side": "allied",
-   "type": "armor",
-   "quality": "regular",
-   "at": [
-    4.75,
-    49.58
-   ],
-   "steps": 2,
-   "arrivesTurn": 1,
-   "traits": [
-    "thickArmour"
-   ],
    "nation": "fr"
   }
  ],
@@ -378,12 +379,12 @@
      {
       "from": 1,
       "to": 1,
-      "text": "Every Stuka on Sedan: Stuka strike on the Sedan defender first, then Schwerpunkt on Sedan (free there), then attack."
+      "text": "Every Stuka on Sedan. Strike the defenders there first, then attack with Schwerpunkt (free near Sedan)."
      },
      {
       "from": 2,
       "to": 2,
-      "text": "Pontoon bridge on XIX Panzer to get the armour over the Meuse, then hold Sedan at the end of this turn for the bridgehead goal and the tempo bonus."
+      "text": "Hold Sedan this turn for the bridgehead goal and the tempo bonus. Get armour over the Meuse."
      },
      {
       "from": 3,
@@ -440,7 +441,7 @@
      {
       "from": 1,
       "to": 1,
-      "text": "Cross at Sedan and at Charleville together. Pontoon bridge is free: put one at each crossing."
+      "text": "Cross at Sedan and at Charleville together. Pontoon bridges are free: put one at each crossing."
      },
      {
       "from": 2,
@@ -508,12 +509,12 @@
      {
       "from": 1,
       "to": 1,
-      "text": "Blow bridges (free this turn) at Sedan and Charleville, then hold the riverbank."
+      "text": "Blow the bridges (free this turn) and hold the riverbank at Sedan and Charleville."
      },
      {
       "from": 2,
       "to": 2,
-      "text": "Keep at least one of the two towns at the end of this turn for your secret goal. Air strike on any tanks that cross."
+      "text": "Keep at least one of the two towns at the end of this turn for your secret goal. Air strikes on any tanks that cross."
      },
      {
       "from": 3,
@@ -561,7 +562,7 @@
      "points": 1,
      "supplied": true
     },
-    "history": "A what-if: in fact Huntziger kept his troops on the bank, and the 55e DI broke there on 13 May.",
+    "history": "A what-if: Huntziger kept to the bank.",
     "advisor": "General Charles Huntziger, 2nd Army",
     "advice": [
      {
@@ -642,7 +643,7 @@
      "aiWeight": 1
     }
    ],
-   "history": "Lafontaine's counterattack went in on 14 May and was smashed near Bulson. 3e DCR's massed attack was called off; its tanks fought piecemeal at Stonne on 15-17 May."
+   "history": "Lafontaine's counterattack went in on 14 May and was smashed near Bulson. 3e DCR never attacked."
   },
   {
    "id": "huntziger",
@@ -657,7 +658,7 @@
    "options": [
     {
      "label": "Guard the Maginot flank",
-     "blurb": "Units on Stonne and next to it defend at 1 better odds for the rest of the battle; Laon is worth 2 more to Germany.",
+     "blurb": "Units near Stonne defend at 1 better odds for the rest of the battle; Laon is worth 2 more to Germany.",
      "effects": [
       {
        "kind": "columnShift",
@@ -665,7 +666,7 @@
        "shift": 1,
        "area": {
         "near": "Stonne",
-        "radius": 1
+        "radius": 3
        },
        "defence": true,
        "from": 1,
@@ -748,7 +749,7 @@
     },
     {
      "label": "Screen it, panzers west",
-     "blurb": "Armour near Stonne gets +2 movement now; for 2 turns Allied attacks on Stonne and the hexes next to it get 1 better odds.",
+     "blurb": "Armour near Stonne gets +2 movement now; for 2 turns Allied attacks near Stonne get 1 better odds.",
      "effects": [
       {
        "kind": "moveBonus",
@@ -769,7 +770,7 @@
        "shift": 1,
        "area": {
         "near": "Stonne",
-        "radius": 1
+        "radius": 3
        },
        "turns": 2
       }

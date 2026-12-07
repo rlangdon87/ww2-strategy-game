@@ -119,12 +119,8 @@ export function applyEffects(world: World, state: GameState, side: Side, effects
       case 'relocate': {
         const u = state.units.find((x) => x.id === e.id && x.onMap);
         if (!u) break;
-        // The leading armour of the main thrust: the westernmost tanks south of the unit's own sector (the Sedan
-        // breakthrough for XVI Panzer), not whatever mobile unit happens to be furthest west (9th Panzer in Holland).
-        const mobile = liveUnits(state, u.side).filter((x) => x.id !== u.id && world.rules.unitTypes[x.type].exploits && !world.rules.unitTypes[x.type].hq && x.inSupply);
-        const south = mobile.filter((x) => x.hex[1] >= u.hex[1] + 3);
-        const pool = south.filter((x) => world.rules.unitTypes[x.type].armour).length ? south.filter((x) => world.rules.unitTypes[x.type].armour) : south.length ? south : mobile;
-        const lead = pool.sort((a, b) => (u.side === 'german' ? a.hex[0] - b.hex[0] : b.hex[0] - a.hex[0]))[0];
+        const lead = liveUnits(state, u.side).filter((x) => x.id !== u.id && world.rules.unitTypes[x.type].exploits && x.inSupply)
+          .sort((a, b) => (u.side === 'german' ? a.hex[0] - b.hex[0] : b.hex[0] - a.hex[0]))[0];
         if (!lead) break;
         u.onMap = false;
         u.hex = [lead.hex[0] + 1, lead.hex[1]] as Hex;
@@ -329,8 +325,7 @@ const ports = ['Abbeville', 'Boulogne', 'Calais', 'Dunkirk'];
 const TRIGGERS: Record<string, (world: World, state: GameState) => boolean> = {
   recon: (w, s) => liveUnits(s, 'german').some((u) => w.rules.unitTypes[u.type].exploits && terrainAt(w, u.hex).char === 'F'),
   // Only when German armour is close enough for the choice to matter.
-  // Only once there is a Sedan bridgehead to guard: Germany holds Sedan.
-  stonne: (w, s) => anyNear(w, s, 'german', ['Stonne'], 2) && held(w, s, 'german', 'Sedan')
+  stonne: (w, s) => anyNear(w, s, 'german', ['Stonne'], 2) && meuseCrossed(w, s)
     && liveUnits(s, 'german').some((u) => w.rules.unitTypes[u.type].armour && distance(u.hex, placeHex(w, 'Stonne')!) <= 4),
   dyle: (w, s) => meuseCrossed(w, s) && (held(w, s, 'allied', 'Brussels') || held(w, s, 'allied', 'Namur')),
   hoepner: (w, s) => meuseCrossed(w, s) && s.units.some((u) => u.id === 'g-xvi' && u.onMap),
@@ -351,16 +346,11 @@ const TRIGGERS: Record<string, (world: World, state: GameState) => boolean> = {
   gort: (w, s) => ports.some((n) => held(w, s, 'german', n)) && liveUnits(s, 'allied').some((u) => u.nation === 'uk'),
   leopold: (w, s) => {
     const be = w.scenario.surrender?.find((x) => x.nation === 'be');
-    if (!be || s.surrendered?.includes('be') || s.turn < 6 || !held(w, s, 'german', 'Brussels')) return false;
+    if (!be || s.surrendered?.includes('be')) return false;
     const n = be.cities.filter((c) => held(w, s, 'german', c)).length;
     return n === be.need + surrenderNeedDelta(s, 'be') - 1;
   },
   fallrot: () => true,
-  // History pass cards (tools/build_scenarios.py).
-  rotterdam: (w, s) => !s.surrendered?.includes('nl') && anyNear(w, s, 'german', ['Rotterdam'], 2),
-  dowding: () => true,
-  calais: (w, s) => mechNear(w, s, 'german', ['Calais'], 3) && held(w, s, 'allied', 'Calais'),
-  paris: (w, s) => anyNear(w, s, 'german', ['Paris'], 3) && held(w, s, 'allied', 'Paris'),
   sedanCounter: (w, s) => held(w, s, 'german', 'Sedan') || held(w, s, 'german', 'Charleville'),
   huntziger: (w, s) => anyNear(w, s, 'german', ['Stonne'], 2) || held(w, s, 'german', 'Stonne'),
 };
@@ -378,13 +368,12 @@ const AI_CHOICE: Record<string, (world: World, state: GameState) => number | und
   },
 };
 
-// At the start of a side's Orders phase: does a card fire? At most one per side per turn; the card whose window closes
-// first goes first, so a one-turn card (Weygand) is not crowded out by a longer one.
+// At the start of a side's Orders phase: does a card fire? At most one per side per turn; earliest window first.
 export function checkCards(world: World, state: GameState): void {
   if (state.pendingCard || state.gameOver) return;
   const cards = (world.scenario.cards ?? []).filter((c) => c.side === state.side && !state.cardsSeen?.includes(c.id)
     && c.window[0] <= state.turn && state.turn <= c.window[1]);
-  for (const c of cards.sort((a, b) => a.window[1] - b.window[1] || a.window[0] - b.window[0])) {
+  for (const c of cards.sort((a, b) => a.window[0] - b.window[0])) {
     const trig = TRIGGERS[c.id];
     if (trig && trig(world, state)) {
       state.pendingCard = c.id;

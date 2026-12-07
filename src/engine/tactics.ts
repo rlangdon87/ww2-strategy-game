@@ -55,7 +55,7 @@ export function preparedBy(state: GameState | undefined, attackers: Unit[], defe
 
 // Units that can still be marked Preparing this turn against this enemy.
 export function canPrepare(world: World, state: GameState, u: Unit, target: Unit): boolean {
-  return u.side === state.side && u.onMap && !u.hasAttacked && !u.moved && !u.preparing && !u.garrison
+  return u.side === state.side && u.onMap && !u.hasAttacked && !u.moved && !u.preparing
     && areAdjacent(u.hex, target.hex) && world.rules.unitTypes[u.type].attackPerStep > 0 && state.phase !== 'exploit';
 }
 
@@ -148,7 +148,7 @@ export function detachGarrison(world: World, state: GameState, u: Unit, to: Hex)
   if (!canDetach(world, state, u) || !areAdjacent(u.hex, to) || state.units.some((x) => x.onMap && x.hex[0] === to[0] && x.hex[1] === to[1])) return null;
   if (terrainAt(world, to).impassable) return null;
   const n = state.units.filter((x) => x.garrison === u.id).length + 1;
-  const g: Unit = { ...u, id: `${u.id}-g${n}`, name: `${u.name} (garrison)`, hex: [...to] as Hex, steps: 1, movesLeft: 0, hasAttacked: false, garrison: u.id,
+  const g: Unit = { ...u, id: `${u.id}-g${n}`, name: `${u.name} (garrison)`, hex: [...to] as Hex, steps: 1, movesLeft: 0, hasAttacked: true, garrison: u.id,
     traits: u.traits ? [...u.traits] : undefined, arms: u.arms ? [...u.arms] : undefined, preparing: undefined, reserve: false, arrivesTurn: state.turn };
   u.steps -= 1;
   state.units.push(g);

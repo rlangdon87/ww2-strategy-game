@@ -307,8 +307,6 @@ export function advanceAfterCombat(world: World, state: GameState, unitId: strin
   u.hex = [...hex] as Hex;
   u.moved = true;
   u.advanced = true;
-  // It left its position, so it has no fire plan ready next turn.
-  u.hexesMoved = (u.hexesMoved ?? 0) + 1;
   updateOwnership(world, state, u);
   updateControl(world, state);
   log(state, `${u.name} advances into ${placeAt(world, hex)?.name ?? terrainAt(world, hex).name.toLowerCase()}.`);
@@ -328,11 +326,8 @@ export function nextPhase(world: World, state: GameState): void {
   } else if (state.phase === 'combat') {
     state.phase = 'exploit';
     updateSupply(world, state, state.side);
-    // A Prepared attack not made this turn is called off: the unit is free again.
-    for (const u of liveUnits(state, state.side)) if (u.preparing && u.preparing.turn < state.turn) delete u.preparing;
     // Only units that did not attack, or that advanced into a gap they opened, can exploit.
-    // A garrison detached this turn has just taken up its post.
-    for (const u of liveUnits(state, state.side)) u.movesLeft = (u.hasAttacked && !u.advanced) || u.preparing?.turn === state.turn || (u.garrison && u.arrivesTurn === state.turn) ? 0 : unitMaxMoves(world, u, state);
+    for (const u of liveUnits(state, state.side)) u.movesLeft = (u.hasAttacked && !u.advanced) || u.preparing?.turn === state.turn ? 0 : unitMaxMoves(world, u, state);
   } else {
     endTurn(world, state);
   }
