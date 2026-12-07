@@ -7,13 +7,19 @@
 //   events can join or nudge it too (the Belgrade pact, Mussolini's war on Greece).
 //   When a leaning neutral is won over (its lean reaches the end), every major power on the side it joins gains resolve
 //   and every major power on the other side loses some (rules.politics.joinWill).
+// Step P2: Stalin's trust in the pact, a fuse of three pips. German moves burn a pip each (France beaten, Romania
+//   guaranteed, Bulgaria or Yugoslavia in the Axis, armies gathered in the East, Molotov's price unanswered), once
+//   each, at the end of the season they happen. While Germany pays its deliveries in full, nothing burns. A worried
+//   Stalin (one pip or none) sends Germany more goods to buy time but quietly readies the Red Army: in the season it is
+//   attacked the USSR defends at three-quarters strength instead of half, at full strength with no pips left and a
+//   British warning pressed.
 // See the design doc linked from src/v2/README.md (Politics).
-import { changeWill } from './events';
+import { changeWill, conditionMet } from './events';
 import { turnOf } from './calendar';
 import { isWin } from './combat';
 import { landNeighbours } from './map';
 import type { Rules } from './rules';
-import type { LeanFavour, LeanSetup, Scenario } from './scenario';
+import type { LeanFavour, LeanSetup, Scenario, TrustSetup } from './scenario';
 import { heldRegions, isLand, sideOf } from './state';
 import type { CampaignState, PoliticsState, SeasonReport, Side, StrategicMap } from './types';
 
@@ -38,10 +44,12 @@ const sideName = (side: Side) => (side === 'axis' ? 'Axis' : 'Allies');
 export function initialPolitics(scenario: Scenario): PoliticsState | undefined {
   const leans = scenario.politics?.leans;
   if (!leans) return undefined;
+  const trust = scenario.politics?.trust;
   return {
     lean: Object.fromEntries(Object.entries(leans).map(([id, l]) => [id, l.start])),
     why: Object.fromEntries(Object.entries(leans).map(([id, l]) => [id, l.why])),
     pressed: {},
+    ...(trust ? { trust: { pips: trust.start, why: trust.why, burned: [] } } : {}),
   };
 }
 
@@ -128,6 +136,8 @@ export function leanIncome(state: CampaignState, scenario: Scenario, nationId: s
       if (f.income?.nation === nationId && favourActive(state, id, f)) ip += f.income.ip;
     }
   }
+  const t = scenario.politics?.trust;
+  if (t && t.partner === nationId && worried(state, t) && pactHolds(state, t)) ip += t.goods;
   return ip;
 }
 
@@ -171,6 +181,7 @@ export function politicsSeasonEnd(world: PoliticsWorld, state: CampaignState, re
       notes.push(`${n.name} joins the ${sideName(side)}.`);
     }
   }
+  notes.push(...trustSeasonEnd(world, state));
   return notes;
 }
 
@@ -198,6 +209,109 @@ export function nudgeLean(state: CampaignState, scenario: Scenario, rules: Rules
   const { min, max } = limits(cfg, rules);
   p.lean[nationId] = Math.max(min, Math.min(max, (p.lean[nationId] ?? cfg.start) + steps));
   p.why[nationId] = why;
+}
+
+// ---------- Stalin's trust (P2) ----------
+
+function pactHolds(state: CampaignState, t: TrustSetup): boolean {
+  const n = state.nations[t.nation];
+  return !!n && n.status === 'active' && n.alignment === 'neutral' && !!state.flags.pact && state.nations[t.partner]?.tradeWith.includes(t.nation);
+}
+
+function worried(state: CampaignState, t: TrustSetup): boolean {
+  return (state.politics?.trust?.pips ?? t.start) <= t.lowAt;
+}
+
+/** Is the partner paying its deliveries in full this season (the trade agreement in force, on time, not suspended)? */
+export function deliveriesOnTime(state: CampaignState, t: TrustSetup): boolean {
+  return (state.economy?.agreements ?? []).some((a) => a.id === t.agreement && a.buyer === t.partner && a.seller === t.nation
+    && a.fromTurn <= state.turn && state.turn <= a.untilTurn && !a.suspended && a.cost > 0);
+}
+
+/** Burns due this season: each once. While deliveries are on time they are spent without burning a pip. */
+export function trustSeasonEnd(world: PoliticsWorld, state: CampaignState): string[] {
+  const t = world.scenario.politics?.trust;
+  const trust = state.politics?.trust;
+  if (!t || !trust || !pactHolds(state, t)) return [];
+  const due = t.burns.filter((b) => !trust.burned.includes(b.id) && conditionMet(state, b.if));
+  if (!due.length) return [];
+  const notes: string[] = [];
+  const calm = deliveriesOnTime(state, t);
+  for (const b of due) {
+    trust.burned.push(b.id);
+    if (calm) {
+      notes.push(`${b.text}, but Germany's deliveries arrive on time and Stalin keeps faith in the pact.`);
+      continue;
+    }
+    if (trust.pips === 0) continue;
+    trust.pips -= 1;
+    trust.why = b.text;
+    notes.push(`Stalin's trust in the pact falls to ${trust.pips} of ${t.pips}: ${b.text}.`);
+    if (trust.pips === t.lowAt) notes.push('Stalin sends Germany more goods to buy time, and quietly readies the Red Army.');
+  }
+  return notes;
+}
+
+/** Moves the fuse directly (a crisis card such as Molotov's price), within its pips. */
+export function changeTrust(world: PoliticsWorld, state: CampaignState, delta: number, why: string): void {
+  const t = world.scenario.politics?.trust;
+  const trust = state.politics?.trust;
+  if (!t || !trust) return;
+  trust.pips = Math.max(0, Math.min(t.pips, trust.pips + delta));
+  trust.why = why;
+}
+
+/** Share of its strength a power defends at in the season it is attacked while neutral. */
+export function surpriseDefence(world: PoliticsWorld, state: CampaignState, nationId: string): number {
+  const base = world.rules.combat.surpriseDefence ?? 1;
+  const t = world.scenario.politics?.trust;
+  if (!t || t.nation !== nationId || !state.politics?.trust) return base;
+  const pips = state.politics.trust.pips;
+  if (pips === 0 && state.flags[t.warnedFlag]) return Math.max(base, t.warnedDefence);
+  return pips <= t.lowAt ? Math.max(base, t.readyDefence) : base;
+}
+
+export interface TrustView {
+  nation: string;
+  pips: number;
+  of: number;
+  /** "Trusts the pact", "Worried", "Expects war". */
+  label: string;
+  why: string;
+  /** Deliveries are on time this season: nothing burns the fuse. */
+  calm: boolean;
+  /** What his trust does now, in words. */
+  effects: string[];
+  /** Burns still to come, and whether each would happen now. */
+  burns: { id: string; text: string; spent: boolean }[];
+  /** The pact still holds (the fuse matters). */
+  live: boolean;
+}
+
+export function trustView(world: PoliticsWorld, state: CampaignState): TrustView | null {
+  const t = world.scenario.politics?.trust;
+  const trust = state.politics?.trust;
+  if (!t || !trust) return null;
+  const pips = trust.pips;
+  const effects: string[] = [];
+  if (pips <= t.lowAt) {
+    effects.push(`Sends Germany ${t.goods} IP more each season to buy time.`);
+    const share = surpriseDefence(world, state, t.nation);
+    effects.push(`If attacked, the Red Army defends at ${Math.round(share * 100)}% strength in the first season, not ${Math.round((world.rules.combat.surpriseDefence ?? 1) * 100)}%.`);
+  } else {
+    effects.push(`Trusts the pact: if attacked, the Red Army is caught by surprise (${Math.round((world.rules.combat.surpriseDefence ?? 1) * 100)}% strength in the first season).`);
+  }
+  return {
+    nation: t.nation,
+    pips,
+    of: t.pips,
+    label: pips > t.lowAt ? 'Trusts the pact' : pips > 0 ? 'Worried' : 'Expects war',
+    why: trust.why,
+    calm: deliveriesOnTime(state, t),
+    effects,
+    burns: t.burns.map((b) => ({ id: b.id, text: b.text, spent: trust.burned.includes(b.id) })),
+    live: pactHolds(state, t),
+  };
 }
 
 // ---------- the view the screens draw (lean dials) ----------
