@@ -60,6 +60,14 @@ async function session(name, viewport, steps) {
 }
 
 const click = (sel) => async (page) => { await page.click(sel, { timeout: 5000 }); };
+// A bottom-bar button, on the bar or behind More when the bar is full (CI's fonts are wider, so either can happen).
+const barClick = async (page, sel) => {
+  if (!(await page.locator(`.actionbar ${sel}:visible`).count())) {
+    await page.click('.actionbar [data-action="more"]', { timeout: 3000 });
+    await page.waitForTimeout(150);
+  }
+  await page.locator(`.actionbar ${sel}:visible`).first().click({ timeout: 5000 });
+};
 const closeOverlays = async (page) => {
   // The enemy turn report can appear a moment after the map does.
   await page.waitForTimeout(1500);
@@ -75,6 +83,16 @@ const startBattle = (scn, side) => async (page) => {
   await page.click(`[data-side="${side}"]`, { timeout: 5000 });
   await page.click('[data-action="begin"]', { timeout: 5000 });
 };
+// The first of `hexes` whose middle is on screen and not under a panel, with where to click it.
+const openHex = (page, hexes) => page.evaluate((hexes) => {
+  for (const h of hexes) {
+    const el = document.querySelector(`polygon.hex[data-hex="${h}"]`);
+    if (!el) continue;
+    const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+    if (x > 0 && y > 0 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === el) return { hex: h, x, y };
+  }
+  return null;
+}, hexes);
 const pickPlan = async (page) => {
   // Round 11.11: a plan is reviewed on the map first; Start with this plan begins the battle.
   await page.locator('[data-action="pick-plan"]').first().click({ timeout: 5000 });
@@ -547,9 +565,14 @@ await session('plan-vs', desktop, [
     await pickPlan(page);
     const tanks = await page.evaluate(() => { const { game, world } = window.__ww2.ui; return game.units.filter((u) => u.side === 'german' && u.onMap && world.rules.unitTypes[u.type].exploits).slice(0, 2).map((u) => ({ id: u.id, hex: u.hex })); });
     for (const [i, t] of tanks.entries()) {
+      const intent = i ? 'cautious' : 'bold';
       await page.evaluate((id) => { const w = window.__ww2; w.ui.selected = id; w.render(); }, t.id);
-      await page.locator(`[data-action="arrow-mode"][data-intent="${i ? 'cautious' : 'bold'}"]`).first().click({ timeout: 5000 });
-      await page.locator(`polygon.hex[data-hex="${t.hex[0] - 6},${t.hex[1] + (i ? 2 : 0)}"]`).click({ force: true, timeout: 5000 });
+      try { await barClick(page, `[data-action="arrow-mode"][data-intent="${intent}"]`); } catch { errors.push(`plan-vs: no ${intent} arrow button for ${t.id}, on the bar or behind More`); continue; }
+      // Aim 4-6 hexes west, at a hex no panel covers (fonts and panels differ between machines).
+      const [x, y] = t.hex, spot = await openHex(page, [[x - 6, y + 2 * i], [x - 5, y + 2 * i], [x - 6, y + 1], [x - 5, y], [x - 4, y + 2 * i], [x - 4, y]].map((h) => h.join(',')));
+      if (!spot) { errors.push(`plan-vs: no open hex west of ${t.id} to aim its arrow at`); continue; }
+      await page.mouse.click(spot.x, spot.y);
+      await page.waitForTimeout(150);
     }
     const n = await page.evaluate(() => (window.__ww2.ui.game.arrows ?? []).length);
     if (n !== 2) errors.push(`plan-vs: expected 2 arrow orders, found ${n}`);
