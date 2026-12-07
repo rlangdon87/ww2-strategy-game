@@ -129,13 +129,20 @@ export function scenarioFor(th: Theatre, sit: BattleSituation, template: BattleS
     if (ratio !== 1) sc.units = scaleNation(sc.units, code, ratio, battleRules);
   }
 
-  // Cities start with whoever holds their region on the Europe map.
+  // Cities start with whoever holds their region on the Europe map. The battle's score only counts cities taken
+  // during it, so a share of what Germany already holds counts as banked (applied to the score lines below).
   const regionOf = new Map<string, string>();
   for (const [r, places] of Object.entries(th.keyPlaces)) for (const p of places) regionOf.set(p, r);
+  let held = 0;
   for (const p of sc.places) {
     const r = regionOf.get(p.name);
-    if (r) p.owner = sit.heldByGerman.includes(r) ? 'german' : 'allied';
+    if (!r) continue;
+    const was = p.owner;
+    p.owner = sit.heldByGerman.includes(r) ? 'german' : 'allied';
+    if (was === 'allied' && p.owner === 'german') held += p.vp;
+    else if (was === 'german' && p.owner === 'allied') held -= p.vp;
   }
+  const banked = Math.round(held * (th.bankedShare ?? 0));
 
   // Air power: orders per turn.
   for (const bs of ['german', 'allied'] as BattleSide[]) {
@@ -146,10 +153,13 @@ export function scenarioFor(th: Theatre, sit: BattleSituation, template: BattleS
 
   // The defender's will: how far ahead the attacker must get before it asks for an armistice.
   const shift = Math.max(th.will.range[0], Math.min(th.will.range[1], (sit.will - th.will.baseline) * th.will.pointsPerWill));
-  const victoryAt = template.scoring.germanVictoryAt + shift;
+  const victoryAt = template.scoring.germanVictoryAt + shift - banked;
   sc.scoring.germanVictoryAt = victoryAt;
-  sc.scoring.germanDecisiveAt = Math.max(template.scoring.germanDecisiveAt + shift, victoryAt + 10);
-  if (shift) notes.push(`${th.will.nation} will ${sit.will}: armistice at +${victoryAt}`);
+  sc.scoring.germanDecisiveAt = Math.max(template.scoring.germanDecisiveAt + shift - banked, victoryAt + 10);
+  sc.scoring.alliedVictoryAt = template.scoring.alliedVictoryAt - banked;
+  sc.scoring.alliedDecisiveAt = template.scoring.alliedDecisiveAt - banked;
+  if (banked) notes.push(`Germany already holds ${held} points of cities: ${banked} count toward its score`);
+  if (shift || banked) notes.push(`${th.will.nation} will ${sit.will}: armistice at +${victoryAt}`);
 
   // Oil: a side cut off from oil moves its tanks and lorries more slowly, for the whole battle.
   if (th.oilShort) {
