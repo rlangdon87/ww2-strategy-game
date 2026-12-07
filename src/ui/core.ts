@@ -22,7 +22,7 @@ export const EUROPE = europeJson as { bounds: number[]; land: string; borders: s
 export const SAVE_KEY = 'ww2-save-v2';
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 10.7.2';
+export const GAME_VERSION = 'Round 10.8';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -81,6 +81,7 @@ export interface UI {
   undo: GameState[];
   fog: boolean;
   showSupply: boolean;
+  showDanger?: boolean; // the danger layer (danger.ts): hexes the seen enemy can attack next turn
   overlay: 'start' | 'plan' | 'briefing' | 'howto' | 'handoff' | 'report' | null;
   pick: { scn: string | null; side: Side | 'both'; difficulty: 'easy' | 'normal' | 'hard' };
   aiReport: AiReport | null;

@@ -24,6 +24,8 @@ export interface Medal {
   id: string; name: string; text: string; icon: string; tier: Tier;
   side: Side; scenario?: string; // no scenario: every battle
   test: (c: Ctx) => boolean;
+  // A dated challenge on the map (clock.ts): take the places by the end of turn `by`, or (keep) don't lose them by then.
+  clock?: { places: string[]; by: number; keep?: boolean };
 }
 
 const owner = (c: Ctx, place: string): Side | undefined => {
@@ -51,19 +53,19 @@ export function medalsFor(world: World): Medal[] {
     { id: 'retake', name: 'Counterblow', text: 'Take back a city Germany had taken.', icon: 'sword', tier: 'bronze', side: 'allied', test: (c) => c.game.log.some((l) => l.text.startsWith(`${c.world.scenario.sides.allied.name} retake`)) },
   ];
   const quick: Medal[] = id !== 'sedan-1940' ? [] : [
-    { id: 'q-meuse', name: 'Over the Meuse', text: `Take Sedan on the first turn (${d(1)}).`, icon: 'bridge', tier: 'bronze', side: 'german', scenario: id, test: (c) => tookBy(c, 'Sedan', 1) },
-    { id: 'q-race', name: 'Race to Montcornet', text: `Take Montcornet by ${d(2)}.`, icon: 'speed', tier: 'silver', side: 'german', scenario: id, test: (c) => tookBy(c, 'Montcornet', 2) },
+    { id: 'q-meuse', name: 'Over the Meuse', text: `Take Sedan on the first turn (${d(1)}).`, icon: 'bridge', tier: 'bronze', side: 'german', scenario: id, test: (c) => tookBy(c, 'Sedan', 1), clock: { places: ['Sedan'], by: 1 } },
+    { id: 'q-race', name: 'Race to Montcornet', text: `Take Montcornet by ${d(2)}.`, icon: 'speed', tier: 'silver', side: 'german', scenario: id, test: (c) => tookBy(c, 'Montcornet', 2), clock: { places: ['Montcornet'], by: 2 } },
     { id: 'q-reims', name: 'Beyond 1940', text: 'Take Reims, which held out in 1940.', icon: 'advance', tier: 'gold', side: 'german', scenario: id, test: (c) => owner(c, 'Reims') === 'german' },
     { id: 'q-stonne', name: 'Stonne holds', text: 'Hold Stonne to the end.', icon: 'fort', tier: 'silver', side: 'allied', scenario: id, test: (c) => c.held('Stonne') },
-    { id: 'q-line', name: 'The Meuse line', text: `Keep Sedan until ${d(3)}.`, icon: 'wall', tier: 'silver', side: 'allied', scenario: id, test: (c) => !tookBy(c, 'Sedan', 2) },
+    { id: 'q-line', name: 'The Meuse line', text: `Keep Sedan until ${d(3)}.`, icon: 'wall', tier: 'silver', side: 'allied', scenario: id, test: (c) => !tookBy(c, 'Sedan', 2), clock: { places: ['Sedan'], by: 2, keep: true } },
     { id: 'q-laon', name: 'Laon stands', text: 'Hold Laon to the end.', icon: 'shield', tier: 'bronze', side: 'allied', scenario: id, test: (c) => c.held('Laon') },
   ];
   const camp: Medal[] = id !== 'france-1940' ? [] : [
-    { id: 'c-low', name: 'Low Countries', text: `Take Rotterdam, The Hague and Amsterdam by ${d(2)}.`, icon: 'chute', tier: 'bronze', side: 'german', scenario: id, test: (c) => ['Rotterdam', 'The Hague', 'Amsterdam'].every((p) => tookBy(c, p, 2)) },
-    { id: 'c-sickle', name: 'Sickle cut', text: `Reach the sea at Abbeville by ${d(3)}, sooner than in 1940.`, icon: 'speed', tier: 'silver', side: 'german', scenario: id, test: (c) => tookBy(c, 'Abbeville', 3) },
+    { id: 'c-low', name: 'Low Countries', text: `Take Rotterdam, The Hague and Amsterdam by ${d(2)}.`, icon: 'chute', tier: 'bronze', side: 'german', scenario: id, test: (c) => ['Rotterdam', 'The Hague', 'Amsterdam'].every((p) => tookBy(c, p, 2)), clock: { places: ['Rotterdam', 'The Hague', 'Amsterdam'], by: 2 } },
+    { id: 'c-sickle', name: 'Sickle cut', text: `Reach the sea at Abbeville by ${d(3)}, sooner than in 1940.`, icon: 'speed', tier: 'silver', side: 'german', scenario: id, test: (c) => tookBy(c, 'Abbeville', 3), clock: { places: ['Abbeville'], by: 3 } },
     { id: 'c-dunkirk', name: 'No escape', text: 'Take Dunkirk.', icon: 'ship', tier: 'silver', side: 'german', scenario: id, test: (c) => c.first.has('Dunkirk') },
-    { id: 'c-paris', name: 'Paris in May', text: `Take Paris by ${d(8)}.`, icon: 'star', tier: 'gold', side: 'german', scenario: id, test: (c) => tookBy(c, 'Paris', 8) },
-    { id: 'c-dyle', name: 'Hold the Dyle', text: `Keep Brussels until ${d(5)}.`, icon: 'wall', tier: 'bronze', side: 'allied', scenario: id, test: (c) => !tookBy(c, 'Brussels', 4) },
+    { id: 'c-paris', name: 'Paris in May', text: `Take Paris by ${d(8)}.`, icon: 'star', tier: 'gold', side: 'german', scenario: id, test: (c) => tookBy(c, 'Paris', 8), clock: { places: ['Paris'], by: 8 } },
+    { id: 'c-dyle', name: 'Hold the Dyle', text: `Keep Brussels until ${d(5)}.`, icon: 'wall', tier: 'bronze', side: 'allied', scenario: id, test: (c) => !tookBy(c, 'Brussels', 4), clock: { places: ['Brussels'], by: 4, keep: true } },
     { id: 'c-belgium', name: 'Belgium fights on', text: 'Keep Belgium in the war to the end.', icon: 'shield', tier: 'silver', side: 'allied', scenario: id, test: (c) => !(c.game.surrendered ?? []).includes('be') },
     { id: 'c-dhold', name: 'Dunkirk holds', text: 'Hold Dunkirk to the end.', icon: 'ship', tier: 'silver', side: 'allied', scenario: id, test: (c) => c.held('Dunkirk') },
     { id: 'c-pstand', name: 'Paris stands', text: 'Hold Paris to the end.', icon: 'fort', tier: 'gold', side: 'allied', scenario: id, test: (c) => c.held('Paris') },

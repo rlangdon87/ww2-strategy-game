@@ -19,6 +19,8 @@ import europeJson from '../data/europe-context.json';
 
 import { renderHqLayer } from './hq';
 import { renderSupplyLayer } from './supply-ui';
+import { renderDangerLayer } from './danger';
+import { pennantFor } from './clock';
 import { firstUseOn } from './glyphs';
 import { renderFront1940 } from './verdict';
 import { EUROPE, PAD, UI, dateOf, geo, hexPoints, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
@@ -322,6 +324,7 @@ export function renderMap(ui: UI): string {
   }
   // The final map after the battle: the real 1940 front under the units, for History's verdict.
   if (ui.reviewing && game.gameOver) o.push(renderFront1940(ui));
+  o.push(renderDangerLayer(ui)); // under the units, over the ground
   // Units, back rows first so figures in front overlap the ones behind, like on a table.
   const look = lookFor(z, g.R);
   const tr = lookTransition(world, look);
@@ -371,11 +374,12 @@ export function renderMap(ui: UI): string {
       const place = placeAt(world, hex);
       let fs = Math.max(place ? 2.9 : 2.3, (place ? 11 : 9.5) / z);
       const sizeOf = (fs: number) => {
-        const vpT = place ? String(place.vp) : '', erT = place && earlyOpen(world, game, place) ? `⏱+${place.early!.vp}` : '';
+        const pen = place ? pennantFor(world, game, place) : null; // the clock pennant (clock.ts)
+        const vpT = place ? String(place.vp) : '', erT = pen?.text ?? '';
         const nameW = c.name.length * fs * (place ? 0.62 : 0.56);
         const vpW = place ? vpT.length * fs * 0.62 + fs * 0.35 : 0, erW = erT ? erT.length * fs * 0.62 + fs * 0.35 : 0;
         const w = place ? fs * 0.5 + fs * 0.9 + nameW + fs * 0.28 + vpW + (erW ? erW + fs * 0.2 : 0) + fs * 0.28 : nameW + fs * 0.35;
-        return { vpT, erT, nameW, vpW, w };
+        return { vpT, erT, nameW, vpW, w, pen };
       };
       let m = sizeOf(fs);
       const occ = occupied(hex);
@@ -403,14 +407,14 @@ export function renderMap(ui: UI): string {
       const fsty = `font-size:${fs.toFixed(2)}px`;
       if (place) {
         const owner = game.owners[hexKey(place.hex!)];
-        const { vpT, erT, nameW, vpW, w } = m;
+        const { vpT, erT, nameW, vpW, w, pen } = m;
         const bw = (t: string) => t.length * fs * 0.62 + fs * 0.35;
         const badge = (t: string, bx: number, cls: string) => `<rect class="tag-b ${cls}" x="${bx.toFixed(2)}" y="${(ty - fs * 0.78).toFixed(2)}" width="${bw(t).toFixed(2)}" height="${(fs * 1.05).toFixed(2)}" rx="${(fs * 0.5).toFixed(2)}"/><text class="tag-bt" style="font-size:${(fs * 0.76).toFixed(2)}px" x="${(bx + bw(t) / 2).toFixed(2)}" y="${(ty - fs * 0.02).toFixed(2)}">${t}</text>`;
         const x0 = cx - w / 2, nx = x0 + fs * 0.5 + fs * 0.9;
         o.push(`<g class="ctag${faded ? ' faded' : ''}" pointer-events="none"><rect class="tag" x="${x0.toFixed(2)}" y="${(ty - fs * 1.05).toFixed(2)}" width="${w.toFixed(2)}" height="${(fs * 1.55).toFixed(2)}" rx="${(fs * 0.4).toFixed(2)}" style="--own:${sideColor(world, owner)};stroke-width:${(fs * 0.12).toFixed(2)}px"/>
           <circle cx="${(x0 + fs * 0.28 + fs * 0.4).toFixed(2)}" cy="${(ty - fs * 0.3).toFixed(2)}" r="${(fs * 0.36).toFixed(2)}" fill="${sideColor(world, owner)}" stroke="#fff" stroke-width="${(fs * 0.1).toFixed(2)}"/>
           <text class="city obj" style="${fsty}" x="${nx.toFixed(2)}" y="${ty.toFixed(2)}">${c.name}</text>
-          ${badge(vpT, nx + nameW + fs * 0.28, 'vp')}${erT ? badge(erT, nx + nameW + fs * 0.28 + vpW + fs * 0.2, 'early') : ''}<title>${c.name}: worth ${place.vp} to whoever holds it at the end${erT ? `; tempo bonus +${place.early!.vp} if Germany holds it by ${dateOf(world, place.early!.by)}` : ''}. Held by ${sideName(world, owner)}.</title></g>`);
+          ${badge(vpT, nx + nameW + fs * 0.28, 'vp')}${erT && pen ? badge(erT, nx + nameW + fs * 0.28 + vpW + fs * 0.2, `early ${pen.state}`) + (pen.state === 'missed' ? `<line class="tag-strike" x1="${(nx + nameW + fs * 0.28 + vpW + fs * 0.3).toFixed(2)}" x2="${(nx + nameW + fs * 0.28 + vpW + fs * 0.1 + erT.length * fs * 0.62 + fs * 0.25).toFixed(2)}" y1="${(ty - fs * 0.27).toFixed(2)}" y2="${(ty - fs * 0.27).toFixed(2)}" style="stroke-width:${(fs * 0.1).toFixed(2)}px"/>` : '') : ''}<title>${c.name}: worth ${place.vp} to whoever holds it at the end. Held by ${sideName(world, owner)}.${pen ? ` ${pen.title}.` : ''}</title></g>`);
       } else {
         o.push(`<text class="city${faded ? ' faded' : ''}" style="${fsty};stroke-width:${(fs * 0.3).toFixed(2)}px" x="${cx.toFixed(2)}" y="${ty.toFixed(2)}" pointer-events="none">${c.name}</text>`);
       }

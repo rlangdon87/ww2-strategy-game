@@ -89,6 +89,9 @@ svg.map { display: block; user-select: none; }
 .ctag .tag { fill: rgba(250, 246, 234, .96); stroke: var(--own); stroke-width: .35; }
 .ctag .tag-b.vp { fill: #1f2937; }
 .ctag .tag-b.early { fill: #b45309; }
+.ctag .tag-b.early.met { fill: #15803d; }
+.ctag .tag-b.early.missed { fill: #6b7280; }
+.ctag .tag-strike { stroke: #f3f4f6; stroke-linecap: round; }
 .ctag .tag-bt { fill: #fff; font-size: 2.2px; font-weight: 700; text-anchor: middle; }
 .focus circle { fill: none; stroke: #7b61ff; stroke-width: .7; stroke-dasharray: 2 1.2; }
 .vacated { fill: none; stroke: rgba(40, 30, 20, .5); stroke-width: .4; stroke-dasharray: .8 .6; }
@@ -644,6 +647,11 @@ svg.ic.gold { color: var(--accent); }
 .adv-row.hl-pin, .goal-row.hl-pin { box-shadow: 0 0 0 2px rgba(224,165,38,.5); }
 .adv-row.hint { background: transparent; }
 .adv-row.bad svg { color: #c084fc; }
+/* Danger layer (danger.ts): red hatch on hexes the seen enemy can attack next turn; denser = more units. */
+.danger-layer .dz { stroke: none; }
+.danger-layer .dz.t3 { stroke: rgba(190, 40, 30, .35); stroke-width: .5; }
+.dz-btn.on { color: #fca5a5; }
+.key .dz-sw { display: inline-block; width: 16px; height: 12px; margin-right: 5px; vertical-align: -2px; border-radius: 2px; background: repeating-linear-gradient(-45deg, rgba(190,40,30,.6) 0 1.5px, transparent 1.5px 4px); }
 .goal-proj { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #cbd5e1; margin: 2px 0 4px; }
 .goal-proj svg { color: var(--accent); flex: none; }
 .goal-proj .ok, .since-proj .ok { color: var(--good); font-weight: 700; }

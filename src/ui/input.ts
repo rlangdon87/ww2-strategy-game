@@ -622,6 +622,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       return;
     case 'fog': ui.fog = !ui.fog; return;
     case 'supply': ui.showSupply = !ui.showSupply; return;
+    case 'danger': ui.showDanger = !ui.showDanger; return;
     case 'restart-turn':
     case 'back-to': {
       if (!world || !game) return;

@@ -31,6 +31,8 @@ import { animateTug, noteTug, projectText, renderAdvice, renderAimStrip, renderG
 import { renderOrdersHand } from './orders';
 import { renderPlanner, renderResult, shortName, typeIcon } from './combat-ui';
 import { phaseTip, tipChip } from './tips';
+import { dangerAt, dangerText } from './danger';
+import { pennantFor } from './clock';
 import { drawFocus } from './focus';
 import { firstUseTurn, ic } from './glyphs';
 import { type Bus, cueFrame, getBusVolume, getVolume, isMuted } from './sfx';
@@ -106,7 +108,7 @@ export function render(ui: UI) {
       ${renderAimStrip(ui)}
       <div class="left-col dock">${renderDock(ui)}</div>
       <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderResult(ui) : ''}${ui.target ? renderPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
-      <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="supply" class="sup-btn${ui.showSupply ? ' on' : ''}" aria-pressed="${ui.showSupply ? 'true' : 'false'}" title="${ui.showSupply ? 'Hide supply' : 'Supply: where yours reaches, and where you could cut the enemy\'s'}" aria-label="Supply">${ic('supply', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
+      <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="supply" class="sup-btn${ui.showSupply ? ' on' : ''}" aria-pressed="${ui.showSupply ? 'true' : 'false'}" title="${ui.showSupply ? 'Hide supply' : 'Supply: where yours reaches, and where you could cut the enemy\'s'}" aria-label="Supply">${ic('supply', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="danger" class="sup-btn dz-btn${ui.showDanger ? ' on' : ''}" aria-pressed="${ui.showDanger ? 'true' : 'false'}" title="${ui.showDanger ? 'Hide danger' : 'Danger: where the enemy units you can see could attack next turn'}" aria-label="Danger">${ic('warn', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
       ${ui.key ? renderKey(ui) : '<button class="key-toggle" data-action="key">Key</button>'}
       <div class="status" id="status"></div>
       ${ui.toast ? `<div class="toast">${ui.toast}</div>` : ''}
@@ -269,6 +271,7 @@ export function renderTopBar(ui: UI): string {
         <button data-action="cabinet">Medals</button>
         <button data-action="log">${ui.log ? 'Hide' : 'Show'} battle log</button>
         <button data-action="supply">${ui.showSupply ? 'Hide' : 'Show'} supply</button>
+        <button data-action="danger">${ui.showDanger ? 'Hide' : 'Show'} danger</button>
         ${ui.aiReport ? '<button data-action="show-report">What the enemy did last turn</button>' : ''}
         <button data-action="fog">Fog of war: ${ui.fog ? 'on' : 'off'}</button>
         ${soundMenu()}
@@ -605,7 +608,7 @@ export function renderStatus(ui: UI) {
   const terrainLine = `${t.name}: costs ${t.moveCost} to enter${t.defenseShift ? `, defender +${t.defenseShift}` : ''}${rivers.size ? ` · river ${[...rivers][0]}${open ? ' (no bridge)' : ' (bridged)'}` : ''}`;
   let what = terrainLine;
   if (seenU) { const n = unitNums(world, game, seenU); what = `${seenU.name}: attack ${n.a} · defence ${n.d} · moves ${n.m}`; }
-  else if (place) what = `${place.name}: ${place.vp} point${place.vp === 1 ? '' : 's'}${earlyOpen(world, game, place) ? ` · ⏱ +${place.early!.vp} if German by ${dateOf(world, place.early!.by)}` : ''}`;
+  else if (place) what = `${place.name}: ${place.vp} point${place.vp === 1 ? '' : 's'}`; // deadlines: the pennant line below
   let middle = seenU || place ? terrainLine : '';
   // Before a move: say what happens if the selected unit goes here (the most serious warning only).
   const sel = ui.selected ? game.units.find((x) => x.id === ui.selected) : undefined;
@@ -626,6 +629,9 @@ export function renderStatus(ui: UI) {
     }
     if (warns.length) middle = warns[0];
   }
+  // The danger layer (or the selected unit's gold hexes): how many seen enemy units can hit this hex next turn.
+  const dz = !seenU || seenU.side === viewer(game) ? dangerAt(ui, h) : null;
+  if (dz && (!middle.startsWith('⚠') || middle === '⚠ In danger here')) middle = `⚠ ${middle === '⚠ In danger here' ? 'In danger: ' : ''}${dangerText(dz)}`;
   if (seenU && game.phase === 'combat' && seenU.side !== viewer(game)) {
     const att = eligibleAttackers(world, game, seenU);
     if (att.length) {
@@ -635,7 +641,8 @@ export function renderStatus(ui: UI) {
     }
   }
   const ctl = controlAt(world, game, h);
-  const parts = [what, middle, ctl ? `Held by ${sideName(world, ctl)}` : ''].filter(Boolean);
+  const pen = place && !seenU ? pennantFor(world, game, place) : null;
+  const parts = [what, pen ? `${pen.state === 'open' ? '⏱' : pen.state === 'met' ? '✓' : '✗'} ${pen.title}` : '', middle, ctl ? `Held by ${sideName(world, ctl)}` : ''].filter(Boolean);
   // With a unit selected, the hover note goes into the plate's last line instead of a box over the map.
   const plateLine = ui.root.querySelector('.ucard .uc-hover') as HTMLElement | null;
   if (plateLine) {
@@ -736,6 +743,7 @@ export function renderKey(ui: UI): string {
     <div class="small"><i class="ln river"></i>River · <i class="ln bridge"></i>Bridge · <i class="ln pontoon"></i>Pontoon</div>
     <div class="small">Gold: can move · Pink gold: can move but out of supply there · ⚔ on a gold hex: can attack from there · Blue ⊘: enemy across a river with no bridge (red river edges: tanks can't cross) · Red outline: can attack · Purple: order target</div>
     <div class="small"><i class="supply-sw"></i>Pink hexes (Menu, Show supply): outside your supply</div>
+    <div class="small"><i class="dz-sw"></i>Red hatch (danger button, or the gold hexes of a unit you move): the enemy can attack here next turn. Denser: more enemy units.</div>
     <div class="small">Dots: <i class="bd" style="background:#d9534f"></i>out of supply (orange dashed ring: encircled) <i class="bd" style="background:#8d6e4f"></i>dug in <i class="bd" style="background:#14b8a6"></i>can move by rail <i class="bd" style="background:#5bc0eb"></i>in reserve <i class="bd" style="background:#f08a24"></i>out on a limb <i class="bd" style="background:#6a1b9a"></i>in danger</div>
     <div class="small">Dashed circle: fighter cover · Faded "?" counter: enemy last seen there</div></div>`;
 }
