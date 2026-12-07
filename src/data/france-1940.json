@@ -3091,7 +3091,18 @@
     "Namur"
    ],
    "need": 3,
-   "vp": 4
+   "vp": 4,
+   "notBefore": 6,
+   "cutOff": {
+    "cities": [],
+    "ports": [
+     "Abbeville",
+     "Boulogne",
+     "Calais",
+     "Dunkirk"
+    ],
+    "turns": 3
+   }
   }
  ],
  "scoring": {

@@ -216,7 +216,15 @@ function checkSurrenders(world: World, state: GameState): void {
       return p && state.owners[hexKey(p.hex!)] === 'german';
     }).length;
     const forced = state.forceSurrender?.includes(s.nation);
-    if (held < s.need + surrenderNeedDelta(state, s.nation) && !forced) continue;
+    const heldBy = (name: string) => { const p = world.scenario.places.find((x) => x.name === name); return !!p && state.owners[hexKey(p.hex!)] === 'german'; };
+    let cutOff = false;
+    if (s.cutOff && s.cutOff.cities.every(heldBy)) {
+      // The first turn the Germans took a port they still hold (state.captured: the turn it last changed hands).
+      const since = s.cutOff.ports.filter(heldBy).map((n) => state.captured?.[hexKey(world.scenario.places.find((x) => x.name === n)!.hex!)] ?? state.turn);
+      cutOff = since.length > 0 && state.turn - Math.min(...since) >= s.cutOff.turns;
+    }
+    if (!forced && s.notBefore !== undefined && state.turn < s.notBefore) continue;
+    if (held < s.need + surrenderNeedDelta(state, s.nation) && !forced && !cutOff) continue;
     (state.surrendered ??= []).push(s.nation);
     const gone = state.units.filter((u) => u.nation === s.nation && u.onMap);
     for (const u of gone) u.onMap = false;

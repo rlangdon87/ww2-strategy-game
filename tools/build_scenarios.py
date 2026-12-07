@@ -563,7 +563,11 @@ campaign = {
     "ports": ["Dunkirk", "Calais", "Boulogne", "Antwerp"],
     "surrender": [
         {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 1, "vp": 3},
-        {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4},
+        {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4,
+         # 1940: Belgium fought on after its cities fell and gave up on 28 May (turn 7), three turns after the Germans
+         # reached the sea and cut its army off with the BEF. So: or 3 turns after Germany first holds a Channel port it
+         # still holds. Never before turn 6 (history lane, surrender-timings.md).
+         "notBefore": 6, "cutOff": {"cities": [], "ports": ["Abbeville", "Boulogne", "Calais", "Dunkirk"], "turns": 3}},
     ],
     "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 40, "germanDecisiveAt": 65, "alliedVictoryAt": 8, "alliedDecisiveAt": -22,
                 # Known results and hidden reserves (options.combat 'known'): marks retuned by sim (engine-combat).
