@@ -608,6 +608,33 @@ await session('plan-vs', desktop, [
   }],
 ]);
 
+// Click check for the 1940 ghost (round 11.14, commander play groundwork): while you play, the real 1940 front for this
+// turn is drawn as grey dots with its date, and after a turn the Since card gives the pace against 1940 in days.
+await session('ghost-1940', desktop, [
+  ['01-line', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to read the turn
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    if (!(await page.locator('svg.map .front-1940 .f40').count())) errors.push('ghost-1940: no 1940 front on the map in turn 1');
+    const tag = await page.locator('svg.map .front-1940 .f40-tag').first().textContent({ timeout: 3000 }).catch(() => '');
+    if (!/^1940 · \d{1,2} [A-Z][a-z]{2}$/.test(tag ?? '')) errors.push(`ghost-1940: the 1940 line's tag reads "${tag}", not "1940 · <day> <month>"`);
+    const dashed = await page.evaluate(() => [...document.querySelectorAll('svg.map .front-1940 path')].some((p) => !/^0(px)?[ ,]/.test(getComputedStyle(p).strokeDasharray)));
+    if (dashed) errors.push('ghost-1940: the 1940 line is dashed; it should be dots (dashes mean maybe / not yet)');
+  }],
+  ['02-pace', async (page) => {
+    const turn = await page.evaluate(() => window.__ww2.ui.game.turn);
+    for (let i = 0; i < 12 && (await page.evaluate(() => window.__ww2.ui.game.turn)) === turn; i++) {
+      await page.locator('[data-action="next"]:visible, [data-action="end-anyway"]:visible').first().click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(700);
+    }
+    await page.waitForTimeout(2500);
+    await closeOverlays(page);
+    const pace = await page.locator('.since .since-1940').first().textContent({ timeout: 3000 }).catch(() => '');
+    if (!/(ahead of|behind) 1940|1940's pace/.test(pace ?? '')) errors.push(`ghost-1940: the Since card in turn 2 gives no pace against 1940 ("${pace}")`);
+    if (!(await page.locator('svg.map .front-1940 .f40').count())) errors.push('ghost-1940: the 1940 front is gone in turn 2');
+  }],
+]);
+
 // Click check for "nothing covered at 1440x900" (round 11.8): the selected unit, the attack target, the attackers and
 // the planner are never under the HUD (top bar, aim strip, reserve pill, dock, right column, zoom, bar, unit plate) or
 // the hover tooltip. Targets are placed under where the planner opens, under the reserve pill and in the middle.

@@ -108,7 +108,7 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
       { id: 'rmark-riv', label: 'Enemy across, no bridge', marks: ['rmark-riv'], on: /class="rmark-riv"/, swatch: ground + '<g class="rmark-riv"><circle cx="0" cy="0" r="1.9"/><path d="M-1.3 1.3L1.3 -1.3"/></g>' },
       { id: 'front', label: 'Front line', marks: ['front'], on: /class="front"/, swatch: ground + '<path class="front" d="M-2.9 -5 L-1 0 L-2.9 5"/>' },
       { id: 'terr', label: 'German-held ground', marks: ['terr'], on: /class="terr"/, swatch: ground + `<polygon class="terr" points="${hexPoints(0, 0, R)}" fill="${ger}" style="opacity:.3"/>` },
-      { id: 'f40', label: 'The real 1940 front', marks: ['front-1940'], on: /class="front-1940"/, swatch: ground + '<g class="front-1940"><path class="f40-halo" d="M-2.9 -5 L0 0 L-2.9 5" style="stroke-width:2.4px"/><path class="f40" d="M-2.9 -5 L0 0 L-2.9 5" style="stroke-width:1px"/></g>' },
+      { id: 'f40', label: 'The real 1940 front', marks: ['front-1940', 'f40-halo', 'f40', 'f40-tag'], on: /class="front-1940"/, swatch: ground + '<g class="front-1940"><path class="f40-halo" d="M-2.9 -5 L0 0 L-2.9 5" style="stroke-width:1.7px;stroke-dasharray:0 3"/><path class="f40" d="M-2.9 -5 L0 0 L-2.9 5" style="stroke-width:1px;stroke-dasharray:0 3"/></g>' },
     ] },
     { id: 'units', name: 'On units', rule: 'state', color: '#475569', rows: [
       { id: 'disrupt', label: 'Disrupted by air', marks: [], on: /class="ua-dis"|stroke="#64748b"[^>]*stroke-dasharray/, swatch: ground + `<circle cx="0" cy="0" r="4.2" fill="none" stroke="${BADGES.disrupt.color}" stroke-width=".7" stroke-dasharray="1 .6"/>` },

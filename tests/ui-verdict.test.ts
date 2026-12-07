@@ -7,7 +7,8 @@ import type { GameState } from '../src/engine/types';
 import type { World } from '../src/engine/world';
 import type { UI } from '../src/ui/core';
 import { noteTrail } from '../src/ui/core';
-import { costOf, firstTaken, frontTurn, renderFront1940, renderVerdict, turnSpan, verdictOf } from '../src/ui/verdict';
+import { costOf, firstTaken, renderVerdict, turnSpan, verdictOf } from '../src/ui/verdict';
+import { frontTurn, renderFront1940 } from '../src/ui/ghost-1940';
 
 const mem = new Map<string, string>();
 (globalThis as any).localStorage = {
@@ -100,7 +101,7 @@ describe("History's verdict", () => {
     const g = gameOver(world, {}, { turn: 2 });
     expect(frontTurn(world, g)).toBe(1);
     const svg = renderFront1940({ world, game: g } as unknown as UI);
-    expect((svg.match(/M/g) ?? []).length).toBe(4); // two stretches, drawn twice (halo and line)
+    expect((svg.match(/(?:d="| )M-?\d/g) ?? []).length).toBe(4); // two stretches, drawn twice (halo and dots)
     expect(frontTurn(world, gameOver(world, {}, { turn: 5 }))).toBe(3);
   });
 
