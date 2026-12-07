@@ -6,7 +6,7 @@ import { type CombatPreview, type StyleOpts, attackStrength, defenseStrength, el
 import { isKnown, knownRules, possibleReserves, reserveBlock, reserveRisk, reserveShiftOf, reservesOf, setReserve } from './reserves';
 import { aiCardChoice, applyEffects, cardDef, placeHex, planOf, resolveCard } from './plans';
 import { type CommanderKnobs, NEUTRAL_KNOBS, commanderOf, fireSignature, knobsOf, signatureFired } from './commanders';
-import { advanceAfterCombat, attack, controlAt, endTurn, moveUnit, nextPhase, visibleEnemies } from './game';
+import { advanceAfterCombat, attack, controlAt, endTurn, moveUnit, nextPhase, pursueAfterCombat, pursuitHexes, visibleEnemies } from './game';
 import { type Hex, distance, hexKey, neighbors } from './hex';
 import { availableInitiatives, initiativeTargets, orderCost, playInitiative, pontoonEdges, riverEdgesOf } from './initiatives';
 import { reachableHexes } from './movement';
@@ -65,6 +65,7 @@ export const AI_TUNING = {
   driveFlankValue: 0.35, // how much German armour on the drive values touching enemy units that are not in its way
   driveRange: 5, // the drive is on while the objective is further than this
   aimOrderBonus: 3, // value added to a German air strike (and half to a Schwerpunkt) on the defender of the plan's objective
+  alliedHqBack: 6, // Allied headquarters' distance from the nearest German unit they can see (hidden panzers)
   hqFollow: 2, // how hard German headquarters keep within 3 hexes of the nearest panzers (they are mobile depots)
   driveGuard: 0.2, // how much German armour on the drive still cares about guarding cities already taken
   driveFlankAttack: 0.8, // value taken off an attack by armour on the drive on a unit not in its way (it can't exploit after)
@@ -796,9 +797,15 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       v += t.defenseShift * 0.8 * style.caution;
       if (type.hq) {
         // Headquarters stay a few hexes behind the front, inside supply.
+        // The Allies can't see panzers hidden in forest: their headquarters keep further back (6).
         const dn = nearest(hex, seen);
-        v -= Math.abs(dn - 4) * 0.8;
-        v -= nearestFriendlyDistance(hex, u.id) * 0.3;
+        const back = side === 'allied' ? AI_TUNING.alliedHqBack : 4;
+        v -= Math.abs(dn - back) * 0.8;
+        if (dn < back) v -= (back - dn) * 1.2;
+        // Close enough to friends to supply them, but no pull right up to the line.
+        v -= Math.max(0, nearestFriendlyDistance(hex, u.id) - (side === 'allied' ? 2 : 0)) * 0.3;
+        // No enemy in sight: it can't tell where the front will be (panzers hide in forest), so it stays put.
+        if (!seen.length && side === 'allied') v += staying ? 3 : 0;
         if (seen.some((e) => distance(e.hex, hex) <= 2)) v -= 5;
         // German headquarters follow the panzers: a mobile depot keeps the spearhead in supply.
         if (side === 'german' && armourNow.length) {
@@ -1250,10 +1257,17 @@ function advanceInto(world: World, state: GameState, report: AiReport, attackers
     : attackers.filter((a) => a.onMap && world.rules.unitTypes[a.type].movement > 0).sort((a, b) => attackStrength(world, b, state) - attackStrength(world, a, state))[0];
   if (!pick) return;
   const from: Hex = [...pick.hex] as Hex;
-  if (advanceAfterCombat(world, state, pick.id, hex)) report.moves.push({ unitId: pick.id, from, to: [...hex] as Hex });
+  if (advanceAfterCombat(world, state, pick.id, hex)) {
+    report.moves.push({ unitId: pick.id, from, to: [...hex] as Hex });
+    if (state.pursuit) pursueOn(world, state, report, pick, aims);
+  }
 }
 
 function chooseAdvance(world: World, state: GameState, attackers: Unit[], hex: Hex, aims: Hex[]): Unit | undefined {
+  return advanceBest(world, state, attackers, hex, aims)?.u;
+}
+
+function advanceBest(world: World, state: GameState, attackers: Unit[], hex: Hex, aims: Hex[]): { u: Unit; v: number } | undefined {
   const side = state.side;
   const seen = seenEnemyUnits(world, state);
   const supplied = suppliedHexes(world, state, side).has(hexKey(hex));
@@ -1287,7 +1301,24 @@ function chooseAdvance(world: World, state: GameState, attackers: Unit[], hex: H
     const v = gain - Math.max(0, risk) * AI_TUNING.advanceCaution[side] * bold;
     if (v > 0 && (!best || v > best.v)) best = { u, v };
   }
-  return best?.u;
+  return best;
+}
+
+// Known results: after advancing into a Broken defender's hex, pursue onwards while a pursuit hex is worth it
+// (the same weighing as an advance: ground, cities, crossings against the counterattack there).
+function pursueOn(world: World, state: GameState, report: AiReport, u: Unit, aims: Hex[]): void {
+  for (let guard = 0; guard < 4 && u.onMap; guard++) {
+    const options = pursuitHexes(world, state, u.id);
+    let best: { h: Hex; v: number } | undefined;
+    for (const h of options) {
+      const r = advanceBest(world, state, [u], h, aims);
+      if (r && (!best || r.v > best.v)) best = { h, v: r.v };
+    }
+    if (!best || best.v < 0.6) return;
+    const from: Hex = [...u.hex] as Hex;
+    if (!pursueAfterCombat(world, state, u.id, best.h)) return;
+    report.moves.push({ unitId: u.id, from, to: [...best.h] as Hex });
+  }
 }
 
 // Plays both sides to the end. Used by tests and balance checks.
