@@ -58,11 +58,14 @@ function play(job: Job): Rec {
   }
   const first: Record<string, number> = {};
   const early = w.scenario.places.filter((x) => x.early);
+  // The Channel coast: the first German turn that ends holding any of these ports (campaign only).
+  const coast = w.scenario.places.filter((x) => COAST.includes(x.name));
   let guard = 0;
   while (!s.gameOver && guard++ < 200) {
     const side = s.side, turn = s.turn;
     runAiTurn(w, s, 'hard');
     if (side === 'german') for (const p of early) if (first[p.name] === undefined && s.owners[hexKey(p.hex!)] === 'german') first[p.name] = turn;
+    if (side === 'german' && first.coast === undefined && coast.some((p) => s.owners[hexKey(p.hex!)] === 'german')) first.coast = turn;
   }
   return {
     ...job,
@@ -75,6 +78,8 @@ function play(job: Job): Rec {
     cards: (s.cardChoices ?? []).map((c) => ({ id: c.id, turn: c.turn })),
   };
 }
+
+const COAST = ['Abbeville', 'Boulogne', 'Calais', 'Dunkirk'];
 
 function reportMatchups(recs: Rec[]): string[] {
   const out: string[] = [];
@@ -110,7 +115,13 @@ function reportAudit(recs: Rec[]): string[] {
     for (const p of w.scenario.places.filter((x) => x.early)) {
       const f = mine.map((r) => r.first![p.name]).filter((t) => t !== undefined).sort((x, y) => x - y);
       const inTime = mine.filter((r) => r.early!.includes(p.name)).length;
-      out.push(`tempo ${p.name} by ${p.early!.by}: in time ${inTime}/${games}; taken at all ${f.length}; earliest ${f[0] ?? '-'}, median ${f[Math.floor(f.length / 2)] ?? '-'}`);
+      const late = f.filter((t) => t <= p.early!.by + 1).length;
+      out.push(`tempo ${p.name} by ${p.early!.by}: in time ${inTime}/${games}; by turn ${p.early!.by + 1} ${late}/${games}; taken at all ${f.length}; earliest ${f[0] ?? '-'}, median ${f[Math.floor(f.length / 2)] ?? '-'}`);
+    }
+    const c = mine.map((r) => r.first!.coast).filter((t) => t !== undefined).sort((x, y) => x - y);
+    if (scn === 'campaign') {
+      const by = (n: number) => c.filter((t) => t <= n).length;
+      out.push(`coast (any of ${COAST.join(', ')}): by turn 4 ${by(4)}/${games}; by 6 ${by(6)}/${games}; by 8 ${by(8)}/${games}; ever ${c.length}; median ${c[Math.floor(c.length / 2)] ?? '-'}`);
     }
     const objs: Record<string, { met: number; games: number }> = {};
     for (const r of mine) for (const o of r.objectives!) {

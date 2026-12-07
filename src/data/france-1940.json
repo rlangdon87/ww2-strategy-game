@@ -1241,7 +1241,7 @@
       "Dunkirk"
      ],
      "any": true,
-     "atEndOfTurn": 6,
+     "atEndOfTurn": 8,
      "points": 5
     },
     "reveal": {
@@ -1285,11 +1285,11 @@
      },
      {
       "from": 5,
-      "to": 6,
-      "text": "Reach the sea by 25 May, then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."
+      "to": 7,
+      "text": "Reach the sea by 31 May (Abbeville, Boulogne, Calais or Dunkirk), then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."
      },
      {
-      "from": 7,
+      "from": 8,
       "to": 9,
       "text": "Take Dunkirk by 3 June before they get away by sea. Every unit you trap counts double."
      },
@@ -1383,7 +1383,8 @@
       "Brussels",
       "Antwerp"
      ],
-     "atEndOfTurn": 5,
+     "any": true,
+     "atEndOfTurn": 7,
      "points": 4
     },
     "reveal": {
@@ -1410,11 +1411,11 @@
      },
      {
       "from": 3,
-      "to": 4,
-      "text": "Brussels and Antwerp by 22 May knock Belgium out. Hit them before the French dig in on the Dyle."
+      "to": 6,
+      "text": "Brussels or Antwerp by 28 May: either one opens Belgium. Hit them before the French dig in on the Dyle."
      },
      {
-      "from": 5,
+      "from": 7,
       "to": 8,
       "text": "With Belgium gone, swing south-west on Lille and Arras. Keep a corps watching your southern flank."
      },
@@ -1662,7 +1663,7 @@
     "aiWeight": 35,
     "blurb": "Stay short on the Escaut and keep the army whole; Belgium fights alone on the Dyle.",
     "gain": "Units on the Escaut are dug in on turns 1 to 3.",
-    "give": "Belgium surrenders at 2 of its 4 cities instead of 3.",
+    "give": "Belgium fights alone on the Dyle, far ahead of your line.",
     "watch": "Germany takes Belgium early and turns south with time to spare.",
     "setup": {
      "at": {
@@ -1715,11 +1716,6 @@
       },
       "from": 1,
       "to": 3
-     },
-     {
-      "kind": "surrenderNeed",
-      "nation": "be",
-      "delta": -1
      }
     ],
     "objective": {
@@ -2578,11 +2574,52 @@
    "options": [
     {
      "label": "Capitulate",
-     "blurb": "Belgium surrenders now and Germany scores its points.",
+     "blurb": "Belgium surrenders now and Germany scores its points. The ceasefire holds the Germans in Belgium: German units near Brussels, Antwerp and Ghent can't move or attack next turn. Your units in the north get +2 movement now, and Evacuate by sea is free for 2 turns.",
      "effects": [
       {
        "kind": "surrenderNow",
        "nation": "be"
+      },
+      {
+       "kind": "freeze",
+       "filter": {
+        "side": "german",
+        "area": {
+         "near": [
+          "Brussels",
+          "Antwerp",
+          "Ghent"
+         ],
+         "radius": 4
+        }
+       },
+       "turns": 2,
+       "mayAttack": false
+      },
+      {
+       "kind": "moveBonus",
+       "filter": {
+        "side": "allied",
+        "area": {
+         "near": [
+          "Brussels",
+          "Antwerp",
+          "Namur",
+          "Leuven",
+          "Gembloux",
+          "Ghent",
+          "Lille"
+         ],
+         "radius": 6
+        }
+       },
+       "amount": 2,
+       "turns": 1
+      },
+      {
+       "kind": "freeOrder",
+       "id": "evacuate",
+       "turns": 2
       }
      ],
      "aiWeight": 1,
@@ -2693,7 +2730,7 @@
     "The Hague",
     "Amsterdam"
    ],
-   "need": 2,
+   "need": 1,
    "vp": 3
   },
   {
