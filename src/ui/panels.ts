@@ -799,7 +799,7 @@ export function renderSince(ui: UI): string {
   const change = s.delta ? `, ${s.delta > 0 ? 'up' : 'down'} ${Math.abs(s.delta)}` : ', no change';
   const tone = s.mine > 0 ? 'good' : s.mine < 0 ? 'bad' : '';
   const need = ger ? `you need +${S.germanVictoryAt} when turn ${world.scenario.turns} ends` : `keep Germany at ${fmtPts(S.alliedVictoryAt)} or less`;
-  if (s.quiet) return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ''}</div><div class="small">A quiet enemy turn: no enemy moves seen, and the score did not change (${scoreWord}).</div></div>`;
+  if (s.quiet) return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ''}</div><div class="small">A quiet enemy turn: no enemy moves seen, and the score did not change (${scoreWord}).</div>${since1940(ui)}</div>`;
   if (s.lesson && !(s as { noted?: boolean }).noted) { noteLessonShown(s.lesson); (s as { noted?: boolean }).noted = true; }
   const steps = buildReplay(world, game, s.side, rep.logFrom, rep.moves, visibleIds(ui), rep.snap);
   return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ` · ${s.toDate}`}</div>
