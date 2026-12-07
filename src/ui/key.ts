@@ -7,6 +7,7 @@ import type { UI } from './core';
 import { hexPoints, sideColor } from './core';
 import { BADGES, outhatchDef } from './map';
 import { dangerPatternDef } from './danger';
+import { SIDE_COLORS } from './europe-map';
 import { SKETCH_WORDS, digSwatch, goalSwatch, sketchDefs, sketchSwatch } from './plan-sketch';
 
 export interface KeyRow {
@@ -113,7 +114,7 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
       { id: 'river-block', label: "Tanks can't cross", marks: ['river-block'], on: /class="river-block"/, swatch: ground + edge('river-block') },
       { id: 'rmark-riv', label: 'Enemy across, no bridge', marks: ['rmark-riv'], on: /class="rmark-riv"/, swatch: ground + '<g class="rmark-riv"><circle cx="0" cy="0" r="1.9"/><path d="M-1.3 1.3L1.3 -1.3"/></g>' },
       { id: 'front', label: 'Front line', marks: ['front'], on: /class="front"/, swatch: ground + '<path class="front" d="M-2.9 -5 L-1 0 L-2.9 5"/>' },
-      { id: 'terr', label: 'German-held ground', marks: ['terr'], on: /class="terr"/, swatch: ground + `<polygon class="terr" points="${hexPoints(0, 0, R)}" fill="${ger}" style="opacity:.3"/>` },
+      { id: 'held', label: 'Blue Allied, grey German ground', marks: ['atlas-ctl'], on: /class="atlas-ctl/, swatch: `<polygon points="${hexPoints(0, 0, R)}" fill="#e9e4cf"/><path d="M0 ${-R} L${-R * 0.87} ${-R / 2} L${-R * 0.87} ${R / 2} L0 ${R}Z" fill="${SIDE_COLORS.allies.fill[0]}" opacity=".55"/><path d="M0 ${-R} L${R * 0.87} ${-R / 2} L${R * 0.87} ${R / 2} L0 ${R}Z" fill="${SIDE_COLORS.axis.fill[0]}" opacity=".45"/>` },
       { id: 'f40', label: 'The real 1940 front', marks: ['front-1940', 'f40-halo', 'f40', 'f40-tag'], on: /class="front-1940"/, swatch: ground + '<g class="front-1940"><path class="f40-halo" d="M-2.9 -5 L0 0 L-2.9 5" style="stroke-width:1.7px;stroke-dasharray:0 3"/><path class="f40" d="M-2.9 -5 L0 0 L-2.9 5" style="stroke-width:1px;stroke-dasharray:0 3"/></g>' },
     ] },
     { id: 'units', name: 'On units', rule: 'state', color: '#475569', rows: [
@@ -134,7 +135,7 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
 // numbered pins (the card says what they mean), layer groups and unit art. The robot check needs every map class to
 // be a Key row's mark or listed here.
 export const NOT_MARKS: Record<string, string> = Object.fromEntries(Object.entries({
-  'labels and art': 'hex deco city ctag tag tag-b tag-bt tag-strike tag-ptr ptr-in ptr-up ptr-down ptr-left ptr-right when ctx-city ctx-frame ctx-label eu-city eu-front eu-here eu-label fu-map hq-label cut-fu cut-n art unit plates uplate ua-body ua-name ua-num ua-edge ua-badge pchip pfull gb-o gb-i gb-n gb-tick',
+  'labels and art': 'atlas-border hex deco city ctag tag tag-b tag-bt tag-strike tag-ptr ptr-in ptr-up ptr-down ptr-left ptr-right when ctx-city ctx-frame ctx-label eu-city eu-front eu-here eu-label fu-map hq-label cut-fu cut-n art unit plates uplate ua-body ua-name ua-num ua-edge ua-badge pchip pfull gb-o gb-i gb-n gb-tick',
   'layer groups': 'danger-layer supply-layer hq-layer kn-top plan-layer plan-sketch mv-preview pvr-layer study-layer film-layer',
   'hover, replay and pointers': 'hl-arrow hl-cover hl-dim hl-edge hl-glow hl-link hl-mark hl-ring hl-step hl-target hl-target-c odds-badge known-pill luck-pill slice replay-from replay-move replay-ring show-hex vacated pin study-move study-atk study-place film-mv film-gone film-atk film-take',
   'words on the map': 'hq-tick hq-warn',

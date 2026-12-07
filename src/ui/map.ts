@@ -33,7 +33,8 @@ import { COACH } from './panels';
 import { ghostBoxes, renderClarityLayer } from './overlay';
 import { exposedUnits, exposureOf } from './clarity';
 import { renderPlanLayer } from './plan-sketch';
-import { gridOutline, renderBeyond } from './europe-map';
+import { labels as beyondLabels } from './europe-map';
+import { atlasBase, atlasBorders, atlasControl } from './atlas';
 import { renderPlanVs } from './plan-vs';
 // Plain-words reason an enemy unit can't be attacked right now.
 export function whyCantAttack(world: World, game: GameState, target: Unit): string {
@@ -99,15 +100,13 @@ export function renderMap(ui: UI): string {
   const o: string[] = [];
   // EDGE_R/EDGE_B: scroll room past the right column and the bottom bar, drawn as more of the land beyond.
   const vw = g.width + 2 * PAD + EDGE_R / z, vh = g.height + 2 * PAD + EDGE_B / z;
-  o.push(`<svg class="map" width="${(vw * z).toFixed(0)}" height="${(vh * z).toFixed(0)}" viewBox="${-PAD} ${-PAD} ${vw.toFixed(1)} ${vh.toFixed(1)}" xmlns="http://www.w3.org/2000/svg">`);
+  o.push(`<svg class="map atlas-on" width="${(vw * z).toFixed(0)}" height="${(vh * z).toFixed(0)}" viewBox="${-PAD} ${-PAD} ${vw.toFixed(1)} ${vh.toFixed(1)}" xmlns="http://www.w3.org/2000/svg">`);
   o.push(`<defs>${outhatchDef()}</defs>`);
  o.push(`<defs><marker id="arrow-bold" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b21b6"/></marker><marker id="arrow-cautious" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker></defs>`);
   o.push(`<defs><marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b3261e"/></marker></defs>`);
   // Real Europe around the battle; the battle's own sea and land are cut to the hex grid's zigzag edge.
-  o.push(renderBeyond(world, g.width, g.height, z));
-  o.push(`<clipPath id="battlebox"><path d="${gridOutline(world)}"/></clipPath>`);
-  o.push(`<rect width="${g.width}" height="${g.height}" fill="#b9d4df" clip-path="url(#battlebox)"/>`);
-  if (world.map) o.push(`<path d="${world.map.art.land}" fill="#efe8d4" fill-rule="evenodd" stroke="#9fb7c2" stroke-width=".6" clip-path="url(#battlebox)"/>`);
+  // One real map under the battle and the land around it, with who holds what laid over it as soft colour.
+  o.push(atlasBase(), atlasControl(world, game));
   for (let r = 0; r < world.rows; r++) {
     for (let c = 0; c < world.cols; c++) {
       const hex: Hex = [c, r];
@@ -115,7 +114,7 @@ export function renderMap(ui: UI): string {
       if (t.impassable) continue;
       const [x, y] = g.center(hex);
       const key = hexKey(hex);
-      const fill = t.char === '.' ? 'transparent' : t.color;
+      const fill = 'FHPS.'.includes(t.char) ? 'transparent' : t.color;
       o.push(`<polygon data-hex="${key}" class="hex" points="${hexPoints(x, y, g.R)}" fill="${fill}"/>`);
       if (reach.has(key)) {
         const ns = sel && !supplied0(world, game, sel.side).has(key);
@@ -139,15 +138,14 @@ export function renderMap(ui: UI): string {
     const holes = lit.map((k) => { const [c, r] = k.split(',').map(Number); const [x, y] = g.center([c, r]); return `<polygon points="${hexPoints(x, y, g.R)}" fill="black"/>`; }).join('');
     o.push(`<defs><mask id="reach-mask"><rect x="-2000" y="-2000" width="20000" height="20000" fill="white"/>${holes}</mask></defs><rect class="reach-dim" x="-2000" y="-2000" width="20000" height="20000" mask="url(#reach-mask)" pointer-events="none"/>`);
   }
-  if (world.map) o.push(`<path d="${world.map.art.borders}" fill="none" stroke="#8a7f6c" stroke-width=".55" stroke-dasharray="2 1.4" pointer-events="none"/>`);
-  // Territory: German-held ground is tinted, and a front line runs where control changes.
+  o.push(atlasBorders(), beyondLabels(g.width, g.height, z));
+  // A front line runs where control changes (the ground itself is coloured by the atlas layer).
   const front: string[] = [];
   for (let r = 0; r < world.rows; r++) {
     for (let c = 0; c < world.cols; c++) {
       const side = controlAt(world, game, [c, r]);
       if (!side) continue;
       const [x, y] = g.center([c, r]);
-      if (side === 'german') o.push(`<polygon class="terr" points="${hexPoints(x, y, g.R)}" fill="${sideColor(world, 'german')}"/>`);
       for (const n of neighbors([c, r], world.cols, world.rows)) {
         const other = controlAt(world, game, n);
         if (!other || other === side || hexKey(n) < hexKey([c, r])) continue;

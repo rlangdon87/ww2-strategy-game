@@ -1,13 +1,8 @@
-/* The land beyond the battle (lamp-lit, countries in the Europe view's colours) and the Europe view. */
+/* Names on the land around the battle (the real map itself is src/ui/atlas.ts) and the Europe view. */
 
 /* The map's drawing reaches past its box, so land carries on under the side buttons and the bottom bar. */
 svg.map { overflow: visible; }
 
-.bz-border { fill: none; stroke: #fff; stroke-width: .7; stroke-opacity: .8; stroke-linejoin: round; }
-.bz-lake { fill: #b9d4df; }
-.bz-river { fill: none; stroke: #a9cbe0; stroke-linecap: round; stroke-linejoin: round; }
-.bz-river.r0 { stroke-width: 1.1; } .bz-river.r1 { stroke-width: .8; } .bz-river.r2 { stroke-width: .55; }
-.bz-ghost { fill: none; stroke: #6e6252; stroke-width: .35; pointer-events: none; }
 .bz-dot { fill: #1d2430; }
 .bz-city { font-weight: 600; fill: #1d2430; text-anchor: middle; paint-order: stroke; stroke: rgba(255, 255, 255, .8); }
 .bz-city.cap { font-weight: 800; }
@@ -44,3 +39,11 @@ svg.map { overflow: visible; }
 .war-pill rect { fill: #fff; stroke: #1d2430; stroke-width: 3; stroke-dasharray: 9 7; opacity: .9; }
 .war-pill .n { font: 700 34px Inter, Arial, sans-serif; fill: #1d2430; text-anchor: middle; }
 .war-pill .w { font: 500 25px Inter, Arial, sans-serif; fill: #55606e; text-anchor: middle; }
+
+/* The real map under the battle and around it (src/ui/atlas.ts), with who holds what as soft colour; the hex grid sits on top. */
+.atlas-border { fill: none; stroke: #6f6455; stroke-width: .5; stroke-dasharray: 2.2 1.2; opacity: .7; pointer-events: none; }
+.atlas-ctl { image-rendering: auto; }
+.atlas-ctl.tint { mix-blend-mode: color; }
+.atlas-ctl.depth { mix-blend-mode: multiply; opacity: .5; }
+.atlas-on .deco { opacity: .5; }
+.atlas-on .river { stroke-width: .7; }
