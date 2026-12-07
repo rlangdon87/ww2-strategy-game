@@ -26,6 +26,7 @@ import { firstUseOn } from './glyphs';
 import { ghostOn, renderFront1940 } from './ghost-1940';
 import { renderStudyLayer } from './study';
 import { filmWrap, renderFilmGone, renderFilmLayer } from './film';
+import { renderGoalMarks } from './goals';
 import { EUROPE, PAD, UI, dateOf, geo, hexPoints, isKnownGame, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { COACH } from './panels';
 import { ghostBoxes, renderClarityLayer } from './overlay';
@@ -267,6 +268,7 @@ export function renderMap(ui: UI): string {
   // The real 1940 front under the units: this turn's line as a yardstick while you play (round 11.14), and the last
   // turn's on the final map for History's verdict.
   if (game.gameOver ? ui.reviewing : ghostOn(ui)) o.push(renderFront1940(ui));
+  o.push(renderGoalMarks(ui)); // round 11.17: the plan's goals, round their places
   o.push(renderDangerLayer(ui)); // under the units, over the ground
   // Known results: reserve rings (yours, found enemy ones, and possible ones for the attack being planned) and pursuit.
   let knownCands: string[] = [];
