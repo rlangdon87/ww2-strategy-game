@@ -48,7 +48,7 @@ export const COACH: CoachStep[] = [
   { title: 'Step 1: Orders', spot: 'g-xix', done: (g) => g.bridgesBuilt.length > 0 || g.phase !== 'command',
     text: 'Each turn starts with orders, paid for with command points. Tanks cannot cross a river without a bridge, so tap the <b>Pontoon bridge</b> tile in the Orders panel, then click <b>XIX Panzer Corps</b> (the glowing counter on the Meuse).' },
   { title: 'Step 2: Finish orders', done: (g) => g.phase !== 'command',
-    text: 'Good: engineers have bridged the river next to XIX Panzer. Now make your first attack a strong one: play <b>Stuka strike</b> on the French unit across the river from XIX Panzer (it halves that unit\'s defence), and <b>Schwerpunkt</b> on the same unit (free near Sedan this turn, for better odds). Then press <b>Next: Move</b> at the bottom.' },
+    text: 'Good: engineers have bridged the river next to XIX Panzer. Now make your first attack a strong one: play <b>Stuka strike</b> on the French unit across the river from XIX Panzer (attacks on it get one step better odds, and it hits back at half strength), and <b>Schwerpunkt</b> on the same unit (free near Sedan this turn, for better odds). Then press <b>Next: Move</b> at the bottom.' },
   { title: 'Step 3: Move', spot: 'g-xix', done: (g) => g.units.some((u) => u.side === 'german' && u.moved),
     text: 'Click <b>XIX Panzer Corps</b>. The gold hexes show where it can go this turn. Gold hexes marked <b style="color:#b3261e">⚔</b> are next to a French unit it can attack, across your new bridge. Click one of those. Moving next to an enemy stops a unit.' },
   { title: 'Step 4: Line up', done: (g) => g.phase !== 'move',
