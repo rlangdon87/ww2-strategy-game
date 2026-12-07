@@ -6,6 +6,9 @@
 // A config is comma-separated key=value pairs:
 //   scn=quick|campaign  combat=known|dice  diff=easy|normal|hard  cmdG=rundstedt|guderian  cmdA=gamelin|georges
 //   diffG=, diffA= (one side's level, over diff)
+//   pushG=, pushA=careful|steady|allout (commander play: that side's default operations run by the staff at this push)
+//   targetG=<place> (commander play: the German main operation drives for this place instead of the computer's pick)
+//   pushKnobs=<push>.<knob>:<value>;... (commander play: what a push level changes, e.g. allout.oddsShift:-2)
 //   allied=ai|static (static: the Allies hold a still line and hide reserves, like a careful person)  label=<name>
 // Defaults: scn=quick, combat=known, diff=hard. Every German plan meets every Allied plan, n games each.
 //   node tools/ai-sims/run.mjs 10 scn=quick scn=quick,combat=dice
@@ -80,13 +83,18 @@ for (const c of configs) {
   const out = [];
   out.push(`== ${c.label}  (${N} games)`);
   out.push(`score ${f1(avg(rs.map((r) => r.score)))} (sd ${f1(sd)}, ±${f1(sd / Math.sqrt(N))})  German win ${pct(res('G'), N)}  draw ${pct(res('D'), N)}  Allied win ${pct(res('A'), N)}`);
-  out.push(`Allied HQ in German reach after Allied T1: ${pct(sum((r) => r.hqReachT1), N)}   HQ destroyed by T4: ${pct(rs.filter((r) => r.hqLost.some((t) => t <= 4)).length, N)} (any time ${pct(rs.filter((r) => r.hqLost.length).length, N)})   Allied turns ending with an HQ in reach ${pct(sum((r) => r.hqReachTurns), sum((r) => r.alliedTurns))}`);
+  out.push(`Allied HQ in German reach after Allied T1: ${pct(sum((r) => r.hqReachT1), N)}   HQ destroyed by T4: ${pct(rs.filter((r) => r.hqLost.some((t) => t <= 4)).length, N)} (any time ${pct(rs.filter((r) => r.hqLost.length).length, N)})   Allied turns ending with an HQ in reach ${pct(sum((r) => r.hqReachTurns), sum((r) => r.alliedTurns))}   German HQs lost ${f1(sum((r) => (r.gHqLost ?? []).length) / N)}/game (in ${pct(rs.filter((r) => r.gHqLost?.length).length, N)} of games)`);
   for (const side of ['german', 'allied']) {
     const fl = sum((r) => r.recon[side].flown), fo = sum((r) => r.recon[side].found);
     out.push(`${side.padEnd(7)} attacks/game ${f1(sum((r) => r.attacks[side]) / N)} (soaks ${f1(sum((r) => r.soaks[side]) / N)}, probes ${f1(sum((r) => r.probes[side]) / N)})  steps lost ${f1(sum((r) => r.stepsLost[side]) / N)}  recon ${f1(fl / N)}/game found ${pct(fo, fl)}  pursuit ${sum((r) => r.pursuit[side].taken)}/${sum((r) => r.pursuit[side].offered)} offers  reserves met ${f1(sum((r) => r.reserves[side].joined) / N)}/game (main ${sum((r) => r.reserves[side].joinedMain)}, soak ${sum((r) => r.reserves[side].joinedSoak)})  front dist ${f1(avg(rs.map((r) => r.frontDist[side])))}  pocketed ${f1(sum((r) => r.pocketed[side]) / N)}  signature ${pct(rs.filter((r) => r.sig[side] !== undefined).length, N)}`);
   }
   out.push(`Allied hits on exposed panzers ${f1(sum((r) => r.exposedHits) / N)}/game; turns with a chance ${f1(sum((r) => r.exposedChances) / N)}/game, taken ${pct(sum((r) => r.exposedTaken), sum((r) => r.exposedChances))}`);
   out.push(`Germany lost fewer steps than the Allies: ${pct(rs.filter((r) => r.stepsLost.german < r.stepsLost.allied).length, N)}`);
+  const pairs = [...new Set(rs.map((r) => `${r.g}/${r.a}`))].sort();
+  if (pairs.length > 1) out.push(`by plans: ${pairs.map((k) => { const xs = rs.filter((r) => `${r.g}/${r.a}` === k).map((r) => r.score); return `${k} ${f1(avg(xs))}`; }).join('  ')}`);
+  const takenLine = (names) => names.map((p) => `${p} T${median(rs.map((r) => r.taken?.[p]))} (${pct(rs.filter((r) => r.taken?.[p] !== undefined).length, N)})`).join('  ');
+  if (c.targetG) out.push(`target (German main operation): ${takenLine([c.targetG])}`);
+  if (c.scn === 'quick') out.push(`taken: ${takenLine(['Montcornet', 'Laon', 'Reims'])}`);
   if (c.scn === 'campaign') {
     out.push(`coast (first port) median T${median(rs.map((r) => r.coast))}, by T6 ${pct(rs.filter((r) => r.coast !== undefined && r.coast <= 6).length, N)}, ever ${pct(rs.filter((r) => r.coast !== undefined).length, N)}  Abbeville T${median(rs.map((r) => r.abbeville))} Boulogne T${median(rs.map((r) => r.boulogne))} Calais T${median(rs.map((r) => r.calais))} (${pct(rs.filter((r) => r.calais !== undefined).length, N)}) Dunkirk T${median(rs.map((r) => r.dunkirk))} (${pct(rs.filter((r) => r.dunkirk !== undefined).length, N)})`);
   }

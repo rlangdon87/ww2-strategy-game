@@ -89,6 +89,8 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
       { id: 'cautious', label: 'Cautious arrow order', marks: [], on: /class="intent cautious"|class="intent-dest cautious/, swatch: ground + '<path class="intent cautious" d="M-5 3.5 Q-1 -1 3 -2.5" marker-end="url(#k-vc)"/>' },
       { id: 'preparing', label: 'Preparing an attack', marks: [], on: badgeOn(BADGES.preparing), swatch: ground + dot(BADGES.preparing) },
       { id: 'pontoon-preview', label: 'Pontoon can go here', marks: ['pontoon-preview'], on: /class="pontoon-preview"/, swatch: ground + edge('river') + '<line class="pontoon-preview" x1="-2.6" y1="1.5" x2="2.6" y2="-1.5"/>' },
+      // Round 11.17: the plan's three goals (goals.ts), a bullseye round each place; a star stays the main effort.
+      { id: 'goal', label: "Your plan's goal", marks: ['goal-mark', 'goal-ring', 'goal-badge', 'goal-n', 'goal-tick', 'goal-layer'], on: /class="goal-mark/, swatch: ground + '<g class="goal-mark next"><circle class="goal-ring" cx="0" cy="0" r="5.4"/><circle class="goal-ring in" cx="0" cy="0" r="3.4"/><circle class="goal-badge" cx="-4" cy="-4" r="1.9"/><text class="goal-n" x="-4" y="-3.3" font-size="2.2">1</text></g>' },
       { id: 'focus', label: 'Main effort', marks: ['focus'], on: /class="focus"/, swatch: ground + '<g class="focus"><circle cx="0" cy="0" r="5"/></g>' },
       // Round 11.15: the move that would have won, replayed on the map (study.ts). Dashed: not done, on the line without it.
       { id: 'study-change', label: 'The change that would win', marks: ['study-change', 'study-tag'], on: /class="study-change/, swatch: ground + '<circle class="study-change" cx="0" cy="0" r="4.2"/>' },
@@ -131,9 +133,9 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
 // numbered pins (the card says what they mean), layer groups and unit art. The robot check needs every map class to
 // be a Key row's mark or listed here.
 export const NOT_MARKS: Record<string, string> = Object.fromEntries(Object.entries({
-  'labels and art': 'hex deco city ctag tag tag-b tag-bt tag-strike when fu-map hq-label cut-fu cut-n art unit plates uplate ua-body ua-name ua-num ua-edge ua-badge pchip pfull',
-  'layer groups': 'danger-layer supply-layer hq-layer kn-top plan-layer plan-sketch mv-preview pvr-layer study-layer',
-  'hover, replay and pointers': 'hl-arrow hl-cover hl-dim hl-edge hl-glow hl-link hl-mark hl-ring hl-step hl-target hl-target-c odds-badge known-pill luck-pill slice replay-from replay-move replay-ring show-hex vacated pin study-move study-atk study-place',
+  'labels and art': 'hex deco city ctag tag tag-b tag-bt tag-strike when ctx-city ctx-frame ctx-label eu-city eu-front eu-here eu-label fu-map hq-label cut-fu cut-n art unit plates uplate ua-body ua-name ua-num ua-edge ua-badge pchip pfull gb-o gb-i gb-n gb-tick',
+  'layer groups': 'danger-layer supply-layer hq-layer kn-top plan-layer plan-sketch mv-preview pvr-layer study-layer film-layer',
+  'hover, replay and pointers': 'hl-arrow hl-cover hl-dim hl-edge hl-glow hl-link hl-mark hl-ring hl-step hl-target hl-target-c odds-badge known-pill luck-pill slice replay-from replay-move replay-ring show-hex vacated pin study-move study-atk study-place film-mv film-gone film-atk film-take',
   'words on the map': 'hq-tick hq-warn',
 }).flatMap(([why, list]) => list.split(' ').map((c) => [c, why])));
 

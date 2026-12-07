@@ -140,7 +140,7 @@ function spotsSvg(ui: UI, spots: CutSpot[]): string {
 // and fills #cut-layer when done (if the board hasn't changed meanwhile).
 function cutLayer(ui: UI): string {
   const world = ui.world!, game = ui.game!, me = viewer(game);
-  if (!ui.showSupply || game.side !== me || (game.phase !== 'move' && game.phase !== 'exploit') || game.gameOver || ui.replay) return '<g id="cut-layer"></g>';
+  if (!ui.showSupply || game.side !== me || (game.phase !== 'move' && game.phase !== 'exploit') || game.gameOver || ui.replay || ui.film) return '<g id="cut-layer"></g>';
   const seen = visibleIds(ui);
   const key = spotKey(game, seen);
   if (job?.key !== key) {

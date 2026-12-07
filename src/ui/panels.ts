@@ -28,6 +28,7 @@ import { canRestart, restartsAfterRecon, turnsBack } from './turns';
 import { advanceGuide, afterRender as afterGuide, isGuided, renderGuideEnd } from './guide';
 import { frontTurn, paceLine } from './ghost-1940';
 import { maybeAutoStudy, renderStudyBar } from './study';
+import { buildFilm, filmAllowed, filmPref, renderFilmBar } from './film';
 import { renderCabinet } from './medals';
 import { animateTug, noteTug, projectText, renderAdvice, renderAimStrip, renderGoal, renderTug } from './aim';
 import { renderOrdersHand, freeOrders } from './orders';
@@ -124,7 +125,7 @@ export function render(ui: UI) {
       <div class="mapwrap${ui.boxMode ? ' boxing' : ''}">${mapSvg}</div>
       ${renderAimStrip(ui)}
       ${reservePill(ui)}
-      <div class="left-col dock${dockOpen(ui) && !ui.replay ? ' has-open' : ''}${ui.sheetBig ? ' big' : ''}">${renderDock(ui)}</div>
+      <div class="left-col dock${dockOpen(ui) && !ui.replay && !ui.film ? ' has-open' : ''}${ui.sheetBig ? ' big' : ''}">${ui.film ? '' : renderDock(ui)}</div>
       <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderResult(ui) : ui.pursuer ? pursueCard(ui) : ''}${ui.target ? renderPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
       <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="supply" class="sup-btn${ui.showSupply ? ' on' : ''}" aria-pressed="${ui.showSupply ? 'true' : 'false'}" title="${ui.showSupply ? 'Hide supply' : 'Supply: where yours reaches, and where you could cut the enemy\'s'}" aria-label="Supply">${ic('supply', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="danger" class="sup-btn dz-btn${ui.showDanger ? ' on' : ''}" aria-pressed="${ui.showDanger ? 'true' : 'false'}" title="${ui.showDanger ? 'Hide danger' : 'Danger: where the enemy units you can see could attack next turn'}" aria-label="Danger">${ic('warn', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
       ${ui.key ? renderKey(ui, mapSvg) : '<button class="key-toggle" data-action="key">Key</button>'}
@@ -134,11 +135,12 @@ export function render(ui: UI) {
       ${ui.unitCard ? `<div class="ucard">${ui.unitCard}</div>` : ''}
       ${ui.endCheck ? renderEndCheck(ui) : ''}
       ${ui.replay ? renderReplayBar(ui) : ''}
+      ${renderFilmBar(ui)}
     </main>
     ${ui.overlay === 'start' ? renderStart(ui, true) : ''}
     ${ui.overlay === 'plan' ? renderPlanPick(ui) : ''}
     ${ui.overlay === 'briefing' ? renderBriefing(ui) : ''}
-    ${!ui.overlay && game.pendingCard && game.side === viewer(game) && cardDef(world, game.pendingCard)?.side === viewer(game) && !game.gameOver && !cardHeld(ui) ? renderCard(ui) : ''}
+    ${!ui.overlay && !ui.film && game.pendingCard && game.side === viewer(game) && cardDef(world, game.pendingCard)?.side === viewer(game) && !game.gameOver && !cardHeld(ui) ? renderCard(ui) : ''}
     ${ui.overlay === 'howto' ? renderHowTo(ui) : ''}
     ${ui.cabinet ? cabinetHtml() : ''}
     ${showReading(ui)}
@@ -305,6 +307,7 @@ export function renderTopBar(ui: UI): string {
         <button data-action="danger">${ui.showDanger ? 'Hide' : 'Show'} danger</button>
         ${ui.aiReport ? '<button data-action="show-report">What the enemy did last turn</button>' : ''}
         <button data-action="fog">Fog of war: ${ui.fog ? 'on' : 'off'}</button>
+        <button data-action="film-toggle">Enemy turn film: ${filmPref() ? 'on' : 'off'}</button>
         ${soundMenu()}
         <button data-action="export">Export save</button>
         <button data-action="import">Import save</button>
@@ -795,13 +798,15 @@ export function renderSince(ui: UI): string {
   if (s.quiet) return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ''}</div><div class="small">A quiet enemy turn: no enemy moves seen, and the score did not change (${scoreWord}).</div></div>`;
   if (s.lesson && !(s as { noted?: boolean }).noted) { noteLessonShown(s.lesson); (s as { noted?: boolean }).noted = true; }
   const steps = buildReplay(world, game, s.side, rep.logFrom, rep.moves, visibleIds(ui), rep.snap);
+  // The enemy-turn film can play again until you act (round 11.16).
+  const film = filmAllowed(ui) && game.phase === 'command' && !ui.undo.length && !!buildFilm(world, game, rep, s.side, visibleIds(ui));
   return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ` · ${s.toDate}`}</div>
     <div class="since-score"><b>${scoreWord}${change}</b>${tone ? ` <span class="fy ${tone}">${tone === 'good' ? 'good' : 'bad'} for you</span>` : ''}${isGuided(ui) ? '' : `<div class="small muted">in the enemy's turn · ${need}</div>`}${projectText(world, game, ui.trail) ? `<div class="small since-proj">${projectText(world, game, ui.trail)}</div>` : ''}${since1940(ui)}</div>
     ${signatureMoment(world, game, rep.logFrom)}
     <ol class="since-lines">${s.lines.map((l) => `<li class="${l.tone}">${l.n ? `<span class="pin-n ${l.tone}">${l.n}</span>` : '<span class="pin-n none">·</span>'}<div><b>${l.title}</b>${l.text ? ` · ${glossify(l.text)}` : ''}</div>${l.cost ? `<span class="cost-n ${l.cost < 0 ? 'bad' : 'good'}">${fmtPts(l.cost)}</span>` : ''}</li>`).join('')}</ol>
     ${s.extra.length ? `<div class="small muted">Also: ${s.extra.join('; ')}.</div>` : ''}
     ${s.lesson ? `<div class="lesson">💡 <b>Lesson:</b> ${LESSON_TEXT[s.lesson]} <span class="muted">(This fades once you have avoided it twice.)</span></div>` : ''}
-    <div class="row">${steps.length ? `<button class="primary" data-action="replay">▶ Replay on the map (${steps.length} step${steps.length > 1 ? 's' : ''})</button>` : ''}<button data-action="since-ok">Got it</button></div>
+    <div class="row">${film ? '<button class="primary" data-action="film-again">▶ Watch again</button>' : ''}${steps.length ? `<button${film ? '' : ' class="primary"'} data-action="replay">${film ? `Step by step (${steps.length})` : `▶ Replay on the map (${steps.length} step${steps.length > 1 ? 's' : ''})`}</button>` : ''}<button data-action="since-ok">Got it</button></div>
     <button class="link" data-action="full-log">${ui.fullLog ? 'Hide the full enemy log ▴' : 'Full enemy log ▸'}</button>
     ${ui.fullLog ? renderReport(ui, true) : ''}
   </div>`;

@@ -27,6 +27,10 @@ export interface CampaignEvent {
   from?: string;
   to?: string;
   if?: EventCondition;
+  /** Chance it happens each season it is due (default: certain). */
+  chance?: number;
+  /** With a chance: a failed roll ends it (a one-off moment such as a coup), instead of rolling again next season. */
+  once?: boolean;
   then: {
     join?: Record<string, 'axis' | 'allies'>;
     mobilise?: Record<string, string>;
@@ -34,7 +38,34 @@ export interface CampaignEvent {
     flags?: Record<string, boolean>;
     /** Region id -> nation that takes it over without a fight (e.g. the Soviet Union and the Baltic states). */
     control?: Record<string, string>;
+    /** Neutral -> steps its lean moves (+ toward the Axis, - toward the Allies). */
+    lean?: Record<string, number>;
   };
+}
+
+/** A favour a leaning neutral gives the side it leans to, once it is `steps` steps that way. */
+export interface LeanFavour {
+  side: 'axis' | 'allies';
+  steps: number;
+  text: string;
+  /** Season it starts counting from (e.g. Turkish chrome from late 1941). */
+  from?: string;
+  /** Extra IP each season for this power while the favour holds. */
+  income?: { nation: string; ip: number };
+}
+
+/** A neutral on a lean (src/v2/politics.ts). */
+export interface LeanSetup {
+  /** -3 (Allied) to +3 (Axis). */
+  start: number;
+  /** What its start reflects, in words (shown until something moves it). */
+  why: string;
+  /** Track limits (default -3 and 3). */
+  min?: number;
+  max?: number;
+  /** Steps at which it joins that side (default rules.politics.joinAt); null = never by its lean alone. */
+  joinAt?: number | null;
+  favours?: LeanFavour[];
 }
 
 export interface Scenario {
@@ -70,6 +101,8 @@ export interface Scenario {
     iron: { needs: string[]; regions: string[]; winterRoute: string; summerRoute: string };
   };
   events: CampaignEvent[];
+  /** The politics layer: neutrals that lean between the sides. */
+  politics?: { leans: Record<string, LeanSetup> };
   ai: {
     neutralTargets: Record<string, { from: string; nations: string[] }[]>;
     /** Doctrine: AI nations that sit tight until a season (the Phoney War). */

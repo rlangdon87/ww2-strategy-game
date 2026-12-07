@@ -163,6 +163,7 @@ export interface UI {
   planFit?: string | null; // fit the map to a plan's sketch ('all' = every plan's) on the next render
   planVs?: PlanVs | null; // round 11.13: this turn's arrow orders as given, for plan vs reality (plan-vs.ts)
   study?: import('./study').StudyState | null; // round 11.15: the move that would have won (study.ts)
+  film?: import('./film').Film | null; // the enemy-turn film playing on the map (round 11.16)
   studyView?: import('./study').StudyView | null; // its replay on the map: ui.game is a view, the real game is kept here
   orderPin?: string | null; // the order tile tapped open in the Orders hand
   boxMode?: boolean; // the Select button: the next drag on the map draws a box instead of panning
