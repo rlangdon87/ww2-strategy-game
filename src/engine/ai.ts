@@ -2,10 +2,11 @@
 // the same fog of war as a person: it only reacts to enemy units it can see.
 // The approach is simple scoring: each order, move and attack is given a value and
 // the best ones are taken. Personalities come from the weights in AI_STYLE.
-import { type CombatPreview, type StyleOpts, attackStrength, defenseStrength, eligibleAttackers, previewCombat as previewCombat0 } from './combat';
+import { type CombatOutcome, type CombatPreview, type StyleOpts, attackStrength, defenseStrength, eligibleAttackers, previewCombat as previewCombat0 } from './combat';
 import { isKnown, knownRules, possibleReserves, reserveBlock, reserveRisk, reserveShiftOf, reservesOf, setReserve } from './reserves';
 import { aiCardChoice, applyEffects, cardDef, placeHex, planOf, resolveCard } from './plans';
 import { type CommanderKnobs, NEUTRAL_KNOBS, commanderOf, fireSignature, knobsOf, signatureFired } from './commanders';
+import { type Operation, opActive, pushKnobs } from './ai-staff';
 import { advanceAfterCombat, attack, controlAt, endTurn, moveUnit, nextPhase, pursueAfterCombat, pursuitHexes, visibleEnemies } from './game';
 import { type Hex, distance, hexKey, neighbors } from './hex';
 import { availableInitiatives, initiativeTargets, orderCost, playInitiative, pontoonEdges, riverEdgesOf } from './initiatives';
@@ -74,9 +75,12 @@ export const AI_TUNING = {
   soakMinFlip: 0.5, // soak a possible reserve only when it would cost the main attack at least this much (result value)
   soakLossCost: 0.6,
   soakChanceFloor: 0.35, // the least chance of a hidden reserve the soak weighing assumes // how much a step the soaking unit may lose weighs against that
-  cutValue: 0.8, // value per Allied step a German tank move would cut off from supply (closing pockets)
+  // Value per Allied step a German tank move would cut off from supply (closing pockets). Off (0): the pocket search made
+  // no Allied pockets in 144 campaign sims and cost over half the German turn (AI sims, PR 97). Kept for experiments.
+  cutValue: 0,
   cutCap: 8, // at most this much
   cutTries: 40, // hexes tried for that each phase
+  opPull: 30, // commander play: how hard an operation's target place pulls its units (a 10-point city pulls 30)
   decoys: 1, // Hard, known results: Allied decoys held still for each real reserve (at most 3)
   tankGuard: 0, // a rigid commander's tanks, early on: how strongly they are drawn to guard our own cities (1 = like everyone else)
   rigidAnyCityTurn: 3, // from this turn Gamelin's signature fires when any Allied city is threatened, axis known or not (2 = PR 77, 99 = PR 83)
@@ -103,11 +107,19 @@ export const AI_TUNING = {
 
 const RESULT_VALUE: Record<CombatResult, number> = { AL: -1.2, NE: 0, DR: 0.6, DL: 1, DLR: 1.5, DL2: 2, DB: 2.4 };
 
-export interface AiMove { unitId: string; from: Hex; to: Hex }
+// at: the log lines written this turn when the move or attack was made (its own lines, if any, come just before it);
+// n: its place among the turn's moves and attacks together, from 0. The film plays them in n order.
+export interface AiMove { unitId: string; from: Hex; to: Hex; at?: number; n?: number }
 // attacks: every attack and probe the computer made this turn (inFocus: helped by its own Counterattack or Schwerpunkt).
 // rushed: a Hasty attack with command delay (an Allied unit without radio moved first).
-export interface AiAttack { defender: string; attackers: string[]; style: 'hasty' | 'prepared' | 'probe'; inFocus: boolean; rushed: boolean }
+export interface AiAttack { defender: string; attackers: string[]; style: 'hasty' | 'prepared' | 'probe'; inFocus: boolean; rushed: boolean; at?: number; n?: number }
 export interface AiReport { moves: AiMove[]; logFrom: number; attacks: AiAttack[] }
+function recMove(report: AiReport, state: GameState, m: AiMove): void {
+  report.moves.push({ ...m, at: state.log.length - report.logFrom, n: report.moves.length + report.attacks.length });
+}
+function recAttack(report: AiReport, state: GameState, a: AiAttack): void {
+  report.attacks.push({ ...a, at: state.log.length - report.logFrom, n: report.moves.length + report.attacks.length });
+}
 // For sims and tests only (no effect on play): each attack the computer makes, with what it knew beforehand.
 // exposedTank: the defender was an enemy tank or motorised unit that was cut off, alone or disrupted.
 // purpose: 'main' (the best attack on offer), 'soak' (a cheap attack to draw out a hidden reserve first), 'focus'
@@ -128,23 +140,167 @@ interface FocusPlan { hex: Hex; attackers: string[]; victims: string[] }
 // Round 11d: the knobs of the commander whose turn the computer is playing (neutral outside runAiTurn).
 let K: CommanderKnobs = NEUTRAL_KNOBS;
 
+// Commander play (ai-staff.ts): the operations the staff is running this turn, by unit. Outside a staff turn there are
+// none and every unit plays as the computer always has.
+// The side's reserve is held back (no moves, no attacks) until the commander throws it in at a crisis: at most one pause
+// a turn, during the side's own turn, and only when a reserve unit could reach the trouble in time.
+export type CrisisMode = 'ask' | 'carryOn' | 'commit';
+// kind river: an operation's lead is stopped by a river with no bridge (at the end of the moves; a committed reserve
+// moves at once). kind reserve: a hidden enemy reserve sprang on an attack (a committed reserve's mobile units move in
+// the exploitation). at/n: where in the turn it came (AiMove.at/n), so the film stops there.
+export interface StaffCrisis { turn: number; kind: 'river' | 'reserve'; opId: string; hex: Hex; unitId: string; attackers: string[]; reserve: { id: string; hex: Hex }[]; text: string; at: number; n: number }
+interface StaffCtx { byUnit: Map<string, Operation>; hold: Operation; reserve: Set<string>; mode: CrisisMode; moves: Map<string, number>; fired?: StaffCrisis; stopped: boolean }
+let OPS: StaffCtx | undefined;
+export function withOps<T>(ops: Operation[] | undefined, f: () => T, staff: { reserve?: string[]; crisis?: CrisisMode } = {}): { value: T; crisis?: StaffCrisis; stopped: boolean } {
+  const outer = OPS;
+  const reserve = new Set(staff.reserve ?? []);
+  OPS = ops && {
+    byUnit: new Map(ops.flatMap((o) => o.unitIds.filter((id) => !reserve.has(id)).map((id) => [id, o] as const))),
+    hold: { id: 'hold', side: ops[0]?.side ?? 'german', job: 'hold', target: 'auto', unitIds: [], push: 'careful' },
+    reserve, mode: staff.crisis ?? 'carryOn', moves: new Map(), stopped: false,
+  };
+  const ctx = OPS;
+  try {
+    const value = f();
+    return { value, crisis: ctx?.fired, stopped: !!ctx?.stopped };
+  } finally {
+    OPS = outer;
+  }
+}
+// Attackers the side may use: all of them, less the commander's reserve while it is held back.
+function eligible(world: World, state: GameState, e: Unit): Unit[] {
+  const all = eligibleAttackers(world, state, e);
+  return OPS?.reserve.size ? all.filter((a) => !OPS!.reserve.has(a.id)) : all;
+}
+// Move phase: the reserve stands still (its moves are kept, for a commitment at the end of the moves).
+function holdStaffReserve(state: GameState): void {
+  if (!OPS) return;
+  for (const id of OPS.reserve) {
+    const u = state.units.find((x) => x.id === id && x.onMap);
+    if (!u) continue;
+    OPS.moves.set(id, u.movesLeft);
+    u.movesLeft = 0;
+  }
+}
+// Reserve units that could reach a hex this phase (within one hex of it): all of them in the move phase, the mobile
+// ones (with their full move) in the exploitation.
+function reserveInReach(world: World, state: GameState, hex: Hex, exploit: boolean): Unit[] {
+  if (!OPS) return [];
+  const out: Unit[] = [];
+  for (const id of OPS.reserve) {
+    const u = state.units.find((x) => x.id === id && x.onMap && x.steps > 0);
+    if (!u || (exploit && !world.rules.unitTypes[u.type].exploits)) continue;
+    const keep = u.movesLeft;
+    u.movesLeft = exploit ? unitMaxMoves(world, u, state) : OPS.moves.get(id) ?? 0;
+    const near = distance(u.hex, hex) <= 1 || [...reachableHexes(world, state, u).values()].some((r) => distance(r.hex, hex) <= 1);
+    u.movesLeft = keep;
+    if (near) out.push(u);
+  }
+  return out;
+}
+// A crisis came up: record it, then stop the turn (ask), go on (carryOn), or throw in the reserve units that can reach
+// (commit). Returns true when the turn must stop here.
+function staffCrisis(world: World, state: GameState, report: AiReport, c: Omit<StaffCrisis, 'reserve' | 'at' | 'n' | 'turn'>, exploit: boolean, after?: (units: Unit[]) => void): boolean {
+  if (!OPS || OPS.fired || !OPS.reserve.size) return false;
+  const units = reserveInReach(world, state, c.hex, exploit);
+  if (!units.length) return false; // no reserve could get there: no pause with a dead choice
+  OPS.fired = { ...c, turn: state.turn, reserve: units.map((u) => ({ id: u.id, hex: [...u.hex] as Hex })), at: state.log.length - report.logFrom, n: report.moves.length + report.attacks.length };
+  if (OPS.mode === 'ask') { OPS.stopped = true; return true; }
+  if (OPS.mode === 'commit') {
+    const op = [...OPS.byUnit.values()].find((o) => o.id === c.opId) ?? OPS.hold;
+    for (const u of units) { OPS.reserve.delete(u.id); OPS.byUnit.set(u.id, op); }
+    STYLE_CACHE = undefined;
+    after?.(units);
+  }
+  return false;
+}
+// End of the moves: an operation whose lead is stopped by a river with no bridge.
+function crisisAfterMoves(world: World, state: GameState, report: AiReport, move: (only: (u: Unit) => boolean) => void): boolean {
+  if (!OPS || OPS.fired || !OPS.reserve.size) return false;
+  const seenOps = new Set<string>();
+  for (const op of OPS.byUnit.values()) {
+    if (seenOps.has(op.id)) continue;
+    seenOps.add(op.id);
+    if (op.job !== 'breakthrough' && op.job !== 'take' && op.job !== 'pin') continue;
+    if (!opActive(world, state, op)) continue;
+    const tgt = opTarget(world, op);
+    if (!tgt || state.owners[hexKey(tgt)] === state.side) continue;
+    const units = op.unitIds.map((id) => state.units.find((u) => u.id === id)).filter((u): u is Unit => !!u && u.onMap && u.steps > 0 && !world.rules.unitTypes[u.type].hq);
+    if (!units.length) continue;
+    const lead = [...units].sort((a, b) => distance(a.hex, tgt) - distance(b.hex, tgt))[0];
+    const d = distance(lead.hex, tgt);
+    const ahead = neighbors(lead.hex, world.cols, world.rows).filter((n) => distance(n, tgt) < d);
+    // Stuck at the river: every way forward is a river with no bridge or an enemy unit, and at least one is the river.
+    const wet = ahead.filter((n) => unbridgedRiver(world, state, lead.hex, n));
+    if (!wet.length || !ahead.every((n) => wet.includes(n) || unitAt(state, n)?.side === enemyOf(state.side))) continue;
+    const river = riverBetween(world, lead.hex, wet[0]) ?? 'river';
+    return staffCrisis(world, state, report, { kind: 'river', opId: op.id, hex: [...lead.hex] as Hex, unitId: lead.id, attackers: [],
+      text: `${lead.name} is stopped by the ${river}: there is no bridge.` }, false, (committed) => {
+      for (const u of committed) u.movesLeft = OPS!.moves.get(u.id) ?? 0;
+      const ids = new Set(committed.map((u) => u.id));
+      move((u) => ids.has(u.id));
+    });
+  }
+  return false;
+}
+// After an attack: a hidden enemy reserve sprang.
+function crisisAfterAttack(world: World, state: GameState, report: AiReport, out: CombatOutcome, attackers: Unit[], defender: Unit): boolean {
+  if (!OPS || OPS.fired || !OPS.reserve.size || !out.reserve?.joined || !out.reserve.hidden) return false;
+  const op = attackers.map((a) => OPS!.byUnit.get(a.id)).find((o) => !!o) ?? OPS.hold;
+  const where = placeAt(world, defender.hex);
+  return staffCrisis(world, state, report, { kind: 'reserve', opId: op.id, hex: [...defender.hex] as Hex, unitId: defender.id, attackers: attackers.map((a) => a.id),
+    text: `A hidden reserve, ${out.reserve.name ?? 'an enemy unit'}, joined the defence of ${defender.name}${where ? ` at ${where.name}` : ''}.` }, true);
+}
+// A unit's operation this turn: units in none, or in one not running yet (or any more), hold.
+function opOf(world: World, state: GameState, u: Unit): Operation | undefined {
+  if (!OPS) return undefined;
+  const op = OPS.byUnit.get(u.id);
+  return op && op.side === u.side && opActive(world, state, op) ? op : OPS.hold;
+}
+// The hex an operation aims at, unless the staff picks it ('auto').
+function opTarget(world: World, op: Operation | undefined): Hex | undefined {
+  if (!op || op.target === 'auto' || op.job === 'hold') return undefined;
+  return typeof op.target === 'string' ? world.scenario.places.find((p) => p.name === op.target)?.hex : op.target;
+}
+
+// Commander play: the knobs one unit acts by: its side's commander (K), changed by its operation's push. (Formation
+// traits will join here.) Side-wide choices (how many strikes, Prepared marks, GQG's doubt) still read K.
+let STYLE_CACHE: { k: CommanderKnobs; ops: typeof OPS; by: Map<string, CommanderKnobs> } | undefined;
+let WORLD: World | undefined, STATE: GameState | undefined;
+function styleOf(u: Unit): CommanderKnobs {
+  if (!OPS || !WORLD || !STATE) return K;
+  if (STYLE_CACHE?.k !== K || STYLE_CACHE.ops !== OPS) STYLE_CACHE = { k: K, ops: OPS, by: new Map() };
+  let s = STYLE_CACHE.by.get(u.id);
+  if (!s) { const op = opOf(WORLD, STATE, u); s = op ? pushKnobs(K, op) : K; STYLE_CACHE.by.set(u.id, s); }
+  return s;
+}
+// The extra good results (of 6) a group's attack needs beyond the side's bar: its most careful member's push.
+function pushShift(g: Unit[]): number {
+  if (!OPS || !g.length) return 0;
+  return Math.max(...g.map((a) => styleOf(a).oddsShift)) - K.oddsShift;
+}
+
 // Plays the side to move from its Orders phase to the end of its turn.
-export function runAiTurn(world: World, state: GameState, difficulty: Difficulty = 'normal'): AiReport {
+// level: changes to the difficulty's settings for this turn (the commander's staff plays Hard without its extra point).
+export function runAiTurn(world: World, state: GameState, difficulty: Difficulty = 'normal', level?: Partial<Level>): AiReport {
   const steps = scriptFor(world, state);
   if (steps) return runScriptedTurn(world, state, steps);
+  // Saved and put back, so a forecast or staff turn may run inside another computer turn.
+  const outer = { K, WORLD, STATE, STYLE_CACHE };
   K = knobsOf(world, state, state.side);
+  WORLD = world; STATE = state; STYLE_CACHE = undefined;
   try {
-    return playAiTurn(world, state, difficulty);
+    return playAiTurn(world, state, difficulty, level);
   } finally {
-    K = NEUTRAL_KNOBS;
+    ({ K, WORLD, STATE, STYLE_CACHE } = outer);
   }
 }
 
-function playAiTurn(world: World, state: GameState, difficulty: Difficulty): AiReport {
+function playAiTurn(world: World, state: GameState, difficulty: Difficulty, level?: Partial<Level>): AiReport {
   const side = state.side;
   if (state.pendingCard && cardDef(world, state.pendingCard)?.side === state.side) resolveCard(world, state, aiCardChoice(world, state));
   const report: AiReport = { moves: [], logFrom: state.log.length, attacks: [] };
-  const d = { ...DIFFICULTY[difficulty], ...DIFFICULTY_SIDE[difficulty]?.[side] };
+  const d = { ...DIFFICULTY[difficulty], ...DIFFICULTY_SIDE[difficulty]?.[side], ...level };
   // The computer's own choices (noise) come from its side's 'ai' stream, one seed per turn (older saves: rngSeed).
   let rng = (state.seed === undefined ? state.rngSeed : streamSeed(state.seed, side, 'ai', state.turn)) ^ 0x5bd1e995;
   const rand = () => { rng = (Math.imul(rng ^ (rng >>> 15), 2246822507) + 0x9e3779b9) | 0; return ((rng >>> 0) % 10000) / 10000; };
@@ -195,19 +351,23 @@ function playAiTurn(world: World, state: GameState, difficulty: Difficulty): AiR
     // ... and hold a decoy or two still elsewhere, so the enemy can't tell which is the reserve.
     // (The defending Allies only: German infantry held back would starve the attack of the mass it needs.)
     if (isKnown(state) && d.decoys && side === 'allied') for (const id of chooseDecoys(world, state, rand)) { const u = state.units.find((x) => x.id === id); if (u) u.movesLeft = 0; }
+    holdStaffReserve(state);
     moveAll(world, state, report, d.noise, rand, false, undefined, undefined, d.careful, d.rearMoves);
+    // Commander play: a river with no bridge in front of an operation (once a turn, if the reserve could help).
+    if (crisisAfterMoves(world, state, report, (only) => moveAll(world, state, report, d.noise, rand, false, only, undefined, d.careful, d.rearMoves))) return report;
     nextPhase(world, state);
   }
   if (state.phase === 'combat') {
     fight(world, state, report, minSuccess, d.exposedRelax, focusPlan, strikes);
+    if (OPS?.stopped) return report;
     if (d.probes) probeOnce(world, state, report);
     const prep = Math.max(0, d.prepares + K.prepares);
     if (prep) prepareAttacks(world, state, prep, minSuccess, d.massArms);
     nextPhase(world, state);
   }
   if (state.phase === 'exploit') {
-    // Units pulled back to refit stay back.
-    for (const id of withdrawn) { const u = state.units.find((x) => x.id === id); if (u) u.movesLeft = 0; }
+    // Units pulled back to refit stay back, and so does the commander's reserve unless it was thrown in.
+    for (const id of [...withdrawn, ...(OPS?.reserve ?? [])]) { const u = state.units.find((x) => x.id === id); if (u) u.movesLeft = 0; }
     moveAll(world, state, report, d.noise, rand, true, undefined, undefined, d.careful, d.rearMoves);
     if (isKnown(state)) placeReserves(world, state, rand);
     nextPhase(world, state); // ends the turn
@@ -227,7 +387,7 @@ function releaseReserves(world: World, state: GameState): void {
     const prey = world.rules.unitTypes[u.type].armour && enemies.some((e) => distance(e.hex, u.hex) <= 3 && (!e.inSupply || isExposed(world, state, e)));
     // A rigid commander keeps his reserves where they stand in the first turns, unless the enemy is touching one
     // (or, for tanks, a panzer has run ahead within reach).
-    if (state.turn < K.holdReserves && d > 1 && u.inSupply && !prey) continue;
+    if (state.turn < styleOf(u).holdReserves && d > 1 && u.inSupply && !prey) continue;
     if (side === 'german' || d <= 1 || d > 6 || !u.inSupply || prey) setReserve(world, state, u.id, false);
   }
 }
@@ -438,7 +598,7 @@ export function runScriptedTurn(world: World, state: GameState, steps: ScriptSte
       }
       if (!dest) continue;
       const from: Hex = [...u.hex] as Hex;
-      if (moveUnit(world, state, u.id, dest)) report.moves.push({ unitId: u.id, from, to: [...dest] as Hex });
+      if (moveUnit(world, state, u.id, dest)) recMove(report, state, { unitId: u.id, from, to: [...dest] as Hex });
     } else if (st.do === 'attack') {
       if (state.phase === 'exploit' || !toPhase('combat')) continue;
       const d = enemyAt(st.target);
@@ -449,7 +609,7 @@ export function runScriptedTurn(world: World, state: GameState, steps: ScriptSte
       const rushed = !!delayedAttacker(world, g);
       const out = attack(world, state, ids, d.id, st.style);
       if (!out) continue;
-      report.attacks.push({ defender: d.id, attackers: ids, style: out.style ?? 'hasty', inFocus: false, rushed: rushed && out.style !== 'prepared' });
+      recAttack(report, state, { defender: d.id, attackers: ids, style: out.style ?? 'hasty', inFocus: false, rushed: rushed && out.style !== 'prepared' });
     }
   }
   while (state.side === side && !state.gameOver) nextPhase(world, state);
@@ -581,12 +741,12 @@ function playOrders(world: World, state: GameState, limit: number, firePlanAir =
             let best = 0;
             const plan: FocusPlan = { hex: h, attackers: [], victims: [] };
             for (const e of victims) {
-              const g = eligibleAttackers(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq && !needsRefit(world, a) && !tired(world, a) && !plan.attackers.includes(a.id) && supplied.has(hexKey(a.hex)));
+              const g = eligible(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq && !needsRefit(world, a) && !tired(world, a) && !plan.attackers.includes(a.id) && supplied.has(hexKey(a.hex)));
               if (!g.length) continue;
               const good = goodFaces(previewCombat(world, g, e, state, { viewer: side }));
               const without = goodFaces(previewCombat(world, g, e, { ...state, effects: state.effects.filter((x) => x !== fx) }, { viewer: side }));
               // Worth it when the shift lifts an attack to what the combat phase accepts, and the attack isn't sure anyway.
-              if (good >= minSuccess - 1 + (careful && side === 'allied' ? 2 : 0) && without <= 5) {
+              if (good >= minSuccess - 1 + (careful && side === 'allied' ? 2 : 0) + pushShift(g) && without <= 5) {
                 best += 1 + aimBonus(e.hex) / 2;
                 plan.attackers.push(...g.map((a) => a.id));
                 plan.victims.push(e.id);
@@ -737,7 +897,7 @@ function reconPlan(world: World, state: GameState, attackers: Unit[]): ReconPlan
   const defenders = new Set(theirs.filter((e) => attackers.some((a) => distance(a.hex, e.hex) === 1)).map((e) => e.id));
   for (const id of defenders) {
     const e = state.units.find((x) => x.id === id)!;
-    const g = eligibleAttackers(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq);
+    const g = eligible(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq);
     if (!g.length) continue;
     const clean = previewCombat0(world, g, e, state, { viewer: side });
     if (clean.known?.reserve !== 'maybe' || clean.known.result === 'AL' || clean.known.result === 'NE') continue;
@@ -962,7 +1122,7 @@ function nearestHex(hex: Hex, hexes: Hex[]): number {
 
 function moveAll(world: World, state: GameState, report: AiReport, noise: number, rand: () => number, exploit: boolean, only?: (u: Unit) => boolean, styleOverride?: Style, careful = false, rearMoves = 99): void {
   const side = state.side;
-  const style = styleOverride ?? { ...AI_STYLE[side], aggression: AI_STYLE[side].aggression * K.aggression, caution: AI_STYLE[side].caution * K.caution };
+  const styleFor = (u: Unit): Style => styleOverride ?? { ...AI_STYLE[side], aggression: AI_STYLE[side].aggression * styleOf(u).aggression, caution: AI_STYLE[side].caution * styleOf(u).caution };
   const seen = knownEnemyUnits(world, state, !only);
   const supplied = suppliedHexes(world, state, side);
   // Objectives guarded by forts are less tempting: don't waste the army on the Maginot Line.
@@ -1030,7 +1190,14 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
     return fields.get(k)!.get(hexKey(from)) ?? distance(to, from) * 2;
   };
   // German armour on the drive to a far objective: the place it is driving to.
+  // Under an operation with its own target, armour on a breakthrough or take drives for that target instead.
   const drivingTo = (u: Unit): Hex | undefined => {
+    const op = opOf(world, state, u);
+    if (op && op.target !== 'auto') {
+      const tgt = opTarget(world, op);
+      return tgt && (op.job === 'breakthrough' || op.job === 'take') && world.rules.unitTypes[u.type].armour && distance(u.hex, tgt) > AI_TUNING.driveRange ? tgt : undefined;
+    }
+    if (op && op.job !== 'breakthrough' && op.job !== 'take') return undefined;
     if (side !== 'german' || !planPlace || (state.turn > 8 && !aimOn(state)) || !world.rules.unitTypes[u.type].armour) return undefined;
     return distance(u.hex, planPlace.hex!) > AI_TUNING.driveRange ? planPlace.hex : undefined;
   };
@@ -1050,6 +1217,12 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
     // Easy: only a few units away from the fighting are moved each turn, so reserves come up late.
     if (nearest(u.hex, seen) > 3 && ++rear > rearMoves) continue;
     const type = world.rules.unitTypes[u.type];
+    const style = styleFor(u), knobs = styleOf(u);
+    // Commander play: the unit's operation. Hold, pin and fall back leave other enemy cities alone; a target pulls the
+    // unit to it (a pin: to the hexes beside it, to keep the enemy there busy without storming the place).
+    const op = opOf(world, state, u);
+    const opHex = opTarget(world, op);
+    const keepOff = op?.job === 'hold' || op?.job === 'fallBack' || op?.job === 'pin';
     const reach = reachableHexes(world, state, u);
     let best = { hex: u.hex as Hex, value: valueOf(u.hex, true) };
     for (const { hex } of reach.values()) {
@@ -1059,7 +1232,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
     if (best.hex !== u.hex && hexKey(best.hex) !== hexKey(u.hex)) {
       const from: Hex = [...u.hex] as Hex;
       const cutting = cuts && cutAt(best.hex) > 0;
-      if (moveUnit(world, state, u.id, best.hex)) report.moves.push({ unitId: u.id, from, to: [...best.hex] as Hex });
+      if (moveUnit(world, state, u.id, best.hex)) recMove(report, state, { unitId: u.id, from, to: [...best.hex] as Hex });
       if (cutting) cuts = undefined;
     }
 
@@ -1068,7 +1241,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       const driveAim = drivingTo(u);
       const t = terrainAt(world, hex);
       let v = 0;
-      if (!supplied.has(key)) v -= 6 * K.supplyRisk; // never walk into a pocket on purpose (a bold commander risks it)
+      if (!supplied.has(key)) v -= 6 * knobs.supplyRisk; // never walk into a pocket on purpose (a bold commander risks it)
       v += t.defenseShift * 0.8 * style.caution;
       if (type.hq) {
         // Headquarters stay a few hexes behind the front, inside supply.
@@ -1098,8 +1271,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       for (const [gi, g] of goals.entries()) {
         const dist = distance(hex, g.hex);
         // On the drive to the plan's objective, panzers leave side cities to the infantry behind them.
-        const sideShow = planPlace && side === 'german' && type.exploits && (state.turn <= 8 || aimOn(state)) && hexKey(g.hex) !== hexKey(planPlace.hex!) ? 0.4 : 1;
-        if (!g.ours) v += ((g.vp * 3 * style.aggression * g.lure) / (1 + dist) + (dist === 0 ? g.vp * 4 : 0)) * sideShow;
+        const aimHex = opHex ?? (planPlace && side === 'german' && (state.turn <= 8 || aimOn(state)) ? planPlace.hex : undefined);
+        const sideShow = aimHex && type.exploits && hexKey(g.hex) !== hexKey(aimHex) ? 0.4 : 1;
+        if (!g.ours) { if (!keepOff) v += ((g.vp * 3 * style.aggression * g.lure) / (1 + dist) + (dist === 0 ? g.vp * 4 : 0)) * sideShow; }
         else {
           const near = goalNear[gi][type.exploits ? 1 : 0];
           if (near.length) {
@@ -1107,13 +1281,19 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
             // A rigid commander (Gamelin) keeps his tank reserves where they stand in the first turns, until the German
             // axis is plain: they don't race off to garrison a town far behind the front (as the French reserves didn't
             // reach Montcornet before Kempf on 16 May).
-            const guard = driveAim ? AI_TUNING.driveGuard : side === 'allied' && type.armour && state.turn < K.holdReserves && !counterPlanOn(state) ? AI_TUNING.tankGuard : 1;
+            const guard = driveAim ? AI_TUNING.driveGuard : side === 'allied' && type.armour && state.turn < knobs.holdReserves && !counterPlanOn(state) ? AI_TUNING.tankGuard : 1;
             v += ((g.vp * 2 * style.caution * Math.min(near.length, 3)) / (1 + dist) + (dist === 0 ? g.vp * 3 : 0)) * guard;
             // Stand between the enemy and the objective.
             const ed = Math.min(...near.map((e) => distance(e.hex, g.hex)));
             if (dist < ed && nearest(hex, near) <= 3) v += g.vp * 0.6 * style.caution * guard;
           }
         }
+      }
+      // The operation's target: the commander's chosen place pulls its units like a big city (fall back: like home).
+      if (opHex) {
+        const pin = op?.job === 'pin';
+        const dist = pin ? Math.abs(distance(hex, opHex) - 1) : distance(hex, opHex);
+        v += (AI_TUNING.opPull * (keepOff ? 1 : style.aggression * knobs.drive)) / (1 + dist) + (dist === 0 && !pin ? AI_TUNING.opPull : 0);
       }
       // Enemies: the attacker wants to touch weak ones; everyone fears strong stacks next to them.
       const adj = seen.filter((e) => distance(e.hex, hex) === 1);
@@ -1149,7 +1329,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
           if (mech && unbridgedRiver(world, state, hex, e.hex)) continue; // tanks can't attack over a river
           if (world.rules.unitTypes[e.type].movement === 0 && e.inSupply) continue; // forts are not worth touching
           // Panzers on the drive don't stop to fight units off to the side: only ones in the way.
-          const aside = driveAim && distance(e.hex, driveAim) >= distance(hex, driveAim) ? AI_TUNING.driveFlankValue : 1;
+          const aside = driveAim && distance(e.hex, driveAim) >= distance(hex, driveAim) ? AI_TUNING.driveFlankValue / knobs.drive : 1;
           v += style.aggression * (attackStrength(world, u, state) / Math.max(1, defenseStrength(world, e))) * 0.8 * rushed * aside;
         }
       }
@@ -1162,9 +1342,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       if (aim && type.attackPerStep > 0 && !worn) {
         // Tanks measure the road, not the crow's flight: an unbridged river in the way is a long detour.
         const d = type.exploits && side === 'german' ? roadDistance(aim.hex!, hex) : distance(hex, aim.hex!);
-        v += (type.exploits ? (state.turn <= 6 ? 12 : 6) : 2.5) * style.aggression / (1 + d / 2);
+        v += (type.exploits ? (state.turn <= 6 ? 12 : 6) : 2.5) * style.aggression * knobs.drive / (1 + d / 2);
         // Mission command: the panzers keep driving even when the goal is far off (a steady pull, not just near it).
-        if (side === 'german' && type.exploits) v -= d * 0.6 * style.aggression;
+        if (side === 'german' && type.exploits) v -= d * 0.6 * style.aggression * knobs.drive;
       }
       // Round 12 AI: German armour closes pockets: a hex that cuts Allied units off from supply.
       if (side === 'german' && type.exploits && type.attackPerStep > 0 && !worn) v += Math.min(AI_TUNING.cutCap, cutAt(hex) * AI_TUNING.cutValue);
@@ -1173,13 +1353,13 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       // Allied tanks are a mobile reserve: sit a few hexes behind the front, and pounce on exposed spearheads.
       if (side === 'allied' && type.exploits && type.attackPerStep > 0) {
         const mechBlock = (e: Unit) => world.rules.river.mechanizedNeedBridge && unbridgedRiver(world, state, hex, e.hex);
-        if (exposedFoes.some((e) => distance(e.hex, hex) === 1 && !mechBlock(e))) v += 3.5 * (careful ? 1.3 : 1) * K.pounce;
+        if (exposedFoes.some((e) => distance(e.hex, hex) === 1 && !mechBlock(e))) v += 3.5 * (careful ? 1.3 : 1) * knobs.pounce;
         // A weak enemy in reach is worth a counterattack too, not just a lone spearhead.
-        else if (adj.some((e) => !mechBlock(e) && attackStrength(world, u, state) >= 1.2 * defenseStrength(world, e))) v += 2 * K.pounce;
+        else if (adj.some((e) => !mechBlock(e) && attackStrength(world, u, state) >= 1.2 * defenseStrength(world, e))) v += 2 * knobs.pounce;
         else if (adj.length) v -= 2; // don't feed the tank reserve into the static line
         else if (myFront.length) {
           const df = frontDist(hex);
-          v -= Math.abs(df - K.reserveRange) * 0.6;
+          v -= Math.abs(df - knobs.reserveRange) * 0.6;
         }
       }
       // Blocking positions on the revealed German axis: ahead of the panzers, two hexes off, on good ground.
@@ -1250,7 +1430,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
     for (const e of seen) {
       // Until the attack a Counterattack or Schwerpunkt was bought for has gone in, its units are kept for it.
       const keep = focusPlan && !report.attacks.some((a) => a.inFocus) && !focusPlan.victims.includes(e.id) ? focusPlan.attackers : [];
-      const all = eligibleAttackers(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq && !keep.includes(a.id));
+      const all = eligible(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq && !keep.includes(a.id));
       if (!all.length) continue;
       // Try the full group, the group without its weakest member (to save units for other attacks),
       // the group without worn-out units (one step left), which should rest rather than die,
@@ -1280,9 +1460,9 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         if (g.some((a) => tired(world, a)) && good < 4 && !exposed) continue;
         // A rushed attack (command delay) needs one more good result: better to wait a turn and prepare it.
         const rushed = e.inSupply && !!delayedAttacker(world, g) ? AI_TUNING.commandDelayExtra : 0;
-        if (good < minSuccess - (exposed ? exposedRelax : 0) + pricey + rushed - (onAim ? AI_TUNING.aimOddsRelax : 0) - (inFocus ? 1 : 0)) continue;
+        if (good < minSuccess - (exposed ? exposedRelax : 0) + pricey + rushed - (onAim ? AI_TUNING.aimOddsRelax : 0) - (inFocus ? 1 : 0) + pushShift(g)) continue;
         // A methodical commander's tanks attack only at the point of main effort in the opening turns.
-        if (state.turn <= K.focusTurns && !exposed && aims.length && g.some((a) => world.rules.unitTypes[a.type].armour) && !aims.some((h) => distance(h, e.hex) <= 2)) continue;
+        if (!exposed && aims.length && g.some((a) => world.rules.unitTypes[a.type].armour && state.turn <= styleOf(a).focusTurns) && !aims.some((h) => distance(h, e.hex) <= 2)) continue;
         // Forts: never chip away at one below 3:1 unless it is cut off; they don't retreat and rarely break.
         const fort = world.rules.unitTypes[e.type].movement === 0;
         if (fort && e.inSupply && p.column < world.rules.combat.columns.findIndex((c) => c.label === '3:1')) continue;
@@ -1312,7 +1492,8 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         observe(world, state, soak.e, soak.g, 'soak');
         const out = attack(world, state, soak.g.map((a) => a.id), soak.e.id);
         if (out) {
-          report.attacks.push({ defender: soak.e.id, attackers: soak.g.map((a) => a.id), style: out.style ?? 'hasty', inFocus: false, rushed: false });
+          recAttack(report, state, { defender: soak.e.id, attackers: soak.g.map((a) => a.id), style: out.style ?? 'hasty', inFocus: false, rushed: false });
+          if (crisisAfterAttack(world, state, report, out, soak.g, soak.e)) return;
           if (out.hexVacated) advanceInto(world, state, report, soak.g, out.hexVacated, aims);
           continue;
         }
@@ -1324,7 +1505,8 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
     observe(world, state, target, best.attackers, inFocus ? 'focus' : 'main');
     const out = attack(world, state, best.attackers.map((a) => a.id), target.id);
     if (!out) break;
-    report.attacks.push({ defender: target.id, attackers: best.attackers.map((a) => a.id), style: out.style ?? 'hasty', inFocus, rushed: rushed && out.style !== 'prepared' });
+    recAttack(report, state, { defender: target.id, attackers: best.attackers.map((a) => a.id), style: out.style ?? 'hasty', inFocus, rushed: rushed && out.style !== 'prepared' });
+    if (crisisAfterAttack(world, state, report, out, best.attackers, target)) return;
     if (out.hexVacated) advanceInto(world, state, report, best.attackers, out.hexVacated, aims);
   }
   // A Counterattack or Schwerpunkt was bought for an attack: make it, even if other attacks used up the margin.
@@ -1333,17 +1515,18 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
     for (const id of focusPlan.victims) {
       const e = state.units.find((x) => x.id === id);
       if (!e?.onMap || e.steps <= 0 || distance(e.hex, focus) > 1) continue;
-      const g = eligibleAttackers(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq);
+      const g = eligible(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq);
       if (!g.length) continue;
       const good = goodFaces(previewCombat(world, g, e, state, { viewer: side }));
-      if (good >= minSuccess - 1 && (!pick || good > pick.good)) pick = { e, g, good };
+      if (good >= minSuccess - 1 + pushShift(g) && (!pick || good > pick.good)) pick = { e, g, good };
     }
     if (pick) {
       const rushed = !!delayedAttacker(world, pick.g);
       observe(world, state, pick.e, pick.g, 'focus');
       const out = attack(world, state, pick.g.map((a) => a.id), pick.e.id);
       if (out) {
-        report.attacks.push({ defender: pick.e.id, attackers: pick.g.map((a) => a.id), style: out.style ?? 'hasty', inFocus: true, rushed: rushed && out.style !== 'prepared' });
+        recAttack(report, state, { defender: pick.e.id, attackers: pick.g.map((a) => a.id), style: out.style ?? 'hasty', inFocus: true, rushed: rushed && out.style !== 'prepared' });
+        if (crisisAfterAttack(world, state, report, out, pick.g, pick.e)) return;
         if (out.hexVacated) advanceInto(world, state, report, pick.g, out.hexVacated, aims);
       }
     }
@@ -1399,7 +1582,7 @@ function soakFor(world: World, state: GameState, target: Unit, main: Unit[], see
     // Units that might be the reserve within its reach of e; attacking a possible reserve itself also commits it.
     const covers = risk.candidates.filter((c) => c.id === e.id || distance(c.hex, e.hex) <= reach).length;
     if (!covers) continue;
-    const pool = eligibleAttackers(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq && !needsRefit(world, a) && !wornOut(world, a) && spare(a));
+    const pool = eligible(world, state, e).filter((a) => !world.rules.unitTypes[a.type].hq && !needsRefit(world, a) && !wornOut(world, a) && spare(a));
     // One unit, or two if one alone can't do it. Attacking a possible reserve itself commits it whatever the result,
     // so a Stalled attack on it is enough; on anyone else the attack must succeed for a reserve to join it.
     const isCand = risk.candidates.some((c) => c.id === e.id);
@@ -1540,7 +1723,7 @@ function moveCounterstroke(world: World, state: GameState, report: AiReport, str
     const u = state.units.find((x) => x.id === m.id);
     if (!u?.onMap || u.movesLeft <= 0 || unitAt(state, m.hex)) continue;
     const from: Hex = [...u.hex] as Hex;
-    if (moveUnit(world, state, u.id, m.hex)) { report.moves.push({ unitId: u.id, from, to: [...m.hex] as Hex }); u.movesLeft = 0; }
+    if (moveUnit(world, state, u.id, m.hex)) { recMove(report, state, { unitId: u.id, from, to: [...m.hex] as Hex }); u.movesLeft = 0; }
   }
   for (const u of liveUnits(state, state.side)) if (distance(u.hex, prey.hex) === 1 && !world.rules.unitTypes[u.type].hq) u.movesLeft = 0;
 }
@@ -1570,7 +1753,7 @@ export function withdrawWorn(world: World, state: GameState, report: AiReport): 
     const from: Hex = [...u.hex] as Hex;
     if (!moveUnit(world, state, u.id, best.hex)) continue;
     u.movesLeft = 0;
-    report.moves.push({ unitId: u.id, from, to: [...best.hex] as Hex });
+    recMove(report, state, { unitId: u.id, from, to: [...best.hex] as Hex });
     state.log.push({ turn: state.turn, side, text: `${u.name} is worn down and pulls back to refit.` });
     out.push(u.id);
   }
@@ -1609,14 +1792,14 @@ function prepareAttacks(world: World, state: GameState, limit: number, minSucces
   const cands: { u: Unit; e: Unit; v: number }[] = [];
   for (const e of seenEnemyUnits(world, state)) {
     if (world.rules.unitTypes[e.type].movement === 0 && e.inSupply) continue; // forts don't break
-    const able = liveUnits(state, side).filter((a) => canPrepare(world, state, a, e) && !world.rules.unitTypes[a.type].hq && a.steps >= 2 && !wornOut(world, a));
+    const able = liveUnits(state, side).filter((a) => canPrepare(world, state, a, e) && !world.rules.unitTypes[a.type].hq && a.steps >= 2 && !wornOut(world, a) && !OPS?.reserve.has(a.id));
     if (!able.length) continue;
     const u = [...able].sort((a, b) => attackStrength(world, b, state) - attackStrength(world, a, state))[0];
     // Who could join next turn: units beside the target now (the ones that already attacked included).
     const group = liveUnits(state, side).filter((a) => distance(a.hex, e.hex) === 1 && !world.rules.unitTypes[a.type].hq && world.rules.unitTypes[a.type].attackPerStep > 0 && !a.garrison);
     const hasty = goodFaces(previewCombat(world, group, e, state, { viewer: side, style: 'hasty' }));
     const prepared = goodFaces(preparedPreview(world, state, u, group, e));
-    const need = Math.max(minSuccess, 4);
+    const need = Math.max(minSuccess + pushShift(group), 4);
     const arms = massArms && group.some((a) => isTanks(world, a)) && group.some((a) => !isTanks(world, a));
     if (prepared < need || prepared <= hasty) continue;
     if (hasty >= need && !arms) continue; // a Hasty attack next turn would do as well
@@ -1653,7 +1836,9 @@ function previewCombat(world: World, attackers: Unit[], defender: Unit, state: G
   if (risk.status !== 'maybe') return p;
   const shift = Math.max(...risk.candidates.map((u) => reserveShiftOf(world, u)), knownRules(world).reserveShift);
   const worst = previewCombat0(world, attackers, defender, state, { ...opts, assumeReserve: shift });
-  const k = Math.max(0, Math.min(6, Math.round(6 * risk.chance * K.riskReserve)));
+  // The most careful attacker's view of the risk counts.
+  const riskReserve = attackers.length ? Math.max(...attackers.map((a) => styleOf(a).riskReserve)) : K.riskReserve;
+  const k = Math.max(0, Math.min(6, Math.round(6 * risk.chance * riskReserve)));
   const faces = [...worst.faces.slice(0, k), ...p.faces.slice(k)];
   const counts = new Map<CombatResult, number>();
   for (const f of faces) counts.set(f, (counts.get(f) ?? 0) + 1);
@@ -1678,11 +1863,11 @@ function probeOnce(world: World, state: GameState, report: AiReport): void {
   for (const e of seenEnemyUnits(world, state)) {
     if (traitsKnown(state, state.side, e)) continue;
     if (aim ? distance(e.hex, aim) > 3 : !placeAt(world, e.hex)) continue;
-    const prober = eligibleAttackers(world, state, e).filter((a) => a.steps >= 3 && !world.rules.unitTypes[a.type].hq && !needsRefit(world, a))[0];
+    const prober = eligible(world, state, e).filter((a) => a.steps >= 3 && !world.rules.unitTypes[a.type].hq && !needsRefit(world, a))[0];
     if (!prober) continue;
     observe(world, state, e, [prober], 'probe');
     const out = attack(world, state, [prober.id], e.id, 'probe');
-    if (out) report.attacks.push({ defender: e.id, attackers: [prober.id], style: 'probe', inFocus: false, rushed: false });
+    if (out) recAttack(report, state, { defender: e.id, attackers: [prober.id], style: 'probe', inFocus: false, rushed: false });
     if (out?.hexVacated) advanceInto(world, state, report, [prober], out.hexVacated, state.side === 'german' ? germanAims(world, state) : []);
     return;
   }
@@ -1757,7 +1942,7 @@ function advanceInto(world: World, state: GameState, report: AiReport, attackers
   if (!pick) return;
   const from: Hex = [...pick.hex] as Hex;
   if (advanceAfterCombat(world, state, pick.id, hex)) {
-    report.moves.push({ unitId: pick.id, from, to: [...hex] as Hex });
+    recMove(report, state, { unitId: pick.id, from, to: [...hex] as Hex });
     if (state.pursuit) pursueOn(world, state, report, pick, aims);
   }
 }
@@ -1801,7 +1986,7 @@ function advanceBest(world: World, state: GameState, attackers: Unit[], hex: Hex
     if (worn) risk += 1.5;
     // German armour on the opening drive accepts more risk: speed is its protection.
     const bold = side === 'german' && type.exploits && state.turn <= 6 ? 0.6 : 1;
-    const v = gain - Math.max(0, risk) * AI_TUNING.advanceCaution[side] * bold * K.advance;
+    const v = gain - Math.max(0, risk) * AI_TUNING.advanceCaution[side] * bold * styleOf(u).advance;
     if (v > 0 && (!best || v > best.v)) best = { u, v };
   }
   return best;
@@ -1817,10 +2002,10 @@ function pursueOn(world: World, state: GameState, report: AiReport, u: Unit, aim
       const r = advanceBest(world, state, [u], h, aims);
       if (r && (!best || r.v > best.v)) best = { h, v: r.v };
     }
-    if (!best || best.v < AI_TUNING.pursuitMin * K.pursuit) return;
+    if (!best || best.v < AI_TUNING.pursuitMin * styleOf(u).pursuit) return;
     const from: Hex = [...u.hex] as Hex;
     if (!pursueAfterCombat(world, state, u.id, best.h)) return;
-    report.moves.push({ unitId: u.id, from, to: [...best.h] as Hex });
+    recMove(report, state, { unitId: u.id, from, to: [...best.h] as Hex });
   }
 }
 
