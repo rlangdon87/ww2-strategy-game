@@ -200,3 +200,31 @@ describe('enemy commanders', () => {
     expect(h.log.some((l) => l.tag === 'signature')).toBe(false);
   });
 });
+
+describe('weak plans (round 11d tuning)', () => {
+  it('every German plan aim, route and leg names a real place and unit', () => {
+    const places = new Set(campaign.scenario.places.map((p) => p.name));
+    const ids = new Set(campaign.scenario.units.map((u) => u.id));
+    for (const p of campaign.scenario.plans!.german) {
+      for (const n of p.aiTargets ?? []) expect(places.has(n), `${p.id} aim ${n}`).toBe(true);
+      for (const [id, n] of Object.entries(p.aiRoutes ?? {})) { expect(ids.has(id)).toBe(true); expect(places.has(n), `${p.id} route ${n}`).toBe(true); }
+      for (const [id, legs] of Object.entries(p.aiLegs ?? {})) { expect(ids.has(id)).toBe(true); for (const n of legs) expect(places.has(n), `${p.id} leg ${n}`).toBe(true); }
+    }
+  });
+
+  it('Sichelschnitt and Gelb I aim on to Dunkirk; Both doors is a reach goal by turn 7', () => {
+    const g = (id: string) => campaign.scenario.plans!.german.find((p) => p.id === id)!;
+    expect(g('g1').aiTargets).toContain('Dunkirk');
+    expect(g('g2').aiTargets).toContain('Dunkirk');
+    expect(g('g3').objective).toMatchObject({ label: 'Both doors', reach: true, atEndOfTurn: 7 });
+  });
+
+  it('Gelb I: from turn 7 Belgium gives up when Germany holds 2 of its cities', async () => {
+    const { surrenderNeedDelta } = await import('../src/engine/plans');
+    const g = newGame(campaign, 9, undefined, { german: 'g2', allied: 'a1' });
+    expect(surrenderNeedDelta(g, 'be')).toBe(0);
+    expect(g.later!.some((l) => l.side === 'german' && l.turn === 7)).toBe(true);
+    const h = newGame(campaign, 9, undefined, { german: 'g1', allied: 'a1' });
+    expect(h.later ?? []).toHaveLength(0);
+  });
+});
