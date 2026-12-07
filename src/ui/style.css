@@ -1426,3 +1426,11 @@ svg.ic.gold { color: var(--accent); }
 @keyframes kc-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 /* Round 11.10: two players on one device: the secret note on the pass-the-device screen. */
 .handoff-secret { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 8px; background: rgba(91, 192, 235, .12); border: 1px solid rgba(91, 192, 235, .5); font-size: 13.5px; }
+
+/* ---------- round 11.12: move preview (move-preview.ts), drawn in the hover layer ---------- */
+.mv-dest { fill: rgba(224, 165, 38, .14); stroke: #e0a526; stroke-width: .9; stroke-dasharray: 1.6 1; }
+.mv-cut circle { fill: none; stroke: #ef6c00; stroke-width: .9; animation: pulse 1.4s ease-in-out infinite; }
+.mv-cut text { font-size: 2.2px; font-weight: 800; fill: #fff; text-anchor: middle; paint-order: stroke; stroke: #b45309; stroke-width: 1px; }
+.mv-preview .supline { stroke-width: 1.1; }
+/* While a move is previewed, the unit's supply line from where it stands now steps back. */
+svg.map.mv-previewing > .supline, svg.map.mv-previewing > .supsrc, svg.map.mv-previewing > .supblock { opacity: .2; }

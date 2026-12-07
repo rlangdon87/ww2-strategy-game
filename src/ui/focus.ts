@@ -14,6 +14,7 @@ import { mapGlyph } from './glyphs';
 import { hqMoveSvg } from './hq';
 import { FACE_WORD, luckOf, steadyFor } from './combat-ui';
 import { sketchFor, sketchSvg } from './plan-sketch';
+import { previewFor, previewSvg } from './move-preview';
 
 // ---------- what a highlight shows ----------
 export interface FocusStep { n: number; icon: string; label: string; hexes: Hex[]; units: string[]; ini?: string; enemy?: string }
@@ -288,6 +289,13 @@ export function focusFor(ui: UI, key: string): Focus | null {
     f.units = r.joiners;
     return f;
   }
+  // Round 11.12: pointing at a hex the selected unit can reach previews the move.
+  if (kind === 'mvp') {
+    const p = previewFor(ui, rest, () => drawFocus(ui));
+    if (!p) return null;
+    f.extra = previewSvg(ui, p);
+    return f;
+  }
   if (kind === 'hqmove') {
     const [id, at] = rest.split('@');
     const hq = game.units.find((u) => u.id === id && u.onMap);
@@ -388,6 +396,7 @@ export function drawFocus(ui: UI): void {
   const f = key ? focusFor(ui, key) : null;
   layer.innerHTML = f ? focusSvg(ui, f) : '';
   ui.root.querySelector('.hq-layer')?.classList.toggle('moving', !!key?.startsWith('hqmove:'));
+  ui.root.querySelector('svg.map')?.classList.toggle('mv-previewing', !!f && !!key?.startsWith('mvp:'));
   ui.root.querySelectorAll('[data-hl].hl-on').forEach((el) => el.classList.remove('hl-on'));
   if (key) ui.root.querySelectorAll(`[data-hl="${CSS.escape(key)}"]`).forEach((el) => el.classList.add('hl-on'));
   if (ui.hlPin) ui.root.querySelectorAll(`[data-hl="${CSS.escape(ui.hlPin)}"]`).forEach((el) => el.classList.add('hl-pin'));

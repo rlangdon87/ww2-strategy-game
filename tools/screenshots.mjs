@@ -505,6 +505,38 @@ await session('plan-sketch', desktop, [
   }],
 ]);
 
+// Click check for the move preview (round 11.12): with a unit selected in Move, pointing at a gold hex draws where it
+// would go and its supply line from there (the line from where it stands steps back), and enemy units that could
+// reach it there get red arrows; leaving the hex clears it.
+await session('move-preview', desktop, [
+  ['01-preview', async (page) => {
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    await page.click('[data-action="next"]', { timeout: 5000 });
+    await page.waitForTimeout(700);
+    await page.locator('g.unit.mine').first().click({ timeout: 5000 });
+    const n = await page.locator('polygon.reach').count();
+    if (!n) { errors.push('move-preview: the selected unit shows no gold hexes'); return; }
+    let shown = 0, threats = 0, best = 0;
+    for (let i = 0; i < Math.min(n, 30); i++) {
+      await page.locator('polygon.reach').nth(i).hover({ force: true, timeout: 3000 });
+      await page.waitForTimeout(170); // the preview waits for the pointer to rest
+      const r = await page.evaluate(() => ({ dest: document.querySelectorAll('#hl-layer .mv-dest').length, line: document.querySelectorAll('#hl-layer .supline.pv').length, thr: document.querySelectorAll('#hl-layer .threat').length, faded: !!document.querySelector('svg.map.mv-previewing') }));
+      if (r.dest && r.line && r.faded) shown++;
+      if (r.thr > threats) { threats = r.thr; best = i; }
+    }
+    if (!shown) errors.push('move-preview: pointing at a gold hex shows no preview (destination, supply line)');
+    await page.locator('polygon.reach').nth(best).hover({ force: true, timeout: 3000 });
+    await page.waitForTimeout(250);
+  }],
+  ['02-clear', async (page) => {
+    await page.mouse.move(700, 880); // the bottom bar: off the map
+    await page.waitForTimeout(200);
+    if (await page.locator('#hl-layer .mv-dest').count()) errors.push('move-preview: the preview stays after the pointer leaves the hex');
+    if (await page.locator('svg.map.mv-previewing').count()) errors.push('move-preview: the supply line stays faded after the preview clears');
+  }],
+]);
+
 // Click check for "nothing covered at 1440x900" (round 11.8): the selected unit, the attack target, the attackers and
 // the planner are never under the HUD (top bar, aim strip, reserve pill, dock, right column, zoom, bar, unit plate) or
 // the hover tooltip. Targets are placed under where the planner opens, under the reserve pill and in the middle.
