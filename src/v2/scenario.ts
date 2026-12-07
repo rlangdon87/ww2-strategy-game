@@ -20,6 +20,12 @@ export interface EventCondition {
   flags?: Record<string, boolean>;
   /** Economic or crisis card -> the option that must have been picked at least once. */
   cardPlayed?: Record<string, 'a' | 'b'>;
+  /** Stalin's trust in the pact (pips) at most / at least this (the politics layer; false without it). */
+  trustAtMost?: number;
+  trustAtLeast?: number;
+  /** Neutral -> its lean at least / at most this many steps (+ Axis, - Allies); false once it has joined a side. */
+  leanAtLeast?: Record<string, number>;
+  leanAtMost?: Record<string, number>;
   anyOf?: EventCondition[];
 }
 
@@ -33,6 +39,8 @@ export interface CampaignEvent {
   chance?: number;
   /** With a chance: a failed roll ends it (a one-off moment such as a coup), instead of rolling again next season. */
   once?: boolean;
+  /** The chance set by what the players did: the first entry whose condition holds replaces `chance` (crisis cards). */
+  chances?: { if: EventCondition; chance: number }[];
   then: {
     join?: Record<string, 'axis' | 'allies'>;
     mobilise?: Record<string, string>;

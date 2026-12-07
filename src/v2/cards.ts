@@ -4,6 +4,8 @@
 // events and income, so an income effect counts from the same season and a card can head off an event. The computer
 // answers with the same cards (planCards).
 import cardsJson from './data/economy-cards.json';
+import crisisJson from './data/crisis-cards.json';
+import { changeTrust } from './politics';
 import { turnOf } from './calendar';
 import { applyEventOutcome, conditionMet } from './events';
 import { seasonOf } from './calendar';
@@ -28,7 +30,9 @@ export type CardEffect =
   | { kind: 'fleetLosses'; nation: string; share: number }
   | { kind: 'noMajor'; nation: string; why: string }
   | { kind: 'evacuate'; nation: string; regions: number; share: number; leftBehind: number }
-  | { kind: 'occupation'; of: string; share: number; step: number; min: number; max: number };
+  | { kind: 'occupation'; of: string; share: number; step: number; min: number; max: number }
+  /** Stalin's trust in the pact moves (the politics layer), if `if` holds. */
+  | { kind: 'trust'; amount: number; why: string; if?: EventCondition };
 
 export interface CardOption {
   label: string;
@@ -41,6 +45,10 @@ export interface EconomicCard {
   name: string;
   /** The power that decides. */
   nation: string;
+  /** Crisis cards: the crisis this lever belongs to (each side may hold a lever on the same crisis). */
+  crisis?: string;
+  /** Crisis cards: who is who, in one line. */
+  who?: string;
   repeat: 'once' | 'seasonal';
   /** Dealt ahead of other cards for the same power (default 0). */
   priority?: number;
@@ -61,6 +69,10 @@ export interface EconomicCard {
 }
 
 export const economicCards: EconomicCard[] = (cardsJson as unknown as { cards: EconomicCard[] }).cards;
+/** The politics layer's crisis cards (data/crisis-cards.json): same shape, one card per side's lever on a crisis. */
+export const crisisCards: EconomicCard[] = (crisisJson as unknown as { cards: EconomicCard[] }).cards;
+/** Every card the game deals: economic and crisis cards. */
+export const allCards: EconomicCard[] = [...economicCards, ...crisisCards];
 
 export interface CardOffer {
   card: EconomicCard;
@@ -108,7 +120,7 @@ function lastChance(state: CampaignState, card: EconomicCard): boolean {
  * the one whose window closes first. Each side answers one of them; every other card goes as history did (its default)
  * when its window closes (see cardsToPlay).
  */
-export function cardsOnOffer(world: World, state: CampaignState, list: EconomicCard[] = economicCards): CardOffer[] {
+export function cardsOnOffer(world: World, state: CampaignState, list: EconomicCard[] = allCards): CardOffer[] {
   const deadline = (c: EconomicCard) => (c.repeat === 'seasonal' || !c.to ? state.turn : turnOf(c.to));
   return list
     .filter((card) => qualifies(world, state, card))
@@ -182,6 +194,8 @@ function applyEffect(world: World, state: CampaignState, eco: EconomyState, card
       const lost = Math.min(u.strength - 1, Math.round(u.strength * e.share));
       if (lost > 0) { u.strength -= lost; u.full -= lost; }
     }
+  } else if (e.kind === 'trust') {
+    if (conditionMet(state, e.if)) changeTrust(world, state, e.amount, e.why);
   } else if (e.kind === 'noMajor') {
     (eco.noMajor ??= []).push({ nation: e.nation, turn: state.turn, why: e.why });
   } else if (e.kind === 'gold') {
@@ -383,7 +397,7 @@ export function relocatedIndustry(map: StrategicMap, state: CampaignState, natio
  * every season for a seasonal one). It answers the first card, in the game's order, where that differs from what
  * really happened; every other card goes as history did. `forced` options (the sims' duels) are answered first.
  */
-export function planCards(world: World, state: CampaignState, side: Side, list: EconomicCard[] = economicCards, forced: Record<string, CardOptionId> = {}): Record<string, CardOptionId> {
+export function planCards(world: World, state: CampaignState, side: Side, list: EconomicCard[] = allCards, forced: Record<string, CardOptionId> = {}): Record<string, CardOptionId> {
   const mine = cardsOnOffer(world, state, list).filter((o) => o.side === side);
   const push = mine.find((o) => forced[o.card.id] && forced[o.card.id] !== o.card.default);
   if (push) return { [push.card.id]: forced[push.card.id] };

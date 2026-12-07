@@ -12,7 +12,7 @@ import { activeMajors, enemyOf, heldRegions, isLand, landUnitsAt, regionSide, si
 import { suppliedRegions } from './supply';
 import type { Rules } from './rules';
 import type { Scenario } from './scenario';
-import { applyEventOutcome, changeWill, conditionMet } from './events';
+import { applyEventOutcome, changeWill, conditionMet, eventChance } from './events';
 import { politicsSeasonEnd, surpriseDefence } from './politics';
 import { hashRandom } from './random';
 import { cardsOnOffer, cardsToPlay, economySeasonEnd, economySeasonStart, majorSpent, playCard, type CardOffer } from './cards';
@@ -84,7 +84,8 @@ class SeasonContext {
       this.attackAll(side, orders[side]?.attacks ?? []);
     }
     this.resolve();
-    this.report.events.push(...politicsSeasonEnd(this.world, this.state, this.report));
+    // Once the campaign is decided, nobody changes sides any more (the result counts the map as it stands).
+    if (!this.state.over) this.report.events.push(...politicsSeasonEnd(this.world, this.state, this.report));
     this.report.events.push(...economySeasonEnd(this.world, this.state));
     this.state.reports.push(this.report);
     if (!this.state.over) this.state.turn += 1;
@@ -99,7 +100,8 @@ class SeasonContext {
       if (e.from && s.turn < turnOf(e.from)) continue;
       if (e.to && s.turn > turnOf(e.to)) continue;
       if (!conditionMet(s, e.if)) continue;
-      if (e.chance !== undefined && hashRandom(s.seed, `event:${e.id}:${s.turn}`) >= e.chance) {
+      const chance = eventChance(s, e);
+      if (chance !== undefined && hashRandom(s.seed, `event:${e.id}:${s.turn}`) >= chance) {
         if (e.once) s.eventsFired.push(e.id);
         continue;
       }

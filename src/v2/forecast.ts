@@ -2,7 +2,7 @@
 // mobilisation levels side by side, and the race against the Axis of December 1941. A view for the economy layer of the
 // Europe map (design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). E1 changes no rule: every number here comes
 // from the same functions the season loop uses (economy.ts incomeFor, season.ts industryOfSide).
-import { economicCards, playCard } from './cards';
+import { allCards, playCard } from './cards';
 import { canChangeMobilisation, incomeFor } from './economy';
 import { industryOfSide, type World } from './season';
 import { activeMajors, regionSide } from './state';
@@ -161,7 +161,7 @@ export interface CardPreview {
 
 /** What each option of an economic card does to this season's income, for the card pop-up. */
 export function previewCard(world: World, state: CampaignState, cardId: string): CardPreview[] {
-  const card = economicCards.find((c) => c.id === cardId);
+  const card = allCards.find((c) => c.id === cardId);
   if (!card) return [];
   const majors = activeMajors(state);
   const base = Object.fromEntries(majors.map((n) => [n, forecastIncome(world, state, n).total]));

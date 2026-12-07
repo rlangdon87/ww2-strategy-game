@@ -111,12 +111,14 @@ describe.skipIf(!world)("Stalin's trust (politics P2)", () => {
     expect(trustView(w, s)!.effects.join(' ')).toContain('100% strength');
   });
 
-  it("plays Molotov's visit as history once France is beaten: his price goes unanswered, and the fuse burns", () => {
+  it("plays Molotov's visit as history once France is beaten: left alone, his price goes unanswered when the card closes, and the fuse burns", () => {
     const s = autumn1940(w);
     s.nations.france.status = 'surrendered';
     s.nations.france.alignment = 'neutral';
     const next = runSeason(w, s, {});
-    expect(next.flags['molotov-refused']).toBe(true);
-    expect(next.politics!.trust!.burned).toContain('molotov-refused');
+    expect(next.flags['molotov-refused']).toBeUndefined();
+    const winter = runSeason(w, next, {});
+    expect(winter.flags['molotov-refused']).toBe(true);
+    expect(winter.politics!.trust!.burned).toContain('molotov-refused');
   });
 });
