@@ -4,7 +4,8 @@
 //    signature move; when the signature fires (a log entry tagged 'signature'), the Since card shows the moment.
 //  - What-ifs: changes to the opening situation, off by default (scenario.whatIfs), matched on ids.
 import type { Commander, CommanderStyleId, GameOptions, GameState, Scenario, Side } from '../engine/types';
-import { commanderOf } from '../engine/commanders';
+import * as commanderLib from '../engine/commanders';
+const { commanderOf } = commanderLib;
 import type { World } from '../engine/world';
 import { scenarioData } from './scenarios';
 import { type UI, steadyPick } from './core';
@@ -21,6 +22,11 @@ export const STYLE_WORD: Record<CommanderStyleId, { word: string; icon: string; 
   bold: { word: 'Bold', icon: 'speed', line: 'Fast and risky; outruns his supply.' },
   counterpuncher: { word: 'Counterpuncher', icon: 'sword', line: 'Hits any panzer that runs ahead of its support.' },
 };
+
+// How a commander plays, in one line: the AI lane's COMMANDER_PLAY (AI round 12, designs/engine-api/ai-round12.md)
+// once it is on main, the style's own line until then.
+const PLAY = (commanderLib as unknown as { COMMANDER_PLAY?: Partial<Record<CommanderStyleId, string>> }).COMMANDER_PLAY;
+export const playLine = (c: Commander): string => PLAY?.[c.style] ?? STYLE_WORD[c.style].line;
 
 export function commandersFor(scn: Scenario | undefined, side: Side): Commander[] {
   if (!scn) return [];
@@ -58,9 +64,12 @@ export function renderSetupExtras(ui: UI): string {
   if (p.side !== 'both') {
     const list = commandersFor(scn, aiSideOf(p));
     const cur = p.cmdr && list.some((c) => c.id === p.cmdr) ? p.cmdr : list[0]?.id;
+    // Under the choice, how the picked commander plays (round 11 AI review: "the start screen says how").
+    const c = list.find((x) => x.id === cur);
+    const how = c ? `<div class="cmdr-how small" data-cmdr-how="${c.id}"><b>${c.name}</b> · ${STYLE_WORD[c.style].word}: ${playLine(c)} <span class="muted">Signature move: ${c.signature.name}.</span></div>` : '';
     if (list.length > 1) {
-      opp = `<div class="setup-row"><div class="card-h">The computer's commander</div><div class="cmdr-pick">${list.map((c) => `<button class="cmdr-opt ${c.id === cur ? 'on' : ''}" data-action="pick-cmdr" data-cmdr="${c.id}" title="${(c.blurb ?? '').replace(/"/g, '&quot;')} Signature: ${c.signature.name}.">${badge(c, 26)}<span><b>${c.name}</b><i>${STYLE_WORD[c.style].word}</i></span></button>`).join('')}</div></div>`;
-    }
+      opp = `<div class="setup-row"><div class="card-h">The computer's commander</div><div class="cmdr-pick">${list.map((x) => `<button class="cmdr-opt ${x.id === cur ? 'on' : ''}" data-action="pick-cmdr" data-cmdr="${x.id}" title="${(x.blurb ?? '').replace(/"/g, '&quot;')}">${badge(x, 26)}<span><b>${x.name}</b><i>${STYLE_WORD[x.style].word}</i></span></button>`).join('')}</div>${how}</div>`;
+    } else if (c) opp = `<div class="setup-row"><div class="card-h">The computer's commander</div><div class="cmdr-one">${badge(c, 26)}${how}</div></div>`;
   }
   const wi = scn.whatIfs ?? [];
   const on = new Set(p.whatIfs ?? []);

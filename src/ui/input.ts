@@ -74,7 +74,8 @@ export function startApp(root: HTMLElement): void {
       return;
     }
     if (e.key !== 'Escape') return;
-    if (ui.cabinet) { ui.cabinet = false; }
+    if (ui.reading) { ui.reading = false; }
+    else if (ui.cabinet) { ui.cabinet = false; }
     else if (ui.replay) { stopReplay(ui); }
     else if (ui.moreOpen) ui.moreOpen = false;
     else if (ui.endCheck) ui.endCheck = false;
@@ -585,6 +586,8 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'verdict-all': ui.verdictAll = !ui.verdictAll; return;
     case 'cabinet': ui.cabinet = true; ui.menu = false; return;
     case 'close-cabinet': ui.cabinet = false; return;
+    case 'reading': ui.reading = true; ui.menu = false; return;
+    case 'close-reading': ui.reading = false; return;
     case 'more': ui.moreOpen = !ui.moreOpen; return;
     case 'full-log': ui.fullLog = !ui.fullLog; return;
     case 'since-ok': ui.fullLog = false; ui.dock = game?.phase === 'command' ? 'orders' : null; return;

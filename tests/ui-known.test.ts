@@ -7,7 +7,7 @@ import { knownForecast } from '../src/engine/combat';
 import { type Hex, neighbors } from '../src/engine/hex';
 import type { GameState, Unit } from '../src/engine/types';
 import { type UI, feedbackUrl, goalOf, isKnownGame, marks, marksNote, resetSelection, stopPursuit } from '../src/ui/core';
-import { commanderCard, optionsLine, pickOptions, renderSetupExtras, signatureMoment } from '../src/ui/options';
+import { commanderCard, optionsLine, pickOptions, playLine, renderSetupExtras, signatureMoment } from '../src/ui/options';
 import { FLIP_HOLD, FLIP_TURN, ZONES, chunkName, flipAttrs, knownBody, meaning, pursuitTargets, renderKnownTop, reserveButton, reserveLine, reservePill, restartFlip, revealHtml, revealMark, zoneOf, zoneTrack } from '../src/ui/known-ui';
 import { effectLine, orderLine } from '../src/ui/orders';
 import { challengeUrl, parseChallenge } from '../src/ui/challenge';
@@ -74,6 +74,17 @@ describe('start screen options', () => {
     expect(k).toMatch(/What-ifs · 1 on/);
     expect(k).toContain('<details class="setup-row whatifs" open');
     expect(k).toMatch(/Win targets differ \(Germany needs \+9 here, \+8 with dice\)/);
+  });
+
+  it('says how the picked commander plays, under the choice (round 11 AI review)', () => {
+    const [first, second] = world.scenario.commanders!.allied!;
+    const a = renderSetupExtras(uiFor(null, { pick: pick({}) }));
+    expect(a).toContain(`data-cmdr-how="${first.id}"`);
+    expect(a).toContain(playLine(first));
+    expect(a).toContain(`Signature move: ${first.signature.name}.`);
+    const b = renderSetupExtras(uiFor(null, { pick: pick({ cmdr: second.id }) }));
+    expect(b).toContain(`data-cmdr-how="${second.id}"`);
+    expect(playLine(second).length).toBeGreaterThan(10);
   });
 });
 
