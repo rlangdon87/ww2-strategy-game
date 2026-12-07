@@ -356,6 +356,11 @@ const TRIGGERS: Record<string, (world: World, state: GameState) => boolean> = {
     return n === be.need + surrenderNeedDelta(s, 'be') - 1;
   },
   fallrot: () => true,
+  // History pass cards (tools/build_scenarios.py).
+  rotterdam: (w, s) => !s.surrendered?.includes('nl') && anyNear(w, s, 'german', ['Rotterdam'], 2),
+  dowding: () => true,
+  calais: (w, s) => mechNear(w, s, 'german', ['Calais'], 3) && held(w, s, 'allied', 'Calais'),
+  paris: (w, s) => anyNear(w, s, 'german', ['Paris'], 3) && held(w, s, 'allied', 'Paris'),
   sedanCounter: (w, s) => held(w, s, 'german', 'Sedan') || held(w, s, 'german', 'Charleville'),
   huntziger: (w, s) => anyNear(w, s, 'german', ['Stonne'], 2) || held(w, s, 'german', 'Stonne'),
 };
@@ -373,12 +378,13 @@ const AI_CHOICE: Record<string, (world: World, state: GameState) => number | und
   },
 };
 
-// At the start of a side's Orders phase: does a card fire? At most one per side per turn; earliest window first.
+// At the start of a side's Orders phase: does a card fire? At most one per side per turn; the card whose window closes
+// first goes first, so a one-turn card (Weygand) is not crowded out by a longer one.
 export function checkCards(world: World, state: GameState): void {
   if (state.pendingCard || state.gameOver) return;
   const cards = (world.scenario.cards ?? []).filter((c) => c.side === state.side && !state.cardsSeen?.includes(c.id)
     && c.window[0] <= state.turn && state.turn <= c.window[1]);
-  for (const c of cards.sort((a, b) => a.window[0] - b.window[0])) {
+  for (const c of cards.sort((a, b) => a.window[1] - b.window[1] || a.window[0] - b.window[0])) {
     const trig = TRIGGERS[c.id];
     if (trig && trig(world, state)) {
       state.pendingCard = c.id;
