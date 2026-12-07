@@ -20,6 +20,7 @@ import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideCo
 import { scoreRowHtml, scoreRows } from './panels';
 import { retries, turnsBack } from './turns';
 import { ic } from './glyphs';
+import { renderVerdict } from './verdict';
 // ---------- overlays ----------
 export function renderStart(ui: UI, overlay: boolean): string {
   const resume = overlay && ui.game && !ui.game.gameOver;
@@ -280,6 +281,7 @@ export function renderGameOver(ui: UI): string {
   return `<div class="overlay"><div class="dialog wide">
     <h2>${title}</h2>
     <p>Germany finished on <b>${pts(sc.total)}</b>. Germany needed ${pts(S.germanVictoryAt)} or more to win; the Allies needed ${pts(S.alliedVictoryAt)} or less.</p>
+    ${renderVerdict(ui)}
     <table class="obj summary">
       ${scoreRows(world, game).map((r) => scoreRowHtml(r, me)).join('')}
       <tr><td><b>Final score</b></td><td class="num"><b>${pts(sc.total)}</b></td><td></td></tr>
