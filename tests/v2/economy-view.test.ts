@@ -146,7 +146,7 @@ describe.skipIf(!world)('economy view (E1)', () => {
           forecast[id] = forecastIncome(w, s, id, orders[side]?.mobilisation?.[id]).total;
         }
         // Cards played this season change it too: the card preview says by how much.
-        for (const { card, side } of cardsOnOffer(s)) {
+        for (const { card, side } of cardsOnOffer(w, s)) {
           const picked = orders[side]?.cards?.[card.id] ?? card.default;
           for (const [id, d] of Object.entries(previewCard(w, s, card.id).find((p) => p.option === picked)!.income)) forecast[id] += d;
         }

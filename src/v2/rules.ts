@@ -47,6 +47,12 @@ export interface Rules {
   resources: { ironCutIndustryFactor: number };
   shipping: { start: number; fullAt: number; halfAt: number; importBonus: Record<string, number> };
   victory: { drawMargin: number };
+  /**
+   * Britain's gold before Lend-Lease (economy layer): the reserve each power starts with, the gold its imports cost each
+   * season until Lend-Lease begins (no gold left, no imports), and the seasons Lend-Lease can begin in (one is drawn
+   * from the campaign seed and kept hidden).
+   */
+  gold?: { reserve: Record<string, number>; importsCost: number; lendLease: [string, string] };
 }
 
 export interface AiKnobs {
