@@ -977,6 +977,21 @@
    ]
   }
  },
+ "startEffects": [
+  {
+   "kind": "freeze",
+   "filter": {
+    "side": "allied",
+    "ids": [
+     "a-3dcr",
+     "a-xxi"
+    ]
+   },
+   "mayAttack": true,
+   "from": 1,
+   "to": 2
+  }
+ ],
  "whatIfs": [
   {
    "id": "grounded",

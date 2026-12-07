@@ -117,6 +117,7 @@ export interface ScenarioUnit {
   nation?: string;
   traits?: Trait[];
   arms?: ArmsSlot[]; // slots it lights by itself (a DLM lights both)
+  divisions?: string[]; // text for screens only (history lane): the divisions inside a corps; newGame does not copy it
   reserve?: boolean; // known results: starts in reserve, ready on the first enemy turn (counts against the HQ cap)
 }
 
