@@ -359,8 +359,10 @@ const TRIGGERS: Record<string, (world: World, state: GameState) => boolean> = {
   wheel: (w, s) => ports.some((n) => held(w, s, 'german', n)),
   // Round 11b: German armour within 4 of Arras while any British unit is in France.
   arras: (w, s) => armourNear(w, s, ['Arras'], 4) && liveUnits(s, 'allied').some((u) => u.nation === 'uk' && inFrance(w, u.hex)),
-  // Round 11b: German armour on any coast hex or within 6 of Dunkirk, while the Allies hold Dunkirk.
-  haltorder: (w, s) => (armourAtCoast(w, s) || armourNear(w, s, ['Dunkirk'], 6)) && held(w, s, 'allied', 'Dunkirk'),
+  // Round 11b: German armour on any coast hex, within 6 of Dunkirk or within 3 of another Channel port, while the
+  // Allies hold Dunkirk (the sims never saw armour reach the shore itself: Abbeville is inland on the Somme).
+  haltorder: (w, s) => (armourAtCoast(w, s) || armourNear(w, s, ['Dunkirk'], 6) || armourNear(w, s, ['Calais', 'Boulogne', 'Abbeville'], 3))
+    && held(w, s, 'allied', 'Dunkirk'),
   gort: (w, s) => ports.some((n) => held(w, s, 'german', n)) && liveUnits(s, 'allied').some((u) => u.nation === 'uk'),
   leopold: (w, s) => {
     const be = w.scenario.surrender?.find((x) => x.nation === 'be');

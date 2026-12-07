@@ -2423,11 +2423,11 @@
     5,
     9
    ],
-   "situation": "The panzers are close to Dunkirk, worn out after two weeks. Goering promises the Luftwaffe will finish the pocket.",
+   "situation": "The panzers have reached the Channel and are closing on Dunkirk, worn out after two weeks. Goering promises the Luftwaffe will finish the pocket.",
    "options": [
     {
      "label": "Halt and refit",
-     "blurb": "Armour near Dunkirk can't move for 2 turns but regains 1 step. Stukas cost 1 less, and so does Allied evacuation, for 2 turns.",
+     "blurb": "Armour near the Channel ports can't move for 2 turns but regains 1 step. Stukas cost 1 less, and so does Allied evacuation, for 2 turns.",
      "effects": [
       {
        "kind": "freeze",
@@ -2435,7 +2435,12 @@
         "side": "german",
         "mech": true,
         "area": {
-         "near": "Dunkirk",
+         "near": [
+          "Dunkirk",
+          "Calais",
+          "Boulogne",
+          "Abbeville"
+         ],
          "radius": 6
         }
        },
@@ -2448,7 +2453,12 @@
         "side": "german",
         "mech": true,
         "area": {
-         "near": "Dunkirk",
+         "near": [
+          "Dunkirk",
+          "Calais",
+          "Boulogne",
+          "Abbeville"
+         ],
          "radius": 6
         }
        },
@@ -2473,7 +2483,7 @@
     },
     {
      "label": "Push on to Dunkirk",
-     "blurb": "No halt, but armour near Dunkirk loses 1 step each from worn-out tanks.",
+     "blurb": "No halt, but armour near the Channel ports loses 1 step each from worn-out tanks.",
      "effects": [
       {
        "kind": "steps",
@@ -2481,7 +2491,12 @@
         "side": "german",
         "mech": true,
         "area": {
-         "near": "Dunkirk",
+         "near": [
+          "Dunkirk",
+          "Calais",
+          "Boulogne",
+          "Abbeville"
+         ],
          "radius": 6
         }
        },

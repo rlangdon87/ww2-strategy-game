@@ -93,6 +93,12 @@ describe('round 11b: card triggers and choices', () => {
     checkCards(W, s);
     expect(s.pendingCard).toBe('haltorder');
   });
+  it('the halt order also fires with armour within 3 of Abbeville, Boulogne or Calais', () => {
+    const s = cardAt(6, 'german', 'haltorder');
+    place(W, s, U(s, 'g-xix'), 'Abbeville', 3);
+    checkCards(W, s);
+    expect(s.pendingCard).toBe('haltorder');
+  });
   it('the halt order also fires with armour within 6 of Dunkirk', () => {
     const s = cardAt(6, 'german', 'haltorder');
     place(W, s, U(s, 'g-xix'), 'Dunkirk', 6);
