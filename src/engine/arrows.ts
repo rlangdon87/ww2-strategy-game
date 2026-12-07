@@ -9,7 +9,7 @@ import { type CombatOutcome, eligibleAttackers, previewCombat } from './combat';
 import { advanceAfterCombat, attack, moveUnit, visibleEnemies } from './game';
 import { type Hex, distance, hexKey, neighbors } from './hex';
 import { reachableHexes, unitMaxMoves } from './movement';
-import { suppliedHexes } from './supply';
+import { cutByMove, suppliedHexes } from './supply';
 import type { Arrow, GameState, Intent, Side, Unit } from './types';
 import { type World, enemyOf, hasEffect, liveUnits, placeAt, terrainAt, unbridgedRiver } from './world';
 
@@ -19,6 +19,9 @@ export const INTENT = {
   cautious: { label: 'Cautious', minColumn: '2:1', moveBonus: 0,
     text: 'Units never stop next to two or more enemy units. Units that hold still dig in (enemy attacks one column worse). Arrow attacks go in only at 2:1 or better.' },
 } as const;
+
+// An arrow that stopped because the next hex is past the supply line (or would cut a friend off).
+export const HELD_AT_SUPPLY = 'held at the edge of supply: bring a headquarters forward or take a city';
 
 export interface ArrowMove { unitId: string; from: Hex; to: Hex }
 export interface ArrowAttack { attackerIds: string[]; defenderId: string; outcome: CombatOutcome }
@@ -72,7 +75,6 @@ export function tidyArrows(world: World, state: GameState): string[] {
 export function runArrowMoves(world: World, state: GameState): ArrowMove[] {
   if (state.phase !== 'move' && state.phase !== 'exploit') return [];
   const moves: ArrowMove[] = [];
-  const supplied = suppliedHexes(world, state, state.side);
   const seenIds = visibleEnemies(world, state, state.side);
   const seen = liveUnits(state, enemyOf(state.side)).filter((e) => seenIds.has(e.id));
   tidyArrows(world, state);
@@ -82,25 +84,36 @@ export function runArrowMoves(world: World, state: GameState): ArrowMove[] {
     const units = a.unitIds.map((id) => state.units.find((u) => u.id === id && u.onMap && u.movesLeft > 0)).filter((u): u is Unit => !!u)
       .filter((u) => !(a.unitIds.length > 1 && placeAt(world, u.hex) && state.owners[hexKey(u.hex)] === state.side && !a.unitIds.some((o) => o !== u.id && distance(state.units.find((x) => x.id === o)!.hex, u.hex) === 0)))
       .sort((x, y) => distance(x.hex, a.target) - distance(y.hex, a.target));
+    let heldBySupply = false;
     for (const u of units) {
+      // Supply is traced again after every move: one unit leaving a hex can close the corridor behind another.
+      const supplied = suppliedHexes(world, state, state.side);
       const near = (h: Hex) => seen.filter((e) => distance(e.hex, h) <= 1).length;
       const cost = (h: Hex) => distance(h, a.target) + (supplied.has(hexKey(h)) ? 0 : 1.5) - terrainAt(world, h).defenseShift * 0.1
         + (a.intent === 'bold' ? Math.max(0, near(h) - 1) * 0.8 : near(h) * 0.6);
-      let best = { hex: u.hex as Hex, v: cost(u.hex) };
       const hq = !!world.rules.unitTypes[u.type].hq;
+      // A group keeps together: a unit within 2 hexes of another unit on the arrow stays within 2 of one.
+      const mates = a.unitIds.filter((id) => id !== u.id).map((id) => state.units.find((x) => x.id === id)).filter((m): m is Unit => !!m && m.onMap && m.steps > 0);
+      const together = mates.some((m) => distance(m.hex, u.hex) <= 2);
+      const here = cost(u.hex);
+      const options: { hex: Hex; v: number }[] = [];
       for (const { hex } of reachableHexes(world, state, u).values()) {
         if (a.intent === 'cautious' && near(hex) >= 2) continue;
         // Never off the end of the supply line (unless already cut off), and headquarters never next to the enemy.
-        if (!supplied.has(hexKey(hex)) && u.inSupply) continue;
+        if (!supplied.has(hexKey(hex)) && u.inSupply) { if (distance(hex, a.target) < distance(u.hex, a.target)) heldBySupply = true; continue; }
         if (hq && near(hex) > 0) continue;
+        if (together && !mates.some((m) => distance(m.hex, hex) <= 2)) continue;
         const v = cost(hex);
-        if (v < best.v - 0.01) best = { hex, v };
+        if (v < here - 0.01) options.push({ hex, v });
       }
-      if (hexKey(best.hex) === hexKey(u.hex)) continue;
+      options.sort((x, y) => x.v - y.v);
+      // The best hex that doesn't cut any of our units off.
+      const pick = options.find((o) => !cutByMove(world, state, u.id, o.hex).length);
+      if (!pick) { if (options.length) heldBySupply = true; continue; }
       const from: Hex = [...u.hex] as Hex;
-      if (moveUnit(world, state, u.id, best.hex)) { moves.push({ unitId: u.id, from, to: [...best.hex] as Hex }); movedAny = true; }
+      if (moveUnit(world, state, u.id, pick.hex)) { moves.push({ unitId: u.id, from, to: [...pick.hex] as Hex }); movedAny = true; }
     }
-    if (state.phase === 'move') a.stalled = movedAny || !units.length ? undefined : stallReason(world, state, a, seen, supplied);
+    if (state.phase === 'move') a.stalled = movedAny || !units.length ? undefined : heldBySupply ? HELD_AT_SUPPLY : stallReason(world, state, a, seen, suppliedHexes(world, state, state.side));
   }
   if (state.phase === 'move') digInCautious(world, state);
   return moves;

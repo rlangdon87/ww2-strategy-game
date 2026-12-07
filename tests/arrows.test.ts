@@ -84,3 +84,27 @@ describe('dated goals are reachable', () => {
     }
   });
 });
+
+describe('arrows respect supply and keep together (round 13 staff officer)', () => {
+  it('an arrow never drives past the supply line, and says it is held at the edge', async () => {
+    const { HELD_AT_SUPPLY } = await import('../src/engine/arrows');
+    const { suppliedHexes } = await import('../src/engine/supply');
+    const w = makeWorld(rulesJson as unknown as Rules, scenarioJson as unknown as Scenario);
+    w.rules.supply.rangeHexes = 2;
+    const s = newGame(w, 7); nextPhase(w, s);
+    for (const e of s.units) if (e.side === 'allied') e.onMap = false;
+    const m = u(s, 'g-mot');
+    addArrow(w, s, 'german', ['g-mot'], [0, 5], 'bold');
+    for (let i = 0; i < 3; i++) { m.movesLeft = unitMaxMoves(w, m, s); m.moved = false; runArrowMoves(w, s); }
+    expect(suppliedHexes(w, s, 'german').has(`${m.hex[0]},${m.hex[1]}`)).toBe(true);
+    expect(s.arrows![0].stalled).toBe(HELD_AT_SUPPLY);
+  });
+
+  it('units under one arrow stay within 2 hexes of each other', () => {
+    const s = inMove();
+    for (const e of s.units) if (e.side === 'allied') e.onMap = false;
+    addArrow(world, s, 'german', ['g-1pz', 'g-inf1'], [0, 5], 'bold');
+    runArrowMoves(world, s);
+    expect(distance(u(s, 'g-1pz').hex, u(s, 'g-inf1').hex)).toBeLessThanOrEqual(2);
+  });
+});
