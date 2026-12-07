@@ -6,6 +6,7 @@ import type { Hex } from '../engine/hex';
 import { type UI, geo, hexPoints, report, viewer, visibleIds } from './core';
 import { exposedUnits, exposureIfMoved } from './clarity';
 import { labelBelow } from './units';
+import { REVEAL_DEFS, revealMark } from './known-ui';
 
 // Is the Since card's information about the turn on screen now?
 export function sinceLive(ui: UI): boolean {
@@ -73,7 +74,9 @@ export function renderClarityLayer(ui: UI): string {
   const step = ui.replay?.steps[ui.replay.i];
   if (step) {
     const [x, y] = at(step.hex);
-    if (step.from) {
+    // Your hidden reserve joining a defence: its "?" turns over, as on the result card (round 11.4).
+    if (step.kind === 'reserve' && step.from) o.push(`<defs>${REVEAL_DEFS}</defs>${revealMark(ui.world!, step, step.from, step.hex)}`);
+    else if (step.from) {
       const [x1, y1] = at(step.from);
       const c = g.km * 0.74;
       o.push(`<rect class="replay-from" x="${x1 - c / 2}" y="${y1 - c / 2}" width="${c}" height="${c}" rx="1.2" pointer-events="none"/>`);

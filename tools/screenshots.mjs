@@ -294,6 +294,59 @@ await session('allied-lesson', desktop, [
   }],
 ]);
 
+// The hidden reserve reveal (round 11.4): an attack that meets a hidden reserve turns the result card's "?" over,
+// with the same flip on the map, and a redraw does not start it again.
+await session('reveal', desktop, [
+  ['01-flip', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    // Deployments vary with the seed, so try each French unit on a copy of the game until one setup really brings the
+    // reserve in: three panzer corps against it (a reserve only joins an attack that would succeed) and another
+    // Allied unit beside it (Allied reserves reach 1 hex), hidden in reserve long ago.
+    const foeHex = await page.evaluate(() => {
+      const w = window.__ww2; const world = w.ui.world;
+      const nb = ([c, r]) => { const o = r & 1 ? [[c, r - 1], [c + 1, r - 1], [c, r + 1], [c + 1, r + 1]] : [[c - 1, r - 1], [c, r - 1], [c - 1, r + 1], [c, r + 1]]; return [[c - 1, r], [c + 1, r], ...o]; };
+      const PZ = ['g-xix', 'g-xli', 'g-xiv'];
+      const setup = (g, foeId) => {
+        const at = (h) => g.units.find((u) => u.onMap && u.hex[0] === h[0] && u.hex[1] === h[1]);
+        const foe = g.units.find((u) => u.id === foeId);
+        const free = nb(foe.hex).filter((h) => h[0] >= 0 && h[1] >= 0 && h[0] < world.cols && h[1] < world.rows && !at(h));
+        const pz = PZ.map((id) => g.units.find((x) => x.id === id));
+        const res = g.units.find((u) => u.side === 'allied' && u.onMap && u.id !== foeId && !world.rules.unitTypes[u.type].hq && !free.some((h) => h[0] === u.hex[0] && h[1] === u.hex[1]));
+        if (free.length < 4 || pz.some((u) => !u?.onMap) || !res) return false;
+        pz.forEach((u, i) => { u.hex = free[i]; });
+        res.hex = free[3]; res.reserveSet = -5; delete res.reserveSpotted;
+        g.phase = 'combat';
+        return true;
+      };
+      for (const cand of w.ui.game.units.filter((u) => u.side === 'allied' && u.onMap && !world.rules.unitTypes[u.type].hq)) {
+        const copy = w.cloneState(w.ui.game);
+        if (!setup(copy, cand.id)) continue;
+        if (!w.attack(world, copy, PZ, cand.id)?.reserve?.joined) continue;
+        setup(w.ui.game, cand.id);
+        w.ui.selected = null; w.render();
+        return cand.hex.join(',');
+      }
+      return null;
+    });
+    if (!foeHex) throw new Error('could not set up a hidden reserve that joins');
+    await page.locator(`g[data-hex="${foeHex}"] polygon.attackable`).first().dispatchEvent('click', undefined, { timeout: 5000 });
+    await page.locator('[data-action="attack"]:visible').first().click({ timeout: 5000 });
+    await page.waitForTimeout(150);
+    const joined = await page.evaluate(() => !!window.__ww2.ui.lastOutcome?.reserve?.joined);
+    if (!joined) throw new Error('the reserve did not join (rules changed?)');
+    const now = await page.evaluate(() => ({ card: !!document.querySelector('.kn-flip.anim'), map: !!document.querySelector('.kn-reveal-map') }));
+    if (!now.card) errors.push('reveal: the result card has no turning "?" when a hidden reserve joined');
+    if (!now.map) errors.push('reveal: no reveal mark on the map when a hidden reserve joined');
+    await page.evaluate(() => window.__ww2.render()); // a redraw mid-turn carries the flip on
+    await page.waitForTimeout(1100);
+    await page.evaluate(() => window.__ww2.render());
+    if (await page.locator('.kn-flip.anim').count()) errors.push('reveal: the flip starts again on every redraw');
+    if (!(await page.locator('.kn-flip .kn-back').count())) errors.push('reveal: the turned card does not show the reserve');
+  }],
+]);
+
 await browser.close();
 console.log(`screenshots saved to ${out}`);
 // The word-budget table: on the run's summary page when run in GitHub Actions, and in words.md beside the shots.

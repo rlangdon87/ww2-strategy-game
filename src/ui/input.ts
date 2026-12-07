@@ -25,12 +25,12 @@ import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderSt
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
 import { drawFocus } from './focus';
 import { hqCanMove, isHq } from './hq';
-import { isMuted, moveCue, orderCue, play, quietFrame, setBusVolume, setMuted, setVolume } from './sfx';
+import { isMuted, moveCue, orderCue, play, playReveal, quietFrame, setBusVolume, setMuted, setVolume } from './sfx';
 import { canRestart, clearTurns, goBackTo, loadTurns, pinTurnStart, restartsAfterRecon, turnsBack } from './turns';
 import { beatNow, guideClick, isGuided, startGuide } from './guide';
 import { keepInvite, readInvite, shareChallenge } from './challenge';
 import { pickOptions } from './options';
-import { pursuitTargets } from './known-ui';
+import { FLIP_HOLD, FLIP_TURN, pursuitTargets, restartFlip } from './known-ui';
 export function startApp(root: HTMLElement): void {
   const saved = load();
   loadTurns(saved?.world.scenario.id ?? null, saved?.game ?? null);
@@ -179,12 +179,19 @@ function stopReplay(ui: UI) {
   ui.replay = null;
   ui.dock = 'report';
 }
+// A replay step comes on screen: your hidden reserve's step turns its "?" over again, with its sound.
+function onReplayStep(ui: UI) {
+  const s = ui.replay?.steps[ui.replay.i];
+  if (s?.kind !== 'reserve') return;
+  restartFlip(s);
+  playReveal(true, FLIP_HOLD + FLIP_TURN / 3);
+}
 function playReplay(ui: UI) {
   if (replayTimer) clearInterval(replayTimer);
   replayTimer = setInterval(() => {
     const r = ui.replay;
     if (!r || !r.playing) { if (replayTimer) clearInterval(replayTimer); replayTimer = null; return; }
-    if (r.i < r.steps.length - 1) { r.i++; ui.centerOn = r.steps[r.i].hex; }
+    if (r.i < r.steps.length - 1) { r.i++; ui.centerOn = r.steps[r.i].hex; onReplayStep(ui); }
     else { r.playing = false; if (replayTimer) clearInterval(replayTimer); replayTimer = null; }
     render(ui);
   }, 2800);
@@ -589,6 +596,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       ui.replay = { steps, i: 0, playing: true };
       ui.centerOn = steps[0].hex;
       resetSelection(ui);
+      onReplayStep(ui);
       playReplay(ui);
       return;
     }
@@ -596,15 +604,17 @@ export function handleAction(ui: UI, action: string, el: Element) {
       const r = ui.replay;
       if (!r) return;
       r.playing = false;
+      const was = r.i;
       r.i = Math.max(0, Math.min(r.steps.length - 1, r.i + (action === 'replay-next' ? 1 : -1)));
       ui.centerOn = r.steps[r.i].hex;
+      if (r.i !== was) onReplayStep(ui);
       return;
     }
     case 'replay-play': {
       const r = ui.replay;
       if (!r) return;
       r.playing = !r.playing;
-      if (r.playing) { if (r.i >= r.steps.length - 1) r.i = 0; ui.centerOn = r.steps[r.i].hex; playReplay(ui); }
+      if (r.playing) { if (r.i >= r.steps.length - 1) { r.i = 0; onReplayStep(ui); } ui.centerOn = r.steps[r.i].hex; playReplay(ui); }
       return;
     }
     case 'replay-end': stopReplay(ui); return;
@@ -888,8 +898,11 @@ export function handleAction(ui: UI, action: string, el: Element) {
         if (rid) ui.lastOutcome.reserveLost = (stepsBefore.get(rid) ?? 0) - (ru?.onMap ? ru.steps : 0);
         clearUndo(ui);
         ui.pursuer = null; // the attack itself set or cleared the saved pursuit
-        // Known results: no dice. A hidden reserve turning up gets the alarm; otherwise just the stamp.
-        if (out.known) { if (out.reserve?.joined && out.reserve.hidden) play('alarm'); setTimeout(() => play('stamp'), out.reserve?.joined ? 450 : 80); }
+        // Known results: no dice. A reserve that joined is the moment: its sound as the "?" turns over, then the stamp.
+        if (out.known) {
+          if (out.reserve?.joined) playReveal(out.reserve.hidden, FLIP_HOLD + FLIP_TURN / 3);
+          setTimeout(() => play('stamp'), out.reserve?.joined ? FLIP_HOLD + FLIP_TURN + 150 : 80);
+        }
         else { play('dice'); setTimeout(() => play('stamp'), 700); }
       }
       ui.target = null;
