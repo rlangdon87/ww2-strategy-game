@@ -552,6 +552,37 @@ await session('coach', desktop, [
   }],
 ]);
 
+// Click check for two players on one device in a Known game (round 11.10): ending a turn hides the board behind a
+// solid pass-the-device screen that says reserves stay secret; the next player's button starts their turn.
+await session('two-player', desktop, [
+  ['01-handoff', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await page.click('[data-scn="sedan-1940"]', { timeout: 5000 });
+    await page.click('[data-side="both"]', { timeout: 5000 });
+    await page.click('[data-action="begin"]', { timeout: 5000 });
+    await closeOverlays(page);
+    const first = await page.evaluate(() => window.__ww2.ui.game.side);
+    for (let i = 0; i < 8; i++) {
+      if (await page.evaluate((first) => window.__ww2.ui.game.side !== first, first)) break;
+      const anyway = page.locator('[data-action="end-anyway"]:visible');
+      if (await anyway.count()) await anyway.click({ timeout: 3000 }); else await page.click('[data-action="next"]', { timeout: 5000 });
+      await page.waitForTimeout(700); // the Next button ignores a second press within 600 ms
+    }
+    const ov = page.locator('.overlay.solid');
+    if (!(await ov.count())) { errors.push(`two-player: no pass-the-device screen after the ${first} turn`); return; }
+    const text = await ov.innerText();
+    if (!/Pass the device to/.test(text) || !(await ov.locator('.handoff-secret').count())) errors.push('two-player: the pass-the-device screen does not say reserves stay secret');
+    const bg = await ov.evaluate((e) => getComputedStyle(e).backgroundColor);
+    if (/rgba\(.*,\s*0?\.\d+\)$/.test(bg)) errors.push(`two-player: the pass-the-device screen is see-through (${bg})`);
+  }],
+  ['02-start', async (page) => {
+    await page.click('.overlay.solid [data-action="close-overlay"]', { timeout: 5000 });
+    await page.waitForTimeout(300);
+    if (await page.locator('.overlay.solid').count()) errors.push("two-player: the next player's button did not start their turn");
+    await closeOverlays(page);
+  }],
+]);
+
 // Click check for the cost against 1940 (round 11.5): the campaign's end screen folds it away under History's
 // verdict, and a click opens losses, surrenders and the Dunkirk evacuation beside 1940.
 await session('verdict-cost', desktop, [
