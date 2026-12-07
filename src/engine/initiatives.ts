@@ -2,6 +2,7 @@ import { type Hex, distance, hexKey } from './hex';
 import { shakeAround } from './tactics';
 import { modOrderCost, orderBlocked } from './plans';
 import { drawRandom } from './rng';
+import { spotReserves } from './reserves';
 import { suppliedHexes } from './supply';
 import type { GameState, Initiative, Unit } from './types';
 import { type World, edgeKey, enemyOf, liveUnits, riverBetween, terrainAt, unitAt } from './world';
@@ -43,7 +44,7 @@ export interface InitiativeStatus {
 
 export function availableInitiatives(world: World, state: GameState): InitiativeStatus[] {
   return world.rules.initiatives
-    .filter((i) => i.side === state.side && !world.scenario.disabledInitiatives?.includes(i.id))
+    .filter((i) => i.side === state.side && !world.scenario.disabledInitiatives?.includes(i.id) && (!i.modes || i.modes.includes(state.options?.combat ?? 'dice')))
     .map((initiative) => {
       let reason: string | undefined;
       if (state.phase !== 'command') reason = 'Only in the Orders phase';
@@ -173,6 +174,12 @@ export function playInitiative(world: World, state: GameState, id: string, targe
         const shaken = shakeAround(world, state, u, u.hex, `Panic after ${ini.name}`);
         if (shaken.length) text += ` ${shaken.join(' and ')} ${shaken.length > 1 ? 'are' : 'is'} shaken.`;
       }
+      break;
+    }
+    case 'recon': {
+      // Known results: air reconnaissance finds every hidden enemy reserve within range of the hex.
+      const found = spotReserves(world, state, side, target!, ini.range ?? 3);
+      text = `${ini.name}: ${found.length ? `${found.map((u) => u.name).join(' and ')} found waiting in reserve` : 'no hidden reserve within ' + (ini.range ?? 3) + ' hexes'}.`;
       break;
     }
     case 'fighterCover':

@@ -5,6 +5,7 @@ import { unitStat } from './stats';
 import type { AttackStyle, CombatResult, GameState, Side, Unit } from './types';
 import { type ArmsSlots, wornOut, armsSlots, canStandFast, closeTerrain, delayedAttacker, fuelSpent, hasFirePlan, hasTrait, orderKnown, preparedBy, reveal, shakeAround, tr, traitsKnown } from './tactics';
 import { distance } from './hex';
+import { isKnown, knownReserveFor, knownRules, reserveRisk, reserveShiftOf, spotReserves } from './reserves';
 import { type World, placeAt, edgeKey, enemyOf, enemyZone, hasEffect, isSupplyEdge, liveUnits, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
 export type ModKind = 'terrain' | 'river' | 'supply' | 'air' | 'order' | 'plan' | 'arms' | 'reserve' | 'trait' | 'doctrine' | 'style' | 'cap' | 'note';
@@ -33,6 +34,17 @@ export interface CombatPreview {
   faces: CombatResult[]; // the result for each roll of the die, 1 to 6
   // Chance of each result, out of 6.
   outcomes: { result: CombatResult; chance: number }[];
+  known?: KnownInfo; // known-results games only
+}
+
+// Known results (options.combat 'known'): how the one result was fixed.
+export interface KnownInfo {
+  half: 0 | 1; // the attack's strength ratio is in the lower (0) or upper (1) half of its odds band
+  step: number; // column * 2 + half, before clamping to the table (pursuit reads it)
+  result: CombatResult; // the result before Stand fast (faces hold it after Stand fast)
+  pursuit: number; // extra hexes of advance a Broken result gives (surplus strength)
+  reserve: 'seen' | 'maybe' | 'none'; // a reserve backing the defender: on the bar, possible but hidden, or none
+  reserveHeld?: string; // a ready reserve that stayed out because the attack fails without it (truth view only)
 }
 
 export const RESULT_TEXT: Record<CombatResult, string> = {
@@ -67,6 +79,7 @@ export function eligibleAttackers(world: World, state: GameState, target: Unit):
       !cannotAttack(world, state, u) &&
       !fuelSpent(world, u) &&
       !u.garrison &&
+      u.reserveSet === undefined &&
       world.rules.unitTypes[u.type].attackPerStep > 0 &&
       // Tanks can't attack across a river with no bridge.
       !(world.rules.river.mechanizedNeedBridge && world.rules.unitTypes[u.type].exploits && unbridgedRiver(world, state, u.hex, target.hex)),
@@ -76,7 +89,14 @@ export function eligibleAttackers(world: World, state: GameState, target: Unit):
 export const HIDDEN_TRAITS = 'Traits unknown: odds could be 1 step worse (thick armour). Probe it, attack it, or stay next to it for a turn to find out.';
 export const HIDDEN_ORDER = 'Defence order unknown: it may stand fast and lose steps instead of retreating.';
 
-export interface StyleOpts { style?: AttackStyle; viewer?: Side }
+export interface StyleOpts {
+  style?: AttackStyle;
+  viewer?: Side;
+  // Known mode, for what-ifs: assume a hidden reserve of this many odds steps joins (if it would; see joinsIf), or
+  // ignore every reserve (0). Default: what the viewer can see.
+  assumeReserve?: number;
+}
+export const HIDDEN_RESERVE = 'A hidden reserve may be waiting nearby: if one joins, the result could be worse. Air reconnaissance or a probe finds it.';
 
 // Prepared when one of the attackers prepared against this hex last turn, otherwise Hasty.
 export const defaultStyle = (state: GameState | undefined, attackers: Unit[], defender: Unit): AttackStyle =>
@@ -147,7 +167,8 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   if (ca && slots0.tanks && slots0.infantry) {
     add(`Combined arms (tanks with infantry): odds ${steps(ca)}`, ca, 'arms', true);
   }
-  const reserve = state ? reserveFor(world, state, defender) : undefined;
+  const known = isKnown(state);
+  const reserve = state && !known ? reserveFor(world, state, defender) : undefined;
   if (reserve && style !== 'probe') {
     const rs = world.rules.combat.reserveShift ?? 1;
     add(`${reserve.name} waits in reserve right behind: odds ${steps(-rs)} (attack a unit with no reserve beside it to avoid this)`, -rs, 'reserve', true);
@@ -186,15 +207,45 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   const negCap = world.rules.combat.maxPenaltyShift ?? 3;
   const posCap = world.rules.combat.maxBonusShift ?? 99;
   if (neg > negCap) add(`Penalties capped: at most ${negCap} steps worse in total (${neg - negCap} ignored)`, neg - negCap, 'cap');
-  if (pos > posCap) add(`Bonuses capped: at most ${posCap} steps better in total (${pos - posCap} ignored)`, posCap - pos, 'cap');
-  const shift = modifiers.reduce((t, m) => t + m.shift, 0);
-  const column = Math.max(0, Math.min(cols.length - 1, baseColumn + shift));
+  const softFrom = knownRules(world).softCapFrom;
+  if (known && pos > softFrom) {
+    const kept = Math.min(posCap, softFrom + Math.floor((pos - softFrom) / 2));
+    add(`Bonuses past ${softFrom} count half (${pos - kept} ignored)`, kept - pos, 'cap');
+  } else if (pos > posCap) add(`Bonuses capped: at most ${posCap} steps better in total (${pos - posCap} ignored)`, posCap - pos, 'cap');
+  let shift = modifiers.reduce((t, m) => t + m.shift, 0);
+  let column = Math.max(0, Math.min(cols.length - 1, baseColumn + shift));
+  // Known results: one result from the band and the half of it the strength ratio falls in. A ready reserve joins
+  // only an attack that succeeds without it; it is on the bar only if the viewer has spotted it (or owns it).
+  let knownInfo: KnownInfo | undefined;
+  if (known && state) {
+    const half: 0 | 1 = baseColumn >= cols.length - 1 ? 1 : (ratio - cols[baseColumn].minRatio) / (cols[baseColumn + 1].minRatio - cols[baseColumn].minRatio) < 0.5 ? 0 : 1;
+    const table = knownRules(world).table;
+    const resultAt = (col: number): CombatResult => style === 'probe' ? T.probeTable[half ? 3 : 2] : table[Math.max(0, Math.min(cols.length - 1, col))][half];
+    const fails = (r: CombatResult) => r === 'AL' || r === 'NE';
+    const risk = reserveRisk(world, state, defender, viewer);
+    const truth = knownReserveFor(world, state, defender);
+    let rShift = 0, rText = '', held: string | undefined;
+    if (style !== 'probe') {
+      if (opts.assumeReserve !== undefined) { rShift = opts.assumeReserve; rText = 'If a hidden reserve joins'; }
+      else if (truth && (!viewer || viewer === defender.side || truth.reserveSpotted)) { rShift = reserveShiftOf(world, truth); rText = `${truth.name} joins from reserve`; }
+    }
+    if (rShift && !fails(resultAt(baseColumn + shift))) {
+      add(`${rText}: odds ${steps(-rShift)} (a reserve joins only an attack that would succeed, and takes the first loss)`, -rShift, 'reserve', true);
+      shift -= rShift;
+      column = Math.max(0, Math.min(cols.length - 1, baseColumn + shift));
+    } else if (rShift && truth && opts.assumeReserve === undefined) held = truth.name;
+    const result = resultAt(baseColumn + shift);
+    const step = (baseColumn + shift) * 2 + half;
+    const pursuit = result === 'DB' && style !== 'probe' && step >= knownRules(world).pursuitFrom ? 1 : 0;
+    if (risk.status === 'maybe' && opts.assumeReserve === undefined) hidden.push(HIDDEN_RESERVE);
+    knownInfo = { half, step, result, pursuit, reserve: rShift && opts.assumeReserve === undefined ? 'seen' : risk.status === 'maybe' ? 'maybe' : risk.status, ...(held ? { reserveHeld: held } : {}) };
+  }
   const full = arms.tanks && arms.infantry && arms.support;
   const sfOrder = defender.defenceOrder === 'standFast' && canStandFast(defender);
   const sfVisible = sfOrder && orderKnown(state, viewer, defender);
   if (viewer && defender.side !== viewer && !orderKnown(state, viewer, defender)) hidden.push(HIDDEN_ORDER);
   const standFast = sfVisible && !full && !standFastCapped(world, state, defender, attackers);
-  const row: CombatResult[] = style === 'probe' ? [...T.probeTable] : world.rules.combat.table[column];
+  const row: CombatResult[] = knownInfo ? Array(6).fill(knownInfo.result) : style === 'probe' ? [...T.probeTable] : world.rules.combat.table[column];
   const counts = new Map<CombatResult, number>();
   const faces: CombatResult[] = [];
   for (const r0 of row) {
@@ -205,7 +256,7 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   }
   const order: CombatResult[] = ['AL', 'NE', 'DR', 'DL', 'DLR', 'DL2', 'DB'];
   const outcomes = order.filter((r) => counts.has(r)).map((r) => ({ result: r, chance: counts.get(r)! }));
-  return { attack, defense, baseColumn, column, columnLabel: style === 'probe' ? 'Probe' : cols[column].label, modifiers, outcomes, faces, style, arms, standFast, standFastBroken: sfVisible && full, hidden };
+  return { attack, defense, baseColumn, column, columnLabel: style === 'probe' ? 'Probe' : cols[column].label, modifiers, outcomes, faces, style, arms, standFast, standFastBroken: sfVisible && full, hidden, ...(knownInfo ? { known: knownInfo } : {}) };
 }
 
 // A friendly unit held in reserve close enough to back up the defender.
@@ -269,7 +320,15 @@ export interface CombatOutcome {
   style: AttackStyle;
   steadied?: boolean; // steady luck turned a failed roll into a good one
   scripted?: boolean; // the guided battle's script fixed the die
+  // Known-results games: no die (roll is 0). pursuit: extra hexes the advancing unit may go (pursueAfterCombat).
+  known?: boolean;
+  pursuit?: number;
+  reserve?: ReserveReveal;
 }
+
+// Known results: the "?" turned over. hadRisk: the attacker's forecast showed a possible hidden reserve.
+// joined: a reserve joined (unitId, from: where it stood). hidden: the attacker had not spotted it.
+export interface ReserveReveal { hadRisk: boolean; joined: boolean; hidden: boolean; unitId?: string; name?: string; from?: Hex }
 
 // The two or three factors that moved the odds most, biggest first; ties go to what a player chose.
 export function whyLine(mods: Modifier[]): string {
@@ -320,13 +379,16 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
   const preview = previewCombat(world, attackers, defender, state, { style: style0 });
   const style = preview.style;
   const side = attackers[0].side;
-  let roll = Math.floor(drawRandom(state, side, 'combat') * 6) + 1;
+  const known = !!preview.known;
+  // What the attacker saw: did its forecast carry a possible hidden reserve?
+  const seen = known ? previewCombat(world, attackers, defender, state, { style: style0, viewer: side }) : undefined;
+  let roll = known ? 0 : Math.floor(drawRandom(state, side, 'combat') * 6) + 1;
   // A guided battle may fix the die of a scripted attack.
-  const scripted = scriptedRoll(world, state, defender);
+  const scripted = known ? undefined : scriptedRoll(world, state, defender);
   if (scripted !== undefined) roll = scripted;
   // Steady luck: a good-odds attack (4 or more good results in 6) can't fail twice running for the same side.
   let steadied = false;
-  if (state.options?.steadyLuck && style !== 'probe' && scripted === undefined) {
+  if (state.options?.steadyLuck && style !== 'probe' && scripted === undefined && !known) {
     const good = preview.faces.map((f, i) => (isFail(f) ? -1 : i)).filter((i) => i >= 0);
     if (good.length >= STEADY_MIN_GOOD) {
       const streak = (state.luckStreak ??= {});
@@ -338,13 +400,19 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
     }
   }
   const T = tr(world);
-  const raw: CombatResult = style === 'probe' ? T.probeTable[roll - 1] : world.rules.combat.table[preview.column][roll - 1];
+  const raw: CombatResult = known ? preview.known!.result : style === 'probe' ? T.probeTable[roll - 1] : world.rules.combat.table[preview.column][roll - 1];
   const startHex: Hex = [...defender.hex] as Hex;
   const stepsBefore = new Map([...attackers, defender].map((u) => [u.id, u.onMap ? u.steps : 0]));
   for (const a of attackers) { a.hasAttacked = true; a.moved = true; delete a.preparing; }
   // The attack shows the defender's character and orders. A probe doesn't trigger the reserve.
-  const reserve = style === 'probe' ? undefined : reserveFor(world, state, defender);
+  // Known results: the reserve on the true preview joins (it would only be there if the attack succeeds without it).
+  const reserve = style === 'probe' ? undefined : known ? (preview.modifiers.some((m) => m.kind === 'reserve') ? knownReserveFor(world, state, defender) : undefined) : reserveFor(world, state, defender);
   if (reserve) reserve.reserve = false; // committed
+  const reserveFrom: Hex | undefined = reserve ? [...reserve.hex] as Hex : undefined;
+  const reserveHidden = !!reserve && known && !reserve.reserveSpotted;
+  if (reserve && known) { delete reserve.reserveSet; delete reserve.reserveSpotted; }
+  // A reserve that is itself attacked is committed to its own defence.
+  if (known && defender.reserveSet !== undefined && style !== 'probe') { delete defender.reserveSet; delete defender.reserveSpotted; }
   const sfOrder = defender.defenceOrder === 'standFast' && canStandFast(defender);
   const full = preview.arms.tanks && preview.arms.infantry && preview.arms.support;
   // Conversion order: the probe table, then Stand fast, then no room to retreat.
@@ -365,6 +433,10 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
   }
   const wasBroken = result === 'DB';
   let noRoom = false;
+  // Known results: a reserve that joined takes the first step lost.
+  let soak = known && reserve && reserve.onMap && ['DL', 'DLR', 'DL2', 'DB'].includes(result) ? 1 : 0;
+  if (soak) { loseStep(state, reserve!); extra.push(`${reserve!.name} takes the first loss`); }
+  const loseDef = (n: number) => { const k = Math.min(soak, n); soak -= k; if (n - k > 0) loseStep(state, defender, n - k); };
   switch (result) {
     case 'AL': {
       const strongest = [...attackers].sort((a, b) => b.steps - a.steps)[0];
@@ -373,16 +445,16 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
       break;
     }
     case 'DL':
-      loseStep(state, defender);
+      loseDef(1);
       break;
     case 'DL2':
-      loseStep(state, defender, 2);
+      loseDef(2);
       break;
     case 'DR':
     case 'DLR':
     case 'DB':
-      if (result === 'DLR') loseStep(state, defender);
-      if (result === 'DB') loseStep(state, defender, 2);
+      if (result === 'DLR') loseDef(1);
+      if (result === 'DB') loseDef(2);
       if (defender.onMap && !retreat(world, state, defender, attackers)) {
         loseStep(state, defender);
         noRoom = true;
@@ -414,11 +486,13 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
   // A Prepared attack is a set-piece: no advance into the hex afterwards.
   // A Probe that pushes the defender back may follow it up.
   const vacated = !unitAt(state, startHex) && style !== 'prepared' && (style !== 'probe' || result === 'DR') ? startHex : null;
-  if (reserve) extra.push(`${reserve.name}, waiting in reserve next door, joined the defence and can't back up anyone else this turn`);
+  if (reserve && !known) extra.push(`${reserve.name}, waiting in reserve next door, joined the defence and can't back up anyone else this turn`);
+  if (reserve && known) extra.push(`${reserveHidden ? 'a hidden reserve, ' : ''}${reserve.name}, joined the defence from reserve`);
   let found = '';
   if (style === 'probe' && defender.onMap) {
     const traits = (defender.traits ?? []).map((t) => t.replace(/[A-Z]/g, (c) => ' ' + c.toLowerCase()));
-    const res = reserveFor(world, state, defender);
+    const res = known ? knownReserveFor(world, state, defender) : reserveFor(world, state, defender);
+    if (known && res) spotReserves(world, state, side, res.hex, 0);
     found = ` Found: ${defender.name} has ${traits.length ? traits.join(' and ') : 'no special traits'}, is ${sfOrder ? 'ordered to stand fast' : 'on normal orders'}, and ${res ? `${res.name} waits in reserve beside it` : 'has no reserve beside it'}.`;
   }
   const place = placeAt(world, startHex)?.name;
@@ -428,10 +502,10 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
     : headlineFor(place, who, defender, result, attackers, noRoom);
   const why = whyLine(preview.modifiers);
   const after = extra.filter((e) => !/ loses a step$/.test(e) || result !== 'AL');
-  const rollText = style === 'probe' ? `Roll: ${roll}.` : `Roll: ${roll}, ${rollVerdict(roll)}.`;
+  const rollText = known ? 'Known result: no dice.' : style === 'probe' ? `Roll: ${roll}.` : `Roll: ${roll}, ${rollVerdict(roll)}.`;
   const text = [headline, why ? `Why: ${why}${after.length ? `; ${after.join('; ')}` : ''}.` : after.length ? `${after.join('; ')}.` : '', `${rollText}${style === 'probe' ? found : ''}`]
     .filter(Boolean).join(' ');
-  recordBattle(state, attackers[0].side, style, preview.modifiers, roll);
+  recordBattle(state, attackers[0].side, style, preview.modifiers, known ? 3.5 : roll);
   // Service records: attacks, wins and steps dealt for each attacker; steps lost on both sides.
   const lost = (u: Unit) => Math.max(0, stepsBefore.get(u.id)! - (u.onMap ? u.steps : 0));
   const dealt = lost(defender);
@@ -443,7 +517,17 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
     rec.stepsLost += lost(a);
   }
   unitStat(state, defender.id).stepsLost += dealt;
-  return { roll, result, preview, hexVacated: vacated, text: steadied ? `${text} Steady luck: the last good-odds attack failed, so this one couldn't.` : text, headline, why, style, ...(steadied ? { steadied } : {}), ...(scripted !== undefined ? { scripted: true } : {}) };
+  const pursuit = known && vacated ? preview.known!.pursuit : 0;
+  if (known) {
+    if (pursuit) state.pursuit = { hex: [...vacated!] as Hex, left: pursuit, side, turn: state.turn }; else delete state.pursuit;
+  }
+  const knownOut = known ? {
+    known: true,
+    ...(pursuit ? { pursuit } : {}),
+    reserve: { hadRisk: !!seen?.known && seen.known.reserve === 'maybe', joined: !!reserve, hidden: reserveHidden,
+      ...(reserve ? { unitId: reserve.id, name: reserve.name, from: reserveFrom } : {}) } as ReserveReveal,
+  } : {};
+  return { ...knownOut, roll, result, preview, hexVacated: vacated, text: steadied ? `${text} Steady luck: the last good-odds attack failed, so this one couldn't.` : text, headline, why, style, ...(steadied ? { steadied } : {}), ...(scripted !== undefined ? { scripted: true } : {}) };
 }
 
 // ---------- round 11b: steady luck, scripted dice, and the forecast ----------
