@@ -74,8 +74,13 @@ export const AI_TUNING = {
   soakMinFlip: 0.5, // soak a possible reserve only when it would cost the main attack at least this much (result value)
   soakLossCost: 0.6,
   soakChanceFloor: 0.35, // the least chance of a hidden reserve the soak weighing assumes // how much a step the soaking unit may lose weighs against that
-  counterstroke: true, // the Allies plan strikes on over-extended panzer spearheads (round 12 AI)
-  reconMinChance: 0.5, // air reconnaissance only where it is at least this likely to find a hidden reserve
+  cutValue: 0.8, // value per Allied step a German tank move would cut off from supply (closing pockets)
+  cutCap: 8, // at most this much
+  cutTries: 40, // hexes tried for that each phase
+  portsOnTheWay: true, // on the coast, the German drive takes the Channel ports on its way (round 12 AI)
+  counterstroke: true,
+  strikeDiceFaces: 4, // dice games: good results (of 6) a strike at a spearhead needs // the Allies plan strikes on over-extended panzer spearheads (round 12 AI)
+  reconMinChance: 0.4, // air reconnaissance only where it is at least this likely to find a hidden reserve
   reconTouchingWeight: 0.15, // how much a unit touching ours looks like a hidden reserve (one can't be set touching)
   hqAlone: 2, // value taken off a headquarters hex with no friendly combat unit within 2 hexes (never parked alone)
   hqFollow: 2, // how hard German headquarters keep within 3 hexes of the nearest panzers (they are mobile depots)
@@ -143,16 +148,24 @@ function playAiTurn(world: World, state: GameState, difficulty: Difficulty): AiR
   const minSuccess = AI_STYLE[side].minSuccess + d.attackBonus + K.oddsShift;
   let focusPlan: FocusPlan | undefined;
   let withdrawn: string[] = [];
-  let strike: Counterstroke | undefined;
+  const strikes: Counterstroke[] = [];
   if (state.phase === 'command') {
     if (isKnown(state)) releaseReserves(world, state);
     if (d.bonusCp) state.commandPoints[side] = Math.min(world.rules.command.maxBanked + d.bonusCp, state.commandPoints[side] + d.bonusCp);
     setDefenceOrders(world, state, rand);
     signatureBeforeOrders(world, state);
     // Round 12 AI: the Allies strike at an over-extended panzer spearhead when the units in reach can break it.
-    strike = side === 'allied' && AI_TUNING.counterstroke ? planCounterstroke(world, state, minSuccess - d.exposedRelax) : undefined;
-    const used = strike ? openCounterstroke(world, state, strike) : 0;
+    let used = 0;
+    if (side === 'allied' && AI_TUNING.counterstroke) {
+      for (let i = 0; i < K.strikes; i++) {
+        const st = planCounterstroke(world, state, minSuccess - d.exposedRelax, strikes);
+        if (!st) break;
+        used += openCounterstroke(world, state, st);
+        strikes.push(st);
+      }
+    }
     focusPlan = playOrders(world, state, d.ordersPerTurn - used, d.firePlanAir, minSuccess, !!d.carefulOrders);
+    signatureAfterOrders(world, state, focusPlan);
     nextPhase(world, state);
   }
   if (state.phase === 'move') {
@@ -171,21 +184,17 @@ function playAiTurn(world: World, state: GameState, difficulty: Difficulty): AiR
     const paraIds = world.rules.initiatives.filter((i) => i.effect === 'paratroopers').map((i) => `${side}-${i.id}-${state.turn}`);
     withdrawn.push(...liveUnits(state, side).filter((u) => paraIds.includes(u.id)).map((u) => u.id));
     for (const id of withdrawn) { const u = state.units.find((x) => x.id === id); if (u) u.movesLeft = 0; }
-    if (strike) moveCounterstroke(world, state, report, strike);
+    for (const st of strikes) moveCounterstroke(world, state, report, st);
     // Known results: hide the reserves before moving, from units already standing behind the line.
     if (isKnown(state)) placeReserves(world, state, rand, true);
     moveAll(world, state, report, d.noise, rand, false, undefined, undefined, d.careful, d.rearMoves);
     nextPhase(world, state);
   }
   if (state.phase === 'combat') {
-    fight(world, state, report, minSuccess, d.exposedRelax, focusPlan, strike);
+    fight(world, state, report, minSuccess, d.exposedRelax, focusPlan, strikes);
     if (d.probes) probeOnce(world, state, report);
     const prep = Math.max(0, d.prepares + K.prepares);
     if (prep) prepareAttacks(world, state, prep, minSuccess, d.massArms);
-    // Rundstedt's signature: the attack the Schwerpunkt was bought for goes in (tag only: the computer always did this).
-    if (side === 'german' && commanderOf(world, state, side)?.style === 'methodical' && report.attacks.some((a) => a.inFocus && a.attackers.length >= 2)) {
-      fireSignature(world, state, side, 'The main effort goes in where it was massed.');
-    }
     nextPhase(world, state);
   }
   if (state.phase === 'exploit') {
@@ -208,6 +217,8 @@ function releaseReserves(world: World, state: GameState): void {
   for (const u of reservesOf(state, side)) {
     const d = Math.min(99, ...enemies.map((e) => distance(e.hex, u.hex)));
     const prey = world.rules.unitTypes[u.type].armour && enemies.some((e) => distance(e.hex, u.hex) <= 3 && (!e.inSupply || isExposed(world, state, e)));
+    // A rigid commander keeps his reserves where they stand in the first turns, unless the enemy is touching one.
+    if (state.turn < K.holdReserves && d > 1 && u.inSupply) continue;
     if (side === 'german' || d <= 1 || d > 6 || !u.inSupply || prey) setReserve(world, state, u.id, false);
   }
 }
@@ -275,9 +286,34 @@ function signatureBeforeOrders(world: World, state: GameState): void {
       fireSignature(world, state, side, `${target.name} has run ahead: Counterattack is free this turn.`);
     }
   } else if (c.style === 'rigid' && side === 'allied') {
-    // Gamelin: the counter-plan starts at last (tag only: the computer always did this).
-    if (counterPlanOn(state)) fireSignature(world, state, side, 'The reserves are sent to the breach, and the line is told to hold to the last.');
+    // Gamelin, 17 May ("conquer or die"): once the breach is plain, every unit touching the enemy stands fast and
+    // Rail reserves is free this turn. Fires when the counter-plan starts, or when a German unit is within 2 hexes of an
+    // Allied city on the revealed axis.
+    const enemies = liveUnits(state, 'german');
+    const breach = counterPlanOn(state) || world.scenario.places.some((p) => p.vp > 0 && state.owners[hexKey(p.hex!)] === 'allied' && enemies.some((e) => distance(e.hex, p.hex!) <= 2)) && state.turn >= 2;
+    if (breach) {
+      let held = 0;
+      for (const u of liveUnits(state, side)) {
+        if (world.rules.unitTypes[u.type].hq || !canStandFast(u) || !enemies.some((e) => distance(e.hex, u.hex) === 1)) continue;
+        u.defenceOrder = 'standFast';
+        held++;
+      }
+      const rail = world.rules.initiatives.some((i) => i.id === 'rail') && !world.scenario.disabledInitiatives?.includes('rail');
+      if (rail) applyEffects(world, state, side, [{ kind: 'freeOrder', id: 'rail', turns: 1 }], c.signature.name);
+      fireSignature(world, state, side, `${held} unit${held === 1 ? '' : 's'} in the line ${held === 1 ? 'is' : 'are'} ordered to stand fast${rail ? ', and Rail reserves is free this turn' : ''}.`);
+    }
   }
+}
+
+// After the orders: Rundstedt's signature. The first Schwerpunkt bought for an attack by three or more units counts
+// double: the massed attack goes in with everything behind it (+1 more odds step this turn).
+function signatureAfterOrders(world: World, state: GameState, focusPlan: FocusPlan | undefined): void {
+  const side = state.side;
+  const c = commanderOf(world, state, side);
+  if (!c || signatureFired(state, side) || c.style !== 'methodical' || side !== 'german' || !focusPlan) return;
+  if (new Set(focusPlan.attackers).size < 3) return;
+  applyEffects(world, state, side, [{ kind: 'focusBonus', side, shift: 1, turns: 1 }], c.signature.name);
+  fireSignature(world, state, side, 'The Schwerpunkt counts double this turn: its attacks get odds one more step better.');
 }
 
 // ---------- guided battles: the computer's turn as written ----------
@@ -404,7 +440,21 @@ function choosePlan(world: World, state: GameState): void {
     if (!best || v > best.v) best = { name: p.name, v };
   }
   // The opening plan's targets are taken in order: Sedan first, then on to the sea.
-  const next = state.turn <= aimUntil ? aim.find((n) => !held(n) && !failed.includes(n)) : undefined;
+  let next = state.turn <= aimUntil ? aim.find((n) => !held(n) && !failed.includes(n)) : undefined;
+  // Round 12 AI: once on the coast, the drive takes the Channel ports on the way (Boulogne, Calais before Dunkirk):
+  // an Allied port no further off than the target and at most 2 hexes off the straight road to it comes first.
+  if (next && AI_TUNING.portsOnTheWay) {
+    const t = world.scenario.places.find((x) => x.name === next)!;
+    const lead = [...armour].sort((a, b) => distance(a.hex, t.hex!) - distance(b.hex, t.hex!))[0];
+    const portPlaces = (world.scenario.sides.allied.supplyCities ?? []).map((n) => world.scenario.places.find((x) => x.name === n)?.hex).filter((h): h is Hex => !!h);
+    const onCoast = armour.some((u) => portPlaces.some((h) => distance(u.hex, h) <= 4));
+    if (onCoast) {
+      const ports = (world.scenario.sides.allied.supplyCities ?? []).map((n) => world.scenario.places.find((x) => x.name === n)).filter((p): p is NonNullable<typeof p> => !!p?.hex && !held(p.name) && !failed.includes(p.name)
+        && distance(lead.hex, p.hex!) < distance(lead.hex, t.hex!) && distance(lead.hex, p.hex!) + distance(p.hex!, t.hex!) <= distance(lead.hex, t.hex!) + 2);
+      const way = ports.sort((a, b) => distance(lead.hex, a.hex!) - distance(lead.hex, b.hex!))[0];
+      if (way) next = way.name;
+    }
+  }
   if (next) best = { name: next, v: 99 };
   const bp = best ? world.scenario.places.find((x) => x.name === best!.name) : undefined;
   state.aiPlan = best ? { target: best.name, since: state.turn, dist: closeness(bp!.hex!), failed: failed.slice(-3) } : undefined;
@@ -694,6 +744,37 @@ function dangerZone(world: World, state: GameState, enemies: Unit[]): Set<string
   return out;
 }
 
+// Round 12 AI: where German armour would cut Allied supply (the start of a pocket). Candidate hexes: those German tank
+// and motorised units can reach this phase that lie on Allied-held ground with an Allied unit within 3 hexes, deepest
+// behind the Allied line first (at most AI_TUNING.cutTries of them). For each, the Allied combat steps that would be out
+// of supply if a German unit stood there (its zone blocks the roads). Hexes that cut nothing are left out.
+function cutMap(world: World, state: GameState): Map<string, number> {
+  const out = new Map<string, number>();
+  const allies = liveUnits(state, 'allied').filter((u) => { const t = world.rules.unitTypes[u.type]; return !t.hq && t.movement > 0 && t.attackPerStep > 0; });
+  const base = suppliedHexes(world, state, 'allied');
+  const inNow = allies.filter((u) => base.has(hexKey(u.hex)));
+  if (!inNow.length) return out;
+  const front = enemyGround(world, state);
+  const cand = new Map<string, { hex: Hex; depth: number }>();
+  for (const u of liveUnits(state, 'german')) {
+    const t = world.rules.unitTypes[u.type];
+    if (!t.exploits || t.hq || t.attackPerStep <= 0 || u.movesLeft <= 0) continue;
+    for (const { hex } of reachableHexes(world, state, u).values()) {
+      const k = hexKey(hex);
+      if (cand.has(k) || controlAt(world, state, hex) !== 'allied' || !allies.some((a) => distance(a.hex, hex) <= 3)) continue;
+      cand.set(k, { hex, depth: nearestHex(hex, front) });
+    }
+  }
+  const tries = [...cand.values()].sort((a, b) => b.depth - a.depth).slice(0, AI_TUNING.cutTries);
+  for (const { hex } of tries) {
+    const ghost = { ...inNow[0], id: '__cut', side: 'german' as Side, hex, steps: 1, onMap: true };
+    const sup = suppliedHexes(world, { ...state, units: [...state.units, ghost] }, 'allied');
+    const cut = inNow.filter((u) => !sup.has(hexKey(u.hex))).reduce((t, u) => t + u.steps, 0);
+    if (cut) out.set(hexKey(hex), cut);
+  }
+  return out;
+}
+
 // For a person's side: bring up units that are far from the front line, the way a staff officer would.
 // "Quiet" means more than quietRange hexes from any enemy-held ground; tanks and HQs are left to the player,
 // as are units already moved this turn. Each one moves up to fill the line just behind the front, in supply,
@@ -859,6 +940,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
   const panzers = seen.filter((e) => world.rules.unitTypes[e.type].exploits && world.rules.unitTypes[e.type].attackPerStep > 0);
   let danger: Set<string> | undefined;
   const hqDanger = () => (danger ??= dangerZone(world, state, seen));
+  // German armour: hexes that would cut Allied supply (worked out once a phase, again after a cut is made).
+  let cuts: Map<string, number> | undefined;
+  const cutAt = (h: Hex) => (side === 'german' && AI_TUNING.cutValue ? (cuts ??= cutMap(world, state)).get(hexKey(h)) ?? 0 : 0);
   // Our units the enemy has visibly marked for a Prepared attack that would likely work, and our own marks.
   const marked = only ? new Map<string, Unit>() : markedTargets(world, state, seen);
   const ourMarks = liveUnits(state, side).filter((u) => u.preparing && u.preparing.turn === state.turn - 1).map((u) => u.preparing!.hex);
@@ -894,7 +978,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
     }
     if (best.hex !== u.hex && hexKey(best.hex) !== hexKey(u.hex)) {
       const from: Hex = [...u.hex] as Hex;
+      const cutting = cuts && cutAt(best.hex) > 0;
       if (moveUnit(world, state, u.id, best.hex)) report.moves.push({ unitId: u.id, from, to: [...best.hex] as Hex });
+      if (cutting) cuts = undefined;
     }
 
     function valueOf(hex: Hex, staying: boolean): number {
@@ -997,6 +1083,8 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         // Mission command: the panzers keep driving even when the goal is far off (a steady pull, not just near it).
         if (side === 'german' && type.exploits) v -= d * 0.6 * style.aggression;
       }
+      // Round 12 AI: German armour closes pockets: a hex that cuts Allied units off from supply.
+      if (side === 'german' && type.exploits && type.attackPerStep > 0 && !worn) v += Math.min(AI_TUNING.cutCap, cutAt(hex) * AI_TUNING.cutValue);
       // Tempo: German mobile units that just sit on the opening drive, with nothing to hit, lose value.
       if (staying && side === 'german' && type.exploits && state.turn <= 6 && !exploit && !adj.some((e) => world.rules.unitTypes[e.type].movement > 0)) v -= 2;
       // Allied tanks are a mobile reserve: sit a few hexes behind the front, and pounce on exposed spearheads.
@@ -1066,7 +1154,7 @@ function nearest(hex: Hex, units: Unit[]): number {
 }
 
 // ---------- combat ----------
-function fight(world: World, state: GameState, report: AiReport, minSuccess: number, exposedRelax = 1, focusPlan?: FocusPlan, strike?: Counterstroke): void {
+function fight(world: World, state: GameState, report: AiReport, minSuccess: number, exposedRelax = 1, focusPlan?: FocusPlan, strikes: Counterstroke[] = []): void {
   const side = state.side;
   const aims = side === 'german' ? germanAims(world, state) : [];
   const planHex = side === 'german' && state.aiPlan ? world.scenario.places.find((p) => p.name === state.aiPlan!.target)?.hex : undefined;
@@ -1095,7 +1183,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
       // Allied units that moved this turn without radio would rush in (command delay): try the attack without them.
       const settled = all.filter((a) => !delayedAttacker(world, [a]));
       if (settled.length && settled.length < all.length) groups.push(settled);
-      const exposed = !e.inSupply || isExposed(world, state, e) || state.effects.some((x) => x.kind === 'disrupt' && x.unitId === e.id) || strike?.prey === e.id;
+      const exposed = !e.inSupply || isExposed(world, state, e) || state.effects.some((x) => x.kind === 'disrupt' && x.unitId === e.id) || strikes.some((x) => x.prey === e.id);
       const onAim = aims.some((h) => hexKey(h) === hexKey(e.hex));
       const inFocus = !!focus && distance(focus, e.hex) <= 1;
       for (const g of groups) {
@@ -1110,6 +1198,8 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         // A rushed attack (command delay) needs one more good result: better to wait a turn and prepare it.
         const rushed = e.inSupply && !!delayedAttacker(world, g) ? AI_TUNING.commandDelayExtra : 0;
         if (good < minSuccess - (exposed ? exposedRelax : 0) + pricey + rushed - (onAim ? AI_TUNING.aimOddsRelax : 0) - (inFocus ? 1 : 0)) continue;
+        // A methodical commander's tanks attack only at the point of main effort in the opening turns.
+        if (state.turn <= K.focusTurns && !exposed && aims.length && g.some((a) => world.rules.unitTypes[a.type].armour) && !aims.some((h) => distance(h, e.hex) <= 2)) continue;
         // Forts: never chip away at one below 3:1 unless it is cut off; they don't retreat and rarely break.
         const fort = world.rules.unitTypes[e.type].movement === 0;
         if (fort && e.inSupply && p.column < world.rules.combat.columns.findIndex((c) => c.label === '3:1')) continue;
@@ -1125,7 +1215,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         const drivers = planHex && (state.turn <= 8 || aimOn(state)) ? g.filter((a) => world.rules.unitTypes[a.type].armour && distance(a.hex, planHex) > AI_TUNING.driveRange
           && distance(e.hex, planHex) >= distance(a.hex, planHex)).length : 0;
         const value = ev * (1 + e.steps * 0.2) + (place && !lastMove ? place.vp * 0.3 : 0) + (exposed ? 0.5 : 0) - g.length * 0.05 - wornIn * 0.4 - worn * 0.3
-          + schwer + (inFocus ? 0.8 : 0) - drivers * AI_TUNING.driveFlankAttack + (strike?.prey === e.id ? 1 : 0);
+          + schwer + (inFocus ? 0.8 : 0) - drivers * AI_TUNING.driveFlankAttack + (strikes.some((x) => x.prey === e.id) ? 1 : 0);
         if (value > 0 && (!best || value > best.value)) best = { defender: e, attackers: g, value };
       }
     }
@@ -1268,9 +1358,10 @@ export interface Counterstroke { prey: string; moves: { id: string; hex: Hex }[]
 // beside it this turn (strongest first, best ground, never tanks across an unbridged river) and the cheapest orders
 // (Counterattack, an air strike) that make the attack succeed. Known results: a result of Pushed back with a loss or
 // better (the commander's strike knob); dice: enough good results. The best such strike, or undefined.
-function planCounterstroke(world: World, state: GameState, need: number): Counterstroke | undefined {
+function planCounterstroke(world: World, state: GameState, need: number, planned: Counterstroke[] = []): Counterstroke | undefined {
   const side = state.side;
-  const prey = seenEnemyUnits(world, state).filter((e) => overExtended(world, state, e));
+  const busy = new Set(planned.flatMap((p) => p.moves.map((m) => m.id)));
+  const prey = seenEnemyUnits(world, state).filter((e) => overExtended(world, state, e) && !planned.some((p) => p.prey === e.id));
   if (!prey.length) return undefined;
   const known = isKnown(state);
   const view: GameState = { ...state, phase: 'move' };
@@ -1279,7 +1370,7 @@ function planCounterstroke(world: World, state: GameState, need: number): Counte
   const airIni = ini('airStrike'), counterIni = ini('focus');
   const pool = liveUnits(state, side).filter((u) => {
     const t = world.rules.unitTypes[u.type];
-    return !t.hq && t.attackPerStep > 0 && t.movement > 0 && u.inSupply && !u.garrison && u.steps >= 1 && !needsRefit(world, u) && !u.preparing;
+    return !t.hq && t.attackPerStep > 0 && t.movement > 0 && u.inSupply && !u.garrison && u.steps >= 1 && !needsRefit(world, u) && !u.preparing && !busy.has(u.id);
   });
   let best: Counterstroke | undefined;
   for (const p of prey) {
@@ -1327,7 +1418,7 @@ function planCounterstroke(world: World, state: GameState, need: number): Counte
       const pv = previewCombat(world, group, p, state, { viewer: side });
       for (const f of fx) state.effects.splice(state.effects.indexOf(f), 1);
       const r = pv.known?.result;
-      const ok = known ? !!r && RESULT_VALUE[r] >= K.strike && goodFaces(pv) >= 4 : goodFaces(pv) >= need;
+      const ok = known ? !!r && RESULT_VALUE[r] >= K.strike && goodFaces(pv) >= 4 : goodFaces(pv) >= Math.max(need, AI_TUNING.strikeDiceFaces);
       if (!ok) continue;
       const ev = pv.outcomes.reduce((acc, o) => acc + o.chance * RESULT_VALUE[o.result], 0) / 6;
       const value = ev * (1 + p.steps * 0.25) + (p.inSupply ? 0 : 0.5) - (t.air ? 0.6 : 0) - (t.counter ? 0.3 : 0) - moves.length * 0.05;
@@ -1479,7 +1570,7 @@ function previewCombat(world: World, attackers: Unit[], defender: Unit, state: G
   if (risk.status !== 'maybe') return p;
   const shift = Math.max(...risk.candidates.map((u) => reserveShiftOf(world, u)), knownRules(world).reserveShift);
   const worst = previewCombat0(world, attackers, defender, state, { ...opts, assumeReserve: shift });
-  const k = Math.max(0, Math.min(6, Math.round(6 * risk.chance)));
+  const k = Math.max(0, Math.min(6, Math.round(6 * risk.chance * K.riskReserve)));
   const faces = [...worst.faces.slice(0, k), ...p.faces.slice(k)];
   const counts = new Map<CombatResult, number>();
   for (const f of faces) counts.set(f, (counts.get(f) ?? 0) + 1);
@@ -1627,7 +1718,7 @@ function advanceBest(world: World, state: GameState, attackers: Unit[], hex: Hex
     if (worn) risk += 1.5;
     // German armour on the opening drive accepts more risk: speed is its protection.
     const bold = side === 'german' && type.exploits && state.turn <= 6 ? 0.6 : 1;
-    const v = gain - Math.max(0, risk) * AI_TUNING.advanceCaution[side] * bold;
+    const v = gain - Math.max(0, risk) * AI_TUNING.advanceCaution[side] * bold * K.advance;
     if (v > 0 && (!best || v > best.v)) best = { u, v };
   }
   return best;
@@ -1643,7 +1734,7 @@ function pursueOn(world: World, state: GameState, report: AiReport, u: Unit, aim
       const r = advanceBest(world, state, [u], h, aims);
       if (r && (!best || r.v > best.v)) best = { h, v: r.v };
     }
-    if (!best || best.v < AI_TUNING.pursuitMin) return;
+    if (!best || best.v < AI_TUNING.pursuitMin * K.pursuit) return;
     const from: Hex = [...u.hex] as Hex;
     if (!pursueAfterCombat(world, state, u.id, best.h)) return;
     report.moves.push({ unitId: u.id, from, to: [...best.h] as Hex });
