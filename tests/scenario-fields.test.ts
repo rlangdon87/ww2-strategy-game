@@ -57,3 +57,31 @@ describe('Huntziger holds the Stonne heights (quick battle)', () => {
     }
   });
 });
+
+describe('French counterattacks stay on the south bank (quick battle, turns 1-2)', () => {
+  it('no Allied unit may enter or attack across the Meuse or the Chiers near Sedan before turn 3', async () => {
+    const { reachableHexes } = await import('../src/engine/movement');
+    const { eligibleAttackers } = await import('../src/engine/combat');
+    const { hexKey } = await import('../src/engine/hex');
+    const Q = makeWorld(rulesJson as unknown as Rules, quickJson as unknown as Scenario, mapJson as unknown as MapData);
+    const s = newGame(Q, 5);
+    const m = (s.mods ?? []).find((x) => x.kind === 'keepOut')!;
+    const north = new Set(m.hexes);
+    // Sedan and Stonne stay open; the German start hexes are all on the north bank.
+    expect(north.has('23,35')).toBe(false);
+    for (const u of s.units.filter((x) => x.onMap && x.side === 'german' && x.type !== 'hq')) expect(north.has(hexKey(u.hex))).toBe(true);
+    for (const u of s.units.filter((x) => x.onMap && x.side === 'allied')) expect(north.has(hexKey(u.hex))).toBe(false);
+    // 55e DI in Sedan, next to XIX Panzer Corps across the river: no entry and no attack on turn 2, both on turn 3.
+    const d = s.units.find((x) => x.id === 'a-55di')!;
+    const g = s.units.find((x) => x.id === 'g-xix')!;
+    g.hex = [23, 34];
+    expect(north.has('23,34')).toBe(true);
+    s.side = 'allied'; s.phase = 'move'; d.movesLeft = 9;
+    s.turn = 2;
+    expect([...reachableHexes(Q, s, d).keys()].some((k) => north.has(k))).toBe(false);
+    expect(eligibleAttackers(Q, s, g).map((u) => u.id)).not.toContain('a-55di');
+    s.turn = 3;
+    expect([...reachableHexes(Q, s, d).keys()].some((k) => north.has(k))).toBe(true);
+    expect(eligibleAttackers(Q, s, g).map((u) => u.id)).toContain('a-55di');
+  });
+});

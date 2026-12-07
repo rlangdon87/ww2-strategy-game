@@ -4,7 +4,7 @@
 import { type Hex, distance, hexKey, neighbors } from './hex';
 import { nextRandom } from './rng';
 import type { Area, CardDef, CardWhen, GameState, Initiative, Mod, Objective, PlanDef, PlanEffect, Side, Span, Unit, UnitFilter } from './types';
-import { type World, enemyOf, liveUnits, terrainAt, unitAt } from './world';
+import { type World, enemyOf, liveUnits, riverBetween, terrainAt, unitAt } from './world';
 
 const log = (state: GameState, side: Side, text: string) => state.log.push({ turn: state.turn, side, text });
 
@@ -104,6 +104,12 @@ export function applyEffects(world: World, state: GameState, side: Side, effects
         }
         break;
       }
+      case 'keepOut': {
+        const [from, to] = span(state, e);
+        mods.push({ kind: 'keepOut', side: e.filter.side ?? side, from, to, label, filter: { ...e.filter, area: undefined },
+          at: e.filter.area ? areaHexes(world, e.filter.area) : undefined, radius: e.filter.area?.radius, hexes: [...keepOutHexes(world, e.area, e.bank)] });
+        break;
+      }
       case 'steps':
         for (const u of liveUnits(state).filter((x) => matches(world, x, e.filter, side))) {
           const max = Math.min(e.max ?? 99, world.rules.unitTypes[u.type].maxSteps);
@@ -201,6 +207,42 @@ export function moveMod(world: World, state: GameState, u: Unit): { frozen?: Mod
   const frozen = activeMods(state, 'freeze').find((m) => modTouches(world, m, u));
   const bonus = activeMods(state, 'moveBonus').filter((m) => modTouches(world, m, u)).reduce((s, m) => s + (m.amount ?? 0), 0);
   return { frozen, bonus };
+}
+
+// The hexes of an area, or with a bank only those reached from the bank's place without crossing that river (inside the area).
+export function keepOutHexes(world: World, area: Area, bank?: { river: string | string[]; of: string | Hex }): Set<string> {
+  const centres = areaHexes(world, area);
+  const inside = (h: Hex) => centres.some((c) => distance(c, h) <= area.radius);
+  const out = new Set<string>();
+  if (!bank) {
+    for (const c of centres) for (let q = c[0] - area.radius; q <= c[0] + area.radius; q++) for (let r = c[1] - area.radius; r <= c[1] + area.radius; r++) {
+      const h: Hex = [q, r];
+      if (q >= 0 && r >= 0 && q < world.cols && r < world.rows && inside(h)) out.add(hexKey(h));
+    }
+    return out;
+  }
+  const rivers = Array.isArray(bank.river) ? bank.river : [bank.river];
+  const start = typeof bank.of === 'string' ? placeHex(world, bank.of) : bank.of;
+  if (!start || !inside(start)) return out;
+  const queue: Hex[] = [start];
+  out.add(hexKey(start));
+  for (let i = 0; i < queue.length; i++) {
+    for (const n of neighbors(queue[i], world.cols, world.rows)) {
+      const k = hexKey(n);
+      if (out.has(k) || !inside(n) || rivers.includes(riverBetween(world, queue[i], n) ?? '')) continue;
+      out.add(k);
+      queue.push(n);
+    }
+  }
+  return out;
+}
+
+// A keepOut rule that stops this unit entering (or attacking into) the hex, if any.
+export function keptOut(world: World, state: GameState, u: Unit, hex: Hex): Mod | undefined {
+  const mods = activeMods(state, 'keepOut');
+  if (!mods.length) return undefined;
+  const k = hexKey(hex);
+  return mods.find((m) => m.hexes?.includes(k) && modTouches(world, m, u));
 }
 
 export function cannotAttack(world: World, state: GameState, u: Unit): Mod | undefined {

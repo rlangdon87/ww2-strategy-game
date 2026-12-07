@@ -1,5 +1,5 @@
 import { type Hex, areAdjacent, hexKey, neighbors } from './hex';
-import { cannotAttack, columnMods, focusBonus } from './plans';
+import { cannotAttack, columnMods, focusBonus, keptOut } from './plans';
 import { drawRandom } from './rng';
 import { unitStat } from './stats';
 import type { AttackStyle, CombatResult, GameState, Side, Unit } from './types';
@@ -77,6 +77,7 @@ export function eligibleAttackers(world: World, state: GameState, target: Unit):
       !u.hasAttacked &&
       areAdjacent(u.hex, target.hex) &&
       !cannotAttack(world, state, u) &&
+      !keptOut(world, state, u, target.hex) &&
       !fuelSpent(world, u) &&
       !u.garrison &&
       u.reserveSet === undefined &&

@@ -881,7 +881,11 @@ campaign["startEffects"] = [{"kind": "freeze", "filter": {"side": DE, "ids": ["g
 # massed counterattack and spread it with XXI Corps along the Stonne heights to guard the Maginot flank, which left
 # the road west to Montcornet open (Kempf reached it on 16 May). 3e DCR and XXI Corps may not move on turns 1-2 but
 # may attack next to them. Huntziger's choice (turn 3 or 4) can still swing the 2nd Army west.
-quick["startEffects"] = [{"kind": "freeze", "filter": {"side": AL, "ids": ["a-3dcr", "a-xxi"]}, "mayAttack": True, "from": 1, "to": 2}]
+# The French counterattacked only on the south bank (Bulson 14 May, Stonne 15-17 May): on turns 1-2 no Allied unit may
+# enter, or attack into, the north bank of the Meuse and the Chiers within 6 hexes of Sedan (round 13 historian).
+quick["startEffects"] = [{"kind": "freeze", "filter": {"side": AL, "ids": ["a-3dcr", "a-xxi"]}, "mayAttack": True, "from": 1, "to": 2},
+                         {"kind": "keepOut", "filter": {"side": AL}, "area": area("Sedan", 6),
+                          "bank": {"river": ["Meuse", "Chiers"], "of": [24, 32]}, "from": 1, "to": 2}]
 campaign["whatIfs"] = [
     # sim: score change +7.3 (36 games; every game changed)
     {"id": "georges-reserve", "name": "Gamelin listens to Georges", "side": AL,
