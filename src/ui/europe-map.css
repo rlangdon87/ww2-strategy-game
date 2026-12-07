@@ -45,8 +45,6 @@ svg.map { overflow: visible; }
 .atlas-ctl { image-rendering: auto; }
 .atlas-ctl.tint { mix-blend-mode: color; }
 .atlas-ctl.depth { mix-blend-mode: multiply; opacity: .5; }
-.atlas-on .deco { opacity: .5; }
-.atlas-on .river { stroke-width: .7; }
-.atlas-on.calm .hex { stroke: rgba(60, 48, 30, .26); stroke-width: .3; }
-.atlas-on.calm .river { stroke: #4f85ad; stroke-width: .75; }
-.atlas-on.calm .deco { opacity: .85; }
+.atlas-on .hex { stroke: rgba(60, 48, 30, .26); stroke-width: .3; }
+.atlas-on .river { stroke: #4f85ad; stroke-width: .75; }
+.atlas-on .deco { opacity: .85; }

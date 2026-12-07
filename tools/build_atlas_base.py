@@ -1,6 +1,6 @@
 """Build the real-map base under the battle and the land around it (shaded relief + land cover).
 
-Usage: python3 -I tools/build_atlas_base.py <dem-tiles-dir> <worldcover-dir> <natural-earth-dir> <out-dir> [look ...]
+Usage (the game uses the calm look): python3 -I tools/build_atlas_base.py <dem-tiles-dir> <worldcover-dir> <natural-earth-dir> <out-dir> [look ...]
 Env: TIER=outer (default: 330 km round the battle, 0.6 km/px, zoom-8 DEM, WorldCover 1:32)
      TIER=inner (the battle box + 20 km, 0.25 km/px, zoom-9 DEM, WorldCover 1:16)
 
