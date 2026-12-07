@@ -11,8 +11,8 @@
 //   guaranteed, Bulgaria or Yugoslavia in the Axis, armies gathered in the East, Molotov's price unanswered), once
 //   each, at the end of the season they happen. While Germany pays its deliveries in full, nothing burns. A worried
 //   Stalin (one pip or none) sends Germany more goods to buy time but quietly readies the Red Army: in the season it is
-//   attacked the USSR defends at three-quarters strength instead of half, at full strength with no pips left and a
-//   British warning pressed.
+//   attacked the USSR defends at three-quarters strength instead of half, at full strength if Britain's warning was
+//   pressed while he was worried (the Warn Stalin card).
 // See the design doc linked from src/v2/README.md (Politics).
 import { changeWill, conditionMet } from './events';
 import { turnOf } from './calendar';
@@ -267,7 +267,7 @@ export function surpriseDefence(world: PoliticsWorld, state: CampaignState, nati
   const t = world.scenario.politics?.trust;
   if (!t || t.nation !== nationId || !state.politics?.trust) return base;
   const pips = state.politics.trust.pips;
-  if (pips === 0 && state.flags[t.warnedFlag]) return Math.max(base, t.warnedDefence);
+  if (pips <= t.lowAt && state.flags[t.warnedFlag]) return Math.max(base, t.warnedDefence);
   return pips <= t.lowAt ? Math.max(base, t.readyDefence) : base;
 }
 

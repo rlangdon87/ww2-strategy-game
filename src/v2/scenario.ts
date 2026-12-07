@@ -69,7 +69,7 @@ export interface TrustSetup {
   goods: number;
   /** Share of strength the worried power defends at in the season it is attacked (instead of rules.combat.surpriseDefence). */
   readyDefence: number;
-  /** With no pips left and the warning flag set (Warn Stalin), it defends at this share. */
+  /** Worried and warned (the warning flag set by Warn Stalin), it defends at this share. */
   warnedDefence: number;
   warnedFlag: string;
   /** The partner's trade agreement with this power: while it is paid in full, nothing burns the fuse. */

@@ -28,7 +28,7 @@ Guarantee Romania card), Molotov's price unanswered (a history event in autumn 1
 gathered for the East (the Expand card), Bulgaria in the Axis, Yugoslavia signing the pact. A season in which Germany's
 deliveries are on time (the Deliveries card's first option, not suspended), the burn is spent without losing a pip.
 At one pip or none Stalin sends Germany 1 IP more a season, and the USSR defends at 75% strength in the season it is
-attacked instead of 50% (100% with no pips and the Warn Stalin flag, which the crisis cards will set).
+attacked instead of 50% (100% when worried and warned: the Warn Stalin flag, which the crisis cards will set).
 
 Starting at two pips, trust was at 0 when Germany attacked in 71% of campaigns: deliveries cover most of 1940, but
 the second year's card is often crowded out, so the 1941 burns all land. Starting full brings it into the target.
