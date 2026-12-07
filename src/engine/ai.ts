@@ -102,12 +102,16 @@ export const AI_TUNING = {
   hqAlone: 2, // value taken off a headquarters hex with no friendly combat unit within 2 hexes (never parked alone)
   hqFollow: 2, // how hard German headquarters keep within 3 hexes of the nearest panzers (they are mobile depots)
   corridorValue: 4, // round 14: a German foot unit standing on a hex of a panzer corps' supply route that an enemy stands beside
-  reliefRelax: 1, // round 14: German attacks on a unit next to a cut-off German unit need this many fewer good results (break the ring)
-  reliefValue: 1.5, // ...and are worth this much more
-  reliefPull: 1.5, // supplied German units within reliefRange make for cut-off friends (more the longer they have been cut off)
+  // Round 14 relief (off: sims, 108 games a side, without Hard's extra point: German units lost in pockets 1.0 -> 0.5 a
+  // campaign, but the drive to the coast slowed and Germany scored ~6 less).
+  reliefRelax: 0, // German attacks on a unit next to a cut-off German unit need this many fewer good results (break the ring)
+  reliefValue: 0, // ...and are worth this much more
+  reliefPull: 0, // supplied German units within reliefRange make for cut-off friends (more the longer they have been cut off)
   reliefRange: 5,
   reliefPanzers: true, // ...panzers too (false: only the foot troops; the panzers keep driving)
-  corridorPull: 1.5, // ...and how hard foot units within a few hexes make for such a hex (the shoulders of the breach)
+  reliefAfter: 0, // only for friends cut off at least this many turns
+  reliefMobile: false, // only for cut-off panzer and motorised corps
+  corridorPull: 0, // ...and how hard foot units within a few hexes make for such a hex (sims: a pull of 1.5 cost points)
   hqOwnLine: 3, // round 13: value taken off a headquarters hex that supply reaches only through a headquarters (its own line is thin)
   hqBreakOut: 1.5, // round 13: a cut-off headquarters heads for the nearest hex its own line reaches, this much per hex
   pocketBreakOut: 1.5, // round 13: a cut-off German unit heads for the nearest supplied hex, this much per hex (it surrenders after 3 turns)
@@ -1170,6 +1174,11 @@ function ownSupplyLine(world: World, state: GameState, side: Side): Set<string> 
   if (LINE && LINE.from.side === side) return (LINE.set ??= suppliedHexes(world, LINE.from, side));
   return suppliedHexes(world, lineSnapshot(world, state), side);
 }
+// Round 14 relief: a German unit cut off from supply that its friends should fight to reach.
+function reliefWanted(world: World, u: Unit): boolean {
+  const type = world.rules.unitTypes[u.type];
+  return !u.inSupply && !type.hq && type.movement > 0 && u.turnsCutOff >= AI_TUNING.reliefAfter && (!AI_TUNING.reliefMobile || type.exploits);
+}
 // Round 14 (corridor guard): hexes on the supply routes of the German side's panzer and motorised corps that a seen
 // enemy unit stands beside (the unit's own hex left out): where the Allies would cut the spearhead off.
 function corridorThin(world: World, state: GameState, seen: Unit[]): Hex[] {
@@ -1292,7 +1301,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
   let thin: Hex[] | undefined;
   const thinHexes = () => (thin ??= side === 'german' && AI_TUNING.corridorValue ? corridorThin(world, state, seen) : []);
   const onCorridor = (h: Hex) => thinHexes().some((x) => x[0] === h[0] && x[1] === h[1]);
-  const cutFriends = side === 'german' ? liveUnits(state, side).filter((x) => !x.inSupply && !world.rules.unitTypes[x.type].hq && world.rules.unitTypes[x.type].movement > 0) : [];
+  const cutFriends = side === 'german' && AI_TUNING.reliefPull ? liveUnits(state, side).filter((x) => reliefWanted(world, x)) : [];
   // Hexes away from supply, for units that are cut off (worked out once, only if one is).
   let toSupply: Map<string, number> | undefined;
   const awayFromSupply = (h: Hex) => (toSupply ??= ringsFrom(world, supplied)).get(hexKey(h)) ?? 99;
@@ -1565,7 +1574,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
     const seen = seenEnemyUnits(world, state);
     const known = enemyPicture(world, state);
     // Round 14: our own units cut off from supply. Germany fights to break the ring around them.
-    const pocketed = side === 'german' && AI_TUNING.reliefRelax ? liveUnits(state, side).filter((u) => !u.inSupply && world.rules.unitTypes[u.type].movement > 0) : [];
+    const pocketed = side === 'german' && (AI_TUNING.reliefRelax || AI_TUNING.reliefValue) ? liveUnits(state, side).filter((u) => reliefWanted(world, u)) : [];
     let best: { defender: Unit; attackers: Unit[]; value: number } | null = null;
     for (const e of seen) {
       // Until the attack a Counterattack or Schwerpunkt was bought for has gone in, its units are kept for it.
