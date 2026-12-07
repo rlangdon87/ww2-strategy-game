@@ -32,6 +32,25 @@ describe('computer opponent in known-results games', () => {
     expect(pursuits).toBeGreaterThan(0);
   }, 300_000);
 
+  // Round 12 follow-up (path to 10, quick battle pace): Gamelin is slow to be sure of the German axis. Before the German
+  // plan is known his signature doesn't fire and his tanks don't race off to garrison Montcornet, as on 15-16 May 1940;
+  // de Gaulle's do.
+  it('Gamelin keeps his tanks off Montcornet until the German axis is known; de Gaulle does not wait', () => {
+    const mont = W.scenario.places.find((p) => p.name === 'Montcornet')!.hex!;
+    const tanksOnMont = (commander: string) => {
+      let n = 0;
+      for (let seed = 1; seed <= 6; seed++) {
+        const s = newGame(W, seed, undefined, undefined, { combat: 'known', commanders: { allied: commander } });
+        for (let k = 0; k < 3; k++) runAiTurn(W, s, 'hard'); // Allied turn 1, German turn 1, Allied turn 2
+        if (commander === 'gamelin' && !s.planRevealed?.german) expect(s.log.some((l) => l.tag === 'signature' && l.side === 'allied')).toBe(false);
+        if (s.units.some((u) => u.side === 'allied' && u.onMap && W.rules.unitTypes[u.type].armour && hexKey(u.hex) === hexKey(mont))) n++;
+      }
+      return n;
+    };
+    expect(tanksOnMont('gamelin')).toBe(0);
+    expect(tanksOnMont('georges')).toBeGreaterThan(0);
+  });
+
   it('Allied headquarters stay put while no German unit is in sight', () => {
     for (let seed = 1; seed <= 4; seed++) {
       const s = newGame(W, seed, undefined, undefined, { combat: 'known' });
