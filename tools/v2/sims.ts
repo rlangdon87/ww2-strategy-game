@@ -21,6 +21,8 @@ import { loadMap, type RegionDataFile } from '../../src/v2/map';
 import { defaultRules, type Rules } from '../../src/v2/rules';
 import { start1939, type Scenario } from '../../src/v2/scenario';
 import { industryOfSide, runSeason, type World } from '../../src/v2/season';
+import { lifelineDefs, lifelines } from '../../src/v2/lifelines';
+import { resourceAccess } from '../../src/v2/economy';
 import { initialState } from '../../src/v2/setup';
 import { regionSide } from '../../src/v2/state';
 import type { CampaignState } from '../../src/v2/types';
@@ -80,6 +82,9 @@ interface Row {
   libyaLost: boolean;
   ukWill: number | null;
   axisIndustry: number[];
+  /** Seasons each lifeline started cut, and seasons Germany started without oil. */
+  cut: Record<string, number>;
+  germanyNoOil: number;
 }
 
 function play(seed: number, trace = false): Row {
@@ -87,11 +92,13 @@ function play(seed: number, trace = false): Row {
   const row: Row = {
     seed, winner: '', reason: '', margin: 0, turns: 0, franceFalls: null, italyJoins: null, barbarossa: null,
     sovietLost: 0, sovietLostPeak: 0, moscow: false, leningrad: false, lowCountries: null, franceBattles: [], balkansAxis: 0,
-    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [],
+    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [], cut: {}, germanyNoOil: 0,
   };
   const sovietLost = (st: CampaignState) => SOVIET.filter((r) => regionSide(st, r) === 'axis').length;
   for (let i = 0; i < rules.campaign.turns && !s.over; i++) {
     const turn = s.turn;
+    for (const l of lifelines(s, world.map, rules, scenario)) if (l.state === 'cut') row.cut[l.id] = (row.cut[l.id] ?? 0) + 1;
+    if (s.nations.germany.status === 'active' && !resourceAccess(s, world.map, scenario, 'germany').oil) row.germanyNoOil += 1;
     s = runSeason(world, s, { axis: planOrders(world, s, 'axis'), allies: planOrders(world, s, 'allies'), neutral: planNeutralOrders(world, s) });
     if (row.franceFalls === null && s.nations.france.status !== 'active') row.franceFalls = turn;
     if (row.italyJoins === null && s.nations.italy.alignment === 'axis') row.italyJoins = turn;
@@ -189,6 +196,8 @@ function summary(rows: Row[]): string {
     `Balkan nations Axis-held at the end (of 5): average ${avg(rows.map((r) => r.balkansAxis)).toFixed(1)}`,
     `North Africa: Egypt lost ${pct(count((r) => r.egyptLost), n)}, Libya lost ${pct(count((r) => r.libyaLost), n)}`,
     `UK will at the end: average ${avg(rows.map((r) => r.ukWill ?? 0)).toFixed(1)}`,
+    `Lifelines cut at least once (average seasons cut): ${lifelineDefs.map((d) => `${d.name} ${pct(count((r) => (r.cut[d.id] ?? 0) > 0), n)} (${avg(rows.map((r) => r.cut[d.id] ?? 0)).toFixed(1)})`).join(', ')}; `
+      + `Germany out of oil at least one season ${pct(count((r) => r.germanyNoOil > 0), n)}`,
   ].join('\n');
 }
 

@@ -40,6 +40,7 @@ export function startApp(root: HTMLElement): void {
     lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
     key: false, targeting: null, notice: loadNotice, hoverHex: null, zoom: (saved && SCENARIOS.find((s) => s.id === saved.world.scenario.id)?.zoom) || 3.2, scroll: null, confirmNew: false,
     hold: saved?.hold ?? null, guide: saved?.guide ?? null, trail: saved?.trail ?? {}, challenge: saved?.challenge ?? null, invite: readInvite(),
+    planFit: saved?.planPick ? 'all' : null,
     pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: saved?.aiReport ?? null, aiQueued: false, reviewing: false, tutorial: saved?.tutorial ?? null, confirmSkip: false, ghosts: new Map(), panels: localStorage.getItem('ww2-panels') !== 'off', scoreOpen: false, cards: {}, europe: false, group: new Set(), arrowMode: null,
   };
   // A pursuit left open when the page closed comes back (the engine keeps state.pursuit; round 11 bug report).
@@ -75,7 +76,8 @@ export function startApp(root: HTMLElement): void {
       return;
     }
     if (e.key !== 'Escape') return;
-    if (ui.reading) { ui.reading = false; }
+    if (ui.overlay === 'plan' && ui.planLook) { ui.planLook = null; ui.planFit = 'all'; }
+    else if (ui.reading) { ui.reading = false; }
     else if (ui.cabinet) { ui.cabinet = false; }
     else if (ui.replay) { stopReplay(ui); }
     else if (ui.moreOpen) ui.moreOpen = false;
@@ -501,12 +503,23 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'begin':
       if (ui.pick.scn) {
         startScenario(ui, ui.pick.scn);
-        if (ui.world?.scenario.plans && ui.pick.side !== 'both') ui.overlay = 'plan';
+        if (ui.world?.scenario.plans && ui.pick.side !== 'both') { ui.overlay = 'plan'; ui.planLook = null; ui.planFit = 'all'; }
       }
       return;
+    // Round 11.11: picking a plan first shows it on the map to review; Start with this plan begins the battle.
     case 'pick-plan': {
       const plan = attr('plan');
       if (!plan || !world || !game) return;
+      ui.planLook = plan;
+      ui.planFit = plan;
+      ui.hlHover = null;
+      return;
+    }
+    case 'plan-back': ui.planLook = null; ui.planFit = 'all'; return;
+    case 'confirm-plan': {
+      const plan = attr('plan');
+      if (!plan || !world || !game) return;
+      ui.planLook = null;
       // Rebuild the pick from the game itself, so this still works after a reload.
       // The options too (combat mode, luck, what-ifs, commander), as the game was set up.
       const o = game.options ?? {};
@@ -582,6 +595,8 @@ export function handleAction(ui: UI, action: string, el: Element) {
       ui.guide = null;
       startScenario(ui, 'sedan-1940');
       ui.overlay = 'plan';
+      ui.planLook = null;
+      ui.planFit = 'all';
       return;
     case 'tutorial-next': if (ui.tutorial !== null) ui.tutorial++; return;
     case 'close-overlay':

@@ -13,6 +13,7 @@ import { type UI, geo, hexPoints, viewer, visibleIds } from './core';
 import { mapGlyph } from './glyphs';
 import { hqMoveSvg } from './hq';
 import { FACE_WORD, luckOf, steadyFor } from './combat-ui';
+import { sketchFor, sketchSvg } from './plan-sketch';
 
 // ---------- what a highlight shows ----------
 export interface FocusStep { n: number; icon: string; label: string; hexes: Hex[]; units: string[]; ini?: string; enemy?: string }
@@ -228,6 +229,13 @@ export function focusFor(ui: UI, key: string): Focus | null {
   const me = viewer(game);
   const f = empty();
   const [kind, rest = ''] = key.split(/:(.*)/s);
+  // Round 11.11: pointing at an opening plan draws its battle plan on the map.
+  if (kind === 'plan') {
+    const s = sketchFor(ui, rest);
+    if (!s) return null;
+    f.extra = sketchSvg(world, s, ui.zoom);
+    return f;
+  }
   if (kind === 'aim') {
     const o = game.objectives?.find((x) => x.source === `plan:${me}`);
     const names = o ? o.hold : world.scenario.places.filter((p) => p.owner !== me && p.vp >= 2).map((p) => p.name).slice(0, 3);

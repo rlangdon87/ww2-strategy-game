@@ -43,7 +43,7 @@ export function goalOf(world: World, game: GameState | null | undefined, side: '
 }
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 11.10';
+export const GAME_VERSION = 'Round 11.11';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -157,6 +157,8 @@ export interface UI {
   // ---- show, don't tell (round 10.5c) ----
   hlHover?: string | null; // what the pointer is over that lights the map (focus.ts key)
   hlPin?: string | null; // a highlight pinned by a tap; tap again or Esc clears it
+  planLook?: string | null; // round 11.11: the opening plan being reviewed on the map before you start with it
+  planFit?: string | null; // fit the map to a plan's sketch ('all' = every plan's) on the next render
   orderPin?: string | null; // the order tile tapped open in the Orders hand
   boxMode?: boolean; // the Select button: the next drag on the map draws a box instead of panning
   confirmBack?: number | null; // a turn to go back to, waiting for a second click to confirm

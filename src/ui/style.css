@@ -338,6 +338,52 @@ svg.map { flex: none; margin: auto; }
 .plan span { font-size: 13px; line-height: 1.4; }
 .plan .pl i { display: block; font-style: normal; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .plan .pl.goal { color: var(--accent); }
+
+/* ---------- round 11.11: the plan pick as a side panel, with the plan drawn on the map ---------- */
+.overlay.plan-side { background: none; place-items: start; padding: 64px 16px 16px; pointer-events: none; }
+.overlay.plan-side .dialog.plans.side { pointer-events: auto; width: min(470px, 42vw); max-height: 100%; padding: 18px 20px; }
+/* The map steps aside for the panel, so no part of the plan is drawn under it (PLAN_PANEL_W in plan-sketch.ts). */
+.planning .mapwrap { left: calc(min(470px, 42vw) + 32px); }
+.dialog.plans.side h2 { margin-top: 8px; }
+.dialog.plans.side h3 { margin: 14px 0 4px; }
+.dialog.plans.side .plan-grid { grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+.dialog.plans.side .plan { padding: 12px 14px; gap: 5px; }
+.dialog.plans.side .plan b { font-size: 16px; }
+.plan.hl-on { border-color: #7c3aed; box-shadow: 0 0 0 2px rgba(124, 58, 237, .55); }
+.plan .plan-more { align-self: flex-end; font-size: 12px; font-weight: 700; color: #b69cf5; }
+.plan-hint { color: #c4b2f7; font-weight: 600; }
+.plan-hint .on-touch { display: none; }
+@media (hover: none) { .plan-hint .on-hover { display: none; } .plan-hint .on-touch { display: inline; } }
+.plan-back-top { display: block; margin: 8px 0 0; font-size: 13px; }
+.plan-facts { display: grid; gap: 8px; margin: 10px 0; font-size: 13.5px; line-height: 1.4; }
+.plan-facts .pl i { display: block; font-style: normal; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.plan-facts .pl.goal { color: var(--accent); }
+.plan-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 4px; padding: 8px 10px; border-radius: 10px; background: #f3eedf; color: #2c2a24; font-size: 12.5px; font-weight: 600; }
+.plan-legend .pll { display: inline-flex; align-items: center; gap: 5px; }
+.plan-legend svg { overflow: visible; flex: none; }
+.plan-go { position: sticky; bottom: -18px; display: flex; gap: 10px; flex-wrap: wrap; padding: 12px 0 4px; background: var(--panel); }
+.plan-go .primary { padding: 10px 18px; font-size: 15px; }
+/* While plans are picked, the turn's buttons and panels step aside (nothing to do on the map yet). */
+.planning .actionbar, .planning .left-col, .planning .right-col, .planning .res-pill, .planning .ucard, .planning .aimstrip, .planning .replay-bar { display: none !important; }
+@media (max-width: 900px), (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
+  .overlay.plan-side { place-items: end stretch; padding: 0; }
+  .overlay.plan-side .dialog.plans.side { width: 100%; height: 55vh; max-height: 55vh; border-radius: 16px 16px 0 0; }
+  .planning .mapwrap { left: 0; bottom: 55vh; }
+}
+/* The sketch itself (map units; widths are set inline from the hex size). */
+.plan-sketch { animation: plan-in .3s ease-out; }
+@keyframes plan-in { from { opacity: 0; } to { opacity: 1; } }
+.plan-arrow { fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+.plan-arrow.axis { stroke: #7c3aed; opacity: .6; }
+.plan-arrow.route { stroke: #7c3aed; opacity: .92; }
+.plan-arrow.move { stroke: #5b21b6; opacity: .95; }
+.plan-halo { fill: none; stroke: #fff; opacity: .55; stroke-linecap: round; }
+.plan-from { fill: #fff; stroke: #5b21b6; }
+.plan-goal { fill: rgba(124, 58, 237, .16); stroke: #7c3aed; }
+.plan-flag circle, .plan-dig circle { fill: #5b21b6; stroke: #fff; stroke-width: .5px; }
+.plan-flag .mg, .plan-dig .mg { color: #fff; }
+.plan-tag rect { fill: #5b21b6; stroke: #fff; stroke-width: .4px; }
+.plan-tag text { fill: #fff; font-weight: 700; text-anchor: middle; }
 .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: #3a4654; color: #e8d9a8; vertical-align: middle; }
 .plan-line { margin-top: 6px; }
 .dialog.tcard { width: min(680px, 96vw); }

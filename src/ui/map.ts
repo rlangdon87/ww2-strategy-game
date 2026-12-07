@@ -28,6 +28,7 @@ import { EUROPE, PAD, UI, dateOf, geo, hexPoints, isKnownGame, sideColor, sideNa
 import { COACH } from './panels';
 import { ghostBoxes, renderClarityLayer } from './overlay';
 import { exposedUnits, exposureOf } from './clarity';
+import { renderPlanLayer } from './plan-sketch';
 // Plain-words reason an enemy unit can't be attacked right now.
 export function whyCantAttack(world: World, game: GameState, target: Unit): string {
   const adj = liveUnits(game, game.side).filter((u) => distance(u.hex, target.hex) === 1);
@@ -457,6 +458,7 @@ export function renderMap(ui: UI): string {
   // Hover-to-map highlights (focus.ts) draw here, on top of everything, without redrawing the map.
   o.push(renderSupplyLayer(ui, sel));
   o.push(renderHqLayer(ui, sel));
+  o.push(renderPlanLayer(ui)); // round 11.11: the opening plan being reviewed
   o.push('<g id="hl-layer" pointer-events="none"></g>');
   o.push('</svg>');
   return o.join('');

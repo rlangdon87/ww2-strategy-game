@@ -629,8 +629,10 @@ campaign = {
          "notBefore": 6, "cutOff": {"cities": [], "ports": ["Abbeville", "Boulogne", "Calais", "Dunkirk"], "turns": 3}},
     ],
     "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 40, "germanDecisiveAt": 65, "alliedVictoryAt": 8, "alliedDecisiveAt": -22,
-                # Known results and hidden reserves (options.combat 'known'): marks retuned by sim (engine-combat).
-                "known": {"germanVictoryAt": 47, "germanDecisiveAt": 72, "alliedVictoryAt": -5, "alliedDecisiveAt": -35},
+                # Known results and hidden reserves (options.combat 'known'): marks retuned by sim after supply lines (PR 86) and
+                # AI rounds 12-13 (PR 77, 83): 54 games, Normal v Normal, average +27; Germany wins 22, draw 15, Allies 17;
+                # decisive 4 and 5.
+                "known": {"germanVictoryAt": 47, "germanDecisiveAt": 72, "alliedVictoryAt": 5, "alliedDecisiveAt": -20},
                 "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw. In games with known results, scoring.known replaces the marks."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15
@@ -1215,3 +1217,234 @@ BIBLIOGRAPHY = {
 with open("src/data/bibliography-1940.json", "w") as f:
     json.dump(BIBLIOGRAPHY, f, indent=1)
 print("bibliography", len(BIBLIOGRAPHY["entries"]), "entries")
+
+
+# ---------- Dunkirk, 24 May-4 June 1940: the next battle (history lane draft) ----------
+# Brief (Claude Doc): https://claude.ai/artifact/CA1JJQ5YMiik2u49LnHsxJ . Research and history data only; NOT in the
+# battle picker. The engine owns what the draft leaves as placeholders: VP, scoring, command points, card and what-if
+# effects (each option's "proposal" says in words what it should do), the lift per turn, and the fields marked "new"
+# below (surrender "turn", unit "leavesTurn"). Six turns of two days; a step is about 5,000 men.
+# Positions from Ellis, The War in France and Flanders, ch. IX (24-25 May); places from the map's lon/lat.
+DK_ROWS = [
+ # BEF
+ ("a-dk-1div", "1st Division (Alexander)", "allied", "infantry", 3.20, 50.68, 3, "veteran"),
+ ("a-dk-42div", "42nd (East Lancashire) Division", "allied", "infantry", 3.24, 50.60, 3, "regular"),
+ ("a-dk-3div", "3rd Division (Montgomery)", "allied", "infantry", 3.10, 50.76, 3, "veteran"),
+ ("a-dk-4div", "4th Division", "allied", "infantry", 3.18, 50.80, 3, "regular"),
+ ("a-dk-5div", "5th Division (Franklyn)", "allied", "infantry", 3.00, 50.55, 3, "veteran"),
+ ("a-dk-50div", "50th (Northumbrian) Division", "allied", "motorized", 2.90, 50.58, 2, "regular"),
+ ("a-dk-2div", "2nd Division", "allied", "infantry", 2.70, 50.58, 3, "regular"),
+ ("a-dk-44div", "44th (Home Counties) Division", "allied", "infantry", 2.62, 50.68, 3, "regular"),
+ ("a-dk-48div", "48th (South Midland) Division", "allied", "infantry", 2.48, 50.80, 3, "regular"),
+ ("a-dk-46div", "46th Division", "allied", "infantry", 2.95, 50.48, 2, "green"),
+ ("a-dk-30bde", "30th Brigade (Nicholson), Calais", "allied", "infantry", 1.86, 50.95, 1, "veteran"),
+ ("a-dk-gort", "BEF GHQ (Gort)", "allied", "hq", 2.96, 50.66, None, "regular"),
+ # French
+ ("a-dk-iv", "French IV Corps (Moroccan Division, 15e DIM)", "allied", "infantry", 3.063, 50.629, 3, "veteran"),
+ ("a-dk-v", "French V Corps (2e DINA, 5e DINA)", "allied", "infantry", 3.12, 50.55, 3, "regular"),
+ ("a-dk-iii", "French III Corps (12e DIM)", "allied", "motorized", 3.25, 50.45, 2, "regular"),
+ ("a-dk-cc", "Cavalry Corps (2e and 3e DLM)", "allied", "armor", 2.82, 50.52, 2, "veteran"),
+ ("a-dk-68di", "68e DI (Fagalde's XVI Corps)", "allied", "infantry", 2.128, 50.986, 2, "regular"),
+ ("a-dk-sff", "Flanders Fortified Sector (Bergues)", "allied", "fortress", 2.43, 50.97, 2, "regular"),
+ ("a-dk-abrial", "Admiral Nord (Abrial), Dunkirk", "allied", "hq", 2.38, 51.03, None, "regular"),
+ # Belgian
+ ("a-dk-be1", "Belgian army: the Lys at Courtrai", "allied", "infantry", 3.30, 50.86, 2, "regular"),
+ ("a-dk-be2", "Belgian army: the Lys at Deinze", "allied", "infantry", 3.52, 50.98, 2, "regular"),
+ ("a-dk-be3", "Belgian army: reserves at Roulers", "allied", "infantry", 3.12, 50.95, 2, "green"),
+ # German, Army Group A
+ ("g-dk-1pz", "1st Panzer Division", "german", "armor", 2.13, 50.90, 3, "veteran"),
+ ("g-dk-10pz", "10th Panzer Division", "german", "armor", 1.98, 50.88, 2, "veteran"),
+ ("g-dk-lssah", "Leibstandarte SS Adolf Hitler (regiment)", "german", "motorized", 2.21, 50.83, 1, "regular"),
+ ("g-dk-6pz", "6th Panzer Division", "german", "armor", 2.252, 50.750, 3, "veteran"),
+ ("g-dk-8pz", "8th Panzer Division", "german", "armor", 2.40, 50.60, 3, "regular"),
+ ("g-dk-ssv", "SS-Verfügungsdivision", "german", "motorized", 2.52, 50.56, 2, "regular"),
+ ("g-dk-tk", "SS-Totenkopf Division", "german", "motorized", 2.62, 50.46, 2, "green"),
+ ("g-dk-3pz", "3rd Panzer Division", "german", "armor", 2.76, 50.47, 3, "veteran"),
+ ("g-dk-4pz", "4th Panzer Division", "german", "armor", 2.85, 50.40, 3, "veteran"),
+ ("g-dk-7pz", "7th Panzer Division (Rommel)", "german", "armor", 2.98, 50.40, 3, "veteran"),
+ ("g-dk-5pz", "5th Panzer Division", "german", "armor", 3.12, 50.40, 3, "veteran"),
+ ("g-dk-kleist", "Panzergruppe Kleist HQ", "german", "hq", 2.05, 50.55, None, "regular"),
+ # German, Army Group B
+ ("g-dk-iv", "IV Corps (18th, 31st, 61st Infantry)", "german", "infantry", 3.32, 50.74, 3, "regular"),
+ ("g-dk-xi", "XI Corps", "german", "infantry", 3.45, 50.83, 3, "regular"),
+ ("g-dk-xxvii", "XXVII Corps (Wäger)", "german", "infantry", 3.40, 50.58, 3, "regular"),
+ ("g-dk-ix", "IX Corps", "german", "infantry", 3.65, 50.95, 3, "regular"),
+ ("g-dk-xxvi", "XXVI Corps (256th Infantry)", "german", "infantry", 3.65, 51.12, 3, "regular"),
+ ("g-dk-6a", "Sixth Army HQ (Reichenau)", "german", "hq", 3.70, 50.80, None, "regular"),
+]
+DK_UNITS = []
+for _id, _name, _side, _type, _lon, _lat, _steps, _q in DK_ROWS:
+    _u = U(_id, _name, _side, _type, (_lon, _lat), _q, steps=_steps)
+    if _id in ("a-dk-1div", "a-dk-42div", "a-dk-3div", "a-dk-4div", "a-dk-5div", "a-dk-50div", "a-dk-2div", "a-dk-44div",
+               "a-dk-48div", "a-dk-46div", "a-dk-30bde", "a-dk-gort"):
+        _u["nation"] = "uk"
+    if _id.startswith("a-dk-be"):
+        _u["nation"] = "be"
+    DK_UNITS.append(_u)
+DK_UNITS += [
+    U("g-dk-xiv", "XIV Corps (20th Motorised Division)", "german", "motorized", (2.20, 50.62), steps=2, turn=3),
+    U("g-dk-x", "X Corps", "german", "infantry", (3.55, 51.10), steps=3, turn=4),
+]
+for _u in DK_UNITS:
+    if _u["id"] == "a-dk-gort": _u["leavesTurn"] = 4   # new field: Gort is ordered home on 31 May; Alexander takes over
+DK_PLACES = [  # owner on 24 May; vp 0 = engine to set
+    {"name": "Dunkirk", "vp": 0, "owner": "allied"},
+    {"name": "La Panne", "hex": H(2.592, 51.098), "vp": 0, "owner": "allied"},
+    {"name": "Nieuport", "hex": H(2.751, 51.130), "vp": 0, "owner": "allied"},
+    {"name": "Furnes", "hex": H(2.662, 51.072), "vp": 0, "owner": "allied"},
+    {"name": "Bergues", "hex": H(2.433, 50.968), "vp": 0, "owner": "allied"},
+    {"name": "Gravelines", "hex": H(2.128, 50.986), "vp": 0, "owner": "allied"},
+    {"name": "Calais", "vp": 0, "owner": "allied"},
+    {"name": "St Omer", "hex": H(2.252, 50.750), "vp": 0, "owner": "german"},
+    {"name": "Wormhoudt", "hex": H(2.468, 50.882), "vp": 0, "owner": "allied"},
+    {"name": "Cassel", "hex": H(2.486, 50.800), "vp": 0, "owner": "allied"},
+    {"name": "Hazebrouck", "hex": H(2.538, 50.723), "vp": 0, "owner": "allied"},
+    {"name": "Bethune", "hex": H(2.640, 50.530), "vp": 0, "owner": "allied"},
+    {"name": "Lille", "vp": 0, "owner": "allied"},
+    {"name": "Ypres", "hex": H(2.885, 50.851), "vp": 0, "owner": "allied"},
+    {"name": "Poperinge", "hex": H(2.726, 50.855), "vp": 0, "owner": "allied"},
+    {"name": "Dixmude", "hex": H(2.865, 51.033), "vp": 0, "owner": "allied"},
+]
+def DKO(label, blurb, proposal, historical=False):
+    o = O(label, blurb, [], historical)
+    o["proposal"] = proposal   # in words, for the engine to turn into effects
+    return o
+DK_CARDS = [
+    C("dk-halt", DE, "The halt order", "24 May", [1, 1],
+      "Rundstedt wants to rest the armour before the drive south. Göring promises the Luftwaffe can finish the pocket alone.",
+      DKO("Halt on the canals", "Panzers rest on the canal line this turn. The Luftwaffe gets an extra strike.",
+          "Panzer divisions cannot attack on T1; one extra German air strike on T1.", True),
+      DKO("Push on", "The panzers attack now, but every panzer step lost counts against the battle for France that follows.",
+          "No halt; panzer steps lost score double for the Allies."),
+      "Rundstedt halted the armour on 23 May and Hitler confirmed it on 24 May. He lifted the halt at 15:30 on 26 May."),
+    C("dk-gort", AL, "Gort's hunch", "25 May", [1, 1],
+      "The Belgians are giving way on the Lys and a gap is opening north of Ypres. The 5th and 50th Divisions are ready to attack south.",
+      DKO("Plug the gap", "The 5th and 50th Divisions move to the Ypres-Comines canal at once.",
+          "a-dk-5div and a-dk-50div get a free move toward Ypres; no attack south.", True),
+      DKO("Attack south", "The two divisions attack toward Arras with a bonus. The gap by Ypres stays open.",
+          "Attack bonus for a-dk-5div and a-dk-50div this turn; German units near Ypres get a free move."),
+      "At 6 p.m. on 25 May Gort cancelled the attack south without waiting for the French and sent both divisions north. Without them, he wrote, his last hope of reaching the coast would be gone."),
+    C("dk-mole", AL, "The East Mole", "27 May", [2, 2],
+      "The harbour is wrecked and burning, but Captain Tennant sees that destroyers could berth along the East Mole.",
+      DKO("Berth at the mole", "Twice the lift from Dunkirk harbour, but a German air strike on Dunkirk sinks ships.",
+          "Harbour lift doubles from T2; each German air strike on Dunkirk cuts next turn's lift.", True),
+      DKO("Beaches only", "No ships lost at the mole, but a smaller lift.", "Harbour lift unchanged; no lift losses from air strikes on Dunkirk."),
+      "Tennant began berthing ships at the East Mole on 27 May. In the end 239,555 of the 338,226 men left from the harbour."),
+    C("dk-lille", AL, "Lille stands", "28 May", [3, 3],
+      "Two French corps are almost surrounded at Lille. General Prioux can stand there or try to break out to the Lys.",
+      DKO("Stand at Lille", "The French corps at Lille stay put, and the German units around Lille cannot leave for two turns.",
+          "a-dk-iv and a-dk-v cannot move; German units within 1 hex of Lille are frozen for 2 turns.", True),
+      DKO("Break out", "The French corps may move toward the coast. The Germans around Lille are free.",
+          "No freeze; a-dk-iv and a-dk-v get a free move toward Dunkirk."),
+      "Molinié's five divisions held Lille until midnight on 31 May and kept about seven German divisions away from Dunkirk. The Germans let the garrison march out with the honours of war."),
+    C("dk-panzers", DE, "Release the panzers", "29 May", [3, 4],
+      "The ground around Dunkirk is flooded and the attack on the rest of France is due in a week. The panzers are worn.",
+      DKO("Send them south", "Panzer divisions leave the map. Each step that leaves scores for the battle that follows.",
+          "Panzer divisions leave at the end of the turn; each step leaving scores for Germany.", True),
+      DKO("Keep them in", "The panzers fight on here and score nothing for the next battle.", "No change."),
+      "The panzers began leaving from 29 May. The Eighteenth Army's infantry took over the attack at 2 a.m. on 31 May."),
+    C("dk-arm", AL, "Arm in arm", "31 May", [4, 4],
+      "The French ask why British ships are taking mostly British troops. Churchill is in Paris for the Supreme War Council.",
+      DKO("Equal shares", "French units may embark on the same terms as British units.", "No embark priority.", True),
+      DKO("British first", "British units embark first. French units can only use the lift that is left.", "British units embark before French units each turn."),
+      "On 31 May Churchill told the Supreme War Council that the French would leave with the British, arm in arm. About 140,000 French and other Allied troops were taken off."),
+    C("dk-kuchler", DE, "Küchler's assault", "1 June", [5, 5],
+      "Küchler has taken over the attack on Dunkirk and plans an all-out assault for 11:00 on 1 June.",
+      DKO("All-out attack", "Every German attack this turn gets a bonus, but German losses are doubled.",
+          "Attack bonus for all German attacks on T5; German step losses doubled on T5.", True),
+      DKO("Steady pressure", "No bonus and normal losses.", "No change."),
+      "Küchler planned an all-out attack for 11:00 on 1 June. The perimeter held that day, but the British pulled back to the frontier line that night."),
+    C("dk-night", AL, "Night sailings only", "2 June", [5, 5],
+      "Four destroyers were sunk off Dunkirk on 1 June. Admiral Ramsay must decide whether to sail by day.",
+      DKO("Night only", "Half the lift, but German air strikes sink no ships.", "Lift halved on T5-T6; air strikes do not cut lift.", True),
+      DKO("Sail by day", "Full lift, but every German air strike on Dunkirk sinks ships.", "Full lift; each German air strike on Dunkirk cuts next turn's lift."),
+      "After the losses of 1 June, Ramsay stopped daylight sailings on 2 June. The last British troops left by about 3 a.m. on 3 June."),
+]
+DK_WHATIFS = [
+    {"id": "dk-no-halt", "name": "No halt order", "side": DE, "effects": [],
+     "text": "On 24 May Hitler halted the panzers on the canals for two days. Here they attack at once: the halt order card does not appear."},
+    {"id": "dk-calais-out", "name": "Calais evacuated", "side": AL, "effects": [],
+     "text": "Calais held out until 26 May, tying down the 10th Panzer Division. Here the 30th Brigade is taken off on 24 May and Calais falls at once."},
+    {"id": "dk-belgians-hold", "name": "The Belgians hold on", "side": AL, "effects": [],
+     "text": "Belgium surrendered on 28 May. Here King Leopold fights on until 30 May: the Belgian counters stay through turn 3."},
+    {"id": "dk-clear-skies", "name": "Clear skies", "side": DE, "effects": [],
+     "text": "Low cloud on 28 and 30 May kept many German bombers away. Here the skies stay clear: no weather relief on turns 3 and 4."},
+    {"id": "dk-gale", "name": "Gale in the Channel", "side": DE, "effects": [],
+     "text": "The sea stayed calm for most of the nine days. Here an onshore gale blows from 31 May: beach lift is halved on turns 4 and 5."},
+]
+DK_LIFT_BY_DAY = {"27 May": [7669, 0], "28 May": [11874, 5930], "29 May": [33558, 13752], "30 May": [24311, 29512],
+                  "31 May": [45072, 22942], "1 Jun": [47081, 17348], "2 Jun": [19561, 6695], "3 Jun": [24876, 1870],
+                  "4 Jun": [25553, 622]}   # [harbour, beaches], men landed in England (Ellis; Admiralty figures)
+DK_DAY_TURN = {"27 May": 2, "28 May": 3, "29 May": 3, "30 May": 4, "31 May": 4, "1 Jun": 5, "2 Jun": 5, "3 Jun": 6, "4 Jun": 6}
+_by_turn = {}
+for _d, (_hb, _bc) in DK_LIFT_BY_DAY.items():
+    _by_turn[str(DK_DAY_TURN[_d])] = _by_turn.get(str(DK_DAY_TURN[_d]), 0) + _hb + _bc
+dunkirk = {
+    "_readme": "Dunkirk, 24 May-4 June 1940: history lane draft, generated by tools/build_scenarios.py. Not in the battle picker. "
+               "Placeholders for the engine: vp, scoring, commandPoints, card/what-if effects (see each option's proposal), lift per turn, "
+               "surrender.turn and unit.leavesTurn (new fields). Brief: https://claude.ai/artifact/CA1JJQ5YMiik2u49LnHsxJ",
+    "id": "dunkirk-1940", "name": "Dunkirk", "mapId": "france-1940", "draft": True,
+    "description": "24 May 1940. The Allied armies in the north are cut off against the sea. Hold the canals, get the men to the beaches, and bring them home.",
+    "turns": 6, "dates": ["24 May", "26 May", "28 May", "30 May", "1 Jun", "3 Jun"], "firstSide": "german", "supplyRange": 24,
+    "focus": [2.65, 50.82],
+    "sides": {
+        "german": {"name": "Germany", "supplyEdge": ["south", "east"], "color": "#5b6b5a",
+                   "goal": "Destroy or capture the armies in the pocket, take Dunkirk, and keep your panzers fit for the battle that follows."},
+        "allied": {"name": "Allies", "supplyCities": ["Dunkirk"], "color": "#16306b",
+                   "goal": "Hold the canals long enough to get the men away. Every division brought home by sea counts."},
+    },
+    "commandPoints": {"german": 3, "allied": 2},   # engine to tune
+    "ports": ["Dunkirk"],
+    "beaches": ["La Panne"],   # new: beach embarkation hexes besides the port (engine)
+    "places": DK_PLACES,
+    "units": DK_UNITS,
+    "plans": {"german": [], "allied": []},
+    "cards": DK_CARDS,
+    "whatIfs": DK_WHATIFS,
+    "surrender": [{"nation": "be", "name": "Belgium", "cities": [], "need": 99, "vp": 0, "turn": 3}],  # new: fixed-turn surrender, 28 May
+    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 0, "germanDecisiveAt": 0, "alliedVictoryAt": 0, "alliedDecisiveAt": 0,
+                "_readme": "Placeholder: the engine sets the marks by sim. History suggests the 1940 result scores as a draw."},
+    "history": {
+        "taken": {"Calais": 2, "Bethune": 2, "Gravelines": 3, "Hazebrouck": 3, "Wormhoudt": 3, "Cassel": 3, "Ypres": 3, "Poperinge": 3,
+                  "Dixmude": 3, "Lille": 4, "Furnes": 5, "La Panne": 5, "Nieuport": 5, "Bergues": 5, "Dunkirk": 6},
+        "evacuated": {"Dunkirk": {"men": 338226, "turns": [2, 6], "byTurn": _by_turn, "byDay": DK_LIFT_BY_DAY,
+                                  "harbour": 239555, "beaches": 98671, "british": 198365, "allied": 139911, "beforeDynamo": 27936}},
+        "surrendered": {"be": 3},
+        "losses": {
+            "allied": {"prisoners": 74950},
+            "text": "About 40,000 French troops were captured at Dunkirk on 4 June, and 34,950 at Lille on 1 June. 243 of the 861 ships were sunk; the RAF lost 145 aircraft and the Luftwaffe 156.",
+        },
+        "routes": {
+            "g-dk-1pz": [[1, "Gravelines"], [3, "Gravelines"]], "g-dk-10pz": [[1, "Calais"], [2, "Calais"]],
+            "g-dk-lssah": [[3, "Wormhoudt"]], "g-dk-6pz": [[2, "Cassel"], [3, "Poperinge"]], "g-dk-8pz": [[2, "Hazebrouck"], [3, "Hazebrouck"]],
+            "g-dk-tk": [[2, "Bethune"]], "g-dk-3pz": [[2, "Bethune"]], "g-dk-7pz": [[3, "Lille"]], "g-dk-5pz": [[3, "Lille"]],
+            "g-dk-iv": [[3, "Ypres"], [4, "Poperinge"]], "g-dk-xxvii": [[3, "Lille"], [4, "Lille"]],
+            "g-dk-xxvi": [[3, "Nieuport"], [5, "Nieuport"]], "g-dk-xiv": [[3, "Bergues"], [5, "Bergues"]], "g-dk-x": [[5, "Dunkirk"], [6, "Dunkirk"]],
+            "a-dk-5div": [[1, "Ypres"], [3, "Poperinge"]], "a-dk-50div": [[1, "Ypres"], [3, "Poperinge"]],
+            "a-dk-48div": [[2, "Cassel"], [3, "Cassel"], [4, "Dunkirk"]], "a-dk-44div": [[2, "Hazebrouck"], [4, "Dunkirk"]],
+            "a-dk-2div": [[2, "Bethune"], [3, "Dunkirk"]], "a-dk-1div": [[3, "Dunkirk"], [6, "Dunkirk"]],
+            "a-dk-3div": [[2, "Ypres"], [3, "Furnes"], [4, "Furnes"]], "a-dk-4div": [[3, "Nieuport"], [4, "Nieuport"]],
+            "a-dk-46div": [[3, "Bergues"]], "a-dk-iv": [[3, "Lille"], [4, "Lille"]], "a-dk-v": [[3, "Lille"], [4, "Lille"]],
+            "a-dk-iii": [[3, "Dunkirk"], [6, "Dunkirk"]], "a-dk-cc": [[3, "Dunkirk"]], "a-dk-68di": [[1, "Gravelines"], [3, "Bergues"], [6, "Dunkirk"]],
+            "a-dk-sff": [[1, "Bergues"], [5, "Bergues"]], "a-dk-30bde": [[1, "Calais"], [2, "Calais"]],
+        },
+        "fate": {"a-dk-30bde": [2, "surrendered"], "a-dk-gort": [4, "evacuated"], "a-dk-iv": [4, "surrendered"], "a-dk-v": [4, "surrendered"],
+                 "a-dk-1div": [6, "evacuated"], "a-dk-iii": [6, "surrendered"], "a-dk-68di": [6, "surrendered"], "a-dk-sff": [6, "surrendered"]},
+        "notes": "On 27 May men of the 2nd Royal Norfolks who had surrendered at Le Paradis were murdered by the SS-Totenkopf Division, and on 28 May prisoners were murdered at Wormhoudt by the Leibstandarte. These are told in the history notes only, never as cards or scores.",
+    },
+}
+_seen = set()
+for _u in DK_UNITS:
+    _c, _r = to_hex(*_u["at"])
+    assert MAP["terrain"][_r][_c] != "S", f"{_u['id']} is at sea"
+    assert (_c, _r) not in _seen, f"{_u['id']} shares a hex"
+    _seen.add((_c, _r))
+_dk_places = {p["name"] for p in DK_PLACES}
+for _uid, _route in dunkirk["history"]["routes"].items():
+    assert any(u["id"] == _uid for u in DK_UNITS), _uid
+    assert all(_pl in _dk_places for _, _pl in _route), _uid
+assert sum(a + b for a, b in DK_LIFT_BY_DAY.values()) == 338226
+for _w in DK_WHATIFS: assert len(_w["text"]) < 170, _w["id"]
+with open("src/data/dunkirk-1940.json", "w") as f:
+    json.dump(dunkirk, f, indent=1)
+print("Dunkirk draft", len(DK_UNITS), "units,", len(DK_CARDS), "cards")

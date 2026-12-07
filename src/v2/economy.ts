@@ -13,7 +13,7 @@ export interface ResourceAccess {
 }
 
 /** Can a nation reach a resource region: held by its own side, or by a neutral it trades with. */
-function canReach(state: CampaignState, nationId: string, regionId: string): boolean {
+export function canReach(state: CampaignState, nationId: string, regionId: string): boolean {
   const side = sideOf(state, nationId);
   const holder = state.regions[regionId].controller;
   if (side !== 'neutral' && sideOf(state, holder) === side) return true;

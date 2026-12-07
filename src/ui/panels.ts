@@ -17,7 +17,7 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS, hasGuided, hasGuidedAllies } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { PAD, PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, marks, marksNote, viewer, visibleIds, isPhone, isKnownGame } from './core';
+import { PAD, PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, marks, marksNote, viewer, visibleIds, isPhone, isKnownGame, minZoom } from './core';
 import {
   GLOSS, LESSON_TEXT, buildReplay, daysPerTurn, exposedUnits, exposureIfMoved, exposureText, fmtPts, forMe, gl, glossify, helpersFor, inTown,
   isHeld, nationWord, noteLessonShown, rollCall, stuckReason, threatsTo, townName,
@@ -44,6 +44,7 @@ import { danger, earlyOpen, movesNote, reachMark, renderEurope, renderMap, unitB
 import { serviceLine } from './service';
 import { renderKey } from './key';
 import { keepClear } from './keep-clear';
+import { placePlanView, planBackdrop, planView } from './plan-sketch';
 import { anyCoachSeen, coachFrame } from './known-coach';
 import { signatureMoment } from './options';
 import { pursueCard, reserveButton, reserveLine, reservePill } from './known-ui';
@@ -100,7 +101,7 @@ export function render(ui: UI) {
   if (wrapBefore && !ui.scroll) ui.scroll = { left: wrapBefore.scrollLeft, top: wrapBefore.scrollTop };
   if (!ui.world || !ui.game) {
     ui.root.innerHTML = renderStart(ui, false) + (ui.cabinet ? cabinetHtml() : '') + showReading(ui);
-    ui.root.classList.remove('guided');
+    ui.root.classList.remove('guided', 'planning');
     cueFrame(null, null, null, true, false);
     return;
   }
@@ -109,6 +110,10 @@ export function render(ui: UI) {
   advanceGuide(ui);
   firstUseTurn(`${world.scenario.id}|${game.turn}|${game.side}`);
   coachFrame();
+  ui.root.classList.toggle('planning', ui.overlay === 'plan');
+  planBackdrop(ui);
+  const planFit = planView(ui); // round 11.11: the plan pick zooms the map to the plans' sketches
+  if (planFit) ui.zoom = Math.max(planFit.zoom, minZoom(ui));
   const mapSvg = renderMap(ui);
   ui.root.innerHTML = `
     ${renderTopBar(ui)}
@@ -158,6 +163,7 @@ export function render(ui: UI) {
     wrap.scrollTop = (y + PAD) * ui.zoom - m.t - (wrap.clientHeight - m.t - m.b) / 2;
   }
   ui.scroll = null;
+  if (planFit) placePlanView(ui, wrap, planFit);
   fitActionBar();
   placeUnitCard(ui);
   keepClear(ui); // round 11.8: the selected unit and its target never sit under the HUD
