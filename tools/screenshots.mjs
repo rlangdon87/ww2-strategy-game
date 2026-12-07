@@ -43,7 +43,9 @@ async function session(name, viewport, steps) {
   const page = ctx ? await ctx.newPage() : await browser.newPage({ viewport, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   await page.goto(url, { waitUntil: 'networkidle' });
-  await page.evaluate(() => localStorage.clear());
+  // The enemy-turn film (round 11.16) is on by default; only its own session plays it, so the other sessions'
+  // checks of the Since card after a turn don't wait up to 20 seconds for it.
+  await page.evaluate((film) => { localStorage.clear(); if (!film) localStorage.setItem('ww2-film', 'off'); }, name === 'film');
   await page.reload({ waitUntil: 'networkidle' });
   for (const [label, fn] of steps) {
     try {
@@ -676,6 +678,66 @@ await session('study', desktop, [
     await page.waitForTimeout(400);
     if (!(await page.locator('.study-card').count())) errors.push('study: Done does not go back to the result');
     if (await page.evaluate(() => !!window.__ww2.ui.studyView || !window.__ww2.ui.game.gameOver)) errors.push('study: the real game is not back after the replay');
+  }],
+]);
+
+// Click check for the enemy-turn film (round 11.16, commander play groundwork): after the computer's turn, what you
+// saw of it plays on the map under a caption bar, 20 seconds at most, and then the Since card opens. Watch again
+// plays it again, Skip ends it, and the Menu turns it off.
+await session('film', desktop, [
+  ['01-playing', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to read the turn and the film
+    // The campaign as the Allies: Germany moves first, along the whole front, so the film has several sectors.
+    await startBattle('france-1940', 'allied')(page);
+    await page.locator('[data-action="pick-plan"]').first().click({ timeout: 5000 });
+    await page.click('[data-action="confirm-plan"]', { timeout: 5000 });
+    let started = false;
+    for (let turn = 0; turn < 3 && !started; turn++) {
+      const t0 = await page.evaluate(() => window.__ww2.ui.game.turn);
+      for (let i = 0; i < 12; i++) {
+        const st = await page.evaluate(() => ({ turn: window.__ww2.ui.game.turn, side: window.__ww2.ui.game.side, busy: window.__ww2.ui.aiQueued }));
+        if (st.turn !== t0 || st.side !== 'allied' || st.busy || turn === 0) break;
+        await page.locator('[data-action="next"]:visible, [data-action="end-anyway"]:visible').first().click({ timeout: 3000 }).catch(() => {});
+        await page.waitForTimeout(500);
+      }
+      for (let i = 0; i < 80 && (await page.evaluate(() => window.__ww2.ui.aiQueued || window.__ww2.ui.game.side !== 'allied')); i++) await page.waitForTimeout(250);
+      started = await page.evaluate(() => !!window.__ww2.ui.film);
+      if (!started) await closeOverlays(page);
+    }
+    if (!started) { errors.push('film: no film after three enemy turns'); return; }
+    await page.waitForTimeout(1200);
+    if (!(await page.locator('.film-bar .fm-title').count())) errors.push('film: no caption bar while the film plays');
+    if (!(await page.locator('svg.map .film-mv').count())) errors.push('film: no unit slides on the map');
+    if (await page.locator('.since').count()) errors.push('film: the Since card is open over the film');
+  }],
+  ['02-ends', async (page) => {
+    const total = await page.evaluate(() => window.__ww2.ui.film?.total ?? 0);
+    if (total > 20000) errors.push(`film: the film runs ${Math.round(total / 1000)} s, over 20 s`);
+    for (let i = 0; i < 90 && (await page.evaluate(() => !!window.__ww2.ui.film)); i++) await page.waitForTimeout(250);
+    if (await page.evaluate(() => !!window.__ww2.ui.film)) errors.push('film: the film did not end by itself');
+    await page.waitForTimeout(300);
+    if (await page.locator('.film-bar, svg.map .film-mv').count()) errors.push('film: the film bar or sliding units stay after the film');
+    if (!(await page.locator('.since [data-action="film-again"]').count())) errors.push('film: the Since card has no Watch again after the film');
+  }],
+  ['03-again-skip', async (page) => {
+    // A turning-point card waits for the film to end; choose on it first.
+    if (await page.locator('[data-action="card-pick"]:visible').count()) { await page.locator('[data-action="card-pick"]:visible').first().click({ timeout: 3000 }); await page.waitForTimeout(800); }
+    await page.click('.since [data-action="film-again"]', { timeout: 3000 });
+    await page.waitForTimeout(600);
+    if (!(await page.locator('.film-bar').count())) errors.push('film: Watch again does not play the film');
+    await page.click('.film-bar [data-action="film-skip"]', { timeout: 3000 });
+    await page.waitForTimeout(300);
+    if ((await page.locator('.film-bar').count()) || (await page.evaluate(() => !!window.__ww2.ui.film))) errors.push('film: Skip does not end the film');
+    if (!(await page.locator('.since').count())) errors.push('film: the Since card is not back after Skip');
+  }],
+  ['04-menu-off', async (page) => {
+    await page.click('[data-action="menu"]', { timeout: 3000 });
+    const btn = page.locator('.menu [data-action="film-toggle"]');
+    if (!/: on$/.test((await btn.innerText().catch(() => '')).trim())) errors.push('film: the Menu does not show the film as on');
+    await btn.click({ timeout: 3000 });
+    await page.waitForTimeout(200);
+    const v = await page.evaluate(() => localStorage.getItem('ww2-film'));
+    if (v !== 'off') errors.push(`film: the Menu switch does not turn the film off (${v})`);
   }],
 ]);
 

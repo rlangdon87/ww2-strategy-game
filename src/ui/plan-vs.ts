@@ -31,7 +31,7 @@ export function forgetPlan(ui: UI, id: string): void {
 export function planVsOn(ui: UI): boolean {
   const game = ui.game;
   return !!game && !!ui.planVs && !game.gameOver && ui.planVs.turn === game.turn && ui.planVs.side === game.side
-    && game.side === viewer(game) && (game.phase === 'combat' || game.phase === 'exploit') && !ui.replay;
+    && game.side === viewer(game) && (game.phase === 'combat' || game.phase === 'exploit') && !ui.replay && !ui.film;
 }
 
 export interface PlanOutcome { plan: PlannedArrow; moved: { id: string; from: Hex; to: Hex }[]; left: number; status: 'there' | 'short' | 'stalled' }

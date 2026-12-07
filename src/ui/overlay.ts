@@ -19,7 +19,7 @@ const short = (name: string) => name.replace(/ (Corps|Division|Panzer Corps)$/, 
 // Where the "was here" ghosts sit (square and words), so city labels keep clear of them.
 export function ghostBoxes(ui: UI): { x0: number; x1: number; y0: number; y1: number }[] {
   const s = report(ui)?.since;
-  if (!ui.world || !sinceLive(ui) || !s || ui.replay) return [];
+  if (!ui.world || !sinceLive(ui) || !s || ui.replay || ui.film) return [];
   const g = geo(ui.world), c = g.km * 0.74;
   return s.ghosts.map((gh) => { const [x, y] = g.center(gh.hex); const tw = `${short(gh.name)} was here`.length * 2.3 * 0.58; return { x0: x - c / 2, x1: x + c / 2 + 0.8 + tw, y0: y - c / 2, y1: y + c / 2 }; });
 }
@@ -31,7 +31,7 @@ export function renderClarityLayer(ui: UI): string {
   const me = viewer(game);
   const at = (h: Hex) => g.center(h);
   const s = report(ui)?.since;
-  if (sinceLive(ui) && s && !ui.replay) {
+  if (sinceLive(ui) && s && !ui.replay && !ui.film) {
     // Where your units were before the enemy turn: a faint dashed square, crossed out if the unit was destroyed.
     for (const gh of s.ghosts) {
       const [x, y] = at(gh.hex);
