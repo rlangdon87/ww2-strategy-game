@@ -43,9 +43,6 @@ button.link { background: none; border: 0; padding: 0; color: var(--muted); font
 .track .d { position: relative; padding: 3px 7px; border-radius: 6px; color: var(--muted); background: #222b35; white-space: nowrap; }
 .track .d.past { opacity: .45; }
 .track .d.now { background: var(--accent); color: #1b1404; font-weight: 700; }
-.track .mk { position: absolute; bottom: 1px; height: 2px; width: 38%; border-radius: 1px; }
-.track .mk.own { right: 8%; background: var(--good); }
-.track .mk.foe { left: 8%; background: var(--bad); }
 .stepper { display: flex; gap: 2px; list-style: none; margin: 0; padding: 0; font-size: 12px; }
 .stepper li { display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; color: var(--muted); }
 .stepper li span { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #2a3440; font-size: 11px; }
@@ -251,7 +248,6 @@ svg.map { flex: none; margin: auto; }
 .coach-title { font-weight: 800; font-size: 16px; margin-bottom: 4px; }
 .card.coach .primary { margin-top: 10px; }
 @media (max-width: 1500px) {
-  .topbar { flex-wrap: wrap; row-gap: 4px; }
   .track .d:not(.now) { display: none; }
   .goalbar { margin-left: 0; }
   .goalbar .bar { display: none; }
@@ -610,18 +606,6 @@ svg.ic.gold { color: var(--accent); }
 .aim-step.hl-pin, .aim-main.hl-pin { box-shadow: inset 0 0 0 2px #c99a1e; }
 @media (max-width: 1250px) { .aimstrip .gen-chip b, .chip-d { display: none; } }
 /* Victory tug meter in the top bar. */
-.goalbar.tug { display: grid; grid-template-columns: auto 200px auto auto; grid-template-rows: auto auto; column-gap: 7px; row-gap: 1px; align-items: center; padding: 2px 8px; }
-.tug-side { font-size: 11.5px; font-weight: 700; color: color-mix(in srgb, var(--side) 45%, #fff); }
-.tug-track { position: relative; height: 10px; border-radius: 5px; background: #2a3440; overflow: visible; }
-.tz { position: absolute; top: 0; bottom: 0; }
-.tz.a { left: 0; border-radius: 5px 0 0 5px; background: color-mix(in srgb, var(--side) 75%, #6f8fd8); }
-.tz.d { background: repeating-linear-gradient(135deg, #4a5563 0 4px, #3b4552 4px 8px); }
-.tz.g { border-radius: 0 5px 5px 0; background: color-mix(in srgb, var(--side) 80%, #9aa49a); }
-.tug-mark { position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1.5px #141a21, 0 0 6px rgba(255,255,255,.5); transition: left .9s cubic-bezier(.3,.9,.3,1); }
-.tug-cap { grid-column: 2 / 4; font-size: 10.5px; color: var(--muted); text-align: center; line-height: 1.1; }
-.goalbar.tug .why { grid-row: 1 / 3; grid-column: 4; }
-.goalbar.tug.pulse .tug-mark { animation: tugpulse 1s ease-out 3; }
-@keyframes tugpulse { 50% { box-shadow: 0 0 0 1.5px #141a21, 0 0 0 7px rgba(245,197,66,.55); } }
 /* Orders as a hand of tiles. */
 .card.orders .card-h .cp { gap: 2px; }
 .cp svg.ic { color: #3a4654; }
@@ -824,3 +808,41 @@ svg.ic.gold { color: var(--accent); }
 .ab-chip.bad { color: #f2a19a; background: rgba(224, 90, 79, .16); }
 .ab-chip.stuck { cursor: pointer; }
 .ab-chip.stuck:hover { background: rgba(224, 90, 79, .28); }
+
+/* ---------- top bar groups and victory meter (10.5c.3) ---------- */
+.topbar { gap: 14px; min-height: 52px; padding: 6px 12px; }
+.tb-left, .tb-right { display: flex; align-items: center; gap: 10px; flex: none; }
+.tb-mid { flex: 1 1 auto; display: flex; justify-content: center; min-width: 0; }
+.tb-right { gap: 2px; }
+.topbar .icon-btn { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 8px; }
+.topbar .menu-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 8px; border: 1px solid #334050; color: var(--text); }
+.topbar .menu-btn.on, .topbar .menu-btn:hover { border-color: var(--accent); }
+.topbar .howto-btn { border-radius: 8px; }
+.topbar .ghost:hover { background: rgba(255, 255, 255, .06); }
+.track .turn-of { color: var(--muted); font-size: 12px; margin-left: 2px; }
+.track .d.has-mk { padding-right: 9px; }
+.track .mks { position: absolute; top: -6px; right: -5px; display: flex; gap: 1px; }
+.track .mk { display: grid; place-items: center; width: 13px; height: 13px; border-radius: 50%; font-style: normal; font-size: 10px; font-weight: 800; line-height: 1; border: 1.5px solid var(--ink); }
+.track .mk.own { background: var(--good); color: #0b2a14; }
+.track .mk.foe { background: #e05a4f; color: #fff; }
+
+.goalbar.tug { margin: 0; display: grid; grid-template-columns: auto minmax(160px, 260px) auto; align-items: start; column-gap: 9px; padding: 5px 10px 3px; border-radius: 10px; }
+.goalbar.tug:hover { border-color: #3a4655; background: rgba(255, 255, 255, .03); }
+.tug-side { font-size: 12.5px; font-weight: 800; letter-spacing: .01em; line-height: 14px; }
+.tug-side.a { color: #8fb3ff; }
+.tug-side.g { color: #c8d4c2; }
+.tug-track { position: relative; height: 14px; margin-bottom: 15px; border-radius: 7px; background: #2b3542; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+.tz { position: absolute; top: 0; bottom: 0; }
+.tz.a { left: 0; border-radius: 7px 0 0 7px; background: linear-gradient(180deg, #6f9bff, #3f6fe0); }
+.tz.d { background: #3a4553; }
+.tz.g { border-radius: 0 7px 7px 0; background: linear-gradient(180deg, #c9d6c3, #92a48c); }
+.tug-notch { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 3px solid #f5c542; margin-left: -1.5px; border-radius: 2px; }
+.tug-goal, .tug-goal-in { color: #f5c542; font-weight: 800; }
+.tug-goal { position: absolute; top: 19px; left: 0; transform: translateX(-50%); font-size: 11px; line-height: 12px; white-space: nowrap; }
+.tug-mark { position: absolute; top: -5px; width: 8px; height: 24px; margin-left: -4px; border-radius: 4px; background: #fff; box-shadow: 0 0 0 2px #10161d, 0 1px 6px rgba(0, 0, 0, .6); transition: left .9s cubic-bezier(.3,.9,.3,1); }
+.tug-now { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); font-size: 11px; line-height: 12px; font-weight: 800; color: #fff; white-space: nowrap; }
+.tug-now .fu { color: var(--muted); font-weight: 600; }
+.goalbar.tug.pulse .tug-mark { animation: tugpulse 1s ease-out 3; }
+@keyframes tugpulse { 50% { box-shadow: 0 0 0 2px #10161d, 0 0 0 8px rgba(245,197,66,.6); } }
+@media (max-width: 1250px) { .goalbar.tug { grid-template-columns: auto minmax(140px, 200px) auto; } }
+@media (max-width: 1150px) { .topbar { gap: 10px; } .tug-side { font-size: 11.5px; } }
