@@ -153,7 +153,8 @@ export const cardHeld = (ui: UI) => ui.tutorial !== null && !!COACH[ui.tutorial]
 
 // ---------- aim strip ----------
 // The plan's goal in the plan's own words, and whether it is on track right now.
-export function aimOf(world: World, game: GameState, me: Side): { label: string; goal: string; status: '' | 'on' | 'off' | 'done' | 'missed'; missing: string[] } {
+export type Aim = { label: string; goal: string; status: '' | 'on' | 'off' | 'due' | 'done' | 'missed'; missing: string[]; left?: number; places?: string; when?: string; pts?: string };
+export function aimOf(world: World, game: GameState, me: Side): Aim {
   const o = game.objectives?.find((x) => x.source === `plan:${me}`);
   if (!o) return { label: '', goal: world.scenario.sides[me].goal, status: '', missing: [] };
   const holds = (name: string) => {
@@ -169,8 +170,10 @@ export function aimOf(world: World, game: GameState, me: Side): { label: string;
   const why = (n: string) => { const p = world.scenario.places.find((x) => x.name === n); return p && game.owners[hexKey(p.hex!)] === me ? `${n} (needs a unit in it, in supply)` : n; };
   const list = o.hold.length > 1 ? `${o.hold.slice(0, -1).join(', ')} ${o.any ? 'or' : '+'} ${o.hold[o.hold.length - 1]}` : o.hold[0];
   const when = o.atEndOfTurn === 'end' ? 'at the end' : `on ${dateOf(world, o.atEndOfTurn)}`;
-  const status = o.done === 'won' ? 'done' : o.done === 'failed' ? 'missed' : ok ? 'on' : 'off';
-  return { label: o.label, goal: `hold ${list}${o.supplied ? ' (in supply)' : ''} ${when} (${fmtPts(o.points)})`, status, missing: o.any && ok ? [] : missing.map(why) };
+  const left = typeof o.atEndOfTurn === 'number' ? o.atEndOfTurn - game.turn : world.scenario.turns - game.turn;
+  // Not holding it yet is normal early on: only call it off track when the deadline is this turn or next.
+  const status = o.done === 'won' ? 'done' : o.done === 'failed' ? 'missed' : ok ? 'on' : left <= 1 ? 'off' : 'due';
+  return { left, places: list, when: o.atEndOfTurn === 'end' ? 'end' : dateOf(world, o.atEndOfTurn), pts: fmtPts(o.points), label: o.label, goal: `hold ${list}${o.supplied ? ' (in supply)' : ''} ${when} (${fmtPts(o.points)})`, status, missing: o.any && ok ? [] : missing.map(why) };
 }
 
 export function renderAimStrip(ui: UI): string {
@@ -181,12 +184,13 @@ export function renderAimStrip(ui: UI): string {
   const plan = planOf(world, game, me);
   const tip = ui.tutorial === null ? plan?.advice?.find((x) => x.from <= game.turn && game.turn <= x.to) : undefined;
   const who = plan?.advisor ? plan.advisor.split(',')[0].split(' ').pop() : '';
-  const st = { '': '', on: '<span class="aim-ok">on track</span>', off: '<span class="aim-off">off track</span>', done: '<span class="aim-ok">done ✓</span>', missed: '<span class="aim-off">missed</span>' }[a.status];
-  const why = a.status === 'off' && a.missing.length ? `Not held yet: ${a.missing.join(', ')}.` : '';
+  const st = { '': '', on: '<span class="aim-st ok">✓ on track</span>', off: '<span class="aim-st off">⚠ off track</span>', due: `<span class="aim-st due">${a.left} turns left</span>`, done: '<span class="aim-st ok">✓ done</span>', missed: '<span class="aim-st off">✗ missed</span>' }[a.status];
+  const why = (a.status === 'off' || a.status === 'due') && a.missing.length ? `Not held yet: ${a.missing.join(', ')}.` : '';
   const busy = !!(ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen);
-  return `<button class="aimstrip ${busy ? 'narrow' : ''}" data-action="dock" data-card="goal" title="${`${a.label ? `${a.label}: ${a.goal}. ` : a.goal} ${why} ${tip ? `Advice: ${tip.text}` : ''} Click for your goal and plan.`.replace(/"/g, '&quot;')}">
-    <span class="aim-chip">Aim</span><span class="aim-goal">${a.label ? `<b>${a.label}:</b> ${a.goal}` : a.goal}${st ? ` · ${st}` : ''}</span>
-    ${tip ? `<span class="aim-now"><b>Now:</b> “${tip.text}”${who ? ` <span class="muted">– ${who}</span>` : ''}</span>` : ''}</button>`;
+  // Compact and icon-led: target places, date, points and status. The general's words live in the Advice tab (💬 opens it).
+  const body = a.places ? `<b>${a.places}</b><span class="aim-when">📅 ${a.when === 'end' ? 'at the end' : a.when}</span><span class="aim-pts">${a.pts}</span>` : `<span class="aim-goal">${a.goal}</span>`;
+  return `<div class="aimstrip ${busy ? 'narrow' : ''}"><button class="aim-main" data-action="dock" data-card="goal" title="${`${a.label ? `${a.label}: ${a.goal}. ` : a.goal} ${why} Click for your goal and plan.`.replace(/"/g, '&quot;')}">
+    <span class="aim-ico">🎯</span>${body}${st}</button>${tip ? `<button class="aim-tip" data-action="dock" data-card="advice" title="${`${who ? `${who}: ` : ''}${tip.text}`.replace(/"/g, '&quot;')}">💬</button>` : ''}</div>`;
 }
 
 // The unit card sits beside the selected counter: to its left, or to its right near the left edge.

@@ -1,0 +1,49 @@
+{
+  "_readme": "Balance values for the v2 grand-strategy layer. Starting points from the design doc, to be tuned by AI-vs-AI campaign sims. Combat numbers are a placeholder auto-resolve until the battle bridge lands.",
+  "campaign": { "turns": 10 },
+  "mobilisation": {
+    "peace": { "share": 0.15, "willCost": 0 },
+    "war": { "share": 0.35, "willCostIfLosing": 1 },
+    "total": { "share": 0.55, "willCost": 1 }
+  },
+  "occupiedIndustryShare": 0.5,
+  "tributeShare": 0.25,
+  "carryOverIP": true,
+  "costs": { "infantry": 2, "armour": 4, "air": 4, "fleet": 5, "uboat": 3, "fort": 3, "repair": 1 },
+  "buildDelay": { "infantry": 1, "armour": 2, "air": 1, "fleet": 2, "uboat": 1, "fort": 1 },
+  "maxStrength": { "infantry": 8, "armour": 8, "air": 6, "fleet": 8, "uboat": 8 },
+  "maxFortLevel": 3,
+  "fortressStartLevel": 2,
+  "movement": { "infantry": 1, "armour": 2, "air": 2, "fleet": 2, "uboat": 2 },
+  "majorOffensives": {
+    "perSide": 1,
+    "extra": [{ "nation": "ussr", "from": "1941-summer", "count": 1 }]
+  },
+  "combat": {
+    "armourFactor": 1.5,
+    "airSupportPerStrength": 0.5,
+    "terrainDefence": { "clear": 1, "forest": 1.25, "hills": 1.25, "mountain": 1.5, "marsh": 1.25, "desert": 1, "arctic": 1.5 },
+    "fortDefencePerLevel": 0.25,
+    "outOfSupplyFactor": 0.5,
+    "noOilFactor": 0.5,
+    "noise": 0.5,
+    "bandThresholds": { "decisiveWin": 1.0, "win": 0.2, "loss": -0.7 },
+    "losses": {
+      "decisiveWin": { "attacker": 0.1, "defender": 0.6 },
+      "win": { "attacker": 0.2, "defender": 0.35 },
+      "loss": { "attacker": 0.3, "defender": 0.15 },
+      "decisiveLoss": { "attacker": 0.45, "defender": 0.05 }
+    },
+    "willLoss": {
+      "decisiveWin": { "attacker": 0, "defender": 2 },
+      "win": { "attacker": 0, "defender": 1 },
+      "loss": { "attacker": 1, "defender": 0 },
+      "decisiveLoss": { "attacker": 2, "defender": 0 }
+    },
+    "encircledWillLoss": 1
+  },
+  "supply": { "attrition": 1 },
+  "resources": { "ironCutIndustryFactor": 0.8 },
+  "shipping": { "start": 8, "fullAt": 8, "halfAt": 4, "importBonus": { "uk": 3 } },
+  "victory": { "drawMargin": 4 }
+}

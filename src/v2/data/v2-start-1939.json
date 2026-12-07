@@ -1,0 +1,178 @@
+{
+  "_readme": "Standard start: autumn 1939, Poland already divided under the Nazi-Soviet Pact. Forces are army groups (strength points), air fleets and naval fleets at game scale. Placeholder numbers for sim tuning, not final values.",
+  "id": "europe-1939",
+  "name": "Europe, September 1939",
+  "initiative": "axis",
+  "majors": {
+    "germany": {
+      "capital": "berlin",
+      "mobilisation": "war",
+      "will": null,
+      "tradeWith": ["romania", "ussr", "sweden"]
+    },
+    "uk": {
+      "capital": "southeast_england",
+      "mobilisation": "war",
+      "will": 7,
+      "capitalLostWill": 3
+    },
+    "france": {
+      "capital": "paris",
+      "mobilisation": "war",
+      "will": 5,
+      "capitalLostWill": 3
+    },
+    "italy": {
+      "capital": "central_italy",
+      "mobilisation": "peace",
+      "will": null,
+      "tradeWith": ["romania"]
+    },
+    "ussr": {
+      "capital": "moscow",
+      "mobilisation": "war",
+      "will": null,
+      "capitalLostWill": 2
+    }
+  },
+  "nationStatus": {
+    "poland": "conquered"
+  },
+  "control": {
+    "west_poland": "germany",
+    "warsaw": "germany",
+    "south_poland": "germany",
+    "east_poland": "ussr"
+  },
+  "forts": { "south_germany": 1 },
+  "flags": {
+    "pact": true
+  },
+  "surrender": {
+    "france": {
+      "occupy": ["france_north", "paris", "france_west", "france_east"],
+      "text": "France signs an armistice. The north and the Atlantic coast are occupied; Vichy France stays neutral."
+    }
+  },
+  "units": [
+    ["germany", "infantry", 6, "rhineland"],
+    ["germany", "infantry", 4, "rhineland"],
+    ["germany", "infantry", 3, "south_germany"],
+    ["germany", "armour", 3, "warsaw"],
+    ["germany", "armour", 2, "west_poland"],
+    ["germany", "infantry", 4, "warsaw"],
+    ["germany", "infantry", 2, "north_germany"],
+    ["germany", "infantry", 2, "east_prussia"],
+    ["germany", "air", 3, "berlin"],
+    ["germany", "air", 2, "rhineland"],
+    ["germany", "fleet", 2, "north_sea"],
+    ["germany", "uboat", 2, "atlantic"],
+    ["france", "infantry", 7, "france_east"],
+    ["france", "infantry", 5, "france_north"],
+    ["france", "armour", 2, "paris"],
+    ["france", "infantry", 2, "paris"],
+    ["france", "infantry", 2, "france_south"],
+    ["france", "infantry", 2, "french_north_africa"],
+    ["france", "air", 2, "paris"],
+    ["france", "fleet", 3, "west_med"],
+    ["france", "fleet", 1, "atlantic"],
+    ["uk", "infantry", 2, "france_north"],
+    ["uk", "infantry", 2, "england_wales"],
+    ["uk", "infantry", 1, "southeast_england"],
+    ["uk", "infantry", 1, "egypt"],
+    ["uk", "infantry", 1, "malta"],
+    ["uk", "air", 3, "southeast_england"],
+    ["uk", "fleet", 4, "north_sea"],
+    ["uk", "fleet", 2, "atlantic"],
+    ["uk", "fleet", 2, "east_med"],
+    ["italy", "infantry", 4, "north_italy"],
+    ["italy", "infantry", 2, "south_italy"],
+    ["italy", "infantry", 3, "libya"],
+    ["italy", "infantry", 1, "albania"],
+    ["italy", "air", 2, "central_italy"],
+    ["italy", "fleet", 3, "east_med"],
+    ["ussr", "infantry", 4, "east_poland"],
+    ["ussr", "infantry", 4, "byelorussia"],
+    ["ussr", "infantry", 4, "kiev"],
+    ["ussr", "infantry", 3, "leningrad"],
+    ["ussr", "infantry", 3, "moscow"],
+    ["ussr", "armour", 2, "moscow"],
+    ["ussr", "air", 3, "moscow"],
+    ["ussr", "fleet", 1, "baltic"]
+  ],
+  "garrisonDefault": 1,
+  "garrisons": {
+    "belgium": 3,
+    "netherlands": 2,
+    "switzerland": 2,
+    "finland": 2,
+    "greece": 2,
+    "yugoslavia": 2,
+    "turkey": 2,
+    "spain": 3,
+    "romania": 2,
+    "hungary": 1,
+    "sweden": 1
+  },
+  "resources": {
+    "oil": {
+      "needs": ["germany", "italy"],
+      "regions": ["romania", "caucasus"]
+    },
+    "iron": {
+      "needs": ["germany"],
+      "regions": ["north_sweden"],
+      "winterRoute": "north_norway",
+      "summerRoute": "baltic"
+    }
+  },
+  "events": [
+    {
+      "id": "italy-joins",
+      "text": "Italy declares war on France and Britain.",
+      "from": "1940-summer",
+      "if": {
+        "anyOf": [
+          {
+            "willAtMost": {
+              "france": 3
+            }
+          },
+          {
+            "status": {
+              "france": "surrendered"
+            }
+          }
+        ]
+      },
+      "then": {
+        "join": {
+          "italy": "axis"
+        },
+        "mobilise": {
+          "italy": "war"
+        }
+      }
+    }
+  ],
+  "ai": {
+    "noAttacksBefore": { "france": "1940-spring", "uk": "1940-spring" },
+    "neutralTargets": {
+      "germany": [
+        {
+          "from": "1940-spring",
+          "nations": ["belgium", "netherlands", "luxembourg", "denmark", "norway"]
+        },
+        {
+          "from": "1941-spring",
+          "nations": ["yugoslavia", "greece"]
+        },
+        {
+          "from": "1941-summer",
+          "nations": ["ussr"]
+        }
+      ]
+    }
+  },
+  "historicalAxisRegions1941": ["rhineland", "north_germany", "berlin", "south_germany", "silesia", "east_prussia", "austria", "bohemia", "west_poland", "warsaw", "south_poland", "east_poland", "france_north", "paris", "france_west", "belgium", "netherlands", "luxembourg", "denmark", "south_norway", "north_norway", "north_italy", "central_italy", "south_italy", "sicily", "albania", "libya", "yugoslavia", "greece", "crete", "slovakia", "hungary", "romania", "bulgaria", "finland", "baltic_states", "byelorussia", "kiev", "odessa"]
+}
