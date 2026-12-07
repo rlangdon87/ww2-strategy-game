@@ -28,7 +28,7 @@
     "id": "rundstedt",
     "name": "Gerd von Rundstedt",
     "style": "methodical",
-    "blurb": "Methodical: picks one point of main effort and masses there before he attacks.",
+    "blurb": "Army Group A. Methodical and wary of his open flank: he picks one point of main effort and masses there before he attacks.",
     "signature": {
      "name": "Schwerpunkt",
      "text": "The attack he massed for goes in with everything behind it."
@@ -51,10 +51,10 @@
     "id": "gamelin",
     "name": "Maurice Gamelin",
     "style": "rigid",
-    "blurb": "Slow to react and rigid: he waits to be sure of the German axis, then holds every line.",
+    "blurb": "Runs the war from the fortress of Vincennes, far from the front: slow to be sure of the German axis, then holds every line.",
     "signature": {
      "name": "Conquer or die",
-     "text": "When the breach is plain, the reserves go to it and the line is told to hold to the last."
+     "text": "His order of 17 May: a unit that cannot advance must die where it stands. Once the breach is plain, the reserves go to it and the line holds."
     }
    }
   }
@@ -976,7 +976,7 @@
    "id": "grounded",
    "name": "Fog over the Meuse",
    "side": "allied",
-   "text": "Two days of low cloud: no Stuka strikes or Luftwaffe cover on turns 1 and 2.",
+   "text": "On the real 13 May the sky over Sedan was clear. Here low cloud hangs over the Meuse: no Stuka strike or Fighter umbrella on turns 1 and 2.",
    "effects": [
     {
      "kind": "blockOrder",
@@ -998,7 +998,7 @@
    "id": "b1-fuelled",
    "name": "The B1 bis are fuelled",
    "side": "allied",
-   "text": "The 2e and 3e DCR come up complete, with their fuel trucks: full strength, and they lose Fuel-hungry.",
+   "text": "The 2e DCR was scattered off its trains and the 3e DCR stalled refuelling on 14 May. Here both come up complete: full strength, and they lose Fuel-hungry.",
    "effects": [
     {
      "kind": "traits",
@@ -1047,7 +1047,7 @@
    "id": "bridging-ready",
    "name": "The bridging columns are up front",
    "side": "german",
-   "text": "Kleist's bridging trains got through the Ardennes jams: Pontoon bridge is free on turns 1 and 2.",
+   "text": "The first tank bridge at Sedan was ready only on the night of 13 May. Here the bridging columns are up early: Pontoon bridge is free on turns 1 and 2.",
    "effects": [
     {
      "kind": "freeOrder",
@@ -1065,7 +1065,7 @@
     "id": "rundstedt",
     "name": "Gerd von Rundstedt",
     "style": "methodical",
-    "blurb": "Methodical: picks one point of main effort and masses there before he attacks.",
+    "blurb": "Army Group A. Methodical and wary of his open flank: he picks one point of main effort and masses there before he attacks.",
     "signature": {
      "name": "Schwerpunkt",
      "text": "The attack he massed for goes in with everything behind it."
@@ -1075,10 +1075,10 @@
     "id": "guderian",
     "name": "Heinz Guderian",
     "style": "bold",
-    "blurb": "Fast and bold: takes risks, prefers hasty attacks and outruns his supply.",
+    "blurb": "\"Fast Heinz\" of XIX Panzer Corps, here with the whole front: takes risks, prefers hasty attacks and will outrun his supply.",
     "signature": {
-     "name": "Drive on",
-     "text": "Once over the Meuse, his panzers drive on past their orders: +1 movement for one turn."
+     "name": "Reconnaissance in force",
+     "text": "Once over the Meuse he drives on past his orders, as on 17 May: German tanks and motorised units get +1 movement for one turn."
     }
    }
   ],
@@ -1087,17 +1087,17 @@
     "id": "gamelin",
     "name": "Maurice Gamelin",
     "style": "rigid",
-    "blurb": "Slow to react and rigid: he waits to be sure of the German axis, then holds every line.",
+    "blurb": "Runs the war from the fortress of Vincennes, far from the front: slow to be sure of the German axis, then holds every line.",
     "signature": {
      "name": "Conquer or die",
-     "text": "When the breach is plain, the reserves go to it and the line is told to hold to the last."
+     "text": "His order of 17 May: a unit that cannot advance must die where it stands. Once the breach is plain, the reserves go to it and the line holds."
     }
    },
    {
     "id": "georges",
     "name": "Alphonse Georges",
     "style": "counterpuncher",
-    "blurb": "Counterpuncher: throws his armour at any panzer that runs ahead of its support.",
+    "blurb": "Gamelin's commander of the North-East Front, here with a free hand: he throws his armour at any panzer that runs ahead of its support.",
     "signature": {
      "name": "Counterstroke",
      "text": "A panzer unit runs ahead of its support: Counterattack is free that turn."
