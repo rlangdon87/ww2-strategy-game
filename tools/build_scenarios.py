@@ -61,7 +61,9 @@ GERMAN = [
     # Reserves
     U("g-xl", "XL Corps (reserve)", "german", "infantry", (6.72, 50.30), turn=3),
     U("g-xliv", "XLIV Corps (reserve)", "german", "infantry", (6.72, 50.65), turn=4),
-    U("g-xxxix", "XXXIX Motorised Corps", "german", "motorized", (6.72, 49.95), turn=5),
+    # XXXIX Corps was formed in Holland on 13 May from reserve infantry. The motorised reserve that followed the panzers
+    # through the Ardennes was the SS-Totenkopf Division, released by OKH on 16 May; it fought at Arras on 21 May.
+    U("g-xxxix", "SS-Totenkopf Division (OKH reserve)", "german", "motorized", (6.72, 49.95), turn=5),
 ]
 ALLIED = [
     # Netherlands
@@ -97,10 +99,12 @@ ALLIED = [
     # French 9th Army, thin on the Meuse
     U("a-9-ii", "French II Corps (9th Army)", "allied", "infantry", (4.30, 50.16), "green"),
     U("a-9-xi", "French XI Corps (9th Army)", "allied", "infantry", (4.52, 50.05), "green"),
-    U("a-9-xli", "French XLI Corps (9th Army)", "allied", "infantry", (4.66, 49.86), "green"),
+    # French corps that share a number with a German corps near Sedan are named after their commanders, so the two
+    # XLIs and XVIIIs are not mixed up (newcomer review, round 11): Libaud (XLI) and Doyen (XVIII).
+    U("a-9-xli", "Libaud's corps (XLI, 9th Army)", "allied", "infantry", (4.66, 49.86), "green"),
     # French 2nd Army at Sedan
     U("a-2-x", "French X Corps (2nd Army)", "allied", "infantry", (4.95, 49.63), "green"),
-    U("a-2-xviii", "French XVIII Corps (2nd Army)", "allied", "infantry", (5.22, 49.58)),
+    U("a-2-xviii", "Doyen's corps (XVIII, 2nd Army)", "allied", "infantry", (5.22, 49.58)),
     U("a-2-col", "Colonial Corps (3rd Army)", "allied", "infantry", (5.40, 49.44)),
     # Maginot Line
     U("a-mag1", "Maginot sector Montmedy", "allied", "fortress", (5.62, 49.47)),
@@ -169,7 +173,7 @@ MECH_DE = {"side": "german", "mech": True}
 CAMPAIGN_PLANS = {
     "german": [
         {"id": "g1", "name": "Sichelschnitt", "historical": True, "aiWeight": 35,
-         "blurb": "The sickle cut: three panzer corps through the Ardennes to Sedan, then west to the sea.",
+         "blurb": "The sickle cut: three panzer corps through the Ardennes to the Meuse at Sedan, Monthermé and Dinant, then west to the sea.",
          "gain": "Blitz advance is free on turn 1.", "give": "Little armour in the north: no second punch if the Meuse holds.",
          "watch": "An Allied reserve waiting behind the Meuse.",
          "effects": [{"kind": "freeOrder", "id": "blitz", "from": 1, "to": 1}],
@@ -231,7 +235,7 @@ CAMPAIGN_PLANS = {
          "objective": {"label": "Army in being", "hold": ["Lille", "Arras"], "atEndOfTurn": "end", "points": 5,
                        "maxPocketed": {"count": 1, "nations": ["fr", "uk"]}},
          "reveal": {"endOfTurn": 1}, "aiAdvance": None,
-         "history": "Gamelin allowed an Escaut deployment in late September 1939; it was never adopted as the formal plan."},
+         "history": "Plan E, Gamelin's first plan of September 1939: hold the Escaut. It was dropped for the Dyle plan on 9 November 1939."},
     ],
 }
 QUICK_PLANS = {
@@ -276,10 +280,10 @@ def A(f, t, text): return {"from": f, "to": t, "text": text}
 ADVICE = {
     "g1": ("General Heinz Guderian, XIX Panzer Corps", [
         A(1, 1, "Play the free Blitz advance first, then drive XIX Panzer down the Ardennes roads to within two hexes of Sedan. It is a long way: every move counts."),
-        A(2, 2, "Cross at Sedan on 13 May: Pontoon bridge on XIX, Stuka strike on the Sedan defender, then attack and advance in. Holding Sedan at the end of this turn pays +2."),
+        A(2, 2, "Cross at Sedan on 13 May: Pontoon bridge on XIX Panzer, Stuka strike on the Sedan defender, then attack and advance in. Holding Sedan at the end of this turn pays +2."),
         A(3, 4, "Don't wait for the infantry. Drive west for Abbeville by 22 May (tempo bonus) and leave infantry to hold the flank at Stonne."),
         A(5, 6, "Reach the sea by 25 May, then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."),
-        A(7, 9, "Take Dunkirk by 3 June before they get away by sea. Every unit you trap counts double."),
+        A(7, 9, "Take Dunkirk by 3 June before they get away by sea. Every unit that surrenders in a pocket is worth 2 extra points."),
         A(10, 15, "Turn south over the Somme. Paris by 12 June is worth a big tempo bonus, and it may end the war."),
     ]),
     "g2": ("General Franz Halder, Chief of the General Staff", [
@@ -296,12 +300,12 @@ ADVICE = {
     ]),
     "a1": ("General Gaston Billotte, 1st Army Group", [
         A(1, 2, "Move fast to the Dyle and Antwerp. Hold Antwerp, Brussels and Namur through 22 May."),
-        A(3, 5, "Watch the south: if the Germans cross at Sedan, move the reserves and rail units to block the road west."),
-        A(6, 9, "If you are being cut off, fall back to the coast and get units out of Dunkirk by sea."),
+        A(3, 5, "Watch the south: if the Germans cross at Sedan, use Rail reserves to block the road west."),
+        A(6, 9, "If you are being cut off, fall back to the coast and use Evacuate by sea at Dunkirk."),
         A(10, 15, "Hold the Somme and the Aisne, and keep Paris covered."),
     ]),
     "a2": ("General Alphonse Georges, North-East Front", [
-        A(1, 3, "Hold the Dyle, but keep the 7th Army behind the Meuse and the Aisne. Rail moves are cheaper: use them."),
+        A(1, 3, "Hold the Dyle, but keep the 7th Army behind the Meuse and the Aisne. Rail reserves costs 1 less: use it."),
         A(4, 7, "Seal the hinge: hold Namur, Laon and Reims through 28 May. Counterattack any panzers that cross the Meuse."),
         A(8, 15, "Keep the line whole and Paris covered. Every turn the Germans lose costs them points."),
     ]),
@@ -311,20 +315,20 @@ ADVICE = {
         A(10, 15, "Fall back in good order. Keep Paris covered and make the Germans pay for every city."),
     ]),
     "gq1": ("General Heinz Guderian, XIX Panzer Corps", [
-        A(1, 1, "Every Stuka on Sedan. Strike the defenders there first, then attack with Schwerpunkt (free near Sedan)."),
-        A(2, 2, "Hold Sedan this turn for the bridgehead goal and the tempo bonus. Get armour over the Meuse."),
+        A(1, 1, "Every Stuka on Sedan: Stuka strike on the Sedan defender first, then Schwerpunkt on Sedan (free there), then attack."),
+        A(2, 2, "Pontoon bridge on XIX Panzer to get the armour over the Meuse, then hold Sedan at the end of this turn for the bridgehead goal and the tempo bonus."),
         A(3, 4, "Drive west on Montcornet. Take it by 21 May for the tempo bonus. Leave infantry to hold Stonne."),
         A(5, 5, "Last turn: hold what you have. Cities taken on the very last move don't count."),
     ]),
     "gq2": ("General Georg-Hans Reinhardt, XLI Panzer Corps", [
-        A(1, 1, "Cross at Sedan and at Charleville together. Pontoon bridges are free: put one at each crossing."),
+        A(1, 1, "Cross at Sedan and at Charleville together. Pontoon bridge is free: put one at each crossing."),
         A(2, 3, "Hold both Sedan and Charleville, each with a unit in supply, at the end of 18 May for the Two bridgeheads goal."),
         A(4, 4, "Break out west to Montcornet by 21 May, then threaten Laon."),
         A(5, 5, "Last turn: hold what you have. Cities taken on the very last move don't count."),
     ]),
     "aq1": ("General Charles Huntziger, 2nd Army", [
-        A(1, 1, "Blow the bridges (free this turn) and hold the riverbank at Sedan and Charleville."),
-        A(2, 2, "Keep at least one of the two towns at the end of this turn for your secret goal. Air strikes on any tanks that cross."),
+        A(1, 1, "Blow bridges (free this turn) at Sedan and Charleville, then hold the riverbank."),
+        A(2, 2, "Keep at least one of the two towns at the end of this turn for your secret goal. Air strike on any tanks that cross."),
         A(3, 5, "If the bank is lost, fall back to Stonne and the road to Montcornet. Counterattack with the armour."),
     ]),
     "aq2": ("General Charles Huntziger, 2nd Army", [
@@ -340,8 +344,10 @@ for _plans in (CAMPAIGN_PLANS, QUICK_PLANS):
                 _p["advisor"], _p["advice"] = ADVICE[_p["id"]]
 
 DE, AL = "german", "allied"
-def C(id, side, title, date, window, situation, a, b, history):
-    return {"id": id, "side": side, "title": title, "date": date, "window": window, "situation": situation, "options": [a, b], "history": history}
+def C(id, side, title, date, window, situation, a, b, history, when=None):
+    c = {"id": id, "side": side, "title": title, "date": date, "window": window, "situation": situation, "options": [a, b], "history": history}
+    if when is not None: c["when"] = when
+    return c
 def O(label, blurb, effects, historical=False, ai=1):
     o = {"label": label, "blurb": blurb, "effects": effects, "aiWeight": ai}
     if historical: o["historical"] = True
@@ -370,6 +376,16 @@ CARD_HALT1 = lambda window: C("halt1", DE, "The first halt", "17 May", window,
     "Kleist halted Guderian on 17 May. Guderian resigned, then pressed on under a 'reconnaissance in force'.")
 
 CAMPAIGN_CARDS = [
+    # Turning points added by the history pass (Rob, 7 Dec 2026). Each card's "when" says what must be true for it to fire.
+    C("rotterdam", DE, "Rotterdam", "14 May", [1, 4],
+      "German troops are at the gates of Rotterdam, but the Dutch still hold the city and Fortress Holland behind it.",
+      O("Ultimatum: the city or the army", "The Netherlands surrenders now and Germany scores its points. Britain answers by bombing Germany: Allied Air strike costs 1 less for 2 turns.",
+        [{"kind": "surrenderNow", "nation": "nl"},
+         {"kind": "orderCost", "id": "raf", "side": AL, "delta": -1, "turns": 2}], historical=True, ai=3),
+      O("Take it street by street", "Your attacks near Rotterdam get 1 better odds this turn and next. The Dutch fight on.",
+        [{"kind": "columnShift", "shift": 1, "area": area("Rotterdam", 2), "turns": 2}], ai=1),
+      "General Schmidt gave Rotterdam an ultimatum on 14 May. The bombers struck while terms were being agreed, and at least 711 people died in that raid. The Dutch army surrendered that evening.",
+      when={"germanNear": {"places": ["Rotterdam"], "radius": 2}, "notSurrendered": "nl"}),
     C("recon", AL, "Ardennes reconnaissance", "11-12 May", [1, 2],
       "Pilots report long armoured columns in the Ardennes forest. The high command thinks the main blow is in Belgium.",
       O("Believe the pilots", "Pay 1 command point: the German plan is revealed, and if it goes through the Ardennes, 2e DCR and the 6th Army arrive a turn early.",
@@ -386,6 +402,15 @@ CAMPAIGN_CARDS = [
       O("Hold the Dyle", "Units near Brussels, Antwerp and Namur dig in this turn. The armies stay forward.",
         [{"kind": "dig", "filter": {"side": AL, "area": area(["Brussels", "Antwerp", "Namur"], 2)}, "turns": 1}], ai=1),
       "General Billotte ordered the northern armies back from the Dyle on 16 May."),
+    C("dowding", AL, "Dowding's fighters", "15-16 May", [2, 4],
+      "France asks for ten more fighter squadrons. Air Chief Marshal Dowding warns that Britain's own defence is at risk.",
+      O("Keep them in Britain", "Nothing changes now. From 25 May, Evacuate by sea costs 1 less: fighters cover the beaches from home.",
+        [{"kind": "orderCost", "id": "evacuate", "delta": -1, "from": 6, "to": 15}], historical=True, ai=1),
+      O("Send the squadrons", "Air strike costs 1 less for 3 turns. From 25 May, Evacuate by sea costs 1 more: the fighters are lost.",
+        [{"kind": "orderCost", "id": "raf", "delta": -1, "turns": 3},
+         {"kind": "orderCost", "id": "evacuate", "delta": 1, "from": 6, "to": 15}], ai=1),
+      "Dowding warned on 16 May that more fighters for France would leave Britain defenceless. The squadrons stayed home, and later flew over Dunkirk from English bases.",
+      when={"turnFrom": 2}),
     C("hoepner", DE, "Reinforce success", "16-19 May", [2, 5],
       "The breakthrough is in the south. XVI Panzer Corps is still fighting in central Belgium.",
       O("Send Hoepner south", "XVI Panzer leaves now and returns next turn beside your leading armour. For 2 turns, Allied attacks in the north get 1 better odds.",
@@ -440,7 +465,7 @@ CAMPAIGN_CARDS = [
          {"kind": "orderCost", "id": "evacuate", "side": AL, "delta": -1, "turns": 3}], historical=True, ai=1),
       O("Push on to Dunkirk", "No halt, but armour near Dunkirk loses 1 step each from worn-out tanks.",
         [{"kind": "steps", "filter": {"side": DE, "mech": True, "area": area("Dunkirk", 6)}, "delta": -1}], ai=1),
-      "Hitler confirmed Rundstedt's halt on 24 May. It was lifted on the evening of 26 May."),
+      "Hitler confirmed Rundstedt's halt on 24 May. It was lifted on 26 May, and the panzers moved again on the 27th."),
     C("gort", AL, "Gort's choice", "25 May", [5, 9],
       "The Belgian line is giving way. Gort can cover the gap and fall back to the sea, or attack south with the French.",
       O("Cover the north, fall back to the sea", "Evacuation costs 1 less for 3 turns; British units +2 movement now, but can't attack for 2 turns.",
@@ -450,6 +475,15 @@ CAMPAIGN_CARDS = [
         [{"kind": "columnShift", "side": AL, "shift": 1, "turns": 2, "attacker": UK},
          {"kind": "orderCost", "id": "evacuate", "delta": 1, "turns": 2}], ai=1),
       "Gort sent the 5th Division north on 25 May. The evacuation saved about 338,000 men."),
+    C("calais", AL, "Calais", "24-26 May", [5, 8],
+      "Panzers have reached Calais. Its British and French garrison can hold to the last, or get away by sea while the port is open.",
+      O("Hold to the last", "Units in and next to Calais dig in for 2 turns. Next turn, German armour near Calais can't move (it may still attack).",
+        [{"kind": "dig", "filter": {"side": AL, "area": area("Calais", 1)}, "turns": 2},
+         {"kind": "freeze", "filter": {"side": DE, "mech": True, "area": area("Calais", 3)}, "skip": 1, "turns": 1, "mayAttack": True}], historical=True, ai=1),
+      O("Evacuate the garrison", "Evacuate by sea is free at Calais this turn.",
+        [{"kind": "freeOrder", "id": "evacuate", "turns": 1, "area": area("Calais", 1)}], ai=1),
+      "On 25 May London told Brigadier Nicholson to hold Calais, not evacuate. It fell on 26 May. Historians still argue over whether it saved Dunkirk.",
+      when={"germanNear": {"places": ["Calais"], "radius": 3, "mech": True}, "alliedHolds": ["Calais"]}),
     C("leopold", AL, "Leopold's decision", "28 May", [6, 15],
       "Brussels has fallen, and one more city will finish Belgium. King Leopold can surrender the army or fight on to the Yser.",
       O("Capitulate", "Belgium surrenders now and Germany scores its points.", [{"kind": "surrenderNow", "nation": "be"}], historical=True, ai=1),
@@ -465,6 +499,17 @@ CAMPAIGN_CARDS = [
       O("Pursue at once", "Blitz advance is free this turn and next; Allied Dig in costs 1 more next turn.",
         [{"kind": "freeOrder", "id": "blitz", "turns": 2}, {"kind": "orderCost", "id": "digin", "side": AL, "delta": 1, "turns": 2}], ai=1),
       "Germany paused, then attacked across the Somme on 5 June and the Aisne on 9 June."),
+    C("paris", AL, "Paris, open city", "13 June", [10, 15],
+      "German troops are nearing Paris. Weygand can spare the city by declaring it open, or turn it into a fortress.",
+      O("Declare Paris an open city", "Paris is worth 5 less to Germany. Your units in and next to Paris get +2 movement now to leave, and German attacks on Paris get 2 better odds from now on.",
+        [{"kind": "placeVp", "place": "Paris", "delta": -5},
+         {"kind": "moveBonus", "filter": {"side": AL, "area": area("Paris", 1)}, "amount": 2, "turns": 1},
+         {"kind": "columnShift", "side": DE, "shift": 2, "area": area("Paris", 0), "turns": 99}], historical=True, ai=1),
+      O("Fight for every street", "Units in and next to Paris dig in for the rest of the battle. Paris is worth 5 more to Germany if it falls.",
+        [{"kind": "dig", "filter": {"side": AL, "area": area("Paris", 1)}, "turns": 99},
+         {"kind": "placeVp", "place": "Paris", "delta": 5}], ai=1),
+      "The government left Paris on 10 June. Paris was declared an open city on 13 June, and the Germans marched in the next day.",
+      when={"germanNear": {"places": ["Paris"], "radius": 3}, "alliedHolds": ["Paris"]}),
 ]
 QUICK_CARDS = [
     C("sedanCounter", AL, "Counterattack at Sedan", "14 May", [1, 3],
@@ -526,9 +571,12 @@ quick_units = [dict(u) for u in quick_units] + [
     U("a-lafontaine", "Lafontaine group (213e RI, 7e BCC)", "allied", "armor", (4.75, 49.58), steps=2, turn=1),
 ]
 # X Corps' own front-line division at Sedan is the 55e DI, its own counter here: the X Corps counter is the rest of the corps.
+# Likewise Libaud's XLI Corps (9th Army) held Montherme with the 102e DIF, its own counter here, and the 61e DI beside it.
 for u in quick_units:
     if u["id"] == "a-2-x": u["name"] = "X Corps (71e DI, 3e DINA)"
     if u["id"] == "a-55di": u["name"] = "55e DI (X Corps, Sedan)"
+    if u["id"] == "a-9-xli": u["name"] = "61e DI (Libaud's corps, 9th Army)"
+    if u["id"] == "a-102dif": u["name"] = "102e DIF (Libaud's corps, Monthermé)"
 # On 12 May the panzers are already through the Ardennes and at the Meuse.
 moves = {"g-xix": (5.10, 49.74), "g-xli": (4.85, 49.92), "g-xiv": (5.45, 49.80), "g-vi": (5.40, 49.95), "g-xviii": (5.20, 50.05)}
 for u in quick_units:
