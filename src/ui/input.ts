@@ -55,7 +55,7 @@ export function startApp(root: HTMLElement): void {
     else if (ui.overlay === 'howto' || ui.overlay === 'report') ui.overlay = null;
     else if (ui.europe) ui.europe = false;
     else if (ui.menu) ui.menu = false;
-    else resetSelection(ui);
+    else { resetSelection(ui); ui.notice = null; }
     render(ui);
   });
   root.addEventListener('mousedown', () => { root.querySelector('#status')?.classList.remove('on'); });
@@ -640,6 +640,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       break;
     }
     case 'group-clear': ui.group.clear(); break;
+    case 'stuck-why': ui.notice = el.getAttribute('title'); break;
     case 'box-mode':
       ui.boxMode = !ui.boxMode;
       ui.notice = ui.boxMode ? 'Drag a box around the units you want to move together.' : '';

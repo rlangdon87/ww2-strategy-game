@@ -21,7 +21,7 @@ export const EUROPE = europeJson as { bounds: number[]; land: string; borders: s
 export const SAVE_KEY = 'ww2-save-v2';
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 10.5c';
+export const GAME_VERSION = 'Round 10.5c.2';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -237,7 +237,7 @@ export function mapMargins(ui: UI) {
 // ---------- text helpers ----------
 export const PHASES: { id: GameState['phase']; label: string; help: string }[] = [
   { id: 'command', label: 'Orders', help: 'Spend command points on orders that shape this turn, or save them.' },
-  { id: 'move', label: 'Move', help: 'Click one of your units, then a gold hex. ⚔ marks hexes it could attack from; pink hexes are out of supply. Shift-drag or double-click to move a group.' },
+  { id: 'move', label: 'Move', help: 'Click one of your units, then a gold hex. ⚔ marks hexes it could attack from; pink hexes are out of supply. To move several at once, press the Select button (dashed square by the zoom buttons) and drag a box, or Shift-drag.' },
   { id: 'combat', label: 'Attack', help: 'Click an enemy outlined in red to plan an attack and see the odds.' },
   { id: 'exploit', label: 'Exploit', help: 'Tanks and motorised units that did not attack, or that advanced into a gap they opened, move again at half speed.' },
 ];

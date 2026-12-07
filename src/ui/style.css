@@ -502,7 +502,7 @@ abbr.gl { text-decoration: underline dotted rgba(154, 168, 182, .7); text-underl
 .rp-btns { display: flex; gap: 6px; flex: none; }
 /* Roll call */
 .rollcall .rc-sum { font-size: 14px; margin-bottom: 6px; }
-.rc-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 6px; align-items: start; padding: 5px 4px; border-radius: 7px; font-size: 13px; }
+.rc-row { display: grid; grid-template-columns: 1fr 20px 26px; gap: 4px; align-items: center; padding: 2px 4px; border-radius: 7px; font-size: 13px; }
 .rc-row.sel { background: rgba(224, 165, 38, .14); }
 .rc-row .rc-text { cursor: pointer; line-height: 1.35; }
 .rc-row .rc-why { color: var(--muted); font-size: 12px; }
@@ -797,3 +797,30 @@ svg.ic.gold { color: var(--accent); }
 .rc-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; padding: 5px 8px; border-radius: 8px; background: rgba(224, 165, 38, .12); font-size: 12.5px; }
 .rc-group svg.ic { color: var(--accent); }
 .rc-group .link { margin-left: auto; }
+
+/* ---------- roll call as icons (round 10.5c part 2) ---------- */
+.rc-unit { display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 3px 2px; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+.rc-unit b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.rc-unit svg.ic { color: #9fb0c0; flex: none; }
+.rc-row.done .rc-unit b, .rc-row.idle .rc-unit b { color: #94a3b8; font-weight: 500; }
+.rc-st { display: grid; place-items: center; }
+.rc-st .st-act { color: var(--accent); }
+.rc-st .st-warn { color: #e05a4f; }
+.rc-st .st-hold { color: #9fb0c0; }
+.rc-st .st-done { color: var(--good); }
+.rc-st .st-idle { color: var(--muted); }
+.rc-hold { width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border-radius: 6px; color: #9fb0c0; }
+.rc-hold.on { color: var(--accent); border-color: var(--accent); }
+.rc-row .rc-why { grid-column: 1 / -1; color: var(--muted); font-size: 12px; line-height: 1.35; padding: 0 2px 3px 23px; }
+.rc-row.warn .rc-why { color: #f2a19a; }
+.rc-row.hl-on { background: rgba(245, 197, 66, .12); }
+.rc-count { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; color: var(--accent); font-weight: 700; text-transform: none; letter-spacing: 0; }
+.rollcall .card-h { display: flex; align-items: center; gap: 6px; }
+
+/* ---------- bottom bar chips (round 10.5c part 2) ---------- */
+.ab-chip { display: inline-flex; align-items: center; gap: 3px; margin: 0 4px 0 0; padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255, 255, 255, .07); color: #cbd5e1; vertical-align: 1px; white-space: nowrap; }
+.ab-chip.act { color: var(--accent); background: rgba(224, 165, 38, .14); }
+.ab-chip.good { color: var(--good); background: rgba(74, 222, 128, .1); }
+.ab-chip.bad { color: #f2a19a; background: rgba(224, 90, 79, .16); }
+.ab-chip.stuck { cursor: pointer; }
+.ab-chip.stuck:hover { background: rgba(224, 90, 79, .28); }

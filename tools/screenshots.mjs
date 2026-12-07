@@ -84,6 +84,22 @@ await session('desktop', desktop, [
   ['04-unit-selected', async (page) => { await page.locator('g.unit.mine').first().click({ timeout: 5000 }); }],
   ['05-next-phase', click('[data-action="next"]')],
   ['06-enemy-hover', async (page) => { await page.keyboard.press('Escape'); await page.locator('g.unit.foe').first().hover({ timeout: 5000, force: true }); }],
+  ['07-roll-call', async (page) => { await page.mouse.move(5, 400); await page.click('.dock-tab[data-card="units"]', { timeout: 5000 }); }],
+  ['08-hq-supply', async (page) => {
+    // Select the headquarters (flag counter): supply line now, best spot, threat haze; then hover a hex it can reach.
+    await page.locator('g.unit.mine', { has: page.locator('text=/HQ|Gp/') }).first().click({ timeout: 5000 }).catch(async () => { await page.locator('g.unit.mine').last().click({ timeout: 5000 }); });
+    const reach = page.locator('polygon.reach').nth(3);
+    if (await reach.count()) await reach.hover({ force: true, timeout: 3000 }).catch(() => {});
+  }],
+  ['09-box-select', async (page) => {
+    await page.keyboard.press('Escape');
+    const btn = page.locator('.box-btn');
+    if (!(await btn.count())) return;
+    await btn.click({ timeout: 3000 });
+    const b = await page.evaluate(() => { const bs = [...document.querySelectorAll('g.unit.mine')].map((e) => e.getBoundingClientRect()).filter((r) => r.y > 80 && r.bottom < innerHeight - 120 && r.x > 0 && r.right < innerWidth); return bs.length ? { x1: Math.min(...bs.map((r) => r.x)) - 12, y1: Math.min(...bs.map((r) => r.y)) - 12, x2: Math.max(...bs.map((r) => r.right)) + 12, y2: Math.max(...bs.map((r) => r.bottom)) + 12 } : null; });
+    if (!b) return;
+    await page.mouse.move(b.x1, b.y1); await page.mouse.down(); await page.mouse.move(b.x2, b.y2, { steps: 8 }); await page.mouse.up();
+  }],
 ]);
 await session('campaign', desktop, [
   ['01-plans', startBattle('france-1940', 'allied')],
