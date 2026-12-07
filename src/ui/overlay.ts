@@ -85,6 +85,6 @@ export function renderClarityLayer(ui: UI): string {
     }
     o.push(`<circle class="replay-ring" cx="${x}" cy="${y}" r="${(g.R * 1.05).toFixed(2)}" pointer-events="none"/>`);
   }
-  if (o.length) o.unshift('<defs><marker id="threat-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker></defs>');
+  if (o.length) o.unshift('<defs><marker id="threat-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c62828"/></marker></defs>');
   return o.join('');
 }

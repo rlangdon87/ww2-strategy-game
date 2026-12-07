@@ -179,7 +179,7 @@ export function renderSupplyLayer(ui: UI, sel: Unit | undefined): string {
     }
     for (const f of r.atRisk) {
       const [x, y] = g.center(f.hex);
-      o.push(`<g class="cut-risk"><title>${f.name} loses supply if ${sel.name} moves away${r.cutHexes.size ? ' (red-edged hexes still cut it)' : r.partial ? ' (hover a hex to check a move)' : ''}</title><circle cx="${(x - g.R * 0.55).toFixed(2)}" cy="${(y - g.R * 0.55).toFixed(2)}" r="${(g.R * 0.3).toFixed(2)}"/>${mapGlyph('cut', x - g.R * 0.55, y - g.R * 0.55, g.R * 0.38)}</g>`);
+      o.push(`<g class="cut-risk"><title>${f.name} loses supply if ${sel.name} moves away${r.cutHexes.size ? ' (orange-edged hexes still cut it)' : r.partial ? ' (hover a hex to check a move)' : ''}</title><circle cx="${(x - g.R * 0.55).toFixed(2)}" cy="${(y - g.R * 0.55).toFixed(2)}" r="${(g.R * 0.3).toFixed(2)}"/>${mapGlyph('cut', x - g.R * 0.55, y - g.R * 0.55, g.R * 0.38)}</g>`);
     }
   }
   o.push(cutLayer(ui));

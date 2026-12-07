@@ -100,7 +100,7 @@ export type UnitView = {
   steps: number; maxSteps: number;
   big: number; def: boolean; name: string;
   selected: boolean; spot: boolean; spent: boolean; disrupted: boolean; garrison: boolean; quality: string;
-  badges: { color: string; text: string }[]; disruptText: string;
+  badges: { color: string; text: string; hollow?: boolean }[]; disruptText: string;
 };
 
 const single = (t: string) => t === 'hq' || t === 'fortress';
@@ -128,7 +128,7 @@ function tick(x: number, y: number, r: number): string {
 }
 
 function badgeDots(v: UnitView, x: number, y0: number, r: number): string {
-  return v.badges.map((b, i) => `<circle class="ua-badge" cx="${f(x)}" cy="${f(y0 + i * r * 2.3)}" r="${f(r)}" fill="${b.color}" stroke="#fff" stroke-width="${f(r * 0.32)}"><title>${b.text}</title></circle>`).join('');
+  return v.badges.map((b, i) => `<circle class="ua-badge" cx="${f(x)}" cy="${f(y0 + i * r * 2.3)}" r="${f(r)}" fill="${b.hollow ? '#fff' : b.color}" stroke="${b.hollow ? b.color : '#fff'}" stroke-width="${f(r * (b.hollow ? 0.55 : 0.32))}"><title>${b.text}</title></circle>`).join('');
 }
 
 function garrisonMark(x: number, y: number, r: number): string {
@@ -148,7 +148,7 @@ export function unitArt(v: UnitView, look: Look): string {
   let body: string, marks: string;
   if (look === 'tile') {
     const r = R * 0.93, sz = R * 1.3;
-    const edge = v.selected ? '#f5b82e' : v.disrupted ? '#f2c230' : 'rgba(255,255,255,.9)';
+    const edge = v.selected ? '#f5b82e' : v.disrupted ? '#64748b' : 'rgba(255,255,255,.9)';
     body = `<polygon points="${hexPoints(x, y, r + R * 0.05)}" fill="rgba(10,12,16,.55)"/>`
       + `<polygon class="ua-edge${v.spot ? ' spot' : ''}" points="${hexPoints(x, y, r)}" fill="url(#ua-t-${side})" stroke="${edge}" stroke-width="${f(R * (v.selected ? 0.17 : v.disrupted ? 0.13 : 0.08))}"${v.disrupted ? ` stroke-dasharray="${f(R * 0.22)} ${f(R * 0.12)}"` : ''}>${v.disrupted ? `<title>${v.disruptText}</title>` : ''}</polygon>`
       + use('t', n, t, x, y + R * 0.5, sz)
@@ -173,7 +173,7 @@ export function unitArt(v: UnitView, look: Look): string {
     const ring = (cls: string, stroke: string, w: number, dash = '') => `<ellipse class="${cls}" cx="${f(x)}" cy="${f(by + h / 2)}" rx="${f(rx + R * 0.17)}" ry="${f(ry + R * 0.15)}" fill="none" stroke="${stroke}" stroke-width="${f(w)}"${dash}/>`;
     body = `<ellipse cx="${f(x + R * 0.08)}" cy="${f(by + h + R * 0.12)}" rx="${f(rx + R * 0.08)}" ry="${f(ry + R * 0.07)}" fill="rgba(0,0,0,.3)"/>`
       + (v.selected || v.spot ? ring(`ua-sel${v.spot ? ' spot' : ''}`, '#f5b82e', R * 0.14) : '')
-      + (v.disrupted ? ring('ua-dis', '#f2c230', R * 0.11, ` stroke-dasharray="${f(R * 0.17)} ${f(R * 0.1)}"`).replace('/>', `><title>${v.disruptText}</title></ellipse>`) : '')
+      + (v.disrupted ? ring('ua-dis', '#64748b', R * 0.11, ` stroke-dasharray="${f(R * 0.17)} ${f(R * 0.1)}"`).replace('/>', `><title>${v.disruptText}</title></ellipse>`) : '')
       + `<path d="M${f(x - rx)} ${f(by)}v${f(h)}a${f(rx)} ${f(ry)} 0 0 0 ${f(2 * rx)} 0v${f(-h)}Z" fill="${c.dark}"/>`
       + `<ellipse cx="${f(x)}" cy="${f(by)}" rx="${f(rx)}" ry="${f(ry)}" fill="${c.base}" stroke="${c.rim}" stroke-width="${f(R * 0.05)}"/>`
       + lost + figs;

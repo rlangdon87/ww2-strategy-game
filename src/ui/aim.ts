@@ -199,7 +199,7 @@ export function renderAdvice(ui: UI): string {
   const open = me === 'german' ? world.scenario.places.filter((p) => p.early && game.turn <= p.early.by && !game.early?.includes(p.name) && tempoInReach(world, game, p.name)).sort((a, b) => a.early!.by - b.early!.by) : [];
   if (open[0]) rows.push(`<button class="adv-row hint" data-action="hl-pin" data-key="place:${open[0].name}" data-hl="place:${open[0].name}" title="Tempo bonus: take ${open[0].name} by ${dateOf(world, open[0].early!.by)} for ${fmtPts(open[0].early!.vp)}, kept for good.">${ic('clock', 15)}<span>${open[0].name} by ${dateOf(world, open[0].early!.by)} ${fmtPts(open[0].early!.vp)}</span></button>`);
   const risk = liveUnits(game, me).filter((u) => danger(world, game, u));
-  if (risk.length) rows.push(`<button class="adv-row hint bad" data-action="hl-pin" data-key="units:${risk.map((u) => u.id).join(',')}" data-hl="units:${risk.map((u) => u.id).join(',')}" title="Your units in danger (purple dot): pull back or put a friend beside them.">${ic('warn', 15)}<span>${risk.length} in danger</span></button>`);
+  if (risk.length) rows.push(`<button class="adv-row hint bad" data-action="hl-pin" data-key="units:${risk.map((u) => u.id).join(',')}" data-hl="units:${risk.map((u) => u.id).join(',')}" title="Your units in danger (red dot): pull back or put a friend beside them.">${ic('warn', 15)}<span>${risk.length} in danger</span></button>`);
   if (!tip && rows.length === 0) return '';
   return `<div class="card advice-card" data-budget="20" data-panel="advice"><div class="card-h">Advice ${generalChip(plan.advisor)}</div>
     <div class="adv-rows">${rows.slice(0, 6).join('')}</div>

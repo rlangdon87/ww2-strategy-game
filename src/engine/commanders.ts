@@ -34,8 +34,11 @@ export const COMMANDER_STYLES: Record<CommanderStyleId, CommanderKnobs> = {
   // turn 4 his tanks attack only at the point of main effort; his signature (ai.ts) makes the first big massed
   // Schwerpunkt count double.
   methodical: { ...NEUTRAL_KNOBS, focusTurns: 4 },
-  // Rigid: slow to read the real axis, then holds every line. The Allied computer as it was, except that he keeps his
-  // reserves where they stand until turn 3; his signature (ai.ts) orders the line to stand fast and rails reserves in.
+  // Rigid: slow to read the real axis, then holds every line. The Allied computer as it was, except that until turn 3
+  // (or until the German plan is known) he keeps his reserves where they stand and his tanks don't race off to garrison
+  // towns behind the front; his signature (ai.ts) orders the line to stand fast and rails reserves in once the German
+  // axis is known. (Quick battle, Hard: Montcornet falls on turn 2 in about half the games against him, none against
+  // de Gaulle, as Kempf reached it on 16 May 1940.)
   rigid: { ...NEUTRAL_KNOBS, holdReserves: 3 },
   // Bold: fast, takes risks and outruns his supply; hasty attacks rather than set-pieces, attacks into a possible
   // hidden reserve, pursues further.
@@ -51,7 +54,7 @@ export const COMMANDER_STYLES: Record<CommanderStyleId, CommanderKnobs> = {
 export const COMMANDER_PLAY: Record<CommanderStyleId, string> = {
   methodical: 'Masses his panzers at one point of main effort: until turn 4 his tanks attack nowhere else, and his first big massed attack counts double.',
   bold: 'Attacks more often and drives deeper, even past a possible hidden reserve, and loses about a quarter more strength doing it.',
-  rigid: 'Keeps his reserves where they stand until turn 3; once the breach is plain, the whole line stands fast and reserves come by rail.',
+  rigid: 'Keeps his reserves and tanks where they stand until turn 3 or until he sees the German axis; then the whole line stands fast and reserves come by rail.',
   counterpuncher: 'Strikes at any panzer that runs ahead of its support, even for a small gain: about a fifth more attacks than Gamelin.',
 };
 

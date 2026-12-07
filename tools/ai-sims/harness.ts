@@ -18,7 +18,7 @@ import { type World, liveUnits, makeWorld, placeAt } from '../../src/engine/worl
 // allied 'static': a person holding a still line (the reviewer's recon test). The Allied side never moves or
 // attacks; at the end of each turn it hides one reserve per headquarters right behind the line, half the time
 // covering the most front units, half the time on a random unit behind the line.
-export interface Job { scn: 'quick' | 'campaign'; combat: CombatMode; diff: Difficulty; g: string; a: string; cmdG?: string; cmdA?: string; allied?: 'ai' | 'static'; seed: number; label: string; tune?: string; knobs?: string }
+export interface Job { scn: 'quick' | 'campaign'; combat: CombatMode; diff: Difficulty; diffG?: Difficulty; diffA?: Difficulty; g: string; a: string; cmdG?: string; cmdA?: string; allied?: 'ai' | 'static'; seed: number; label: string; tune?: string; knobs?: string }
 
 type PerSide<T> = Record<Side, T>;
 export interface Rec {
@@ -111,7 +111,7 @@ function play1(job: Job): Rec {
       const chance = side === 'allied' && exposedChance(w, s);
       const hits = rec.exposedHits;
       if (side === 'allied' && job.allied === 'static') playStatic(w, s, job.seed);
-      else runAiTurn(w, s, job.diff);
+      else runAiTurn(w, s, (side === 'german' ? job.diffG : job.diffA) ?? job.diff);
       if (chance) { rec.exposedChances++; if (rec.exposedHits > hits) rec.exposedTaken++; }
       if (side === 'allied' && !s.gameOver) {
         const r = hqInReach(w, s);
