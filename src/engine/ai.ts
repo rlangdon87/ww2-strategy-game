@@ -1191,11 +1191,12 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
   const supplied = suppliedHexes(world, state, side);
   // Objectives guarded by forts are less tempting: don't waste the army on the Maginot Line.
   const forts = seen.filter((e) => world.rules.unitTypes[e.type].movement === 0);
-  // hold: one of our cities on the front line (within 3 of enemy ground) or still worth an early bonus to the enemy:
-  // it keeps a garrison even before any enemy is seen (round 13: 55e DI left Sedan on 12 May in every start).
+  // hold: one of our cities on the front line (within 3 of enemy ground). It keeps a foot garrison even before any
+  // enemy is seen (round 13: 55e DI left Sedan on 12 May in every start). Its early bonus to the enemy counts in its
+  // value; cities far behind the front, and the tanks, are left alone (Gamelin's armour stays put).
   const frontNow = enemyGround(world, state);
   const goals = world.scenario.places.map((p) => ({ hex: p.hex!, vp: p.vp + (p.early && state.turn <= p.early.by && !state.early?.includes(p.name) ? p.early.vp : 0), ours: state.owners[hexKey(p.hex!)] === side,
-    hold: state.owners[hexKey(p.hex!)] === side && (!!(p.early && state.turn <= p.early.by && !state.early?.includes(p.name)) || nearestHex(p.hex!, frontNow) <= AI_TUNING.garrisonRange),
+    hold: state.owners[hexKey(p.hex!)] === side && nearestHex(p.hex!, frontNow) <= AI_TUNING.garrisonRange,
     lure: forts.some((f) => distance(f.hex, p.hex!) <= 3) && !(side === 'german' && state.turn <= 6 && planOf(world, state, 'german')?.aiTargets?.includes(p.name)) ? 0.35 : 1 }));
   // The battle's last move gets no reply, so enemy cities taken then don't count: don't chase them.
   if (state.turn >= world.scenario.turns && side !== world.scenario.firstSide) for (const g of goals) if (!g.ours) g.vp = 0;
@@ -1363,7 +1364,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         if (!g.ours) { if (!keepOff) v += ((g.vp * 3 * style.aggression * g.lure) / (1 + dist) + (dist === 0 ? g.vp * 4 : 0)) * sideShow; }
         else {
           const near = goalNear[gi][type.exploits ? 1 : 0];
-          if (!near.length && g.hold && dist === 0 && !type.hq && type.attackPerStep > 0) v += g.vp * AI_TUNING.garrisonValue;
+          if (!near.length && g.hold && dist === 0 && !type.hq && !type.armour && type.attackPerStep > 0) v += g.vp * AI_TUNING.garrisonValue;
           if (near.length) {
             // Panzers on the drive leave guarding the cities behind them to the infantry, too.
             // A rigid commander (Gamelin) keeps his tank reserves where they stand in the first turns, until the German
