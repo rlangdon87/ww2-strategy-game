@@ -19,14 +19,14 @@ import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } fro
 import { GUIDED_ID, SCENARIOS, hasGuided } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { type Report, UI, clearUndo, dateOf, humanSide, isKnownGame, isPhone, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, steadyPick, viewer, visibleIds } from './core';
+import { type Report, UI, clearUndo, dateOf, humanSide, isKnownGame, isPhone, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, steadyPick, stopPursuit, viewer, visibleIds } from './core';
 import { attackWarning, whyCantAttack } from './map';
 import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderStatus, scoreDiff, scoreRows } from './panels';
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
 import { drawFocus } from './focus';
 import { hqCanMove, isHq } from './hq';
 import { isMuted, moveCue, orderCue, play, quietFrame, setBusVolume, setMuted, setVolume } from './sfx';
-import { canRestart, clearTurns, goBackTo, loadTurns, turnsBack } from './turns';
+import { canRestart, clearTurns, goBackTo, loadTurns, pinTurnStart, restartsAfterRecon, turnsBack } from './turns';
 import { beatNow, guideClick, isGuided, startGuide } from './guide';
 import { keepInvite, readInvite, shareChallenge } from './challenge';
 import { pickOptions } from './options';
@@ -46,6 +46,7 @@ export function startApp(root: HTMLElement): void {
   if (pg?.pursuit && pg.phase === 'combat' && pg.side === viewer(pg)) {
     const p = pg.pursuit;
     ui.pursuer = pg.units.find((x) => x.onMap && x.side === p.side && x.hex[0] === p.hex[0] && x.hex[1] === p.hex[1])?.id ?? null;
+    if (ui.pursuer && !pursuitTargets(ui).length) stopPursuit(ui);
   }
   // Someone opened a challenge link: the start screen shows it first, even over a game in progress.
   if (ui.invite) ui.overlay = 'start';
@@ -66,12 +67,18 @@ export function startApp(root: HTMLElement): void {
       if (g.side === viewer(g) && !g.gameOver && g.phase !== 'command') { e.preventDefault(); nextUnit(ui); save(ui); render(ui); }
       return;
     }
+    // R: Hold in reserve / release for the selected unit (known results), so the keyboard reaches it too (Tab is taken).
+    if ((e.key === 'r' || e.key === 'R') && !e.altKey && !e.ctrlKey && !e.metaKey && ui.game && !ui.overlay && !(e.target as Element)?.closest?.('input, textarea, select')) {
+      const btn = ui.root.querySelector('.ucard [data-action="reserve"]:not([disabled]), .actionbar [data-action="reserve"]:not([disabled])');
+      if (btn) { e.preventDefault(); handleAction(ui, 'reserve', btn); save(ui); render(ui); }
+      return;
+    }
     if (e.key !== 'Escape') return;
     if (ui.cabinet) { ui.cabinet = false; }
     else if (ui.replay) { stopReplay(ui); }
     else if (ui.moreOpen) ui.moreOpen = false;
     else if (ui.endCheck) ui.endCheck = false;
-    else if (ui.pursuer) { ui.pursuer = null; ui.notice = null; }
+    else if (ui.pursuer) { stopPursuit(ui); ui.notice = null; }
     else if (ui.detachMode) { ui.detachMode = null; ui.notice = null; }
     else if (ui.boxMode) { ui.boxMode = false; ui.notice = null; }
     else if (ui.arrowMode || ui.targeting) { ui.arrowMode = null; ui.targeting = null; ui.orderPin = null; }
@@ -505,6 +512,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       if (hasGuided()) {
         ui.pick = { scn: GUIDED_ID, side: 'german', difficulty: 'easy', combat: 'dice' }; // the guided battle teaches odds and rolls
         startScenario(ui, GUIDED_ID, 1940, SCENARIOS.find((x) => x.id === GUIDED_ID)?.make().scenario.plans?.german?.[0]?.id);
+        delete ui.pick.combat; // the next New game starts in the default mode again (round 12 bug)
         startGuide(ui);
         ui.overlay = null;
         ui.menu = false;
@@ -513,6 +521,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       }
       ui.pick = { scn: 'sedan-1940', side: 'german', difficulty: 'easy', combat: 'dice' };
       startScenario(ui, 'sedan-1940', 1940); // the same opening every time
+      delete ui.pick.combat;
       ui.tutorial = 0;
       ui.overlay = null;
       if (ui.game?.ai?.side === ui.game?.side) queueAi(ui);
@@ -679,8 +688,9 @@ export function handleAction(ui: UI, action: string, el: Element) {
       if (!turnsBack(ui).includes(t) || (action === 'restart-turn' && !canRestart(ui))) return;
       // In the middle of a game, a second click confirms; on the end screen one click is enough.
       if (!game.gameOver && ui.confirmBack !== t) { ui.confirmBack = t; ui.menu = true; return; }
+      const afterRecon = action === 'restart-turn' && restartsAfterRecon(ui);
       if (goBackTo(ui, t)) {
-        ui.notice = `${action === 'restart-turn' ? 'Turn restarted' : `Back to turn ${t}`}: ${dateOf(world, t)}. Same moves, ${game.options?.combat === 'known' ? 'same results' : 'same dice'}, so try a new plan.`;
+        ui.notice = `${action === 'restart-turn' ? `Turn restarted${afterRecon ? ' from just after your air reconnaissance' : ''}` : `Back to turn ${t}`}: ${dateOf(world, t)}. Same moves, ${game.options?.combat === 'known' ? 'same results' : 'same dice'}, so try a new plan.`;
       }
       return;
     }
@@ -854,7 +864,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
         const ru = rid ? game.units.find((u) => u.id === rid) : undefined;
         if (rid) ui.lastOutcome.reserveLost = (stepsBefore.get(rid) ?? 0) - (ru?.onMap ? ru.steps : 0);
         clearUndo(ui);
-        ui.pursuer = null;
+        ui.pursuer = null; // the attack itself set or cleared the saved pursuit
         // Known results: no dice. A hidden reserve turning up gets the alarm; otherwise just the stamp.
         if (out.known) { if (out.reserve?.joined && out.reserve.hidden) play('alarm'); setTimeout(() => play('stamp'), out.reserve?.joined ? 450 : 80); }
         else { play('dice'); setTimeout(() => play('stamp'), 700); }
@@ -912,13 +922,13 @@ export function handleAction(ui: UI, action: string, el: Element) {
         // Known results: a Broken defender can be pursued a hex further (gold hexes on the map, the Pursue card).
         ui.pursuer = id;
         ui.pursueFrom = from ? ([...from] as Hex) : null;
-        if (!pursuitTargets(ui).length) ui.pursuer = null;
+        if (!pursuitTargets(ui).length) stopPursuit(ui);
       }
       ui.lastOutcome = null;
       break;
     }
     case 'dismiss': ui.lastOutcome = null; break;
-    case 'stop-pursuit': ui.pursuer = null; ui.notice = 'Pursuit over: the unit stays where it is.'; break;
+    case 'stop-pursuit': stopPursuit(ui); ui.notice = 'Pursuit over: the unit stays where it is.'; break;
   }
 }
 
@@ -937,9 +947,13 @@ export function clickHex(ui: UI, hex: Hex) {
   if (ui.pursuer) {
     const who = ui.pursuer;
     const ok = pursuitTargets(ui).some((h) => h[0] === hex[0] && h[1] === hex[1]);
-    ui.pursuer = null;
-    if (ok) {
+    if (!ok) stopPursuit(ui);
+    else {
+      const from = game.units.find((u) => u.id === who)?.hex;
       pursueAfterCombat(world, game, who, hex);
+      // Rarely a pursuit has more than one hex left: it carries on; otherwise it is over.
+      ui.pursueFrom = from ? ([...from] as Hex) : null;
+      if (!pursuitTargets(ui).length) stopPursuit(ui);
       play('move');
       return;
     }
@@ -990,7 +1004,7 @@ export function clickHex(ui: UI, hex: Hex) {
     ui.notice = r.text;
     // Orders aimed at the enemy are only worth it if someone can attack there this turn: say who can.
     // Air reconnaissance showed something hidden: it can't be taken back (round 11 bug report).
-    if (r.ok && r.revealed) clearUndo(ui);
+    if (r.ok && r.revealed) { clearUndo(ui); pinTurnStart(ui); }
     if (r.ok && ini.effect !== 'recon' && (ini.target === 'enemyUnit' || ini.target === 'hex') && game.phase === 'command') {
       const who = attackersInReach(world, game, hex);
       ui.notice += who.length ? ` ${who.length} of your units can reach an attack there this turn: ${who.slice(0, 4).join(', ')}${who.length > 4 ? '…' : ''}.`

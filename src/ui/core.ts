@@ -1,7 +1,7 @@
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
-  controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, scoringFor, stepPoints, upgradeState, visibleEnemies,
+  controlAt, endPursuit, orderCost, playInitiative, pontoonEdges, reachableHexes, score, scoringFor, stepPoints, upgradeState, visibleEnemies,
 } from '../engine/game';
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
 import { unitMaxMoves } from '../engine/movement';
@@ -43,7 +43,7 @@ export function goalOf(world: World, game: GameState | null | undefined, side: '
 }
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 11.1';
+export const GAME_VERSION = 'Round 11.1.1';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -252,7 +252,14 @@ export function resetSelection(ui: UI) {
   ui.group.clear();
   ui.target = null;
   ui.attackers.clear();
+  stopPursuit(ui);
+}
+
+// Ends a pursuit for good: off the screen and out of the saved game, so a reload doesn't bring it back (round 12 bug).
+export function stopPursuit(ui: UI) {
+  if (!ui.pursuer) return;
   ui.pursuer = null;
+  if (ui.game?.pursuit) endPursuit(ui.game);
 }
 
 export function visibleIds(ui: UI): Set<string> {
@@ -294,7 +301,7 @@ export function mapMargins(ui: UI) {
 export const PHASES: { id: GameState['phase']; label: string; help: string }[] = [
   { id: 'command', label: 'Orders', help: 'Spend command points on orders that shape this turn, or save them.' },
   { id: 'move', label: 'Move', help: 'Click one of your units, then a gold hex. ⚔ marks hexes it could attack from; pink hexes are out of supply. To move several at once, press the Select button (dashed square by the zoom buttons) and drag a box, or Shift-drag.' },
-  { id: 'combat', label: 'Attack', help: 'Click an enemy outlined in red to plan an attack and see the odds.' },
+  { id: 'combat', label: 'Attack', help: 'Click an enemy outlined in red to plan an attack: the planner shows what it will do.' },
   { id: 'exploit', label: 'Exploit', help: 'Tanks and motorised units that did not attack, or that advanced into a gap they opened, move again at half speed.' },
 ];
 export const nextLabel = (g: GameState) => ({ command: 'Next: Move ▸', move: 'Next: Attack ▸', combat: 'Next: Exploit ▸', exploit: 'End turn ▸' })[g.phase];
