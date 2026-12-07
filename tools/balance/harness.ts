@@ -28,6 +28,7 @@ export interface Config {
   rules?: unknown[]; // patches: [path, value] pairs applied to a copy of rules.json
   scenario?: unknown[]; // patches applied to a copy of the scenario
   lab?: Record<string, unknown>; // lab AI knob overrides
+  whatif?: Record<string, boolean>; // code-level rule switches (see EDITS in run.mjs)
 }
 export interface Job { cfg: Config; g: string; a: string; seed: number }
 
@@ -93,11 +94,13 @@ export interface Rec {
   combats: number[][];
   attrition: [number, number]; // steps lost outside combat and air (supply, surrender)
   air: [number, number]; // steps lost to air strikes by side hit
+  pk: [number, number][]; // units that surrendered in pockets: side, type
 }
 
 export function play(job: Job): Rec {
   const { cfg } = job;
   Object.assign(LAB, LAB0, cfg.lab ?? {});
+  (globalThis as any).__WHATIF = cfg.whatif ?? {};
   const w = worldFor(cfg);
   const s = newGame(w, job.seed * (cfg.seedBase ?? 101), undefined, { german: job.g, allied: job.a });
   const combats: number[][] = [];
@@ -147,6 +150,7 @@ export function play(job: Job): Rec {
     orders, combats,
     attrition: [lostG - combatLoss[0] - air[0], lostA - combatLoss[1] - air[1]],
     air,
+    pk: (s.pocketedIds ?? []).map((id) => { const u = s.units.find((x) => x.id === id)!; return [SIDE(u.side), TYPES.indexOf(u.type)] as [number, number]; }),
   };
 }
 

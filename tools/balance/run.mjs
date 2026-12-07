@@ -38,15 +38,43 @@ const WRAP = {
     globalThis.__BAL?.order?.(world, state, id, tu, before, res);
     return res; }; }\n`,
 };
+// What-if switches for rules that live in code, read from globalThis.__WHATIF (set per game from a config's
+// "whatif" object). Each edit must match exactly once, so a refactor in src/ fails loudly instead of silently.
+const W = 'globalThis.__WHATIF';
+const EDITS = {
+  'movement.ts': [[
+    'if (key !== startKey && zone.has(key)) continue;',
+    `if (key !== startKey && zone.has(key) && !(${W}?.exploitIgnoresZoc && state.phase === 'exploit' && world.rules.unitTypes[unit.type].exploits)) continue;`,
+  ]],
+  'supply.ts': [[
+    'if (zone.has(hexKey([col, row])) && !occupant) return false;',
+    `if (!${W}?.supplyThroughZoc && zone.has(hexKey([col, row])) && !occupant) return false;`,
+  ]],
+  'combat.ts': [[
+    'if (defender.onMap && !retreat(world, state, defender, attackers)) {',
+    `if (defender.onMap && !retreat(world, state, defender, attackers) && !(${W}?.noRoomNoExtra && result !== 'DR')) {`,
+  ], [
+    "if (defender.onMap && hasEffect(state, 'shaken', defender.id) && (result === 'DR' || result === 'DLR' || result === 'DB')) {",
+    `if (!${W}?.noRout && defender.onMap && hasEffect(state, 'shaken', defender.id) && (result === 'DR' || result === 'DLR' || result === 'DB')) {`,
+  ]],
+};
 const wrapPlugin = {
   name: 'balance-wrap',
   setup(b) {
-    b.onLoad({ filter: /src[\\/]engine[\\/](combat|initiatives)\.ts$/ }, (args) => {
-      const src = readFileSync(args.path, 'utf8');
+    b.onLoad({ filter: /src[\\/]engine[\\/](combat|initiatives|movement|supply)\.ts$/ }, (args) => {
+      let src = readFileSync(args.path, 'utf8');
       const key = basename(args.path);
-      const fn = key === 'combat.ts' ? 'resolveCombat' : 'playInitiative';
-      if (!new RegExp(`export function ${fn}\\(`).test(src)) throw new Error(`balance-wrap: ${fn} not found in ${key}`);
-      return { contents: src + WRAP[key], loader: 'ts' };
+      for (const [find, repl] of EDITS[key] ?? []) {
+        const n = src.split(find).length - 1;
+        if (n !== 1) throw new Error(`balance-wrap: expected one match in ${key}, found ${n}: ${find}`);
+        src = src.replace(find, repl);
+      }
+      if (WRAP[key]) {
+        const fn = key === 'combat.ts' ? 'resolveCombat' : 'playInitiative';
+        if (!new RegExp(`export function ${fn}\\(`).test(src)) throw new Error(`balance-wrap: ${fn} not found in ${key}`);
+        src += WRAP[key];
+      }
+      return { contents: src, loader: 'ts' };
     });
   },
 };
