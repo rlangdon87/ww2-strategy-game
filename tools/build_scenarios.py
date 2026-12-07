@@ -866,3 +866,103 @@ for u in TUT_UNITS:
 with open("src/data/first-battle-1940.json", "w") as f:
     json.dump(first_battle, f, indent=1)
 print("guided battle", len(TUT_UNITS), "units")
+
+# ---------- second guided battle: the Allies at Gembloux, 14-15 May 1940 (history lane) ----------
+# The Allied lesson teaches the three Allied tools the first battle doesn't: Blow bridges, a hidden reserve and
+# Counterattack. It is the French 1st Army's one clean win of the campaign: the Dyle line held at Leuven (Montgomery's
+# 3rd Division) and the open Gembloux gap held against Hoepner's panzers, with Prioux's Cavalry Corps tanks held back
+# as Blanchard's reserve. Then came the order to fall back, because the front had broken at Sedan.
+# Sources: Wikipedia "Battle of Gembloux (1940)" (Jeffery Gunsburg's studies); Ellis, The War in France and Flanders
+# 1939-1940 (HMSO), ch. 3, for Leuven.
+# Turn 1, 14 May (Allies first): blow the Dyle bridges at Leuven; see the reserve (already set: the Cavalry Corps fell
+#   back behind the line on 13-14 May after Hannut). German turn (scripted): a Stuka strike on Gembloux; XI Corps
+#   reaches Leuven and attacks over the blown bridge (beaten off); 4th Panzer attacks Gembloux, the reserve joins
+#   (beaten off).
+# Turn 2, 15 May: counterattack the worn panzers (Counterattack order, then tanks and Moroccans together); the German
+#   turn pulls 4th Panzer back. Holding Gembloux wins; also driving 4th Panzer back is decisive.
+# Played with known results (no dice), so the coach's lines hold on every play. The engine reads two new fields:
+#   "combat": "known" (the game's combat setting for this battle) and a unit's "reserve": true (set before the battle
+#   starts, so it is ready on the first German turn). Spot/wait words used beyond the first battle's:
+#   {ui: "reserve", unit} (the unit's reserve ring or badge) and the order ids "blow" and "counter".
+L = lambda c, r: [c, r]
+GEM_UNITS = [
+    {"id": "a-l-3div", "name": "British 3rd Division (Montgomery)", "side": "allied", "type": "infantry", "quality": "regular", "hex": L(20, 19), "steps": 3, "nation": "uk"},
+    {"id": "a-l-dm", "name": "Moroccan Division", "side": "allied", "type": "infantry", "quality": "regular", "hex": L(22, 24), "steps": 3, "nation": "fr"},
+    {"id": "a-l-3dlm", "name": "3e DLM (Cavalry Corps)", "side": "allied", "type": "armor", "quality": "regular", "hex": L(22, 23), "steps": 2, "nation": "fr",
+     "traits": ["thickArmour", "radio"], "reserve": True},
+    {"id": "a-l-hq", "name": "1st Army HQ (Blanchard)", "side": "allied", "type": "hq", "quality": "regular", "hex": L(19, 24), "steps": 1, "nation": "fr"},
+    {"id": "g-l-xi", "name": "XI Corps (infantry)", "side": "german", "type": "infantry", "quality": "regular", "hex": L(23, 19), "steps": 3, "nation": "de"},
+    {"id": "g-l-4pz", "name": "4th Panzer Division", "side": "german", "type": "armor", "quality": "veteran", "hex": L(25, 23), "steps": 3, "nation": "de"},
+]
+GEM_PLAN = {"id": "l1", "name": "Hold the Dyle line", "historical": True, "aiWeight": 1,
+            "blurb": "Blow the Dyle bridges, hold the Gembloux gap, hit back.", "gain": "", "give": "", "watch": "Panzers in the open gap at Gembloux.",
+            "objective": {"label": "Hold Gembloux", "hold": ["Gembloux"], "atEndOfTurn": 2, "points": 2},
+            "advisor": "General Georges Blanchard, French 1st Army",
+            "advice": [A(1, 1, "Blow bridges at Leuven with the British 3rd Division. Keep the 3e DLM in reserve behind Gembloux."),
+                       A(2, 2, "Counterattack on 4th Panzer's hex, then attack it with the 3e DLM and the Moroccans together.")],
+            "history": "On 14 and 15 May 1940 the French 1st Army held the Gembloux gap against Hoepner's 3rd and 4th Panzer, and the British held Leuven. That night the order came to fall back: the front had broken at Sedan."}
+GEM_GUIDE = [
+    # Turn 1, 14 May
+    G("brief", "14 May 1940. Hold the Dyle line.", {"ui": "briefing"}, "next", btn="Start", card={"art": "ring-place", "place": "Gembloux", "sub": "The panzers are coming from Hannut. You stand on the Dyle and at Gembloux."}),
+    G("aim", "Your aim. It stays up here.", {"ui": "aim"}, "next", btn="Next"),
+    G("aim-map", "Hold Gembloux to the end of 15 May.", {"place": "Gembloux"}, "next", btn="Next"),
+    G("dyle", "The river Dyle guards your left at Leuven. Its bridge still stands.", {"hex": L(21, 19)}, "next", btn="Next"),
+    G("blow", "Blow it before the Germans arrive. Tap Blow bridges.", {"ui": "order", "id": "blow"}, "arm:blow", hint="Tap the Blow bridges tile."),
+    G("blow-unit", "Now tap the British 3rd Division beside the bridge.", {"unit": "a-l-3div"}, "order:blow", hint="Tap the British 3rd Division."),
+    G("blown", "Bridge down. Tanks can't cross here, and infantry attacks get harder.", {"hex": L(21, 19)}, "next", btn="Next", mark={"bridge": "20,19|21,19"}),
+    G("gap", "No river at Gembloux. That's the gap the panzers will try.", {"place": "Gembloux"}, "next", btn="Next"),
+    G("reserve", "Your tanks beside Gembloux are a hidden reserve.", {"ui": "reserve", "unit": "a-l-3dlm"}, "next", btn="Next"),
+    G("reserve-how", "The Germans see tanks, not a reserve. If Gembloux is attacked, they join in.", {"ui": "reserve", "unit": "a-l-3dlm"}, "next", btn="Got it"),
+    G("end", "Ready. End your turn.", {"ui": "next"}, "turn:2"),
+    # Turn 2, 15 May
+    G("since", "Their turn. Watch what they did.", {"ui": "replay"}, "replay:done", during="Watch the map.", after="Back to your turn."),
+    G("since-read", "Green helped you. Red hurt you.", {"ui": "since"}, "since:ok", btn="Got it"),
+    G("reserve-used", "Your reserve broke up the attack. Now it's free to move and fight.", {"unit": "a-l-3dlm"}, "next", btn="Next"),
+    G("counter", "Hit back. Tap Counterattack: attacks around one hex get better.", {"ui": "order", "id": "counter"}, "arm:counter", hint="Tap the Counterattack tile."),
+    G("counter-hex", "Tap the panzers' hex.", {"unit": "g-l-4pz"}, "order:counter", hint="Tap 4th Panzer."),
+    G("to-attack", "Next: Attack. No need to move.", {"ui": "next"}, "phase:combat"),
+    G("odds", "Tap 4th Panzer to see the result.", {"unit": "g-l-4pz"}, "plan:g-l-4pz", hint="Tap 4th Panzer."),
+    G("together", "Tanks and Moroccans together: 3:2, pushed back. Attack!", {"ui": "attack"}, "attack"),
+    G("free", "Your call now. Gembloux is safe either way.", {"ui": "none"}, "gameover", rails=False),
+]
+gembloux = {
+    "_readme": "Guided Allied battle: Gembloux and the Dyle, 14-15 May 1940. Generated by tools/build_scenarios.py.",
+    "id": "guided-gembloux-1940", "name": "Guided battle: Gembloux", "mapId": "france-1940", "guided": True, "combat": "known",
+    "description": "14 May 1940. Hoepner's panzers come on from Hannut. Hold the river Dyle at Leuven and the open gap at Gembloux.",
+    "turns": 2, "dates": ["14 May", "15 May"], "firstSide": "allied", "supplyRange": 24, "focus": [4.75, 50.68],
+    "sides": {
+        "german": {"name": "Germany", "supplyEdge": "east", "color": "#5b6b5a", "goal": "Take Gembloux."},
+        "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "color": "#16306b", "goal": "Hold Gembloux to the end of 15 May."},
+    },
+    "commandPoints": {"german": 0, "allied": 2},
+    "places": [{"name": "Gembloux", "vp": 1, "owner": "allied"}],
+    "units": GEM_UNITS,
+    "plans": {"german": [], "allied": [GEM_PLAN]},
+    "cards": [],
+    # Only the two orders the lesson uses.
+    "disabledInitiatives": ["raf", "digin", "rail", "raf-cover", "evacuate", "schwerpunkt", "blitz", "paras", "pontoon", "luftwaffe-cover", "recon"],
+    "script": {
+        "ai": {
+            "1": [
+                {"do": "order", "id": "stuka", "target": {"place": "Gembloux"}, "noLoss": True},
+                {"do": "move", "unit": "g-l-xi", "to": L(21, 19), "near": "Leuven"},
+                {"do": "move", "unit": "g-l-4pz", "to": L(23, 24), "near": "Gembloux"},
+                {"do": "attack", "units": ["g-l-xi"], "target": {"unit": "a-l-3div"}, "style": "hasty"},
+                {"do": "attack", "units": ["g-l-4pz"], "target": {"place": "Gembloux"}, "style": "hasty"},
+            ],
+            # Last half-turn: Hoepner calls off the attack and 4th Panzer pulls back east.
+            "2": [{"do": "move", "unit": "g-l-4pz", "to": L(25, 23)}],
+        },
+    },
+    "guide": GEM_GUIDE,
+    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 4, "germanDecisiveAt": 6, "alliedVictoryAt": -2, "alliedDecisiveAt": -4},
+}
+_seen = set()
+for u in GEM_UNITS:
+    c, r = u["hex"]
+    assert MAP["terrain"][r][c] != "S", f"{u['id']} is at sea"
+    assert (c, r) not in _seen, f"{u['id']} shares a hex"
+    _seen.add((c, r))
+with open("src/data/guided-gembloux-1940.json", "w") as f:
+    json.dump(gembloux, f, indent=1)
+print("guided Allied battle", len(GEM_UNITS), "units")
