@@ -64,6 +64,8 @@ export interface Rules {
    * from the campaign seed and kept hidden).
    */
   gold?: { reserve: Record<string, number>; importsCost: number; lendLease: [string, string] };
+  /** Where new army groups and air fleets may form: home regions only, or any region the power holds in supply. */
+  newUnitsAt?: 'home' | 'held';
 }
 
 export interface AiKnobs {

@@ -5,7 +5,7 @@ import { BADGES } from '../src/ui/map';
 import type { UI } from '../src/ui/core';
 
 // Robot check for "one map language": every ring, hatch, line or dot a map layer draws has a row in the Key.
-const LAYERS = ['map', 'danger', 'supply-ui', 'hq', 'overlay', 'known-ui', 'units', 'focus', 'plan-sketch', 'move-preview', 'plan-vs', 'ghost-1940', 'atlas'];
+const LAYERS = ['map', 'danger', 'supply-ui', 'hq', 'overlay', 'known-ui', 'units', 'focus', 'plan-sketch', 'move-preview', 'plan-vs', 'ghost-1940', 'study', 'atlas'];
 function mapClasses(): Map<string, string> {
   const out = new Map<string, string>();
   for (const f of LAYERS) {
