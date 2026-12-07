@@ -32,7 +32,7 @@ import { ghostBoxes, renderClarityLayer } from './overlay';
 import { exposedUnits, exposureOf } from './clarity';
 import { renderPlanLayer } from './plan-sketch';
 import { labels as beyondLabels } from './europe-map';
-import { atlasBase, atlasBorders, atlasControl, atlasLook } from './atlas';
+import { atlasBase, atlasBorders, atlasControl } from './atlas';
 import { renderPlanVs } from './plan-vs';
 // Plain-words reason an enemy unit can't be attacked right now.
 export function whyCantAttack(world: World, game: GameState, target: Unit): string {
@@ -102,8 +102,7 @@ export function renderMap(ui: UI): string {
   o.push(`<defs><marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b3261e"/></marker></defs>`);
   // Real Europe around the battle; the battle's own sea and land are cut to the hex grid's zigzag edge.
   // One real map under the battle and the land around it, with who holds what laid over it as soft colour.
-  const atlas = atlasLook();
-  o.push(atlasBase(atlas), atlasControl(world, game, atlas));
+  o.push(atlasBase(), atlasControl(world, game));
   for (let r = 0; r < world.rows; r++) {
     for (let c = 0; c < world.cols; c++) {
       const hex: Hex = [c, r];

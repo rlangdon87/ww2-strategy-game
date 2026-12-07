@@ -5,24 +5,13 @@ import detailJson from '../data/europe-detail.json';
 import type { GameState } from '../engine/types';
 import type { World } from '../engine/world';
 import { geo } from './core';
-import { SIDE_COLORS } from './europe-map';
 
 // The base images' extents in map km (the battle box is 0..width, 0..height): a coarse outer tier, and a finer
 // inner tier over the battle whose edge is feathered into it.
 export const ATLAS = { x0: -330, y0: -330, x1: 695, y1: 758 };
 const INNER = { x0: -20, y0: -20, x1: 385, y1: 448 };
-const BASE = {
-  natural: [new URL('../../assets/map/atlas-natural.webp', import.meta.url).href, new URL('../../assets/map/atlas-natural-inner.webp', import.meta.url).href],
-  paper: [new URL('../../assets/map/atlas-paper.webp', import.meta.url).href, new URL('../../assets/map/atlas-paper-inner.webp', import.meta.url).href],
-};
-
-export type Look = 'a' | 'b' | 'c' | 'd';
-// The look Rob picked; ?look=a|b|c|d in the address shows the others for comparison.
-export const DEFAULT_LOOK: Look = 'd';
-export function atlasLook(): Look {
-  const l = new URLSearchParams(location.search).get('look');
-  return l === 'a' || l === 'b' || l === 'c' || l === 'd' ? l : DEFAULT_LOOK;
-}
+const OUTER_IMG = new URL('../../assets/map/atlas-natural.webp', import.meta.url).href;
+const INNER_IMG = new URL('../../assets/map/atlas-natural-inner.webp', import.meta.url).href;
 
 const D = detailJson as unknown as { sides: Record<string, string>; borders: string };
 const CELL = 2.5; // km per cell of the colour layer
@@ -32,9 +21,8 @@ let paths: Record<string, Path2D> | null = null;
 const imageAt = (cls: string, href: string, e: { x0: number; y0: number; x1: number; y1: number }) =>
   `<image class="${cls}" href="${href}" x="${e.x0}" y="${e.y0}" width="${e.x1 - e.x0}" height="${e.y1 - e.y0}" preserveAspectRatio="none" pointer-events="none"/>`;
 
-export function atlasBase(look: Look): string {
-  const [outer, inner] = look === 'b' ? BASE.paper : BASE.natural;
-  return imageAt('atlas-base', outer, ATLAS) + imageAt('atlas-base inner', inner, INNER);
+export function atlasBase(): string {
+  return imageAt('atlas-base', OUTER_IMG, ATLAS) + imageAt('atlas-base inner', INNER_IMG, INNER);
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -132,35 +120,24 @@ function blur(buf: Float32Array, r: number, passes: number) {
   }
 }
 
-// Side colours per look (German, Allied). A takes the hue only, so it can be strong; B multiplies onto paper.
-const INK: Record<Look, [string, string]> = { a: ['#6b6e75', '#4470b8'], b: ['#85827c', '#3f78d0'], c: [SIDE_COLORS.axis.fill[0], SIDE_COLORS.allies.fill[0]], d: ['#6b6e75', '#4470b8'] };
+// Rob's pick (7 Dec 2026, "light tint, front glow"): each side's colour (German grey, Allied blue, as on the Europe
+// view) soaks lightly into the real map as hue only, so relief and forests stay, and deepens towards fronts and borders.
+const INK: Record<1 | 2, number[]> = { 1: rgb('#6b6e75'), 2: rgb('#4470b8') };
+const alphaAt = (dKm: number) => 0.24 + 0.36 * Math.exp(-dKm / 10);
 
-const STYLE: Record<Look, { alpha: (dKm: number) => number; blur: number }> = {
-  // A: each side's colour soaks into the real map (hue only, the relief stays); the front is a soft blend.
-  a: { alpha: () => 0.45, blur: 2 },
-  // B: watercolour on a paper map: the colour pools darker along fronts and borders.
-  b: { alpha: (d) => 0.36 + 0.24 * Math.exp(-d / 5), blur: 1 },
-  // C: the colour glows from the fronts and borders and fades inland, so the real map shows through.
-  c: { alpha: (d) => 0.09 + 0.5 * Math.exp(-d / 9), blur: 1 },
-  // D, between A and C: a lighter version of A's colour everywhere, deepening towards the front.
-  d: { alpha: (d) => 0.24 + 0.36 * Math.exp(-d / 10), blur: 2 },
-};
-
-export function atlasControl(world: World, game: GameState, look: Look): string {
-  const key = `${look}|${world.scenario.id ?? ''}|${game.control ?? ''}`;
+export function atlasControl(world: World, game: GameState): string {
+  const key = `${world.scenario.id ?? ''}|${game.control ?? ''}`;
   if (cache?.key !== key) {
     const side = sideGrid(world, game);
-    const dist = look === 'a' ? null : borderDistance(side);
-    const st = STYLE[look];
-    const cols: Record<number, number[]> = { 1: rgb(INK[look][0]), 2: rgb(INK[look][1]) };
+    const dist = borderDistance(side);
     const buf = new Float32Array(GW * GH * 4);
     for (let i = 0; i < side.length; i++) {
       const s = side[i];
       if (s !== 1 && s !== 2) continue;
-      const a = st.alpha(dist ? dist[i] * CELL : 0), c = cols[s];
+      const a = alphaAt(dist[i] * CELL), c = INK[s];
       buf[i * 4] = c[0] * a; buf[i * 4 + 1] = c[1] * a; buf[i * 4 + 2] = c[2] * a; buf[i * 4 + 3] = a;
     }
-    blur(buf, st.blur, 2);
+    blur(buf, 2, 2);
     const cv = document.createElement('canvas');
     cv.width = GW; cv.height = GH;
     const ctx = cv.getContext('2d')!;
@@ -174,7 +151,7 @@ export function atlasControl(world: World, game: GameState, look: Look): string 
     cache = { key, url: cv.toDataURL('image/png') };
   }
   const img = (cls: string) => `<image class="atlas-ctl ${cls}" href="${cache!.url}" x="${ATLAS.x0}" y="${ATLAS.y0}" width="${ATLAS.x1 - ATLAS.x0}" height="${ATLAS.y1 - ATLAS.y0}" preserveAspectRatio="none" pointer-events="none"/>`;
-  return look === 'a' || look === 'd' ? img(`${look}-depth`) + img(look) : img(look);
+  return img('depth') + img('tint');
 }
 
 export const atlasBorders = () => `<path class="atlas-border" d="${D.borders}"/>`;

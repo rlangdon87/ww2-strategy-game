@@ -40,14 +40,10 @@ svg.map { overflow: visible; }
 .war-pill .n { font: 700 34px Inter, Arial, sans-serif; fill: #1d2430; text-anchor: middle; }
 .war-pill .w { font: 500 25px Inter, Arial, sans-serif; fill: #55606e; text-anchor: middle; }
 
-/* The real map under the battle and around it (src/ui/atlas.ts), with who holds what as soft colour; the hex grid sits on top.
-   ?look=b and ?look=c show the other two looks Rob was offered. */
+/* The real map under the battle and around it (src/ui/atlas.ts), with who holds what as soft colour; the hex grid sits on top. */
 .atlas-border { fill: none; stroke: #6f6455; stroke-width: .5; stroke-dasharray: 2.2 1.2; opacity: .7; pointer-events: none; }
 .atlas-ctl { image-rendering: auto; }
-.atlas-ctl.a { mix-blend-mode: color; }
-.atlas-ctl.b { mix-blend-mode: multiply; }
-.atlas-ctl.a-depth { mix-blend-mode: multiply; opacity: .6; }
+.atlas-ctl.tint { mix-blend-mode: color; }
+.atlas-ctl.depth { mix-blend-mode: multiply; opacity: .5; }
 .atlas-on .deco { opacity: .5; }
 .atlas-on .river { stroke-width: .7; }
-.atlas-ctl.d { mix-blend-mode: color; }
-.atlas-ctl.d-depth { mix-blend-mode: multiply; opacity: .5; }
