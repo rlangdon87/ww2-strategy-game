@@ -71,6 +71,9 @@ describe('outcome table grid', () => {
     expect(base.alliedVictoryAt - gone.alliedVictoryAt).toBe(banked);
     expect(base.alliedDecisiveAt - gone.alliedDecisiveAt).toBe(banked);
     expect(gone.germanDecisiveAt).toBeLessThan(base.germanDecisiveAt);
+    // Known-results games use their own marks; they move the same way.
+    expect(base.known!.germanVictoryAt! - gone.known!.germanVictoryAt!).toBe(banked);
+    expect(base.known!.alliedVictoryAt! - gone.known!.alliedVictoryAt!).toBe(banked);
   });
 
   it('a campaign at historical strength lands on the 1.0 cell with the Low Countries in', () => {

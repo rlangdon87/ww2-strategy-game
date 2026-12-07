@@ -7,7 +7,7 @@ import france1940Map from '../../data/france-1940-map.json';
 import franceHexRegions from '../../data/france-hex-regions.json';
 import { runAiTurn } from '../../engine/ai';
 import { newGame, score } from '../../engine/game';
-import type { GameState as BattleState, MapData, Rules as BattleRules, Scenario as BattleScenario } from '../../engine/types';
+import type { GameOptions, GameState as BattleState, MapData, Rules as BattleRules, Scenario as BattleScenario } from '../../engine/types';
 import { makeWorld, type World as BattleWorld } from '../../engine/world';
 import type { BattleResolver, World } from '../season';
 import type { BattleOutcome, BattleRequest, CampaignState } from '../types';
@@ -38,13 +38,16 @@ export interface PlayedBattle {
   outcome: BattleOutcome;
 }
 
-/** Builds the battle for a Major offensive and starts it, ready to be played (by a person or the computer). */
-export function startBattle(world: World, state: CampaignState, th: Theatre, req: BattleRequest): { setup: BattleSetup; world: BattleWorld; state: BattleState } {
+/**
+ * Builds the battle for a Major offensive and starts it, ready to be played (by a person or the computer). Options
+ * default to the theatre's combat mode; a played battle passes the player's own choice.
+ */
+export function startBattle(world: World, state: CampaignState, th: Theatre, req: BattleRequest, options: GameOptions = { combat: th.combat }): { setup: BattleSetup; world: BattleWorld; state: BattleState } {
   const t = battleTemplates[th.battle];
   if (!t) throw new Error(`No battle template "${th.battle}" for theatre ${th.id}`);
   const setup = buildBattleSetup(world, state, th, req, t.scenario, t.rules);
   const bw = makeWorld(t.rules, setup.scenario, t.map);
-  const bs = newGame(bw, setup.seed, undefined, { german: 'auto', allied: 'auto' });
+  const bs = newGame(bw, setup.seed, undefined, { german: 'auto', allied: 'auto' }, options);
   return { setup, world: bw, state: bs };
 }
 

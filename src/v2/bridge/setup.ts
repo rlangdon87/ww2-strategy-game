@@ -1,7 +1,7 @@
 // From the Europe map into the battle: turns the campaign situation into a starting setup for a zoom-in battle.
 // It only edits the battle's own scenario data (a copy), so the battle engine needs no changes.
 // Design: https://claude.ai/artifact/F9nW9hVD3u6QqL1NSzqSe9 ("From the map into the battle").
-import type { PlanEffect, Rules as BattleRules, Scenario as BattleScenario, ScenarioUnit } from '../../engine/types';
+import type { PlanEffect, Rules as BattleRules, Scenario as BattleScenario, ScenarioUnit, ScoringMarks } from '../../engine/types';
 import { seasonOf } from '../calendar';
 import { weatherFactor } from '../combat';
 import { resourceAccess } from '../economy';
@@ -153,13 +153,20 @@ export function scenarioFor(th: Theatre, sit: BattleSituation, template: BattleS
 
   // The defender's will: how far ahead the attacker must get before it asks for an armistice.
   const shift = Math.max(th.will.range[0], Math.min(th.will.range[1], (sit.will - th.will.baseline) * th.will.pointsPerWill));
-  const victoryAt = template.scoring.germanVictoryAt + shift - banked;
-  sc.scoring.germanVictoryAt = victoryAt;
-  sc.scoring.germanDecisiveAt = Math.max(template.scoring.germanDecisiveAt + shift - banked, victoryAt + 10);
-  sc.scoring.alliedVictoryAt = template.scoring.alliedVictoryAt - banked;
-  sc.scoring.alliedDecisiveAt = template.scoring.alliedDecisiveAt - banked;
+  // The same shifts apply to the known-results marks, which replace these in known-results games.
+  const marks = (base: Partial<ScoringMarks>): Partial<ScoringMarks> => {
+    const out: Partial<ScoringMarks> = {};
+    if (base.germanVictoryAt !== undefined) out.germanVictoryAt = base.germanVictoryAt + shift - banked;
+    if (base.germanDecisiveAt !== undefined) out.germanDecisiveAt = Math.max(base.germanDecisiveAt + shift - banked, (out.germanVictoryAt ?? -Infinity) + 10);
+    if (base.alliedVictoryAt !== undefined) out.alliedVictoryAt = base.alliedVictoryAt - banked;
+    if (base.alliedDecisiveAt !== undefined) out.alliedDecisiveAt = base.alliedDecisiveAt - banked;
+    return out;
+  };
+  Object.assign(sc.scoring, marks(template.scoring));
+  if (template.scoring.known) sc.scoring.known = { ...template.scoring.known, ...marks(template.scoring.known) };
+  const victoryAt = sc.scoring.germanVictoryAt;
   if (banked) notes.push(`Germany already holds ${held} points of cities: ${banked} count toward its score`);
-  if (shift || banked) notes.push(`${th.will.nation} will ${sit.will}: armistice at +${victoryAt}`);
+  if (shift || banked) notes.push(`${th.will.nation} will ${sit.will}: armistice at +${victoryAt}${sc.scoring.known?.germanVictoryAt !== undefined ? ` (+${sc.scoring.known.germanVictoryAt} with known results)` : ''}`);
 
   // Oil: a side cut off from oil moves its tanks and lorries more slowly, for the whole battle.
   if (th.oilShort) {

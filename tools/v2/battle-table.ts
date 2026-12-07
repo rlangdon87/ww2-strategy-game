@@ -55,6 +55,7 @@ if (merge) {
     theatre: th.id,
     builtFrom: { commit: commit.slice(0, 12), rules: sha('src/data/rules.json'), scenario: sha(`src/data/${th.battle}.json`), date: new Date().toISOString().slice(0, 10) },
     computer: th.computer,
+    combat: th.combat ?? 'dice',
     regions: th.regions,
     nations,
     grid: spec.grid,
@@ -78,7 +79,7 @@ for (let ci = 0; ci < cells.length; ci++) {
   for (let i = 0; i < perCell; i++) {
     if ((ci * perCell + i) % m !== k) continue;
     const bw = makeWorld(t.rules, scenario, t.map);
-    const bs = newGame(bw, battleSeed(ci * 1000 + i, th.id), undefined, { german: 'auto', allied: 'auto' });
+    const bs = newGame(bw, battleSeed(ci * 1000 + i, th.id), undefined, { german: 'auto', allied: 'auto' }, { combat: th.combat });
     const { early } = playComputer(bw, bs, th.computer);
     out.push([key(cell), i, tableRow(th, { regions: th.regions, nations }, sit, scenario, bw, bs, t.hexRegions, early)]);
     n += 1;
