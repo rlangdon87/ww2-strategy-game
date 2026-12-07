@@ -43,7 +43,9 @@ async function session(name, viewport, steps) {
   const page = ctx ? await ctx.newPage() : await browser.newPage({ viewport, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   await page.goto(url, { waitUntil: 'networkidle' });
-  await page.evaluate(() => localStorage.clear());
+  // The enemy-turn film (round 11.16) is on by default; only its own session plays it, so the other sessions'
+  // checks of the Since card after a turn don't wait up to 20 seconds for it.
+  await page.evaluate((film) => { localStorage.clear(); if (!film) localStorage.setItem('ww2-film', 'off'); }, name === 'film');
   await page.reload({ waitUntil: 'networkidle' });
   for (const [label, fn] of steps) {
     try {
@@ -637,6 +639,213 @@ await session('ghost-1940', desktop, [
   }],
 ]);
 
+// Click checks for the round 13 screens fixes: a card that makes an order free opens it, glowing, ready to play; a
+// two-player game reloaded on the pass-the-device cover stays covered; a save exported on the plan screen reopens
+// the plan pick when imported.
+// Click check for the UX reviewer's "8" list (round 13): city names stay at their city at full size, the move
+// warning shows beside the pointer, zoom keeps the middle of the screen still (also at full zoom), the wheel
+// zooms, picking a unit you can see leaves the map still, and a long bar message wraps instead of being cut.
+await session('ux8', desktop, [
+  ['01-labels', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to read the map and the zoom
+    await startBattle('sedan-1940', 'allied')(page); // Germany moves first: a busy front at Sedan
+    await pickPlan(page);
+    for (let i = 0; i < 40 && (await page.evaluate(() => window.__ww2.ui.aiQueued || window.__ww2.ui.game.side !== 'allied')); i++) await page.waitForTimeout(250);
+    await closeOverlays(page);
+    const bad = await page.evaluate(() => {
+      const w = window.__ww2.ui.world, out = [];
+      for (const t of document.querySelectorAll('svg.map .ctag[data-city]')) {
+        const c = w.map.cities.find((x) => x.name === t.dataset.city);
+        const hex = c && document.querySelector(`polygon.hex[data-hex="${c.hex[0]},${c.hex[1]}"]`);
+        if (!hex) continue;
+        const h = hex.getBoundingClientRect(), r = t.querySelector('rect.tag').getBoundingClientRect();
+        if (r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight) continue;
+        const hx = h.x + h.width / 2, hy = h.y + h.height / 2;
+        const gap = Math.hypot(Math.max(r.left - hx, 0, hx - r.right), Math.max(r.top - hy, 0, hy - r.bottom));
+        if (gap > h.width * 1.05) out.push(`${t.dataset.city} sits ${Math.round(gap / h.width * 10) / 10} hexes from its city`);
+        if (+getComputedStyle(t).opacity < 0.99) out.push(`${t.dataset.city} is faded`);
+        const fs = parseFloat(t.querySelector('text.city').style.fontSize), z = window.__ww2.ui.zoom;
+        if (fs * z < 10.5) out.push(`${t.dataset.city} is shrunk (${Math.round(fs * z)} px)`);
+      }
+      return out;
+    });
+    for (const b of bad) errors.push(`ux8: city name ${b}`);
+  }],
+  ['02-preview-tag', async (page) => {
+    // Play to the Move step and point at gold hexes: one tag beside the hex says what the move does.
+    for (let i = 0; i < 4 && (await page.evaluate(() => window.__ww2.ui.game.phase)) !== 'move'; i++) { await page.locator('[data-action="next"]:visible').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(500); }
+    await page.locator('g.unit.mine').first().click({ timeout: 5000 });
+    const n = await page.locator('polygon.reach').count();
+    let tag = '';
+    for (let i = 0; i < Math.min(n, 12) && !tag; i++) {
+      await page.locator('polygon.reach').nth(i).hover({ force: true, timeout: 3000 });
+      await page.waitForTimeout(170);
+      tag = await page.evaluate(() => document.querySelector('#hl-layer .mv-tag text')?.textContent ?? '');
+    }
+    if (!n) errors.push('ux8: no gold hexes to point at');
+    else if (!/^(⚠|✓) /.test(tag)) errors.push(`ux8: pointing at a gold hex shows no move tag beside it (${tag})`);
+  }],
+  ['03-camera', async (page) => {
+    await page.keyboard.press('Escape');
+    await page.mouse.move(700, 880);
+    const at = () => page.evaluate(() => {
+      const w = document.querySelector('.mapwrap').getBoundingClientRect(), el = document.querySelector('svg.map g.unit .ua-body').getBoundingClientRect();
+      return { dx: el.x + el.width / 2 - (w.x + w.width / 2), dy: el.y + el.height / 2 - (w.y + w.height / 2), z: window.__ww2.ui.zoom };
+    });
+    // Zoom in to the top and back out: the middle of the screen stays put.
+    for (const act of ['zoom-in', 'zoom-in', 'zoom-in', 'zoom-out']) {
+      const a = await at();
+      await page.click(`[data-action="${act}"]`, { timeout: 3000 });
+      await page.waitForTimeout(300);
+      const b = await at(), k = b.z / a.z;
+      if (Math.abs(b.dx - a.dx * k) > 4 || Math.abs(b.dy - a.dy * k) > 4) errors.push(`ux8: ${act} at zoom ${a.z.toFixed(2)} moves the middle of the map (${Math.round(b.dx - a.dx * k)}, ${Math.round(b.dy - a.dy * k)} px)`);
+    }
+    // A mouse wheel notch zooms about the pointer.
+    const z0 = (await at()).z;
+    await page.mouse.move(720, 450);
+    await page.mouse.wheel(0, 100);
+    await page.waitForTimeout(300);
+    if (!((await at()).z < z0)) errors.push('ux8: a mouse wheel notch does not zoom out');
+    // Picking a unit in the middle of the screen leaves the map where it is.
+    const unit = await page.evaluate(() => {
+      const w = document.querySelector('.mapwrap').getBoundingClientRect();
+      const els = [...document.querySelectorAll('svg.map g.unit.mine .ua-body')].map((e) => e.getBoundingClientRect()).filter((r) => r.x > w.x + 360 && r.right < w.right - 360 && r.y > w.y + 160 && r.bottom < w.bottom - 220);
+      return els[0] ? { x: els[0].x + els[0].width / 2, y: els[0].y + els[0].height / 2 } : null;
+    });
+    if (!unit) { errors.push('ux8: no unit of yours in the middle of the screen to pick'); return; }
+    const s0 = await page.evaluate(() => { const w = document.querySelector('.mapwrap'); return [w.scrollLeft, w.scrollTop]; });
+    await page.mouse.click(unit.x, unit.y);
+    await page.waitForTimeout(300);
+    const s1 = await page.evaluate(() => { const w = document.querySelector('.mapwrap'); return [w.scrollLeft, w.scrollTop, !!window.__ww2.ui.selected]; });
+    if (!s1[2]) errors.push('ux8: clicking a unit did not pick it');
+    else if (s1[0] !== s0[0] || s1[1] !== s0[1]) errors.push(`ux8: picking a unit you can see moves the map (${s1[0] - s0[0]}, ${s1[1] - s0[1]} px)`);
+  }],
+  ['04-bar-wrap', async (page) => {
+    // The longest of the real confirmations (input.ts), with three corps names.
+    await page.evaluate(() => { const w = window.__ww2; w.ui.notice = "4 of your units near the enemy haven't moved yet (XVIII Corps, XIV Motorised Corps, XLI Panzer Corps…). Press the button again to finish moving anyway."; w.render(); });
+    await page.waitForTimeout(200);
+    const r = await page.evaluate(() => { const e = document.querySelector('.actionbar .ab-sub'); return e ? { cut: e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2 } : null; });
+    if (!r) errors.push('ux8: no bar message to check');
+    else if (r.cut) errors.push('ux8: a long bar message is cut off');
+  }],
+]);
+
+// Click check for the front view (round 11.20, commander play groundwork): in the campaign, the flag button by the
+// zoom buttons shows one token per army over the faded corps, yours with a strength bar; clicking a token goes back
+// to the corps, centred on that army. The quick battle (no armies in its data) has no flag button.
+await session('front', desktop, [
+  ['01-armies', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to read the army of each corps
+    await startBattle('france-1940', 'german')(page);
+    await pickPlan(page);
+    for (let i = 0; i < 2; i++) { await page.click('[data-action="zoom-out"]', { timeout: 3000 }); await page.waitForTimeout(250); }
+    const btn = page.locator('.zoom [data-action="front"]');
+    if (!(await btn.count())) { errors.push('front: no front view button in the campaign'); return; }
+    await btn.click({ timeout: 3000 });
+    await page.waitForTimeout(400);
+    const r = await page.evaluate(() => ({
+      mine: document.querySelectorAll('svg.map .army-token.mine').length,
+      bars: document.querySelectorAll('svg.map .army-token.mine .at-fill').length,
+      foeBars: document.querySelectorAll('svg.map .army-token.foe .at-fill').length,
+      dim: !!document.querySelector('svg.map .front-dim g.unit'),
+      plates: document.querySelectorAll('svg.map .plates').length,
+    }));
+    if (r.mine < 5) errors.push(`front: only ${r.mine} of your armies show as tokens`);
+    if (r.bars !== r.mine) errors.push('front: your army tokens have no strength bar');
+    if (r.foeBars) errors.push("front: enemy army tokens show a strength you can't know");
+    if (!r.dim) errors.push('front: the corps are not faded under the armies');
+    if (r.plates) errors.push('front: corps nameplates still show in the front view');
+  }],
+  ['02-open-army', async (page) => {
+    // The army token farthest from the middle of the screen, so a click that doesn't centre it shows.
+    const id = await page.evaluate(() => {
+      const r = document.querySelector('.mapwrap').getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+      const d = (e) => { const b = e.getBoundingClientRect(); return Math.hypot(b.x + b.width / 2 - cx, b.y + b.height / 2 - cy); };
+      return [...document.querySelectorAll('svg.map .army-token.mine')].sort((a, b) => d(b) - d(a))[0]?.getAttribute('data-army') ?? null;
+    });
+    if (!id) { errors.push('front: no army token to open'); return; }
+    await page.locator(`svg.map .army-token[data-army="${id}"]`).dispatchEvent('click'); // a real click would scroll it into view first
+    await page.waitForTimeout(400);
+    const r = await page.evaluate((id) => {
+      const { ui } = window.__ww2, w = ui.world;
+      const ids = w.scenario.units.filter((u) => u.army === id).map((u) => u.id);
+      const wrap = document.querySelector('.mapwrap').getBoundingClientRect();
+      const near = ui.game.units.filter((u) => ids.includes(u.id) && u.onMap).map((u) => document.querySelector(`g.unit[data-hex="${u.hex[0]},${u.hex[1]}"]`)?.getBoundingClientRect()).filter(Boolean)
+        .some((b) => Math.abs(b.x + b.width / 2 - (wrap.x + wrap.width / 2)) < wrap.width * 0.2 && Math.abs(b.y + b.height / 2 - (wrap.y + wrap.height / 2)) < wrap.height * 0.2);
+      return { tokens: document.querySelectorAll('svg.map .army-token').length, near };
+    }, id);
+    if (r.tokens) errors.push('front: clicking an army token does not go back to the corps');
+    if (!r.near) errors.push("front: after clicking an army, none of its corps is near the middle of the screen");
+  }],
+  ['03-quick-none', async (page) => {
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('ww2-film', 'off'); localStorage.setItem('ww2-front', 'on'); });
+    await page.reload({ waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    if (await page.locator('.zoom [data-action="front"]').count()) errors.push('front: the quick battle (no armies in its data) shows the front view button');
+    if (await page.locator('svg.map .army-token').count()) errors.push('front: army tokens in a battle without armies');
+  }],
+]);
+
+await session('round13', desktop, [
+  ['01-free-order', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to hand the Allies their turning point
+    await startBattle('sedan-1940', 'allied')(page);
+    await pickPlan(page);
+    // Play to turn 2, when the Germans are over the Meuse and "Counterattack at Sedan" comes (handed over if not).
+    for (let i = 0; i < 12 && (await page.evaluate(() => window.__ww2.ui.game.turn)) === 1; i++) {
+      if (!(await page.evaluate(() => window.__ww2.ui.aiQueued || window.__ww2.ui.game.side !== 'allied'))) await page.locator('[data-action="next"]:visible, [data-action="end-anyway"]:visible').first().click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(600);
+    }
+    for (let i = 0; i < 40 && (await page.evaluate(() => window.__ww2.ui.aiQueued || window.__ww2.ui.game.side !== 'allied')); i++) await page.waitForTimeout(250);
+    const ok = await page.evaluate(() => { const w = window.__ww2; const g = w.ui.game; if (g.side !== 'allied' || g.phase !== 'command') return false; if (g.pendingCard !== 'sedanCounter') { g.pendingCard = 'sedanCounter'; w.render(); } return true; });
+    if (!ok) { errors.push('round13: the Allies are not in their Orders step on turn 2'); return; }
+    await page.locator('[data-action="card-pick"][data-opt="0"]').click({ timeout: 3000 });
+    await page.waitForTimeout(400);
+    const why = await page.locator('.otile[data-ini="counter"]').getAttribute('title').catch(() => '');
+    if (await page.locator('.otile.off[data-ini="counter"]').count()) { errors.push(`round13: Counterattack cannot be played on turn 2 (${why}), so the free-order check could not run`); return; }
+    if (!(await page.locator('.otile.free-now').count())) errors.push('round13: after "Counterattack now" the free order does not glow in Orders');
+    if (!(await page.locator('.dock-tab .tab-free').count())) errors.push('round13: the Orders tab has no FREE tag while a free order waits');
+    if (!(await page.locator('.ocard [data-action="play"]').count())) errors.push('round13: the free order is not open, ready to play, after the card');
+  }],
+  ['02-cover-reload', async (page) => {
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('ww2-film', 'off'); });
+    await page.reload({ waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'both')(page);
+    for (let i = 0; i < 6; i++) {
+      const b = page.locator('[data-action="pick-plan"]:visible, [data-action="confirm-plan"]:visible, [data-action="close-overlay"]:visible').first();
+      if (!(await b.count())) break;
+      await b.click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(300);
+    }
+    // Through the first player's turn: Next (pressed again when it asks to confirm), plus any card or note on the way.
+    for (let i = 0; i < 30 && !(await page.locator('.overlay.solid').count()); i++) {
+      await page.locator('[data-action="card-pick"]:visible, [data-action="end-anyway"]:visible, [data-action="next"]:visible, [data-action="close-overlay"]:visible, [data-action="since-ok"]:visible').first().click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(500);
+    }
+    if (!(await page.locator('.overlay.solid').count())) { errors.push('round13: no pass-the-device cover after the first player ends the turn'); return; }
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(500);
+    if (!(await page.locator('.overlay.solid [data-action="close-overlay"]').count())) errors.push('round13: reloading on the pass-the-device cover shows the other side (the cover is gone)');
+  }],
+  ['03-import-plan', async (page) => {
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('ww2-film', 'off'); });
+    await page.reload({ waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await page.click('[data-action="menu"]', { timeout: 3000 });
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('.menu [data-action="export"]', { timeout: 3000 })]);
+    const file = join(out, 'round13-plan-save.json');
+    await dl.saveAs(file);
+    await pickPlan(page);
+    await page.setInputFiles('#import-file', file);
+    await page.waitForTimeout(800);
+    if (!(await page.locator('[data-action="pick-plan"]:visible').count())) errors.push('round13: importing a save made on the plan screen skips the plan pick');
+  }],
+]);
+
 // Click check for "the move that would have won" (round 11.15): a quick battle played to the end studies itself on the
 // end screen; Show me plays the line with the change on the map, step by step, then as it went, and Done goes back.
 await session('study', desktop, [
@@ -678,6 +887,88 @@ await session('study', desktop, [
     await page.waitForTimeout(400);
     if (!(await page.locator('.study-card').count())) errors.push('study: Done does not go back to the result');
     if (await page.evaluate(() => !!window.__ww2.ui.studyView || !window.__ww2.ui.game.gameOver)) errors.push('study: the real game is not back after the replay');
+  }],
+]);
+
+// Click check for the enemy-turn film (round 11.16, commander play groundwork): after the computer's turn, what you
+// saw of it plays on the map under a caption bar, 20 seconds at most, and then the Since card opens. Watch again
+// plays it again, Skip ends it, and the Menu turns it off.
+await session('film', desktop, [
+  ['01-playing', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to read the turn and the film
+    // The campaign as the Allies: Germany moves first, along the whole front, so the film has several sectors.
+    await startBattle('france-1940', 'allied')(page);
+    await page.locator('[data-action="pick-plan"]').first().click({ timeout: 5000 });
+    await page.click('[data-action="confirm-plan"]', { timeout: 5000 });
+    let started = false;
+    for (let turn = 0; turn < 3 && !started; turn++) {
+      const t0 = await page.evaluate(() => window.__ww2.ui.game.turn);
+      for (let i = 0; i < 12; i++) {
+        const st = await page.evaluate(() => ({ turn: window.__ww2.ui.game.turn, side: window.__ww2.ui.game.side, busy: window.__ww2.ui.aiQueued }));
+        if (st.turn !== t0 || st.side !== 'allied' || st.busy || turn === 0) break;
+        await page.locator('[data-action="next"]:visible, [data-action="end-anyway"]:visible').first().click({ timeout: 3000 }).catch(() => {});
+        await page.waitForTimeout(500);
+      }
+      for (let i = 0; i < 80 && (await page.evaluate(() => window.__ww2.ui.aiQueued || window.__ww2.ui.game.side !== 'allied')); i++) await page.waitForTimeout(250);
+      started = await page.evaluate(() => !!window.__ww2.ui.film);
+      if (!started) await closeOverlays(page);
+    }
+    if (!started) { errors.push('film: no film after three enemy turns'); return; }
+    await page.waitForTimeout(1200);
+    if (!(await page.locator('.film-bar .fm-title').count())) errors.push('film: no caption bar while the film plays');
+    if (!(await page.locator('svg.map .film-mv').count())) errors.push('film: no unit slides on the map');
+    if (await page.locator('.since').count()) errors.push('film: the Since card is open over the film');
+  }],
+  ['02-ends', async (page) => {
+    const total = await page.evaluate(() => window.__ww2.ui.film?.total ?? 0);
+    if (total > 20000) errors.push(`film: the film runs ${Math.round(total / 1000)} s, over 20 s`);
+    for (let i = 0; i < 90 && (await page.evaluate(() => !!window.__ww2.ui.film)); i++) await page.waitForTimeout(250);
+    if (await page.evaluate(() => !!window.__ww2.ui.film)) errors.push('film: the film did not end by itself');
+    await page.waitForTimeout(300);
+    if (await page.locator('.film-bar, svg.map .film-mv').count()) errors.push('film: the film bar or sliding units stay after the film');
+    if (!(await page.locator('.since [data-action="film-again"]').count())) errors.push('film: the Since card has no Watch again after the film');
+  }],
+  ['03-again-skip', async (page) => {
+    // A turning-point card waits for the film to end; choose on it first.
+    if (await page.locator('[data-action="card-pick"]:visible').count()) { await page.locator('[data-action="card-pick"]:visible').first().click({ timeout: 3000 }); await page.waitForTimeout(800); }
+    await page.click('.since [data-action="film-again"]', { timeout: 3000 });
+    await page.waitForTimeout(600);
+    if (!(await page.locator('.film-bar').count())) errors.push('film: Watch again does not play the film');
+    await page.click('.film-bar [data-action="film-skip"]', { timeout: 3000 });
+    await page.waitForTimeout(300);
+    if ((await page.locator('.film-bar').count()) || (await page.evaluate(() => !!window.__ww2.ui.film))) errors.push('film: Skip does not end the film');
+    if (!(await page.locator('.since').count())) errors.push('film: the Since card is not back after Skip');
+  }],
+  ['04-menu-off', async (page) => {
+    await page.click('[data-action="menu"]', { timeout: 3000 });
+    const btn = page.locator('.menu [data-action="film-toggle"]');
+    if (!/: on$/.test((await btn.innerText().catch(() => '')).trim())) errors.push('film: the Menu does not show the film as on');
+    await btn.click({ timeout: 3000 });
+    await page.waitForTimeout(200);
+    const v = await page.evaluate(() => localStorage.getItem('ww2-film'));
+    if (v !== 'off') errors.push(`film: the Menu switch does not turn the film off (${v})`);
+  }],
+]);
+
+// Click check for the plan's three goals (round 11.17, commander play groundwork): in the campaign, three numbered
+// bullseyes lead the aim strip (the next one to win with its words) and ring each goal's place on the map; pointing at
+// one lights its place.
+await session('goals', desktop, [
+  ['01-strip', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to read the plan
+    await startBattle('france-1940', 'german')(page);
+    await pickPlan(page);
+    const n = await page.locator('.aimstrip .goal-chip').count();
+    if (n !== 3) errors.push(`goals: the aim strip shows ${n} goals, not 3`);
+    const next = (await page.locator('.aimstrip .goal-chip.next .goal-t').first().textContent({ timeout: 2000 }).catch(() => '')) ?? '';
+    if (!next.trim()) errors.push('goals: the next goal has no words in the aim strip');
+    const marks = await page.locator('svg.map .goal-mark').count();
+    if (marks < 2) errors.push(`goals: ${marks} goal markers on the map, expected one per goal with a place`);
+  }],
+  ['02-hover', async (page) => {
+    await page.locator('.aimstrip .goal-chip.next').first().hover({ timeout: 3000 });
+    await page.waitForTimeout(400);
+    if (!(await page.locator('#hl-layer *').count())) errors.push('goals: pointing at a goal does not light its place on the map');
   }],
 ]);
 
@@ -846,6 +1137,86 @@ await session('verdict-cost', desktop, [
   }],
 ]);
 
+// Click checks for the bug tester's 9 list (round 11.22): the map can't be dragged off the battle and its edge room
+// is land, not a pale band; the score knob stays inside the bar past its range; the Attack bar says when the
+// selected unit can't attack; a failed import shows on the plan panel; on a phone the unit plate hides under the
+// attack sheet.
+await session('bugs9', desktop, [
+  ['01-plan-notice', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await page.locator('#import-file').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"not":"a save"}') });
+    await page.waitForTimeout(400);
+    if (!(await page.locator('.plan-side .plan-notice:visible').count())) errors.push('bugs9: a bad import shows nothing on the plan panel');
+    await pickPlan(page);
+  }],
+  ['02-pan-limit', async (page) => {
+    const wrap = page.locator('.mapwrap');
+    const box = await wrap.boundingBox();
+    // Drag towards the bottom right many times: far past the battle without the limit.
+    for (let i = 0; i < 12; i++) {
+      await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.7);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.3, { steps: 4 });
+      await page.mouse.up();
+    }
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const w = document.querySelector('.mapwrap'), wr = w.getBoundingClientRect();
+      const hexes = [...document.querySelectorAll('polygon.hex')].map((e) => e.getBoundingClientRect());
+      const inView = hexes.filter((h) => h.right > wr.left && h.left < wr.right && h.bottom > wr.top && h.top < wr.bottom).length;
+      const sv = document.querySelector('svg.map').getBoundingClientRect();
+      return { inView, coversR: sv.right >= wr.right - 1, coversB: sv.bottom >= wr.bottom - 1 };
+    });
+    if (r.inView < 40) errors.push(`bugs9: dragging far to the bottom right leaves only ${r.inView} hexes in view`);
+    if (!r.coversR || !r.coversB) errors.push('bugs9: the map picture stops short of the screen edge (pale band)');
+  }],
+  ['03-score-knob', async (page) => {
+    await page.evaluate(() => {
+      const w = window.__ww2; const g = w.ui.game;
+      for (const u of g.units) if (u.side === 'allied' && !w.ui.world.rules.unitTypes[u.type].hq) { u.steps = 0; u.onMap = false; }
+      for (const p of w.ui.world.scenario.places) g.owners[`${p.hex[0]},${p.hex[1]}`] = 'german';
+      w.ui.centerOn = null; w.render();
+    });
+    await page.waitForTimeout(1300);
+    const r = await page.evaluate(() => {
+      const t = document.querySelector('.tug-track')?.getBoundingClientRect(), m = document.querySelector('.tug-mark')?.getBoundingClientRect();
+      return t && m ? { over: Math.max(t.left - m.left, m.right - t.right), score: document.querySelector('.tug-mark b')?.textContent } : null;
+    });
+    if (!r) errors.push('bugs9: no score bar');
+    else if (r.over > 1.5) errors.push(`bugs9: at ${r.score} the score knob runs ${r.over.toFixed(0)} px outside the bar`);
+  }],
+  ['04-attack-bar', async (page) => {
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('ww2-film', 'off'); }); // a fresh battle
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    const id = await page.evaluate(() => {
+      const w = window.__ww2; const g = w.ui.game;
+      const foes = g.units.filter((u) => u.onMap && u.side === 'allied');
+      const d = (a, b) => { const q = (h) => { const x = h[0] - (h[1] - (h[1] & 1)) / 2; return [x, h[1], -x - h[1]]; }; const [a1, a2, a3] = q(a), [b1, b2, b3] = q(b); return Math.max(Math.abs(a1 - b1), Math.abs(a2 - b2), Math.abs(a3 - b3)); };
+      const u = g.units.find((x) => x.onMap && x.side === 'german' && !w.ui.world.rules.unitTypes[x.type].hq && foes.every((f) => d(f.hex, x.hex) > 1));
+      g.phase = 'combat'; w.ui.endCheck = null; w.ui.target = null; w.ui.selected = u.id; w.render();
+      return u.id;
+    });
+    const title = (await page.locator('.actionbar .ab-title').first().textContent({ timeout: 3000 })) ?? '';
+    if (/outlined in red to attack/.test(title) || !/can't attack/.test(title)) errors.push(`bugs9: the Attack bar for ${id}, with no enemy beside it, says "${title}"`);
+  }],
+]);
+await session('bugs9-phone', { device: 'iPhone 13' }, [
+  ['01-sheet', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    await openKnownAttack(page);
+    // With one of the attackers selected too, as when you pick a corps and then its target: its plate exists.
+    await page.evaluate(() => { const w = window.__ww2; w.ui.selected = 'g-xix'; w.render(); });
+    await page.waitForTimeout(300);
+    if (!(await page.locator('.card.planner:visible').count())) { errors.push('bugs9-phone: the attack sheet did not open'); return; }
+    if (!(await page.locator('.ucard').count())) { errors.push('bugs9-phone: no unit plate drawn, so the check proves nothing'); return; }
+    if (await page.locator('.ucard:visible').count()) errors.push('bugs9-phone: the unit plate shows under the attack sheet');
+  }],
+]);
 await browser.close();
 console.log(`screenshots saved to ${out}`);
 // The word-budget table: on the run's summary page when run in GitHub Actions, and in words.md beside the shots.

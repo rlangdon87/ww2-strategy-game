@@ -87,6 +87,7 @@ svg.map { display: block; user-select: none; }
 .city { font-size: 2.5px; font-weight: 600; fill: #3a3125; text-anchor: middle; paint-order: stroke; stroke: rgba(239, 232, 212, .9); stroke-width: .7px; }
 .city.obj { font-weight: 700; fill: #1c1610; font-size: 2.9px; stroke: none; text-anchor: start; }
 .ctag .tag { fill: rgba(250, 246, 234, .96); stroke: var(--own); stroke-width: .35; }
+.ctag .tag-ptr { fill: rgba(250, 246, 234, .96); stroke: var(--own); stroke-linejoin: round; }
 .ctag .tag-b.vp { fill: #1f2937; }
 .ctag .tag-b.early { fill: #b45309; }
 .ctag .tag-b.early.met { fill: #15803d; }
@@ -116,7 +117,6 @@ svg.map { display: block; user-select: none; }
 .uplate .pfull { display: none; }
 .uplate.full .pfull, .uplate.hov .pfull { display: inline; }
 .uplate.full .pchip, .uplate.hov .pchip { display: none; }
-.ctag.faded, .city.faded { opacity: .55; }
 .attackable { fill: rgba(208, 87, 79, .4); stroke: #c62f26; stroke-width: 1.2; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { stroke-opacity: .35; } }
 
@@ -394,6 +394,7 @@ path.intent.cautious { stroke: #7c3aed; stroke-dasharray: 4 2.5; }
 .dialog.start { position: relative; }
 .dialog.start .version { position: static; margin-top: 12px; text-align: right; }
 .menu-version { padding: 6px 10px 2px; font-size: 11px; opacity: .6; border-top: 1px solid rgba(0,0,0,.08); }
+.menu-credit { padding: 0 10px 4px; font-size: 10px; opacity: .5; }
 
 path.intent { pointer-events: none; }
 .intent-dest.stalled { stroke: #6b7280; stroke-dasharray: none; }
@@ -418,7 +419,8 @@ path.intent { pointer-events: none; }
 
 /* Round 9.6: one-line bottom bar plus a unit card beside the counter */
 .actionbar .ab-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.actionbar .ab-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Round 13 UX: the line wraps (up to four lines) before it is cut, so "press it again to skip" and a result read in full. */
+.actionbar .ab-sub { display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
 .ucard { position: absolute; z-index: 6; width: 300px; max-height: 116px; overflow: hidden; background: rgba(31, 41, 55, .96); color: #e5e7eb; border-radius: 10px; padding: 8px 10px; font-size: 12px; line-height: 1.4; box-shadow: 0 4px 14px rgba(0, 0, 0, .3); pointer-events: none; }
 .ucard .ok { color: #86efac; }
 .ucard .uc-hover { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; }
@@ -493,8 +495,8 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .topbar .track .d:not(.now) { display: none; }
   .topbar h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 }
-/* The map scrolls past the bottom bar and the dock, so no unit is stuck under them. */
-.mapwrap > svg { margin-right: 120px; margin-bottom: 140px; }
+/* The map scrolls past the bottom bar and the dock, so no unit is stuck under them: the svg itself is EDGE_R/EDGE_B
+   (core.ts) larger, so the land beyond fills that room instead of a pale band. */
 
 /* ---------- clarity layer (round 10.5) ---------- */
 abbr.gl { text-decoration: underline dotted rgba(154, 168, 182, .7); text-underline-offset: 2px; cursor: help; }
@@ -515,6 +517,33 @@ abbr.gl { text-decoration: underline dotted rgba(154, 168, 182, .7); text-underl
 .aim-st.due { color: #6b7280; background: #f3f4f6; font-weight: 600; }
 .aim-tip { padding: 0 10px; border-left: 1px solid #e0c46c !important; font-size: 14px; }
 @media (max-width: 1150px) { .aimstrip { max-width: calc(100% - 560px); } .aim-when { display: none; } }
+/* The plan's three goals (round 11.17): numbered bullseyes leading the aim strip, the next one with its words.
+   Purple: part of your plan (your orders). Ticked once won; grey once lost. */
+.aimstrip.has-goals { max-width: min(740px, calc(100% - 600px)); }
+.aimstrip.has-goals.narrow { max-width: min(640px, calc(100% - 900px)); }
+.aim-goals { display: flex; align-items: center; padding: 0 2px 0 6px; flex: none; }
+.aimstrip .goal-chip { gap: 5px; padding: 0 4px; height: 100%; }
+.aimstrip .goal-chip:hover { background: rgba(124, 58, 237, .12); }
+.goal-b { width: 18px; height: 18px; flex: none; }
+.goal-b .gb-o, .goal-b .gb-i { fill: none; stroke: #7c3aed; stroke-width: 1.5; }
+.goal-b .gb-n { font-size: 6.4px; font-weight: 800; fill: #5b21b6; text-anchor: middle; dominant-baseline: middle; }
+.goal-b .gb-tick { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.goal-chip.won .gb-o, .goal-chip.kept .gb-o { fill: #7c3aed; }
+.goal-chip.won .gb-i, .goal-chip.kept .gb-i { stroke: #fff; stroke-width: 1; opacity: .5; }
+.goal-chip.next .gb-o { stroke-width: 2.2; fill: rgba(124, 58, 237, .14); }
+.goal-chip.lost .goal-b, .goal-chip.open .goal-b { opacity: .45; filter: grayscale(1); }
+.goal-chip.todo:not(.next) .goal-b { opacity: .7; }
+.goal-t { font-weight: 700; color: #4c1d95; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.aimstrip .aim-sep { align-self: center; }
+.goal-ring { fill: none; stroke: #7c3aed; stroke-width: .55; opacity: .75; }
+.goal-ring.in { stroke-width: .4; }
+.goal-mark.next .goal-ring { stroke-width: .9; opacity: 1; }
+.goal-mark.won .goal-ring, .goal-mark.kept .goal-ring { opacity: .55; }
+.goal-mark.lost .goal-ring, .goal-mark.lost .goal-badge { stroke: #6b7280; opacity: .5; }
+.goal-badge { fill: #7c3aed; stroke: #fff; stroke-width: .35; }
+.goal-mark.lost .goal-badge { fill: #9ca3af; }
+.goal-n { fill: #fff; font-weight: 800; text-anchor: middle; }
+.goal-tick { fill: none; stroke: #fff; stroke-width: .5; stroke-linecap: round; stroke-linejoin: round; }
 /* Dock: the open card scrolls by itself (no bar showing) and keeps its rounded corners. */
 .left-col.dock { overflow: visible; max-height: none; scrollbar-width: none; }
 .left-col.dock > :not(.dock-tabs) { max-height: calc(100vh - 250px); overflow-y: auto; scrollbar-width: none; border-radius: 12px; box-shadow: inset 0 -18px 14px -14px rgba(0, 0, 0, .55), 0 4px 14px rgba(0, 0, 0, .25); }
@@ -540,6 +569,26 @@ abbr.gl { text-decoration: underline dotted rgba(154, 168, 182, .7); text-underl
 .rp-cap { flex: 1; min-width: 0; font-size: 14px; }
 .rp-cap .card-h { margin-bottom: 2px; }
 .rp-btns { display: flex; gap: 6px; flex: none; }
+/* Enemy-turn film (round 11.16): a caption bar over the bottom bar, and the moves playing on the map */
+.film-bar { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); width: min(640px, calc(100% - 24px)); z-index: 7; display: flex; gap: 12px; align-items: center; overflow: hidden; }
+.fm-cap { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; }
+.fm-cap .card-h { margin-bottom: 2px; }
+.fm-dots { display: flex; gap: 4px; flex: none; }
+.fm-dot { width: 7px; height: 7px; border-radius: 50%; background: #475569; }
+.fm-dot.on { background: #e2e8f0; }
+.film-bar button { flex: none; }
+.fm-prog { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #94a3b8; transform-origin: left center; animation: fm-prog linear both; }
+@keyframes fm-prog { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.planning .film-bar { display: none !important; }
+.film-mv { animation-name: film-slide; animation-timing-function: cubic-bezier(.45, .05, .35, 1); animation-fill-mode: both; }
+@keyframes film-slide { from { transform: translate(var(--dx), var(--dy)); } to { transform: translate(0, 0); } }
+.film-gone { animation-name: film-out; animation-timing-function: ease-in; animation-fill-mode: both; pointer-events: none; }
+@keyframes film-out { from { opacity: 1; } to { opacity: 0; } }
+.film-atk, .film-take { animation-name: film-flash; animation-timing-function: ease-out; animation-fill-mode: both; }
+@keyframes film-flash { 0% { opacity: 0; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+.film-atk circle { fill: rgba(220, 38, 38, .16); stroke: #dc2626; stroke-width: .5; }
+.film-atk text { font-size: 6px; text-anchor: middle; dominant-baseline: central; fill: #fff; stroke: #7f1d1d; stroke-width: .35; paint-order: stroke; }
+.film-take circle { fill: none; stroke-width: .8; }
 /* Roll call */
 .rollcall .rc-sum { font-size: 14px; margin-bottom: 6px; }
 .rc-row { display: grid; grid-template-columns: 1fr 20px 26px; gap: 4px; align-items: center; padding: 2px 4px; border-radius: 7px; font-size: 13px; }
@@ -619,6 +668,15 @@ td.fy-cell { width: 1%; white-space: nowrap; padding-left: 6px; }
 .threat { stroke: #c62828; stroke-width: .8; opacity: .9; }
 .threat-tag rect { fill: #c62828; }
 .threat-tag text { font-size: 2.2px; font-weight: 700; fill: #fff; text-anchor: middle; }
+/* Move preview at the pointer (round 13 UX): one tag beside the hex, worst warning first. */
+.mv-tag { pointer-events: none; }
+.mv-tag rect { fill: rgba(20, 22, 26, .92); stroke: #15803d; stroke-width: .3; }
+.mv-tag.warn rect { stroke: #c62828; }
+.mv-tag.bad rect { stroke: #ea580c; }
+.mv-tag text { fill: #fff; font-weight: 700; text-anchor: middle; }
+.mv-tag.ok text { fill: #bbf7d0; }
+.mv-tag.warn text { fill: #fecaca; }
+.mv-tag.bad text { fill: #fed7aa; }
 .replay-ring { fill: none; stroke: var(--accent); stroke-width: .9; animation: pulse 1s ease-in-out infinite; }
 .replay-from { fill: rgba(255, 255, 255, .35); stroke: #b3261e; stroke-width: .4; stroke-dasharray: 1 .6; }
 .replay-move { stroke: #b3261e; stroke-width: 1; }
@@ -668,6 +726,12 @@ svg.ic.gold { color: var(--accent); }
 .cp-n { margin-left: 6px; font-size: 12px; color: var(--text); font-weight: 700; white-space: nowrap; }
 .ot-heat.short { color: #f2a19a; }
 .ot-free { align-self: start; font-size: 10px; font-weight: 800; color: #0f3d22; background: #6fd39a; border-radius: 6px; padding: 1px 5px; }
+/* Round 13: a free order glows and says "play it now" until it is played; the Orders tab carries a FREE tag. */
+.otile.free-now { border-color: #6fd39a; box-shadow: 0 0 0 1px #6fd39a; animation: free-glow 1.6s ease-in-out infinite; }
+@keyframes free-glow { 0%, 100% { box-shadow: 0 0 0 1px #6fd39a; } 50% { box-shadow: 0 0 0 3px rgba(111, 211, 154, .55), 0 0 14px rgba(111, 211, 154, .35); } }
+@media (prefers-reduced-motion: reduce) { .otile.free-now { animation: none; } }
+.ot-play { font-size: 12px; font-weight: 700; color: #86efac; line-height: 1.3; }
+.dock-tab .tab-free { font-size: 9px; padding: 0 4px; margin-left: 2px; vertical-align: 1px; }
 .ot-once { position: absolute; right: 8px; top: 21px; font-size: 10px; color: var(--muted); }
 .ot-name { grid-column: 1 / 3; font-size: 13px; line-height: 1.15; }
 .ot-fx { grid-column: 1 / 3; display: flex; align-items: flex-start; gap: 3px; font-size: 11px; line-height: 1.3; color: var(--muted); }
@@ -910,7 +974,7 @@ svg.ic.gold { color: var(--accent); }
 .tug-notch { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #f5c542; box-shadow: 0 0 0 1.5px #10161d; }
 .tug-cap { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; z-index: 2; pointer-events: none; background: linear-gradient(180deg, #f5c542 0 5px, transparent 5px calc(100% - 5px), #f5c542 calc(100% - 5px)); border-radius: 2px; }
 .tug-goal.far { font-size: 10.5px; }
-.tug-goal { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-size: 11px; font-weight: 800; color: #f5c542; white-space: nowrap; pointer-events: none; }
+.tug-goal { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-size: 11px; font-weight: 800; color: #f5c542; white-space: nowrap; pointer-events: none; text-shadow: 0 0 2px #10161d, 0 0 3px #10161d, 0 1px 1px #10161d; }
 .tug-mark { position: absolute; top: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 3px; height: 20px; min-width: 34px; padding: 0 7px; justify-content: center; border-radius: 10px; background: #fff; color: #10161d; font-size: 12px; line-height: 1; white-space: nowrap; box-shadow: 0 0 0 2px #10161d, 0 1px 6px rgba(0, 0, 0, .6); transition: left .9s cubic-bezier(.3,.9,.3,1); }
 .tug-mark b { font-weight: 800; }
 .tug-mark .fu { color: #5b6673; font-weight: 600; font-size: 11px; }
@@ -1223,6 +1287,10 @@ svg.ic.gold { color: var(--accent); }
 .cmdr-h { font-size: 14px; }
 .opts-line { color: #cbd5e1; }
 .opts-line svg { vertical-align: -2px; }
+.hq-note { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; border-left: 3px solid #9ca3af; border-radius: 6px; padding: 6px 8px; margin: 6px 0; background: rgba(156, 163, 175, .1); }
+.hq-note svg { flex: none; margin-top: 1px; }
+.hq-note.bad { border-left-color: #d0574f; background: rgba(208, 87, 79, .12); }
+.hq-note.good { border-left-color: #22a35a; background: rgba(34, 163, 90, .12); }
 .cmdr-moment { display: flex; gap: 12px; align-items: center; border: 1px solid #a33a33; border-left: 4px solid #d0574f; border-radius: 8px; padding: 8px 10px; margin: 6px 0 8px; background: rgba(208, 87, 79, .1); animation: stamp-in .35s ease-out; }
 .cmdr-sig { font-size: 16px; font-weight: 800; }
 /* known results: the planner */
@@ -1446,3 +1514,23 @@ svg.map.mv-previewing > .supline, svg.map.mv-previewing > .supsrc, svg.map.mv-pr
 .study-place { fill: none; stroke-width: .8; opacity: .9; }
 .study-bar-ab .ab-sub b { color: #fff; }
 .actionbar.study-bar-ab .ab-sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+
+/* Front view (round 11.20, commander play groundwork): army tokens over faded corps. Dark tokens are yours (as on
+   the commander mockups); enemy armies are pale with the enemy's red-dashed rim, no strength shown. */
+.front-dim { opacity: .3; }
+.army-token { cursor: pointer; }
+.army-token .at-body { fill: rgba(31, 41, 55, .95); stroke: #cbd5e1; }
+.army-token.foe .at-body { fill: rgba(30, 58, 138, .92); stroke: #f87171; stroke-dasharray: 1.2 .8; }
+.army-token.foe.german .at-body { fill: rgba(55, 65, 81, .92); }
+.army-token .at-ico { fill: #e5e7eb; }
+.army-token .at-name { fill: #fff; font-weight: 700; dominant-baseline: auto; }
+.army-token .at-bar { fill: rgba(255, 255, 255, .18); }
+.army-token .at-fill.ok { fill: #22c55e; }
+.army-token .at-fill.low { fill: #f59e0b; }
+.army-token .at-fill.weak { fill: #ef4444; }
+.army-token:hover .at-body { stroke: #f5c542; }
+.zoom .front-btn.on { background: #f5c542; color: #1f2937; }
+.plan-notice { margin: 8px 0 0; padding: 7px 10px; border-radius: 8px; background: rgba(179, 38, 30, .16); border: 1px solid rgba(239, 106, 96, .5); color: #ffd9d4; font-size: 13px; font-weight: 700; }
+/* Phone: the attack sheet covers the bottom of the screen, so the unit plate behind it hides instead of showing
+   through under the sheet's buttons (round 13 bug tester). */
+@media (max-width: 600px) { body:has(.card.planner) .ucard { display: none; } }

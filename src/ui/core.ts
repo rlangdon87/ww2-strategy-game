@@ -44,7 +44,7 @@ export function goalOf(world: World, game: GameState | null | undefined, side: '
 }
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 11.15';
+export const GAME_VERSION = 'Round 11.22';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -92,8 +92,9 @@ export function feedbackUrl(ui: UI): string {
   return `https://github.com/rlangdon87/ww2-strategy-game/issues/new?title=${encodeURIComponent('Feedback: ')}&body=${encodeURIComponent(body)}`;
 }
 
-export function exportSave(world: World, game: GameState): string {
-  return JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: world.scenario.id, game });
+// planPick: exported on the plan screen, so an import reopens the plan pick (round 13 bug).
+export function exportSave(world: World, game: GameState, planPick = false): string {
+  return JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: world.scenario.id, game, ...(planPick ? { planPick } : {}) });
 }
 
 export interface UI {
@@ -123,6 +124,7 @@ export interface UI {
   panels: boolean; // side panels shown
   scoreOpen: boolean;
   europe: boolean; // the Europe overview is open
+  front?: boolean; // the front view: army tokens over the corps (front.ts; remembered in localStorage)
   arrowMode: Intent | null; // picking the destination of a new arrow order
   group: Set<string>; // several of the player's units chosen together
   cards: Record<string, boolean>; // (unused since 9.6)
@@ -162,6 +164,7 @@ export interface UI {
   planFit?: string | null; // fit the map to a plan's sketch ('all' = every plan's) on the next render
   planVs?: PlanVs | null; // round 11.13: this turn's arrow orders as given, for plan vs reality (plan-vs.ts)
   study?: import('./study').StudyState | null; // round 11.15: the move that would have won (study.ts)
+  film?: import('./film').Film | null; // the enemy-turn film playing on the map (round 11.16)
   studyView?: import('./study').StudyView | null; // its replay on the map: ui.game is a view, the real game is kept here
   orderPin?: string | null; // the order tile tapped open in the Orders hand
   boxMode?: boolean; // the Select button: the next drag on the map draws a box instead of panning
@@ -293,6 +296,27 @@ export function minZoom(ui: UI): number {
 
 // Kilometres of Europe drawn around the battle map on every side, so the map never just stops.
 export const PAD = 200;
+
+// Room past the right and bottom edges, so the map scrolls out from under the right column and the bottom bar.
+// It is part of the map picture (the land beyond carries on), not a pale band (round 13 bug tester).
+export const EDGE_R = 120, EDGE_B = 140;
+
+// The map never pans right off the battle: at least 40% of the view (or the whole battle, if smaller) always shows
+// hexes, so you can't end up looking at Switzerland with nothing to bring you back (round 13 bug tester).
+export function panLimits(ui: Pick<UI, 'world' | 'zoom'>, view: { w: number; h: number }): { x0: number; x1: number; y0: number; y1: number } | null {
+  if (!ui.world) return null;
+  const g = geo(ui.world), z = ui.zoom;
+  const lim = (v: number, a: number, b: number) => { const k = Math.min(v * 0.4, b - a); return [a + k - v, b - k]; };
+  const [x0, x1] = lim(view.w, PAD * z, (PAD + g.width) * z), [y0, y1] = lim(view.h, PAD * z, (PAD + g.height) * z);
+  return { x0, x1, y0, y1 };
+}
+export function clampPan(ui: UI, wrap: HTMLElement): void {
+  const l = panLimits(ui, { w: wrap.clientWidth, h: wrap.clientHeight });
+  if (!l) return;
+  const x = Math.min(Math.max(wrap.scrollLeft, l.x0), l.x1), y = Math.min(Math.max(wrap.scrollTop, l.y0), l.y1);
+  if (Math.abs(x - wrap.scrollLeft) > 0.5) wrap.scrollLeft = x;
+  if (Math.abs(y - wrap.scrollTop) > 0.5) wrap.scrollTop = y;
+}
 
 export function keepCenter(ui: UI, factor: number) {
   const wrap = ui.root.querySelector('.mapwrap') as HTMLElement | null;

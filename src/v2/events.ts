@@ -15,7 +15,21 @@ export function conditionMet(s: CampaignState, c: EventCondition | undefined): b
   for (const [r, side] of Object.entries(c.controls ?? {})) if (regionSide(s, r) !== side) return false;
   for (const [n, side] of Object.entries(c.alignment ?? {})) if (sideOf(s, n) !== side) return false;
   for (const [f, on] of Object.entries(c.flags ?? {})) if (!!s.flags[f] !== on) return false;
+  for (const [card, option] of Object.entries(c.cardPlayed ?? {})) {
+    if (!(s.economy?.played[card] ?? []).some((p) => p.option === option)) return false;
+  }
+  const pips = s.politics?.trust?.pips;
+  if (c.trustAtMost !== undefined && (pips === undefined || pips > c.trustAtMost)) return false;
+  if (c.trustAtLeast !== undefined && (pips === undefined || pips < c.trustAtLeast)) return false;
+  const lean = (n: string) => (s.nations[n]?.alignment === 'neutral' ? s.politics?.lean[n] : undefined);
+  for (const [n, min] of Object.entries(c.leanAtLeast ?? {})) { const l = lean(n); if (l === undefined || l < min) return false; }
+  for (const [n, max] of Object.entries(c.leanAtMost ?? {})) { const l = lean(n); if (l === undefined || l > max) return false; }
   return true;
+}
+
+/** An event's chance this season: the first `chances` entry whose condition holds, else its own chance. */
+export function eventChance(s: CampaignState, e: CampaignEvent): number | undefined {
+  return e.chances?.find((x) => conditionMet(s, x.if))?.chance ?? e.chance;
 }
 
 /** Will 0-10, for powers that track it and are still fighting. A power with a willLossShare takes only that share

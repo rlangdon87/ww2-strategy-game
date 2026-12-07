@@ -43,7 +43,7 @@ export const SCENARIOS: ScenarioEntry[] = [
   {
     id: 'france-1940',
     title: 'The Battle of France',
-    blurb: 'The whole campaign from Holland to the Maginot Line, 10 May to 21 June 1940.',
+    blurb: 'The whole campaign from Holland to the Maginot Line, 10 May to 23 June 1940.',
     length: '15 turns · about 1 to 2 hours',
     zoom: 3.4,
     make: () => makeWorld(rules, campaignJson as unknown as Scenario, map),

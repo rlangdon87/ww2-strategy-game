@@ -8,7 +8,7 @@ import type { World } from '../engine/world';
 import { daysPerTurn } from './clarity';
 import { type UI, geo, viewer } from './core';
 import { isGuided } from './guide';
-import { firstTaken, historyOf, lastTurnOf, turnSpan } from './verdict';
+import { firstTaken, historyOf, lastTurnOf, turnSpan, lastDay } from './verdict';
 
 // The turn whose 1940 line to draw: this turn's, or the last one the history has up to it.
 export function frontTurn(world: World, game: GameState): number | null {
@@ -35,7 +35,7 @@ export function frontRuns(world: World, turn: number): Hex[][] {
 
 // The last day of a turn, like "18 May" (a turn of 16-18 May).
 export function endDay(world: World, turn: number): string {
-  return turnSpan(world, turn).split('–').pop()!.trim();
+  return lastDay(world, turn);
 }
 
 // On the map during play: not in the guided battles (their lesson is Sedan, not 1940's pace) or while picking a plan.

@@ -1,3 +1,5 @@
+import { hqNotes } from './hq-note';
+import { frontOn, openArmy, setFrontPref } from './front';
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
@@ -19,7 +21,7 @@ import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } fro
 import { GUIDED_ALLIES_ID, GUIDED_ID, SCENARIOS, hasGuided, hasGuidedAllies } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { type Report, UI, clearUndo, dateOf, humanSide, isKnownGame, isPhone, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, steadyPick, stopPursuit, viewer, visibleIds } from './core';
+import { type Report, UI, clampPan, clearUndo, dateOf, humanSide, isKnownGame, isPhone, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, steadyPick, stopPursuit, viewer, visibleIds } from './core';
 import { attackWarning, whyCantAttack } from './map';
 import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderStatus, scoreDiff, scoreRows } from './panels';
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
@@ -27,6 +29,7 @@ import { drawFocus } from './focus';
 import { canPreview, previewKey } from './move-preview';
 import { forgetPlan, notePlans } from './plan-vs';
 import { endStudy, showStudy, startStudy, studyLine, studyStep } from './study';
+import { endFilm, filmPref, setFilmPref, startFilm } from './film';
 import { hqCanMove, isHq } from './hq';
 import { isMuted, moveCue, orderCue, play, playReveal, quietFrame, setBusVolume, setMuted, setVolume } from './sfx';
 import { canRestart, clearTurns, goBackTo, loadTurns, pinTurnStart, restartsAfterRecon, turnsBack } from './turns';
@@ -35,12 +38,17 @@ import { keepInvite, readInvite, shareChallenge } from './challenge';
 import { pickOptions } from './options';
 import { FLIP_HOLD, FLIP_TURN, pursuitTargets, restartFlip } from './known-ui';
 import { type CoachStep, coachActed, markCoachSeen, resetCoach } from './known-coach';
+import { freeOrders } from './orders';
+// Two players on one device: a reloaded or imported game opens on the pass-the-device cover, so nobody sees the other
+// side's plan, aim or reserves (round 13 bug).
+const coverOnLoad = (g: GameState) => !g.ai && !g.gameOver;
+
 export function startApp(root: HTMLElement): void {
   const saved = load();
   loadTurns(saved?.world.scenario.id ?? null, saved?.game ?? null);
   const ui: UI = {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(), attackStyle: null,
-    lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
+    lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? (coverOnLoad(saved.game) ? 'handoff' : null) : 'start', menu: false, log: false,
     key: false, targeting: null, notice: loadNotice, hoverHex: null, zoom: (saved && SCENARIOS.find((s) => s.id === saved.world.scenario.id)?.zoom) || 3.2, scroll: null, confirmNew: false,
     hold: saved?.hold ?? null, guide: saved?.guide ?? null, trail: saved?.trail ?? {}, challenge: saved?.challenge ?? null, invite: readInvite(),
     planFit: saved?.planPick ? 'all' : null,
@@ -82,6 +90,7 @@ export function startApp(root: HTMLElement): void {
     if (ui.overlay === 'plan' && ui.planLook) { ui.planLook = null; ui.planFit = 'all'; }
     else if (ui.reading) { ui.reading = false; }
     else if (ui.cabinet) { ui.cabinet = false; }
+    else if (ui.film) endFilm(ui);
     else if (ui.replay) { stopReplay(ui); }
     else if (ui.studyView) endStudy(ui);
     else if (ui.moreOpen) ui.moreOpen = false;
@@ -166,7 +175,7 @@ export function hoverKey(ui: UI, el: Element): string | null {
   const hl = el.closest('[data-hl]')?.getAttribute('data-hl');
   if (hl) return hl;
   const game = ui.game, world = ui.world;
-  if (!game || !world || game.gameOver || game.side !== viewer(game) || ui.overlay || ui.replay) return null;
+  if (!game || !world || game.gameOver || game.side !== viewer(game) || ui.overlay || ui.replay || ui.film) return null;
   const hexEl = el.closest('[data-hex]');
   if (!hexEl) return null;
   const hex = hexEl.getAttribute('data-hex')!.split(',').map(Number) as Hex;
@@ -257,6 +266,31 @@ export function setupPan(ui: UI) {
       press = setTimeout(() => { press = null; if (!dragged) { startBox(at.x, at.y); navigator.vibrate?.(15); } }, 450);
     }
   });
+  // Wheel zoom (round 13 UX: the wheel only panned). A mouse wheel notch or a trackpad pinch (which the browser
+  // sends as a wheel event with Ctrl) zooms about the pointer; a two-finger trackpad swipe still pans.
+  let wheelZoom: { f: number; x: number; y: number } | null = null;
+  ui.root.addEventListener('wheel', (e) => {
+    const wrap = (e.target as Element).closest('.mapwrap') as HTMLElement | null;
+    if (!wrap || !ui.game || ui.overlay) return;
+    const notch = e.deltaMode === 1 || (e.deltaX === 0 && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50);
+    if (!e.ctrlKey && !notch) return;
+    e.preventDefault();
+    const f = e.ctrlKey && !notch ? Math.exp(-e.deltaY * 0.01) : e.deltaY < 0 ? 1.25 : 1 / 1.25;
+    const r = wrap.getBoundingClientRect();
+    const queued = !!wheelZoom; // a frame is already queued: it takes the combined zoom
+    wheelZoom = { f: (wheelZoom?.f ?? 1) * f, x: e.clientX - r.left, y: e.clientY - r.top };
+    if (queued) return;
+    requestAnimationFrame(() => {
+      const w = ui.root.querySelector('.mapwrap') as HTMLElement | null, wz = wheelZoom;
+      wheelZoom = null;
+      if (!w || !wz) return;
+      const z = Math.min(7, Math.max(minZoom(ui), ui.zoom * wz.f)), k = z / ui.zoom;
+      if (Math.abs(k - 1) < 0.001) return;
+      ui.scroll = { left: (w.scrollLeft + wz.x) * k - wz.x, top: (w.scrollTop + wz.y) * k - wz.y };
+      ui.zoom = z;
+      render(ui);
+    });
+  }, { passive: false });
   // While a box is being drawn with a finger, the page must not scroll.
   ui.root.addEventListener('touchmove', (e) => { if (box) e.preventDefault(); }, { passive: false });
   ui.root.addEventListener('contextmenu', (e) => { if (box || press) e.preventDefault(); });
@@ -276,6 +310,7 @@ export function setupPan(ui: UI) {
     dragged = true;
     wrap.scrollLeft = start.left - dx;
     wrap.scrollTop = start.top - dy;
+    clampPan(ui, wrap);
   });
   window.addEventListener('pointercancel', () => { stopPress(); start = null; if (box) { box.el.remove(); box = null; } });
   window.addEventListener('pointerup', (e) => {
@@ -367,9 +402,15 @@ export function onChange(ui: UI, e: Event) {
         clearTurns();
         ui.trail = {};
         ui.undo = [];
-        ui.overlay = null;
+        // Round 13 bugs: a save made on the plan screen reopens the plan pick, a two-player save lands on the cover,
+        // and if it is the computer's turn the computer plays it (the human never gets its phases).
+        const planPick = (r.data as { planPick?: unknown }).planPick === true;
+        ui.overlay = planPick ? 'plan' : coverOnLoad(r.game) ? 'handoff' : null;
+        ui.planFit = planPick ? 'all' : null;
+        ui.aiReport = null;
         resetSelection(ui);
         save(ui);
+        if (!ui.overlay && r.game.ai?.side === r.game.side && !r.game.gameOver) queueAi(ui);
       }
       render(ui);
     });
@@ -392,6 +433,7 @@ export function onClick(ui: UI, e: MouseEvent) {
   // Right after a turning-point choice, a second click of a double-click must not land on the map.
   if (ui.clickGuard && Date.now() < ui.clickGuard) return;
   if (ui.replay) return;
+  if (ui.film) { endFilm(ui); render(ui); return; } // a click on the map ends the film, and does nothing else
   const hex = hexEl.getAttribute('data-hex')!.split(',').map(Number) as Hex;
   // A double-click is two clicks on the same hex in quick succession (the map redraws between them,
   // so the browser's own dblclick event never arrives).
@@ -474,6 +516,8 @@ export function handleAction(ui: UI, action: string, el: Element) {
   if (action !== 'more') ui.moreOpen = false;
   // Anything but looking around ends the replay of the move that would have won, so it acts on the real game.
   if (ui.studyView && !/^(study-|menu$|mute$|more$|key|zoom-|fullscreen$|howto$|panels$)/.test(action)) endStudy(ui);
+  // The same for the enemy-turn film: it only shows what already happened, so acting ends it.
+  if (ui.film && !/^(film-|menu$|mute$|key|zoom-|fullscreen$|panels$)/.test(action)) endFilm(ui);
   const { world, game } = ui;
   switch (action) {
     case 'pick': {
@@ -543,9 +587,17 @@ export function handleAction(ui: UI, action: string, el: Element) {
       const opt = Number(attr('opt'));
       const c = cardDef(world!, game.pendingCard)!;
       ui.undo = [];
+      const freeBefore = new Set(freeOrders(ui));
       resolveCard(world!, game, opt);
       ui.notice = `${c.title}: you chose "${c.options[opt].label}". ${c.options[opt].blurb}`;
       ui.clickGuard = Date.now() + 700;
+      // Round 13: a card that makes an order free opens it, ready to play (it is not played by itself).
+      const freed = freeOrders(ui).find((id) => !freeBefore.has(id));
+      if (freed) {
+        const ini = world!.rules.initiatives.find((i) => i.id === freed)!;
+        ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'orders'; ui.orderPin = freed;
+        ui.notice = `${c.options[opt].label}: ${ini.name} is free this turn. It is open in Orders: play it now.`;
+      }
       return;
     }
     case 'tutorial-allies': {
@@ -660,6 +712,13 @@ export function handleAction(ui: UI, action: string, el: Element) {
       return;
     }
     case 'replay-end': stopReplay(ui); return;
+    case 'film-skip': endFilm(ui); return;
+    case 'film-again': {
+      const rep = report(ui);
+      if (rep && game && !ui.undo.length) startFilm(ui, rep, visibleIds(ui), () => render(ui));
+      return;
+    }
+    case 'film-toggle': setFilmPref(!filmPref()); if (!filmPref()) endFilm(ui); ui.menu = true; return;
     case 'focus-unit': {
       const u = game?.units.find((x) => x.id === attr('unit') && x.onMap);
       if (!u || !game) return;
@@ -733,7 +792,9 @@ export function handleAction(ui: UI, action: string, el: Element) {
     }
     case 'dock': { const k = attr('card')!; ui.dock = cardOpen(ui, k) ? null : k; break; }
     case 'panels': ui.panels = !ui.panels; try { localStorage.setItem('ww2-panels', ui.panels ? 'on' : 'off'); } catch { /* blocked */ } break;
-    case 'zoom-in': ui.zoom = Math.min(7, ui.zoom * 1.25); keepCenter(ui, 1.25); return;
+    case 'front': ui.front = !frontOn(ui); setFrontPref(ui.front); return;
+    case 'front-army': { if (dragged) return; const id = attr('army'); if (id) openArmy(ui, id); return; }
+    case 'zoom-in': { const z = Math.min(7, ui.zoom * 1.25); keepCenter(ui, z / ui.zoom); ui.zoom = z; return; } // round 13: at the cap the factor is less than 1.25
     case 'zoom-out': { const z = Math.max(minZoom(ui), ui.zoom / 1.25); keepCenter(ui, z / ui.zoom); ui.zoom = z; return; }
     case 'new':
       if (!ui.confirmNew && game && !game.gameOver) { ui.confirmNew = true; ui.menu = true; return; }
@@ -741,7 +802,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       return;
     case 'export': {
       if (!world || !game) return;
-      const blob = new Blob([exportSave(world, game)], { type: 'application/json' });
+      const blob = new Blob([exportSave(world, game, ui.overlay === 'plan')], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `${world.scenario.id}-turn${game.turn}.json`;
@@ -1184,24 +1245,11 @@ export function queueAi(ui: UI) {
     const prevAfter = prev?.after ?? [];
     const before = scoreRows(world, game);
     const totalBefore = score(world, game).total;
-    const me = humanSide(game), aiSide = game.side;
+    const me = humanSide(game);
     // Where your units stood before the enemy moved, for the Since card and its "was here" ghosts.
     const snap = snapSince(world, game, me, before, totalBefore);
-    // Note where the enemy's units were as each log line is written, so the replay can put moves and events in order.
-    const logStart = game.log.length;
-    const marks: Record<string, string>[] = [];
-    const logArr = game.log as GameState['log'] & { push: (...items: GameState['log']) => number };
-    const push = Array.prototype.push;
-    logArr.push = function (...items) {
-      for (let i = 0; i < items.length; i++) marks.push(Object.fromEntries(game.units.filter((u) => u.side === aiSide && u.onMap).map((u) => [u.id, hexKey(u.hex)])));
-      return push.apply(this, items);
-    };
-    let rep: Report;
-    try { rep = runAiTurn(world, game, game.ai.difficulty) as Report; } finally { delete (logArr as { push?: unknown }).push; }
-    for (const m of rep.moves) {
-      const j = marks.findIndex((mk) => mk[m.unitId] === hexKey(m.to));
-      m.at = (j < 0 ? marks.length : j) + logStart - rep.logFrom - 0.5;
-    }
+    // The engine notes when each move and attack happened (at: log lines so far; n: order), for the film and replay.
+    const rep = runAiTurn(world, game, game.ai.difficulty) as Report;
     rep.after = scoreRows(world, game);
     rep.recap = { mine: scoreDiff(prevAfter, before), enemy: scoreDiff(before, rep.after), prev: prev?.recap?.to ?? 0,
       from: totalBefore, mid: totalBefore, to: score(world, game).total };
@@ -1217,8 +1265,13 @@ export function queueAi(ui: UI) {
     rep.snap = snap;
     rep.since = buildSince(world, game, snap, rep.after, score(world, game).total, rep.logFrom, rep.moves.filter((m) => seen.has(m.unitId)), (t) => dateOf(world, t));
     if (!game.gameOver) {
-      if (rep.since.quiet) ui.toast = `A quiet enemy turn: no enemy moves seen, and the score did not change. Your turn: ${dateOf(world, game.turn)}.`;
-      else { ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'report'; ui.fullLog = false; }
+      // A lost or regained headquarters is never quiet: the card says what it costs.
+      if (rep.since.quiet && !hqNotes(world, game, rep.logFrom, me).length) ui.toast = `A quiet enemy turn: no enemy moves seen, and the score did not change. Your turn: ${dateOf(world, game.turn)}.`;
+      else {
+        ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'report'; ui.fullLog = false;
+        // Round 11.16: what you saw of the enemy turn plays on the map first; the Since card opens when it ends.
+        if (filmPref()) startFilm(ui, rep, seen, () => render(ui));
+      }
     }
     save(ui);
     render(ui);

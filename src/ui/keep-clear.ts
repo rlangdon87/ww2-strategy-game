@@ -51,6 +51,14 @@ export function clearShift(things: Box[], hud: { edge: keyof typeof EDGES; box: 
   return dx || dy ? { dx: Math.round(dx), dy: Math.round(dy) } : null;
 }
 
+// Pure: how much of a box is out of view or under the HUD (0 to 1, roughly: HUD pieces can overlap each other).
+export function hiddenShare(t: Box, hud: { box: Box }[], view: Box): number {
+  const area = Math.max(1, (t.right - t.left) * (t.bottom - t.top));
+  const inView = overlap(t, view);
+  const covered = hud.reduce((s, h) => s + overlap(t, h.box), 0);
+  return Math.min(1, (area - inView + covered) / area);
+}
+
 let keptFor = '';
 export function keepClear(ui: UI): void {
   const game = ui.game;
@@ -58,7 +66,7 @@ export function keepClear(ui: UI): void {
   const key = `${ui.selected ?? ''}|${ui.target ?? ''}|${game.phase}|${game.turn}`;
   if (key === keptFor) return;
   keptFor = key;
-  if ((!ui.selected && !ui.target) || ui.replay || ui.overlay) return;
+  if ((!ui.selected && !ui.target) || ui.replay || ui.film || ui.overlay) return;
   const wrap = document.querySelector('.mapwrap') as HTMLElement | null;
   if (!wrap) return;
   const ids = [ui.selected, ui.target, ...(ui.target ? [...(ui.attackers ?? [])] : [])].filter((x): x is string => !!x);
@@ -67,7 +75,11 @@ export function keepClear(ui: UI): void {
     const el = u && (document.querySelector(`g.unit[data-hex="${u.hex[0]},${u.hex[1]}"] .ua-body`) ?? document.querySelector(`g.unit[data-hex="${u.hex[0]},${u.hex[1]}"]`));
     return el ? [boxOf(el.getBoundingClientRect())] : [];
   });
-  const shift = clearShift(things, hudBoxes(), boxOf(wrap.getBoundingClientRect()));
+  const hud = hudBoxes(), view = boxOf(wrap.getBoundingClientRect());
+  // Round 13 UX: picking a unit you can see never moves the map (coordinates you had just read went stale). The map
+  // only moves for a unit that is a third or more off screen or under the HUD, or to keep an attack in view of the planner.
+  if (!ui.target && things.every((t) => hiddenShare(t, hud, view) < 0.35)) return;
+  const shift = clearShift(things, hud, view);
   if (!shift) return;
   wrap.scrollLeft += shift.dx;
   wrap.scrollTop += shift.dy;

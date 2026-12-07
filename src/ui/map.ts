@@ -1,3 +1,5 @@
+import { HELD_AT_SUPPLY } from '../engine/arrows';
+import { frontOn, renderFrontLayer } from './front';
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
@@ -15,7 +17,6 @@ import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '
 import { TRAIT_TEXT, canStandFast, orderKnown, traitsKnown } from '../engine/tactics';
 import { type Look, type UnitView, artNation, artType, labelBelow, lookFor, lookTransition, overlaps, unitArt, unitArtDefs, unitBox, unitPlate } from './units';
 import { SCENARIOS } from './scenarios';
-import europeJson from '../data/europe-context.json';
 
 import { renderHqLayer } from './hq';
 import { renderSupplyLayer } from './supply-ui';
@@ -25,12 +26,15 @@ import { pennantFor } from './clock';
 import { firstUseOn } from './glyphs';
 import { ghostOn, renderFront1940 } from './ghost-1940';
 import { renderStudyLayer } from './study';
-import { EUROPE, PAD, UI, dateOf, geo, hexPoints, isKnownGame, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
+import { filmWrap, renderFilmGone, renderFilmLayer } from './film';
+import { renderGoalMarks } from './goals';
+import { EDGE_B, EDGE_R, EUROPE, PAD, UI, dateOf, geo, hexPoints, isKnownGame, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { COACH } from './panels';
 import { ghostBoxes, renderClarityLayer } from './overlay';
 import { exposedUnits, exposureOf } from './clarity';
 import { renderPlanLayer } from './plan-sketch';
-import { gridOutline, renderBeyond } from './europe-map';
+import { labels as beyondLabels } from './europe-map';
+import { atlasBase, atlasBorders, atlasControl } from './atlas';
 import { renderPlanVs } from './plan-vs';
 // Plain-words reason an enemy unit can't be attacked right now.
 export function whyCantAttack(world: World, game: GameState, target: Unit): string {
@@ -94,15 +98,15 @@ export function renderMap(ui: UI): string {
     for (const e of liveUnits(game, enemyOf(viewer(game)))) if (visible.has(e.id) && eligibleAttackers(world, game, e).length) attackable.add(e.id);
   }
   const o: string[] = [];
-  o.push(`<svg class="map" width="${((g.width + 2 * PAD) * z).toFixed(0)}" height="${((g.height + 2 * PAD) * z).toFixed(0)}" viewBox="${-PAD} ${-PAD} ${(g.width + 2 * PAD).toFixed(1)} ${(g.height + 2 * PAD).toFixed(1)}" xmlns="http://www.w3.org/2000/svg">`);
+  // EDGE_R/EDGE_B: scroll room past the right column and the bottom bar, drawn as more of the land beyond.
+  const vw = g.width + 2 * PAD + EDGE_R / z, vh = g.height + 2 * PAD + EDGE_B / z;
+  o.push(`<svg class="map atlas-on" width="${(vw * z).toFixed(0)}" height="${(vh * z).toFixed(0)}" viewBox="${-PAD} ${-PAD} ${vw.toFixed(1)} ${vh.toFixed(1)}" xmlns="http://www.w3.org/2000/svg">`);
   o.push(`<defs>${outhatchDef()}</defs>`);
  o.push(`<defs><marker id="arrow-bold" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b21b6"/></marker><marker id="arrow-cautious" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker></defs>`);
   o.push(`<defs><marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b3261e"/></marker></defs>`);
   // Real Europe around the battle; the battle's own sea and land are cut to the hex grid's zigzag edge.
-  o.push(renderBeyond(world, g.width, g.height, z));
-  o.push(`<clipPath id="battlebox"><path d="${gridOutline(world)}"/></clipPath>`);
-  o.push(`<rect width="${g.width}" height="${g.height}" fill="#b9d4df" clip-path="url(#battlebox)"/>`);
-  if (world.map) o.push(`<path d="${world.map.art.land}" fill="#efe8d4" fill-rule="evenodd" stroke="#9fb7c2" stroke-width=".6" clip-path="url(#battlebox)"/>`);
+  // One real map under the battle and the land around it, with who holds what laid over it as soft colour.
+  o.push(atlasBase(), atlasControl(world, game));
   for (let r = 0; r < world.rows; r++) {
     for (let c = 0; c < world.cols; c++) {
       const hex: Hex = [c, r];
@@ -110,7 +114,7 @@ export function renderMap(ui: UI): string {
       if (t.impassable) continue;
       const [x, y] = g.center(hex);
       const key = hexKey(hex);
-      const fill = t.char === '.' ? 'transparent' : t.color;
+      const fill = 'FHPS.'.includes(t.char) ? 'transparent' : t.color;
       o.push(`<polygon data-hex="${key}" class="hex" points="${hexPoints(x, y, g.R)}" fill="${fill}"/>`);
       if (reach.has(key)) {
         const ns = sel && !supplied0(world, game, sel.side).has(key);
@@ -134,15 +138,14 @@ export function renderMap(ui: UI): string {
     const holes = lit.map((k) => { const [c, r] = k.split(',').map(Number); const [x, y] = g.center([c, r]); return `<polygon points="${hexPoints(x, y, g.R)}" fill="black"/>`; }).join('');
     o.push(`<defs><mask id="reach-mask"><rect x="-2000" y="-2000" width="20000" height="20000" fill="white"/>${holes}</mask></defs><rect class="reach-dim" x="-2000" y="-2000" width="20000" height="20000" mask="url(#reach-mask)" pointer-events="none"/>`);
   }
-  if (world.map) o.push(`<path d="${world.map.art.borders}" fill="none" stroke="#8a7f6c" stroke-width=".55" stroke-dasharray="2 1.4" pointer-events="none"/>`);
-  // Territory: German-held ground is tinted, and a front line runs where control changes.
+  o.push(atlasBorders(), beyondLabels(g.width, g.height, z));
+  // A front line runs where control changes (the ground itself is coloured by the atlas layer).
   const front: string[] = [];
   for (let r = 0; r < world.rows; r++) {
     for (let c = 0; c < world.cols; c++) {
       const side = controlAt(world, game, [c, r]);
       if (!side) continue;
       const [x, y] = g.center([c, r]);
-      if (side === 'german') o.push(`<polygon class="terr" points="${hexPoints(x, y, g.R)}" fill="${sideColor(world, 'german')}"/>`);
       for (const n of neighbors([c, r], world.cols, world.rows)) {
         const other = controlAt(world, game, n);
         if (!other || other === side || hexKey(n) < hexKey([c, r])) continue;
@@ -181,7 +184,9 @@ export function renderMap(ui: UI): string {
   // First sightings of your own pontoon say what it is (fades after a few turns, like the other glyph words).
   // One label per group of planks: a pontoon bridges several edges side by side (round 11 review saw it twice).
   const labelAt = pontoonLabels.filter((p, i) => pontoonLabels.slice(0, i).every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > g.R * 4));
-  for (const [x, y] of labelAt.slice(0, 2)) o.push(`<text class="fu-map" x="${x.toFixed(2)}" y="${y.toFixed(2)}" style="font-size:${(g.R * 0.42).toFixed(2)}px" pointer-events="none">your bridge</text>`);
+  // Pontoons are built only by a side with the Pontoon bridge order: the other side sees "enemy bridge" (round 13).
+  const ownPontoon = world.rules.initiatives.some((i) => i.effect === 'buildBridge' && i.side === viewer(game));
+  const bridgeWord = `${ownPontoon ? 'your' : 'enemy'} bridge`;
   if (targetIni?.effect === 'buildBridge') {
     const edges = new Set([...targets].flatMap((k) => pontoonEdges(world, game, k.split(',').map(Number) as Hex)));
     for (const key of edges) {
@@ -228,10 +233,11 @@ export function renderMap(ui: UI): string {
       o.push(`<path class="intent ${a.intent}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#arrow-${a.intent})"><title>${tip}</title></path>`);
     }
     o.push(`<circle class="intent-dest ${a.intent}${a.stalled ? ' stalled' : ''}" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(g.R * 0.55).toFixed(1)}" pointer-events="none"/>`);
-    if (a.stalled) o.push(`<text class="intent-flag" x="${x1.toFixed(1)}" y="${(y1 - g.R * 0.9).toFixed(1)}" text-anchor="middle">stalled</text>`);
+    // Engine PR 112: an arrow held back so as not to outrun supply says so ("held: supply"), not just "stalled".
+    if (a.stalled) o.push(`<text class="intent-flag" x="${x1.toFixed(1)}" y="${(y1 - g.R * 0.9).toFixed(1)}" text-anchor="middle">${a.stalled === HELD_AT_SUPPLY ? 'held: supply' : 'stalled'}<title>${a.stalled}</title></text>`);
   }
   // Arrows for the enemy moves you could see during its last turn.
-  if (ui.aiReport && !ui.studyView && (game.phase === 'command' || game.phase === 'move')) {
+  if (ui.aiReport && !ui.studyView && !ui.film && (game.phase === 'command' || game.phase === 'move')) {
     for (const m of ui.aiReport.moves) {
       if (!visible.has(m.unitId)) continue;
       const [x1, y1] = g.center(m.from), [x2, y2] = g.center(m.to);
@@ -266,6 +272,7 @@ export function renderMap(ui: UI): string {
   // The real 1940 front under the units: this turn's line as a yardstick while you play (round 11.14), and the last
   // turn's on the final map for History's verdict.
   if (game.gameOver ? ui.reviewing : ghostOn(ui)) o.push(renderFront1940(ui));
+  o.push(renderGoalMarks(ui)); // round 11.17: the plan's goals, round their places
   o.push(renderDangerLayer(ui)); // under the units, over the ground
   // Known results: reserve rings (yours, found enemy ones, and possible ones for the attack being planned) and pursuit.
   let knownCands: string[] = [];
@@ -282,14 +289,23 @@ export function renderMap(ui: UI): string {
   const tr = lookTransition(world, look);
   const fade = tr.prev ? { prev: tr.prev, elapsed: tr.elapsed } : undefined;
   const shown = liveUnits(game).filter((u) => visible.has(u.id)).sort((a, b) => a.hex[1] - b.hex[1] || a.hex[0] - b.hex[0]);
-  o.push(unitArtDefs(shown.map((u) => ({ nation: artNation(u.nation, u.side), type: artType(u.type) })), fade ? [look, fade.prev] : [look], z, g.R));
+  const filmGone = (ui.film?.gone ?? []).map((x) => game.units.find((u) => u.id === x.id)).filter((u): u is Unit => !!u);
+  o.push(unitArtDefs([...shown, ...filmGone].map((u) => ({ nation: artNation(u.nation, u.side), type: artType(u.type) })), fade ? [look, fade.prev] : [look], z, g.R));
   const views = new Map<string, UnitView>();
+  const frontView = frontOn(ui) && !ui.film; // the front view: armies over faded corps (front.ts); the film shows corps
+  if (frontView) o.push('<g class="front-dim">');
   for (const u of shown) {
     const hl = sel?.id === u.id || ui.target === u.id || ui.attackers.has(u.id) || ui.group.has(u.id);
     const v = unitView(ui, u, hl);
     views.set(u.id, v);
-    o.push(renderUnit(ui, u, v, attackable.has(u.id), look, fade));
+    o.push(filmWrap(ui, u.id, renderUnit(ui, u, v, attackable.has(u.id), look, fade)));
   }
+  // The enemy-turn film (round 11.16): your units it destroyed stand where they were until their moment.
+  o.push(renderFilmGone(ui, (id, hex) => {
+    const u = game.units.find((x) => x.id === id)!, at = { ...u, hex, onMap: true, steps: Math.max(1, u.steps) };
+    return renderUnit(ui, at, unitView(ui, at, false), false, look);
+  }));
+  if (frontView) o.push('</g>');
   // Nameplates, above every unit. Zoomed in, every unit shows its number; the name joins it where it fits without
   // covering another unit or plate (selected units first, then yours), so a plate never hides a neighbour.
   // The full plate also shows on hover.
@@ -299,24 +315,21 @@ export function renderMap(ui: UI): string {
   const plates = shown.map((u) => ({ u, v: views.get(u.id)!, p: unitPlate(views.get(u.id)!, look, hexKey(u.hex), u.side === viewer(game)) }));
   if (look !== 'tile') for (const { u, p } of plates) taken.push({ id: u.id, box: p.chip! });
   const rank = (x: (typeof plates)[number]) => (x.v.selected ? 0 : x.u.side === viewer(game) ? 1 : 2);
-  const modes = new Map<string, 'chip' | 'full'>();
-  for (const x of [...plates].sort((a, b) => rank(a) - rank(b))) {
-    const fits = (look === 'tile' && x.v.selected) || (look !== 'tile' && !taken.some((t) => t.id !== x.u.id && overlaps(t.box, x.p.full)));
-    modes.set(x.u.id, fits ? 'full' : 'chip');
-    if (fits) taken.push({ id: x.u.id, box: x.p.full });
-  }
-  o.push(`<g class="plates${fade ? ' fade-in' : ''}"${fade ? ` style="animation-delay:${-Math.round(fade.elapsed)}ms"` : ''}>${plates.map((x) => x.p.svg(modes.get(x.u.id)!)).join('')}</g>`);
-  // Cities and objectives: name tags drawn over the map. A tag sits in its hex when the hex is empty; with a unit
-  // there it moves to a free side (above, below, right, left, then further out), never over a unit or nameplate.
-  // If no side is free it shrinks and fades. Text never gets smaller than a legible size on screen.
+  // Cities and objectives: name tags pinned to their city (round 13 UX: they drifted, shrank and faded at a busy
+  // front). An empty city hex carries its tag inside it. With a unit there, the tag takes the first free side right
+  // beside the hex (above, below, right, left) with a small pointer to its city; if none is free, it sits on its own
+  // hex over the top of the unit's figure. Always full size, never faded, never over a strength number. Tags go
+  // before nameplates, so a plate that would cover a tag shows only its number.
+  const tagsSvg: string[] = [];
+  const tagBoxes: Box[] = [];
   if (world.map) {
     const occupied = (h: Hex) => { const u = unitAt(game, h); return !!u && visible.has(u.id); };
-    const placed: Box[] = [...taken.map((t) => t.box), ...hot, ...ghostBoxes(ui)];
+    const bodies: Box[] = taken.map((t) => t.box); // unit figures and their number chips
+    const placed: Box[] = [...hot, ...ghostBoxes(ui)];
     // The clarity layer's "in danger" labels under exposed units count as taken too.
     if (game.side === viewer(game) && game.phase === 'exploit' && !game.gameOver) {
       for (const ex of exposedUnits(world, game, viewer(game), visible)) { const [ux, uy] = g.center(ex.unit.hex); const ly = labelBelow(uy, g.R, z); placed.push({ x0: ux - 5, x1: ux + 5, y0: ly - 2.2, y1: ly + 0.8 }); }
     }
-    const area = (a: Box, b: Box) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
     const unitBottom = look === 'tile' ? g.R * 0.95 : g.R * 0.66;
     // Objectives first, so the important names get the best spots.
     const cities = [...world.map.cities].sort((a, b) => Number(!!placeAt(world, b.hex as Hex)) - Number(!!placeAt(world, a.hex as Hex)));
@@ -324,54 +337,63 @@ export function renderMap(ui: UI): string {
       const hex = c.hex as Hex;
       const [x, y] = g.center(hex);
       const place = placeAt(world, hex);
-      let fs = Math.max(place ? 2.9 : 2.3, (place ? 11 : 9.5) / z);
-      const sizeOf = (fs: number) => {
-        const pen = place ? pennantFor(world, game, place) : null; // the clock pennant (clock.ts)
-        const vpT = place ? String(place.vp) : '', erT = pen?.text ?? '';
-        const nameW = c.name.length * fs * (place ? 0.62 : 0.56);
-        const vpW = place ? vpT.length * fs * 0.62 + fs * 0.35 : 0, erW = erT ? erT.length * fs * 0.62 + fs * 0.35 : 0;
-        const w = place ? fs * 0.5 + fs * 0.9 + nameW + fs * 0.28 + vpW + (erW ? erW + fs * 0.2 : 0) + fs * 0.28 : nameW + fs * 0.35;
-        return { vpT, erT, nameW, vpW, w, pen };
-      };
-      let m = sizeOf(fs);
+      const fs = Math.max(place ? 2.9 : 2.3, (place ? 11 : 9.5) / z);
+      const pen = place ? pennantFor(world, game, place) : null; // the clock pennant (clock.ts)
+      // Round 13: the value reads as points ("+4", like the aim strip), not a bare number.
+      const vpT = place ? `+${place.vp}` : '', erT = pen?.text ?? '';
+      const nameW = c.name.length * fs * (place ? 0.62 : 0.56);
+      const vpW = place ? vpT.length * fs * 0.62 + fs * 0.35 : 0, erW = erT ? erT.length * fs * 0.62 + fs * 0.35 : 0;
+      const w = place ? fs * 0.5 + fs * 0.9 + nameW + fs * 0.28 + vpW + (erW ? erW + fs * 0.2 : 0) + fs * 0.28 : nameW + fs * 0.35;
       const occ = occupied(hex);
-      // Candidate spots: [centre x, baseline y].
-      const cands = (fs: number, w: number): [number, number][] => {
-        const above = y - g.R - fs * 0.25, below = y + Math.max(g.R + fs * 0.7, (occ ? unitBottom : 0) + fs * 1.15);
-        const side = y + fs * 0.35, dx = g.R * 0.92 + w / 2;
-        return [...(occ ? [] : [[x, y + g.R * 0.45] as [number, number]]), [x, above], [x, below], [x + dx, side], [x - dx, side],
-          [x, above - fs * 1.7], [x, below + fs * 1.7], [x + dx, side - fs * 1.7], [x - dx, side - fs * 1.7]];
-      };
-      const boxAt = ([cx, t]: [number, number], fs: number, w: number): Box => ({ x0: cx - w / 2, x1: cx + w / 2, y0: t - fs * 1.05, y1: t + fs * 0.5 });
-      let spot = cands(fs, m.w).find((p) => !placed.some((b) => overlaps(b, boxAt(p, fs, m.w))));
-      let faded = false;
-      if (!spot) {
-        // Nowhere free: a smaller tag in the least crowded spot, faded so the units under it still read.
-        fs = Math.max(fs * 0.8, 2);
-        m = sizeOf(fs);
-        const all = cands(fs, m.w);
-        const cost = (p: [number, number]) => placed.reduce((s2, b) => s2 + area(b, boxAt(p, fs, m.w)), 0);
-        spot = all.find((p) => cost(p) === 0);
-        if (!spot) { spot = all.reduce((best, p) => (cost(p) < cost(best) ? p : best), all[0]); faded = true; }
-      }
-      const [cx, ty] = spot;
-      placed.push(boxAt(spot, fs, m.w));
+      // Candidate spots: [centre x, baseline y, where the pointer goes].
+      type Spot = [number, number, 'in' | 'up' | 'down' | 'left' | 'right'];
+      const above = y - g.R - fs * 0.25, below = y + Math.max(g.R + fs * 0.7, (occ ? unitBottom : 0) + fs * 1.15);
+      const side = y + fs * 0.35, dx = g.R * 0.92 + w / 2;
+      const inHex: Spot = occ ? [x, y - g.R * 0.32, 'in'] : [x, y + g.R * 0.45, 'in'];
+      const ring: Spot[] = [[x, above, 'down'], [x, below, 'up'], [x + dx, side, 'left'], [x - dx, side, 'right']];
+      const cands: Spot[] = occ ? ring : [inHex, ...ring];
+      const boxAt = ([cx, t]: Spot): Box => ({ x0: cx - w / 2, x1: cx + w / 2, y0: t - fs * 1.05, y1: t + fs * 0.5 });
+      const spot = cands.find((p) => ![...bodies, ...placed, ...tagBoxes].some((bx) => overlaps(bx, boxAt(p)))) ?? inHex;
+      const [cx, ty, ptr] = spot;
+      tagBoxes.push(boxAt(spot));
       const fsty = `font-size:${fs.toFixed(2)}px`;
       if (place) {
         const owner = game.owners[hexKey(place.hex!)];
-        const { vpT, erT, nameW, vpW, w, pen } = m;
         const bw = (t: string) => t.length * fs * 0.62 + fs * 0.35;
         const badge = (t: string, bx: number, cls: string) => `<rect class="tag-b ${cls}" x="${bx.toFixed(2)}" y="${(ty - fs * 0.78).toFixed(2)}" width="${bw(t).toFixed(2)}" height="${(fs * 1.05).toFixed(2)}" rx="${(fs * 0.5).toFixed(2)}"/><text class="tag-bt" style="font-size:${(fs * 0.76).toFixed(2)}px" x="${(bx + bw(t) / 2).toFixed(2)}" y="${(ty - fs * 0.02).toFixed(2)}">${t}</text>`;
         const x0 = cx - w / 2, nx = x0 + fs * 0.5 + fs * 0.9;
-        o.push(`<g class="ctag${faded ? ' faded' : ''}" pointer-events="none"><rect class="tag" x="${x0.toFixed(2)}" y="${(ty - fs * 1.05).toFixed(2)}" width="${w.toFixed(2)}" height="${(fs * 1.55).toFixed(2)}" rx="${(fs * 0.4).toFixed(2)}" style="--own:${sideColor(world, owner)};stroke-width:${(fs * 0.12).toFixed(2)}px"/>
+        const y0 = ty - fs * 1.05, y1 = ty + fs * 0.5, k = fs * 0.42;
+        // The pointer: a small notch from the tag's edge toward its city, so a tag beside the hex still reads as its.
+        const pt = ptr === 'down' ? `M${(cx - k).toFixed(2)} ${y1.toFixed(2)} L${cx.toFixed(2)} ${(y1 + k).toFixed(2)} L${(cx + k).toFixed(2)} ${y1.toFixed(2)}Z`
+          : ptr === 'up' ? `M${(cx - k).toFixed(2)} ${y0.toFixed(2)} L${cx.toFixed(2)} ${(y0 - k).toFixed(2)} L${(cx + k).toFixed(2)} ${y0.toFixed(2)}Z`
+          : ptr === 'left' ? `M${x0.toFixed(2)} ${(ty - fs * 0.27 - k).toFixed(2)} L${(x0 - k).toFixed(2)} ${(ty - fs * 0.27).toFixed(2)} L${x0.toFixed(2)} ${(ty - fs * 0.27 + k).toFixed(2)}Z`
+          : ptr === 'right' ? `M${(x0 + w).toFixed(2)} ${(ty - fs * 0.27 - k).toFixed(2)} L${(x0 + w + k).toFixed(2)} ${(ty - fs * 0.27).toFixed(2)} L${(x0 + w).toFixed(2)} ${(ty - fs * 0.27 + k).toFixed(2)}Z` : '';
+        tagsSvg.push(`<g class="ctag ptr-${ptr}" data-city="${c.name}" pointer-events="none">${pt ? `<path class="tag-ptr" d="${pt}" style="--own:${sideColor(world, owner)};stroke-width:${(fs * 0.12).toFixed(2)}px"/>` : ''}<rect class="tag" x="${x0.toFixed(2)}" y="${y0.toFixed(2)}" width="${w.toFixed(2)}" height="${(fs * 1.55).toFixed(2)}" rx="${(fs * 0.4).toFixed(2)}" style="--own:${sideColor(world, owner)};stroke-width:${(fs * 0.12).toFixed(2)}px"/>
           <circle cx="${(x0 + fs * 0.28 + fs * 0.4).toFixed(2)}" cy="${(ty - fs * 0.3).toFixed(2)}" r="${(fs * 0.36).toFixed(2)}" fill="${sideColor(world, owner)}" stroke="#fff" stroke-width="${(fs * 0.1).toFixed(2)}"/>
           <text class="city obj" style="${fsty}" x="${nx.toFixed(2)}" y="${ty.toFixed(2)}">${c.name}</text>
           ${badge(vpT, nx + nameW + fs * 0.28, 'vp')}${erT && pen ? badge(erT, nx + nameW + fs * 0.28 + vpW + fs * 0.2, `early ${pen.state}`) + (pen.state === 'missed' ? `<line class="tag-strike" x1="${(nx + nameW + fs * 0.28 + vpW + fs * 0.3).toFixed(2)}" x2="${(nx + nameW + fs * 0.28 + vpW + fs * 0.1 + erT.length * fs * 0.62 + fs * 0.25).toFixed(2)}" y1="${(ty - fs * 0.27).toFixed(2)}" y2="${(ty - fs * 0.27).toFixed(2)}" style="stroke-width:${(fs * 0.1).toFixed(2)}px"/>` : '') : ''}<title>${c.name}: worth ${place.vp} to whoever holds it at the end. Held by ${sideName(world, owner)}.${pen ? ` ${pen.title}.` : ''}</title></g>`);
       } else {
-        o.push(`<text class="city${faded ? ' faded' : ''}" style="${fsty};stroke-width:${(fs * 0.3).toFixed(2)}px" x="${cx.toFixed(2)}" y="${ty.toFixed(2)}" pointer-events="none">${c.name}</text>`);
+        tagsSvg.push(`<text class="city" data-city="${c.name}" style="${fsty};stroke-width:${(fs * 0.3).toFixed(2)}px" x="${cx.toFixed(2)}" y="${ty.toFixed(2)}" pointer-events="none">${c.name}</text>`);
       }
     }
   }
+  const modes = new Map<string, 'chip' | 'full'>();
+  for (const x of [...plates].sort((a, b) => rank(a) - rank(b))) {
+    const fits = (look === 'tile' && x.v.selected) || (look !== 'tile' && !taken.some((t) => t.id !== x.u.id && overlaps(t.box, x.p.full)) && !tagBoxes.some((t) => overlaps(t, x.p.full)));
+    modes.set(x.u.id, fits ? 'full' : 'chip');
+    if (fits) taken.push({ id: x.u.id, box: x.p.full });
+  }
+  // During the film the plates would sit where the units end up, so they wait for it to finish.
+  if (!frontView && !ui.film) o.push(`<g class="plates${fade ? ' fade-in' : ''}"${fade ? ` style="animation-delay:${-Math.round(fade.elapsed)}ms"` : ''}>${plates.map((x) => x.p.svg(modes.get(x.u.id)!)).join('')}</g>`);
+  o.push(...tagsSvg);
+  // First sightings of a pontoon say what it is, beside the planks where nothing else is (never over a number).
+  for (const [bx, by] of labelAt.slice(0, 2)) {
+    const fs = g.R * 0.42, bw = bridgeWord.length * fs * 0.55;
+    const box: Box = { x0: bx - bw / 2, x1: bx + bw / 2, y0: by - fs, y1: by + fs * 0.3 };
+    if ([...taken.map((t) => t.box), ...tagBoxes].some((t) => overlaps(t, box))) continue;
+    o.push(`<text class="fu-map" x="${bx.toFixed(2)}" y="${by.toFixed(2)}" style="font-size:${fs.toFixed(2)}px" pointer-events="none">${bridgeWord}</text>`);
+  }
+  o.push(renderFrontLayer(ui));
   // The clarity layer (pins, ghosts, danger rings, replay) sits on top as its own layer.
   o.push(renderClarityLayer(ui));
   o.push(renderKnownTop(ui, knownCands)); // over labels: reserve "?" tags and pursuit
@@ -397,7 +419,8 @@ export function renderMap(ui: UI): string {
   o.push(renderSupplyLayer(ui, sel));
   o.push(renderHqLayer(ui, sel));
   o.push(renderPlanLayer(ui)); // round 11.11: the opening plan being reviewed
-  o.push(renderStudyLayer(ui)); // the move that would have won, replayed over the units (round 11.15)
+  o.push(renderStudyLayer(ui));
+  o.push(renderFilmLayer(ui)); // the move that would have won, replayed over the units (round 11.15)
   o.push('<g id="hl-layer" pointer-events="none"></g>');
   o.push('</svg>');
   return o.join('');

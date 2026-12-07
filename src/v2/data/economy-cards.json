@@ -1,5 +1,5 @@
 {
-  "_readme": "Economic cards for the wider war (design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). A card is dealt to `nation` in a season between `from` and `to` while `if` holds (same conditions as scenario events) and, if `seasons` is given, only in those seasons, and, with `requires`, only while a power still has gold before Lend-Lease or industry the enemy threatens; at most one card per power per season (highest `priority` first, then the one whose window closes first). `repeat`: once, or every season it qualifies. The player picks option a or b; a card left unanswered takes `default`. Effects: income (IP each season for `seasons` seasons, this one first), reinforce (strength points of a unit kind joining the nation's army groups in or nearest the first held region of `near`, `delay` seasons from now), demobilise (strength points of a unit kind sent home from the biggest army groups away from the enemy, never below one), agreement (a trade agreement for `seasons` seasons: the buyer gets `imports` IP a season and pays `cost`, the seller gets `sellerGain`; with `suspendChance` the seller may suspend it each season after the first, and then the buyer loses `shortage` IP a season and its trade with the seller until it ends; it ends if the two go to war; a new one replaces the old), event (a scenario-style event, now when `delay` is 0, else `delay` seasons later with `chance`, if `if` still holds), gold (up to `amount` IP from the power's gold reserve, this season), evacuate (the power's `regions` richest threatened regions move their factories east: nothing from them this season, `leftBehind` of their industry for whoever holds them after, and `share` of it paid to the power from the east from next season, wherever the front goes), fleetLosses (a share of every fleet's strength), noMajor (the power's Major offensive this season is spent on the card), occupation (the share of an occupied nation's industry its occupier draws, moving by `step` at the end of each season between min and max; the rules' occupiedIndustryShare otherwise). `ai.a` is the chance the computer picks option a. `history` is the one line on what really happened, with its `source`. Each card's two options are worth about the same in IP over the seasons they last, so the cards change the shape of a war, not its balance.",
+  "_readme": "Economic cards for the wider war (design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). A card is dealt to `nation` in a season between `from` and `to` while `if` holds (same conditions as scenario events) and, if `seasons` is given, only in those seasons, and, with `requires`, only while a power still has gold before Lend-Lease or industry the enemy threatens; every card due is on offer, highest `priority` first, then the one whose window closes first; a side answers at most one card a season for all its powers (Rob's choice, December 2026), and every card it leaves at its last chance (a seasonal card, a once-card without `to`, or its `to` season) plays its `default`. `repeat`: once, or every season it qualifies. The player picks option a or b; `default` is what really happened, played when a card is left alone. Effects: income (IP each season for `seasons` seasons, this one first), reinforce (strength points of a unit kind joining the nation's army groups in or nearest the first held region of `near`, `delay` seasons from now), demobilise (strength points of a unit kind sent home from the biggest army groups away from the enemy, never below one), agreement (a trade agreement for `seasons` seasons: the buyer gets `imports` IP a season and pays `cost`, the seller gets `sellerGain`; with `suspendChance` the seller may suspend it each season after the first, and then the buyer loses `shortage` IP a season and its trade with the seller until it ends; it ends if the two go to war; a new one replaces the old), event (a scenario-style event, now when `delay` is 0, else `delay` seasons later with `chance`, if `if` still holds), gold (up to `amount` IP from the power's gold reserve, this season), evacuate (the power's `regions` richest threatened regions move their factories east: nothing from them this season, `leftBehind` of their industry for whoever holds them after, and `share` of it paid to the power from the east from next season, wherever the front goes), fleetLosses (a share of every fleet's strength), noMajor (the power's Major offensive this season is spent on the card), occupation (the share of an occupied nation's industry its occupier draws, moving by `step` at the end of each season between min and max; the rules' occupiedIndustryShare otherwise). `ai.a` is the chance the computer picks option a. `history` is the one line on what really happened, with its `source`. Each card's two options are worth about the same in IP over the seasons they last, so the cards change the shape of a war, not its balance.",
   "cards": [
     {
       "id": "deliveries-to-stalin",
@@ -81,7 +81,7 @@
         }
       },
       "question": "The Soviet Union has taken Bessarabia from Romania. Guarantee what is left, and its oilfields, with German troops?",
-      "default": "b",
+      "default": "a",
       "options": {
         "a": {
           "label": "Guarantee Romania",
@@ -176,7 +176,7 @@
         }
       },
       "question": "In winter Swedish ore reaches Germany only by Narvik and the Norwegian coast, and the Allies are eyeing it. Take Norway first?",
-      "default": "b",
+      "default": "a",
       "options": {
         "a": {
           "label": "Secure Norway",
@@ -227,7 +227,7 @@
       "repeat": "once",
       "priority": 1,
       "from": "1940-spring",
-      "to": "1940-autumn",
+      "to": "1940-spring",
       "if": {
         "alignment": {
           "norway": "neutral"
@@ -240,7 +240,7 @@
         }
       },
       "question": "German ore ships sail down Norway's coast inside its neutral waters. Mine them, and risk pushing Germany into Norway?",
-      "default": "b",
+      "default": "a",
       "options": {
         "a": {
           "label": "Mine the Leads",
@@ -471,7 +471,7 @@
         }
       },
       "question": "The enemy is closing on Soviet industry. Load the factories onto trains for the Urals, or keep them working where they are?",
-      "default": "b",
+      "default": "a",
       "options": {
         "a": {
           "label": "Evacuate",

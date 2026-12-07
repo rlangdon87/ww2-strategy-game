@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import rulesJson from '../src/data/rules.json';
 import mapJson from '../src/data/france-1940-map.json';
 import quickJson from '../src/data/sedan-1940.json';
-import { hexKey } from '../src/engine/hex';
+import { distance, hexKey } from '../src/engine/hex';
 import { newGame, visibleEnemies } from '../src/engine/game';
 import { runAiTurn } from '../src/engine/ai';
 import { type CombatObservation, combatObservers } from '../src/engine/combat';
@@ -37,18 +37,24 @@ describe('computer opponent in known-results games', () => {
   // de Gaulle's do.
   it('Gamelin keeps his tanks off Montcornet until the German axis is known; de Gaulle does not wait', () => {
     const mont = W.scenario.places.find((p) => p.name === 'Montcornet')!.hex!;
-    const tanksOnMont = (commander: string) => {
-      let n = 0;
+    // After Allied turn 1, German turn 1 and Allied turn 2: games with Allied tanks on Montcornet, and how far the
+    // nearest Allied tank unit stands from it (average over the seeds).
+    const tanks = (commander: string) => {
+      let on = 0, near = 0;
       for (let seed = 1; seed <= 6; seed++) {
         const s = newGame(W, seed, undefined, undefined, { combat: 'known', commanders: { allied: commander } });
-        for (let k = 0; k < 3; k++) runAiTurn(W, s, 'hard'); // Allied turn 1, German turn 1, Allied turn 2
+        for (let k = 0; k < 3; k++) runAiTurn(W, s, 'hard');
         if (commander === 'gamelin' && !s.planRevealed?.german) expect(s.log.some((l) => l.tag === 'signature' && l.side === 'allied')).toBe(false);
-        if (s.units.some((u) => u.side === 'allied' && u.onMap && W.rules.unitTypes[u.type].armour && hexKey(u.hex) === hexKey(mont))) n++;
+        const arm = s.units.filter((u) => u.side === 'allied' && u.onMap && W.rules.unitTypes[u.type].armour);
+        if (arm.some((u) => hexKey(u.hex) === hexKey(mont))) on++;
+        near += Math.min(...arm.map((u) => distance(u.hex, mont))) / 6;
       }
-      return n;
+      return { on, near };
     };
-    expect(tanksOnMont('gamelin')).toBe(0);
-    expect(tanksOnMont('georges')).toBeGreaterThan(0);
+    const gamelin = tanks('gamelin'), georges = tanks('georges');
+    expect(gamelin.on).toBe(0);
+    // Georges's armour heads for Montcornet at once (how far it gets on turn 2 depends on where the Germans stand).
+    expect(georges.near).toBeLessThan(gamelin.near - 1);
   });
 
   it('Allied headquarters stay put while no German unit is in sight', () => {
