@@ -146,7 +146,7 @@ function reportMatchups(recs: Rec[]): string[] {
     const n = all.length, avg = all.reduce((x, y) => x + y, 0) / Math.max(1, n);
     const scoring = marks(w);
     const gw = all.filter((x) => x >= scoring.germanVictoryAt).length, aw = all.filter((x) => x <= scoring.alliedVictoryAt).length;
-    out.push(`${scn} avg ${avg.toFixed(1)}; German ${gw}, draw ${n - gw - aw}, Allied ${aw} (at +${scoring.germanVictoryAt} / +${scoring.alliedVictoryAt})`);
+    out.push(`${scn} avg ${avg.toFixed(1)}; German ${gw}, draw ${n - gw - aw}, Allied ${aw} (at +${scoring.germanVictoryAt} / ${scoring.alliedVictoryAt < 0 ? '' : '+'}${scoring.alliedVictoryAt})`);
     if (showForecasts) out.push(forecastLine(scn, mine));
     for (const side of ['german', 'allied'] as const) for (const p of w.scenario.plans![side]) {
       const games = mine.filter((r) => (side === 'german' ? r.g : r.a) === p.id);

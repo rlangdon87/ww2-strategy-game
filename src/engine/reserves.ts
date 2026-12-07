@@ -109,13 +109,13 @@ export function knownReserveFor(world: World, state: GameState, defender: Unit):
     .sort((a, b) => distance(a.hex, defender.hex) - distance(b.hex, defender.hex) || reserveShiftOf(world, b) - reserveShiftOf(world, a))[0];
 }
 
-// Units of `side` that might be a hidden reserve, as an enemy can judge from the map: the right type, held still
-// during their last turn, not touching the enemy. Spotted reserves are included (they are known to be one).
+// Units of `side` that might be a hidden reserve, as an enemy can judge from the map: the right type, and held still
+// during their last turn (a reserve never moves or attacks). Every real reserve is in this list, so "no reserve
+// possible" is always true. Spotted reserves are included (they are known to be one).
 export function possibleReserves(world: World, state: GameState, side: Side): Unit[] {
   if (!isKnown(state)) return [];
-  const enemies = liveUnits(state, enemyOf(side));
-  return liveUnits(state, side).filter((u) => u.reserveSet !== undefined && u.reserveSpotted
-    || (reserveType(world, u) && u.inSupply && !u.hasAttacked && !(u.hexesMoved ?? 0) && !enemies.some((e) => distance(e.hex, u.hex) === 1)));
+  return liveUnits(state, side).filter((u) => (u.reserveSet !== undefined && u.reserveSpotted)
+    || (reserveType(world, u) && !u.hasAttacked && !(u.hexesMoved ?? 0)));
 }
 
 // What the viewer knows about a reserve that could back up this defender:
