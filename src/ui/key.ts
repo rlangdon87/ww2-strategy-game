@@ -89,6 +89,9 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
       { id: 'preparing', label: 'Preparing an attack', marks: [], on: badgeOn(BADGES.preparing), swatch: ground + dot(BADGES.preparing) },
       { id: 'pontoon-preview', label: 'Pontoon can go here', marks: ['pontoon-preview'], on: /class="pontoon-preview"/, swatch: ground + edge('river') + '<line class="pontoon-preview" x1="-2.6" y1="1.5" x2="2.6" y2="-1.5"/>' },
       { id: 'focus', label: 'Main effort', marks: ['focus'], on: /class="focus"/, swatch: ground + '<g class="focus"><circle cx="0" cy="0" r="5"/></g>' },
+      // Round 11.13: plan vs reality, in your Attack and Exploit (plan-vs.ts).
+      { id: 'pvr-plan', label: 'Arrow order as given', marks: ['pvr-plan', 'pvr-goal', 'pvr-tag'], on: /class="pvr-plan"|class="pvr-goal"/, swatch: ground + '<line class="pvr-plan" x1="-5" y1="3.5" x2="2.4" y2="-2"/><circle class="pvr-goal" cx="3.4" cy="-2.6" r="2.2"/>' },
+      { id: 'pvr-done', label: 'Where they really went', marks: ['pvr-done', 'pvr-from'], on: /class="pvr-done"/, swatch: ground + '<line class="pvr-done" x1="-4.5" y1="3" x2="1.5" y2="0"/><circle class="pvr-from" cx="-4.5" cy="3" r=".9"/>' },
       // Round 11.11: the opening plan, drawn on the map while you pick it (plan-sketch.ts).
       { id: 'plan-axis', label: SKETCH_WORDS.axis, marks: ['plan-arrow', 'plan-halo'], on: /class="plan-arrow axis"/, swatch: ground + sketchSwatch('axis', 'k-plan') },
       { id: 'plan-route', label: SKETCH_WORDS.route, marks: [], on: /class="plan-arrow route"/, swatch: ground + sketchSwatch('route', 'k-plan') },
@@ -126,7 +129,7 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
 // be a Key row's mark or listed here.
 export const NOT_MARKS: Record<string, string> = Object.fromEntries(Object.entries({
   'labels and art': 'hex deco city ctag tag tag-b tag-bt tag-strike when ctx-city ctx-frame ctx-label eu-city eu-front eu-here eu-label fu-map hq-label cut-fu cut-n art unit plates uplate ua-body ua-name ua-num ua-edge ua-badge pchip pfull',
-  'layer groups': 'danger-layer supply-layer hq-layer kn-top plan-layer plan-sketch mv-preview',
+  'layer groups': 'danger-layer supply-layer hq-layer kn-top plan-layer plan-sketch mv-preview pvr-layer',
   'hover, replay and pointers': 'hl-arrow hl-cover hl-dim hl-edge hl-glow hl-link hl-mark hl-ring hl-step hl-target hl-target-c odds-badge known-pill luck-pill slice replay-from replay-move replay-ring show-hex vacated pin',
   'words on the map': 'hq-tick hq-warn',
 }).flatMap(([why, list]) => list.split(' ').map((c) => [c, why])));

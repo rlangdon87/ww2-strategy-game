@@ -25,6 +25,7 @@ import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderSt
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
 import { drawFocus } from './focus';
 import { canPreview, previewKey } from './move-preview';
+import { forgetPlan, notePlans } from './plan-vs';
 import { hqCanMove, isHq } from './hq';
 import { isMuted, moveCue, orderCue, play, playReveal, quietFrame, setBusVolume, setMuted, setVolume } from './sfx';
 import { canRestart, clearTurns, goBackTo, loadTurns, pinTurnStart, restartsAfterRecon, turnsBack } from './turns';
@@ -822,6 +823,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       // Arrow orders carry themselves out at the start of your movement and exploit phases.
       if ((game.phase === 'move' || game.phase === 'exploit') && game.side === viewer(game) && game.arrows?.some((a) => a.side === game.side)) {
         tidyArrows(world, game);
+        if (game.phase === 'move') notePlans(ui); // round 11.13: the plan, before the moves (plan vs reality)
         const before = cloneState(game);
         const seenBefore = visibleIds(ui).size;
         const moves = runArrowMoves(world, game);
@@ -854,7 +856,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       break;
     case 'arrow-mode': ui.arrowMode = (attr('intent') as Intent | null) ?? null; ui.targeting = null; break;
     case 'arrow-cancel': ui.arrowMode = null; break;
-    case 'arrow-delete': { const id = attr('arrow'); if (id) { cancelArrow(world, game, id); ui.notice = 'Arrow order cancelled. Those units are yours to move again.'; } break; }
+    case 'arrow-delete': { const id = attr('arrow'); if (id) { cancelArrow(world, game, id); forgetPlan(ui, id); ui.notice = 'Arrow order cancelled. Those units are yours to move again.'; } break; }
     case 'arrow-run': {
       pushUndo(ui, cloneState(game), 'the arrow moves');
       const seenBefore = visibleIds(ui).size;
@@ -1053,6 +1055,7 @@ export function clickHex(ui: UI, hex: Hex) {
     ui.arrowMode = null;
     if (!a) { ui.notice = 'Pick units first, then give the arrow order.'; return; }
     pushUndo(ui, before, 'the arrow order');
+    if (game.phase === 'move' || game.phase === 'exploit') notePlans(ui); // given mid-turn: noted from here
     const where = townName(world, hex);
     let moved = 0;
     if (game.phase === 'move' || game.phase === 'exploit') {
