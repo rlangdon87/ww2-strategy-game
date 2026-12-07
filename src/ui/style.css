@@ -1096,10 +1096,15 @@ svg.ic.gold { color: var(--accent); }
 .vd-end { font-size: 12px; font-weight: 700; fill: var(--text); text-anchor: end; }
 
 /* The real 1940 front on the final map. */
+/* The real 1940 front (round 11.14: the commander map's history ghost): thin grey dots over a pale halo, never a dash. */
 .front-1940 path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.front-1940 .f40-halo { stroke: rgba(255, 250, 238, .75); }
-.front-1940 .f40 { stroke: #8a5a2b; }
-.f40-key { display: inline-block; width: 22px; height: 0; border-top: 3px dashed #c4925a; vertical-align: middle; margin-right: 4px; }
+.front-1940 .f40-halo { stroke: rgba(255, 250, 238, .7); }
+.front-1940 .f40 { stroke: #646b75; }
+.front-1940 .f40-tag { fill: #4b5563; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: rgba(255, 250, 238, .9); stroke-width: .5px; letter-spacing: .02em; }
+.f40-key { display: inline-block; width: 22px; height: 4px; vertical-align: middle; margin-right: 6px; background: radial-gradient(circle, #9aa1ab 1.6px, transparent 1.9px) 0 50% / 7px 4px repeat-x; }
+.since-1940 { margin-top: 2px; }
+.since-1940.good { color: #86efac; }
+.since-1940.bad { color: #fca5a5; }
 
 /* ---------- Medals and challenges ---------- */
 .medals-end { margin: 12px 0 10px; }

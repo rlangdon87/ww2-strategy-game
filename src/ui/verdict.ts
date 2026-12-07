@@ -2,11 +2,11 @@
 // Reads scenario.history = { taken: { place: turn Germany took it in 1940 }, front?: { turn: hexKey[] } }
 // (written by the history thread). With no history data the end screen simply leaves this out.
 import { score } from '../engine/game';
-import { type Hex, distance, hexKey } from '../engine/hex';
+import { hexKey } from '../engine/hex';
 import type { GameState, Side } from '../engine/types';
 import type { World } from '../engine/world';
 import { daysPerTurn } from './clarity';
-import { type UI, dateOf, geo, marks, viewer } from './core';
+import { type UI, dateOf, marks, viewer } from './core';
 import { readingLink } from './reading';
 
 // A turn's days, like "15–17 May": history records the turn a place fell, not the day, so the verdict gives the
@@ -278,32 +278,3 @@ export function renderVerdict(ui: UI): string {
   </div>`;
 }
 
-// ---------- the 1940 front on the final map ----------
-
-export function frontTurn(world: World, game: GameState): number | null {
-  const f = historyOf(world)?.front;
-  if (!f) return null;
-  const T = lastTurnOf(world, game);
-  const ks = Object.keys(f).map(Number).filter((k) => Number.isFinite(k) && k <= T && f[String(k)]?.length);
-  return ks.length ? Math.max(...ks) : null;
-}
-
-// The real line of contact on the last turn played, as a dashed line through hex centres.
-// The data runs line by line, so a jump of more than one hex starts a new stretch.
-export function renderFront1940(ui: UI): string {
-  const world = ui.world!, game = ui.game!;
-  const t = frontTurn(world, game);
-  if (t === null) return '';
-  const g = geo(world);
-  const hexes: Hex[] = historyOf(world)!.front![String(t)].map((k) => k.split(',').map(Number) as Hex).filter((h) => h.length === 2 && h.every(Number.isFinite));
-  const runs: Hex[][] = [];
-  for (const h of hexes) {
-    const run = runs[runs.length - 1];
-    if (run && distance(run[run.length - 1], h) <= 1) run.push(h);
-    else runs.push([h]);
-  }
-  const d = runs.filter((r) => r.length > 1).map((r) => r.map((h, i) => { const [x, y] = g.center(h); return `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`; }).join(' ')).join(' ');
-  if (!d) return '';
-  const w = g.R * 0.32;
-  return `<g class="front-1940" pointer-events="none"><path class="f40-halo" d="${d}" style="stroke-width:${(w * 2.4).toFixed(2)}px"/><path class="f40" d="${d}" style="stroke-width:${w.toFixed(2)}px;stroke-dasharray:${(w * 3).toFixed(2)} ${(w * 2).toFixed(2)}"/></g>`;
-}
