@@ -177,3 +177,18 @@ function setReserveBlocked(s: GameState, u: Unit): boolean {
   const t = structuredClone(s);
   return !setReserve(W, t, u.id, true);
 }
+
+describe('known results: the Schwerpunkt counts in full', () => {
+  it('is never halved by the soft cap on bonuses', () => {
+    const { s, d, att } = fight('a-be1', ['g-x']);
+    bonus(s, 5);
+    s.effects.push({ kind: 'focus', owner: 'german', name: 'Schwerpunkt', hex: [...d.hex] as Hex });
+    const p = knownForecast(W, att, d, s)!.preview;
+    const pos = p.modifiers.filter((m) => m.shift > 0).reduce((t, m) => t + m.shift, 0);
+    const cap = p.modifiers.find((m) => m.kind === 'cap' && m.shift < 0);
+    const focusShift = p.modifiers.find((m) => /Schwerpunkt/.test(m.text) && m.shift > 0)!.shift;
+    const soft = W.rules.combat.known!.softCapFrom;
+    // Kept: the soft-capped rest plus the whole focus shift.
+    expect(pos + (cap?.shift ?? 0)).toBe(soft + Math.floor((pos - focusShift - soft) / 2) + focusShift);
+  });
+});

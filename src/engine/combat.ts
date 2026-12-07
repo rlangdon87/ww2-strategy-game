@@ -156,9 +156,11 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   if (hasEffect(state, 'digIn', defender.id)) add('Defender dug in: odds 1 step worse', -1, 'order', true);
   const attackerSide = attackers[0]?.side;
   const focus = state?.effects.find((e) => e.kind === 'focus' && e.owner === attackerSide && e.hex && distance(e.hex, defender.hex) <= 1);
+  let focusShift = 0;
   if (focus) {
     const extra = state ? focusBonus(state, attackerSide) : 0;
-    add(`${focus.name}: odds ${steps(1 + extra)}`, 1 + extra, 'order', true);
+    focusShift = 1 + extra;
+    add(`${focus.name}: odds ${steps(focusShift)}`, focusShift, 'order', true);
   }
   // Opening plans and turning points.
   if (state) for (const m of columnMods(world, state, attackers, defender)) add(m.text, m.shift, 'plan', true);
@@ -208,9 +210,11 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   const posCap = world.rules.combat.maxBonusShift ?? 99;
   if (neg > negCap) add(`Penalties capped: at most ${negCap} steps worse in total (${neg - negCap} ignored)`, neg - negCap, 'cap');
   const softFrom = knownRules(world).softCapFrom;
-  if (known && pos > softFrom) {
-    const kept = Math.min(posCap, softFrom + Math.floor((pos - softFrom) / 2));
-    add(`Bonuses past ${softFrom} count half (${pos - kept} ignored)`, kept - pos, 'cap');
+  // Known results: the Schwerpunkt (or Counterattack) always counts in full; concentration is what breaks a line.
+  const softPos = known ? pos - focusShift : pos;
+  if (known && softPos > softFrom) {
+    const kept = Math.min(posCap, softFrom + Math.floor((softPos - softFrom) / 2));
+    add(`Bonuses past ${softFrom} count half, except ${focus?.name ?? 'the focus order'} (${softPos - kept} ignored)`, kept - softPos, 'cap');
   } else if (pos > posCap) add(`Bonuses capped: at most ${posCap} steps better in total (${pos - posCap} ignored)`, posCap - pos, 'cap');
   let shift = modifiers.reduce((t, m) => t + m.shift, 0);
   let column = Math.max(0, Math.min(cols.length - 1, baseColumn + shift));
