@@ -1,0 +1,694 @@
+[
+ {
+  "name": "c-r-noDB",
+  "scn": "campaign",
+  "n": 40,
+  "rules": [
+   [
+    "combat.table",
+    [
+     [
+      "AL",
+      "AL",
+      "AL",
+      "AL",
+      "NE",
+      "DR"
+     ],
+     [
+      "AL",
+      "AL",
+      "AL",
+      "NE",
+      "DR",
+      "DR"
+     ],
+     [
+      "AL",
+      "AL",
+      "NE",
+      "DR",
+      "DR",
+      "DL"
+     ],
+     [
+      "AL",
+      "NE",
+      "DR",
+      "DR",
+      "DL",
+      "DLR"
+     ],
+     [
+      "AL",
+      "DR",
+      "DR",
+      "DL",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "NE",
+      "DR",
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DR",
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ]
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "q-r-noDB",
+  "scn": "quick",
+  "n": 150,
+  "rules": [
+   [
+    "combat.table",
+    [
+     [
+      "AL",
+      "AL",
+      "AL",
+      "AL",
+      "NE",
+      "DR"
+     ],
+     [
+      "AL",
+      "AL",
+      "AL",
+      "NE",
+      "DR",
+      "DR"
+     ],
+     [
+      "AL",
+      "AL",
+      "NE",
+      "DR",
+      "DR",
+      "DL"
+     ],
+     [
+      "AL",
+      "NE",
+      "DR",
+      "DR",
+      "DL",
+      "DLR"
+     ],
+     [
+      "AL",
+      "DR",
+      "DR",
+      "DL",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "NE",
+      "DR",
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DR",
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ]
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "c-r-dbTop",
+  "scn": "campaign",
+  "n": 40,
+  "rules": [
+   [
+    "combat.table",
+    [
+     [
+      "AL",
+      "AL",
+      "AL",
+      "AL",
+      "NE",
+      "DR"
+     ],
+     [
+      "AL",
+      "AL",
+      "AL",
+      "NE",
+      "DR",
+      "DR"
+     ],
+     [
+      "AL",
+      "AL",
+      "NE",
+      "DR",
+      "DR",
+      "DL"
+     ],
+     [
+      "AL",
+      "NE",
+      "DR",
+      "DR",
+      "DL",
+      "DLR"
+     ],
+     [
+      "AL",
+      "DR",
+      "DR",
+      "DL",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "NE",
+      "DR",
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DR",
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DLR",
+      "DLR",
+      "DB",
+      "DB",
+      "DB",
+      "DB"
+     ]
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "q-r-dbTop",
+  "scn": "quick",
+  "n": 150,
+  "rules": [
+   [
+    "combat.table",
+    [
+     [
+      "AL",
+      "AL",
+      "AL",
+      "AL",
+      "NE",
+      "DR"
+     ],
+     [
+      "AL",
+      "AL",
+      "AL",
+      "NE",
+      "DR",
+      "DR"
+     ],
+     [
+      "AL",
+      "AL",
+      "NE",
+      "DR",
+      "DR",
+      "DL"
+     ],
+     [
+      "AL",
+      "NE",
+      "DR",
+      "DR",
+      "DL",
+      "DLR"
+     ],
+     [
+      "AL",
+      "DR",
+      "DR",
+      "DL",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "NE",
+      "DR",
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DR",
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DLR",
+      "DLR",
+      "DB",
+      "DB",
+      "DB",
+      "DB"
+     ]
+    ]
+   ]
+  ]
+ },
+ {
+  "name": "c-w-noRoutNoRoom",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "noRout": true,
+   "noRoomNoExtra": true
+  }
+ },
+ {
+  "name": "q-w-noRoutNoRoom",
+  "scn": "quick",
+  "n": 150,
+  "whatif": {
+   "noRout": true,
+   "noRoomNoExtra": true
+  }
+ },
+ {
+  "name": "c-lossCap",
+  "scn": "campaign",
+  "n": 40,
+  "rules": [
+   [
+    "combat.table",
+    [
+     [
+      "AL",
+      "AL",
+      "AL",
+      "AL",
+      "NE",
+      "DR"
+     ],
+     [
+      "AL",
+      "AL",
+      "AL",
+      "NE",
+      "DR",
+      "DR"
+     ],
+     [
+      "AL",
+      "AL",
+      "NE",
+      "DR",
+      "DR",
+      "DL"
+     ],
+     [
+      "AL",
+      "NE",
+      "DR",
+      "DR",
+      "DL",
+      "DLR"
+     ],
+     [
+      "AL",
+      "DR",
+      "DR",
+      "DL",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "NE",
+      "DR",
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DR",
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ]
+    ]
+   ]
+  ],
+  "whatif": {
+   "noRout": true,
+   "noRoomNoExtra": true
+  }
+ },
+ {
+  "name": "q-lossCap",
+  "scn": "quick",
+  "n": 150,
+  "rules": [
+   [
+    "combat.table",
+    [
+     [
+      "AL",
+      "AL",
+      "AL",
+      "AL",
+      "NE",
+      "DR"
+     ],
+     [
+      "AL",
+      "AL",
+      "AL",
+      "NE",
+      "DR",
+      "DR"
+     ],
+     [
+      "AL",
+      "AL",
+      "NE",
+      "DR",
+      "DR",
+      "DL"
+     ],
+     [
+      "AL",
+      "NE",
+      "DR",
+      "DR",
+      "DL",
+      "DLR"
+     ],
+     [
+      "AL",
+      "DR",
+      "DR",
+      "DL",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "NE",
+      "DR",
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DR",
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DL",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ],
+     [
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR",
+      "DLR"
+     ]
+    ]
+   ]
+  ],
+  "whatif": {
+   "noRout": true,
+   "noRoomNoExtra": true
+  }
+ },
+ {
+  "name": "c-w-aim10",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "aimTurns": 10
+  }
+ },
+ {
+  "name": "c-w-exploitZoc",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "exploitIgnoresZoc": true
+  }
+ },
+ {
+  "name": "q-w-exploitZoc",
+  "scn": "quick",
+  "n": 150,
+  "whatif": {
+   "exploitIgnoresZoc": true
+  }
+ },
+ {
+  "name": "c-r-exploit1",
+  "scn": "campaign",
+  "n": 40,
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ]
+ },
+ {
+  "name": "q-r-exploit1",
+  "scn": "quick",
+  "n": 150,
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ]
+ },
+ {
+  "name": "c-w-supplyCrawl1",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "supplyCrawl1": true
+  }
+ },
+ {
+  "name": "c-s-pocket4",
+  "scn": "campaign",
+  "n": 40,
+  "scenario": [
+   [
+    "scoring.pocketBonus",
+    4
+   ]
+  ]
+ },
+ {
+  "name": "c-paceCombo",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "aimTurns": 10,
+   "exploitIgnoresZoc": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ]
+ },
+ {
+  "name": "q-paceCombo",
+  "scn": "quick",
+  "n": 150,
+  "whatif": {
+   "aimTurns": 10,
+   "exploitIgnoresZoc": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ]
+ },
+ {
+  "name": "c-s-nl1",
+  "scn": "campaign",
+  "n": 40,
+  "scenario": [
+   [
+    "surrender[nation=nl].need",
+    1
+   ]
+  ]
+ },
+ {
+  "name": "c-paceCombo-g1pontoon",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "aimTurns": 10,
+   "exploitIgnoresZoc": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ],
+  "scenario": [
+   [
+    "plans.german[id=g1].effects",
+    [
+     {
+      "kind": "freeOrder",
+      "id": "blitz",
+      "from": 1,
+      "to": 1
+     },
+     {
+      "kind": "freeOrder",
+      "id": "pontoon",
+      "from": 2,
+      "to": 3
+     }
+    ]
+   ]
+  ],
+  "plans": {
+   "german": [
+    "g1"
+   ]
+  }
+ },
+ {
+  "name": "c-nn-paceCombo",
+  "scn": "campaign",
+  "n": 40,
+  "gAi": "new",
+  "aAi": "new",
+  "whatif": {
+   "aimTurns": 10,
+   "exploitIgnoresZoc": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ]
+ }
+]

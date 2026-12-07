@@ -41,7 +41,14 @@ const WRAP = {
 // What-if switches for rules that live in code, read from globalThis.__WHATIF (set per game from a config's
 // "whatif" object). Each edit must match exactly once, so a refactor in src/ fails loudly instead of silently.
 const W = 'globalThis.__WHATIF';
+const AIM = [
+  ['!(aim.includes(p.name) && state.turn <= 6)) continue;', `!(aim.includes(p.name) && state.turn <= (${W}?.aimTurns ?? 6))) continue;`],
+  ['(aim.includes(p.name) && state.turn <= 6 ? 3 : 1)', `(aim.includes(p.name) && state.turn <= (${W}?.aimTurns ?? 6) ? 3 : 1)`],
+  ['const next = state.turn <= 6 ? aim.find(', `const next = state.turn <= (${W}?.aimTurns ?? 6) ? aim.find(`],
+];
 const EDITS = {
+  'ai.ts': AIM,
+  'ai2.ts': AIM,
   'movement.ts': [[
     'if (key !== startKey && zone.has(key)) continue;',
     `if (key !== startKey && zone.has(key) && !(${W}?.exploitIgnoresZoc && state.phase === 'exploit' && world.rules.unitTypes[unit.type].exploits)) continue;`,
@@ -49,6 +56,9 @@ const EDITS = {
   'supply.ts': [[
     'if (zone.has(hexKey([col, row])) && !occupant) return false;',
     `if (!${W}?.supplyThroughZoc && zone.has(hexKey([col, row])) && !occupant) return false;`,
+  ], [
+    'd + (enemyGround ? 2 : 1);',
+    `d + (enemyGround && !${W}?.supplyCrawl1 ? 2 : 1);`,
   ]],
   'combat.ts': [[
     'if (defender.onMap && !retreat(world, state, defender, attackers)) {',
@@ -61,7 +71,7 @@ const EDITS = {
 const wrapPlugin = {
   name: 'balance-wrap',
   setup(b) {
-    b.onLoad({ filter: /src[\\/]engine[\\/](combat|initiatives|movement|supply)\.ts$/ }, (args) => {
+    b.onLoad({ filter: /src[\\/](engine[\\/](combat|initiatives|movement|supply|ai)|ai-lab[\\/]ai2)\.ts$/ }, (args) => {
       let src = readFileSync(args.path, 'utf8');
       const key = basename(args.path);
       for (const [find, repl] of EDITS[key] ?? []) {

@@ -28,7 +28,7 @@ export interface Config {
   rules?: unknown[]; // patches: [path, value] pairs applied to a copy of rules.json
   scenario?: unknown[]; // patches applied to a copy of the scenario
   lab?: Record<string, unknown>; // lab AI knob overrides
-  whatif?: Record<string, boolean>; // code-level rule switches (see EDITS in run.mjs)
+  whatif?: Record<string, boolean | number>; // code-level rule switches (see EDITS in run.mjs)
 }
 export interface Job { cfg: Config; g: string; a: string; seed: number }
 
