@@ -515,6 +515,33 @@ abbr.gl { text-decoration: underline dotted rgba(154, 168, 182, .7); text-underl
 .aim-st.due { color: #6b7280; background: #f3f4f6; font-weight: 600; }
 .aim-tip { padding: 0 10px; border-left: 1px solid #e0c46c !important; font-size: 14px; }
 @media (max-width: 1150px) { .aimstrip { max-width: calc(100% - 560px); } .aim-when { display: none; } }
+/* The plan's three goals (round 11.17): numbered bullseyes leading the aim strip, the next one with its words.
+   Purple: part of your plan (your orders). Ticked once won; grey once lost. */
+.aimstrip.has-goals { max-width: min(740px, calc(100% - 600px)); }
+.aimstrip.has-goals.narrow { max-width: min(640px, calc(100% - 900px)); }
+.aim-goals { display: flex; align-items: center; padding: 0 2px 0 6px; flex: none; }
+.aimstrip .goal-chip { gap: 5px; padding: 0 4px; height: 100%; }
+.aimstrip .goal-chip:hover { background: rgba(124, 58, 237, .12); }
+.goal-b { width: 18px; height: 18px; flex: none; }
+.goal-b .gb-o, .goal-b .gb-i { fill: none; stroke: #7c3aed; stroke-width: 1.5; }
+.goal-b .gb-n { font-size: 6.4px; font-weight: 800; fill: #5b21b6; text-anchor: middle; dominant-baseline: middle; }
+.goal-b .gb-tick { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.goal-chip.won .gb-o, .goal-chip.kept .gb-o { fill: #7c3aed; }
+.goal-chip.won .gb-i, .goal-chip.kept .gb-i { stroke: #fff; stroke-width: 1; opacity: .5; }
+.goal-chip.next .gb-o { stroke-width: 2.2; fill: rgba(124, 58, 237, .14); }
+.goal-chip.lost .goal-b, .goal-chip.open .goal-b { opacity: .45; filter: grayscale(1); }
+.goal-chip.todo:not(.next) .goal-b { opacity: .7; }
+.goal-t { font-weight: 700; color: #4c1d95; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.aimstrip .aim-sep { align-self: center; }
+.goal-ring { fill: none; stroke: #7c3aed; stroke-width: .55; opacity: .75; }
+.goal-ring.in { stroke-width: .4; }
+.goal-mark.next .goal-ring { stroke-width: .9; opacity: 1; }
+.goal-mark.won .goal-ring, .goal-mark.kept .goal-ring { opacity: .55; }
+.goal-mark.lost .goal-ring, .goal-mark.lost .goal-badge { stroke: #6b7280; opacity: .5; }
+.goal-badge { fill: #7c3aed; stroke: #fff; stroke-width: .35; }
+.goal-mark.lost .goal-badge { fill: #9ca3af; }
+.goal-n { fill: #fff; font-weight: 800; text-anchor: middle; }
+.goal-tick { fill: none; stroke: #fff; stroke-width: .5; stroke-linecap: round; stroke-linejoin: round; }
 /* Dock: the open card scrolls by itself (no bar showing) and keeps its rounded corners. */
 .left-col.dock { overflow: visible; max-height: none; scrollbar-width: none; }
 .left-col.dock > :not(.dock-tabs) { max-height: calc(100vh - 250px); overflow-y: auto; scrollbar-width: none; border-radius: 12px; box-shadow: inset 0 -18px 14px -14px rgba(0, 0, 0, .55), 0 4px 14px rgba(0, 0, 0, .25); }
@@ -540,6 +567,26 @@ abbr.gl { text-decoration: underline dotted rgba(154, 168, 182, .7); text-underl
 .rp-cap { flex: 1; min-width: 0; font-size: 14px; }
 .rp-cap .card-h { margin-bottom: 2px; }
 .rp-btns { display: flex; gap: 6px; flex: none; }
+/* Enemy-turn film (round 11.16): a caption bar over the bottom bar, and the moves playing on the map */
+.film-bar { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); width: min(640px, calc(100% - 24px)); z-index: 7; display: flex; gap: 12px; align-items: center; overflow: hidden; }
+.fm-cap { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; }
+.fm-cap .card-h { margin-bottom: 2px; }
+.fm-dots { display: flex; gap: 4px; flex: none; }
+.fm-dot { width: 7px; height: 7px; border-radius: 50%; background: #475569; }
+.fm-dot.on { background: #e2e8f0; }
+.film-bar button { flex: none; }
+.fm-prog { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #94a3b8; transform-origin: left center; animation: fm-prog linear both; }
+@keyframes fm-prog { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.planning .film-bar { display: none !important; }
+.film-mv { animation-name: film-slide; animation-timing-function: cubic-bezier(.45, .05, .35, 1); animation-fill-mode: both; }
+@keyframes film-slide { from { transform: translate(var(--dx), var(--dy)); } to { transform: translate(0, 0); } }
+.film-gone { animation-name: film-out; animation-timing-function: ease-in; animation-fill-mode: both; pointer-events: none; }
+@keyframes film-out { from { opacity: 1; } to { opacity: 0; } }
+.film-atk, .film-take { animation-name: film-flash; animation-timing-function: ease-out; animation-fill-mode: both; }
+@keyframes film-flash { 0% { opacity: 0; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+.film-atk circle { fill: rgba(220, 38, 38, .16); stroke: #dc2626; stroke-width: .5; }
+.film-atk text { font-size: 6px; text-anchor: middle; dominant-baseline: central; fill: #fff; stroke: #7f1d1d; stroke-width: .35; paint-order: stroke; }
+.film-take circle { fill: none; stroke-width: .8; }
 /* Roll call */
 .rollcall .rc-sum { font-size: 14px; margin-bottom: 6px; }
 .rc-row { display: grid; grid-template-columns: 1fr 20px 26px; gap: 4px; align-items: center; padding: 2px 4px; border-radius: 7px; font-size: 13px; }

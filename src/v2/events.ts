@@ -15,6 +15,9 @@ export function conditionMet(s: CampaignState, c: EventCondition | undefined): b
   for (const [r, side] of Object.entries(c.controls ?? {})) if (regionSide(s, r) !== side) return false;
   for (const [n, side] of Object.entries(c.alignment ?? {})) if (sideOf(s, n) !== side) return false;
   for (const [f, on] of Object.entries(c.flags ?? {})) if (!!s.flags[f] !== on) return false;
+  for (const [card, option] of Object.entries(c.cardPlayed ?? {})) {
+    if (!(s.economy?.played[card] ?? []).some((p) => p.option === option)) return false;
+  }
   return true;
 }
 

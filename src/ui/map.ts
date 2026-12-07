@@ -25,6 +25,8 @@ import { pennantFor } from './clock';
 import { firstUseOn } from './glyphs';
 import { ghostOn, renderFront1940 } from './ghost-1940';
 import { renderStudyLayer } from './study';
+import { filmWrap, renderFilmGone, renderFilmLayer } from './film';
+import { renderGoalMarks } from './goals';
 import { EUROPE, PAD, UI, dateOf, geo, hexPoints, isKnownGame, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { COACH } from './panels';
 import { ghostBoxes, renderClarityLayer } from './overlay';
@@ -231,7 +233,7 @@ export function renderMap(ui: UI): string {
     if (a.stalled) o.push(`<text class="intent-flag" x="${x1.toFixed(1)}" y="${(y1 - g.R * 0.9).toFixed(1)}" text-anchor="middle">stalled</text>`);
   }
   // Arrows for the enemy moves you could see during its last turn.
-  if (ui.aiReport && !ui.studyView && (game.phase === 'command' || game.phase === 'move')) {
+  if (ui.aiReport && !ui.studyView && !ui.film && (game.phase === 'command' || game.phase === 'move')) {
     for (const m of ui.aiReport.moves) {
       if (!visible.has(m.unitId)) continue;
       const [x1, y1] = g.center(m.from), [x2, y2] = g.center(m.to);
@@ -266,6 +268,7 @@ export function renderMap(ui: UI): string {
   // The real 1940 front under the units: this turn's line as a yardstick while you play (round 11.14), and the last
   // turn's on the final map for History's verdict.
   if (game.gameOver ? ui.reviewing : ghostOn(ui)) o.push(renderFront1940(ui));
+  o.push(renderGoalMarks(ui)); // round 11.17: the plan's goals, round their places
   o.push(renderDangerLayer(ui)); // under the units, over the ground
   // Known results: reserve rings (yours, found enemy ones, and possible ones for the attack being planned) and pursuit.
   let knownCands: string[] = [];
@@ -282,14 +285,20 @@ export function renderMap(ui: UI): string {
   const tr = lookTransition(world, look);
   const fade = tr.prev ? { prev: tr.prev, elapsed: tr.elapsed } : undefined;
   const shown = liveUnits(game).filter((u) => visible.has(u.id)).sort((a, b) => a.hex[1] - b.hex[1] || a.hex[0] - b.hex[0]);
-  o.push(unitArtDefs(shown.map((u) => ({ nation: artNation(u.nation, u.side), type: artType(u.type) })), fade ? [look, fade.prev] : [look], z, g.R));
+  const filmGone = (ui.film?.gone ?? []).map((x) => game.units.find((u) => u.id === x.id)).filter((u): u is Unit => !!u);
+  o.push(unitArtDefs([...shown, ...filmGone].map((u) => ({ nation: artNation(u.nation, u.side), type: artType(u.type) })), fade ? [look, fade.prev] : [look], z, g.R));
   const views = new Map<string, UnitView>();
   for (const u of shown) {
     const hl = sel?.id === u.id || ui.target === u.id || ui.attackers.has(u.id) || ui.group.has(u.id);
     const v = unitView(ui, u, hl);
     views.set(u.id, v);
-    o.push(renderUnit(ui, u, v, attackable.has(u.id), look, fade));
+    o.push(filmWrap(ui, u.id, renderUnit(ui, u, v, attackable.has(u.id), look, fade)));
   }
+  // The enemy-turn film (round 11.16): your units it destroyed stand where they were until their moment.
+  o.push(renderFilmGone(ui, (id, hex) => {
+    const u = game.units.find((x) => x.id === id)!, at = { ...u, hex, onMap: true, steps: Math.max(1, u.steps) };
+    return renderUnit(ui, at, unitView(ui, at, false), false, look);
+  }));
   // Nameplates, above every unit. Zoomed in, every unit shows its number; the name joins it where it fits without
   // covering another unit or plate (selected units first, then yours), so a plate never hides a neighbour.
   // The full plate also shows on hover.
@@ -305,7 +314,8 @@ export function renderMap(ui: UI): string {
     modes.set(x.u.id, fits ? 'full' : 'chip');
     if (fits) taken.push({ id: x.u.id, box: x.p.full });
   }
-  o.push(`<g class="plates${fade ? ' fade-in' : ''}"${fade ? ` style="animation-delay:${-Math.round(fade.elapsed)}ms"` : ''}>${plates.map((x) => x.p.svg(modes.get(x.u.id)!)).join('')}</g>`);
+  // During the film the plates would sit where the units end up, so they wait for it to finish.
+  if (!ui.film) o.push(`<g class="plates${fade ? ' fade-in' : ''}"${fade ? ` style="animation-delay:${-Math.round(fade.elapsed)}ms"` : ''}>${plates.map((x) => x.p.svg(modes.get(x.u.id)!)).join('')}</g>`);
   // Cities and objectives: name tags drawn over the map. A tag sits in its hex when the hex is empty; with a unit
   // there it moves to a free side (above, below, right, left, then further out), never over a unit or nameplate.
   // If no side is free it shrinks and fades. Text never gets smaller than a legible size on screen.
@@ -397,7 +407,8 @@ export function renderMap(ui: UI): string {
   o.push(renderSupplyLayer(ui, sel));
   o.push(renderHqLayer(ui, sel));
   o.push(renderPlanLayer(ui)); // round 11.11: the opening plan being reviewed
-  o.push(renderStudyLayer(ui)); // the move that would have won, replayed over the units (round 11.15)
+  o.push(renderStudyLayer(ui));
+  o.push(renderFilmLayer(ui)); // the move that would have won, replayed over the units (round 11.15)
   o.push('<g id="hl-layer" pointer-events="none"></g>');
   o.push('</svg>');
   return o.join('');
