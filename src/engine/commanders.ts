@@ -25,9 +25,10 @@ export interface CommanderKnobs {
 
 export const NEUTRAL_KNOBS: CommanderKnobs = { aggression: 1, caution: 1, oddsShift: 0, prepares: 0, supplyRisk: 1, reserveRange: 3, pounce: 1, doubt: 0, strike: 1, strikes: 1, riskReserve: 1, holdReserves: 0, pursuit: 1, advance: 1, focusTurns: 0 };
 
-// Sims (AI v AI Normal, round 11d, score change against the default commander, + is better for Germany):
-// Guderian -0.9 in the campaign (54 games) and -0.1 in the quick battle (160 games); Georges -2.3 (54) and -0.1 (160).
-// A campaign figure is only good to about +-8 points, the quick battle's to about +-1.
+// Sims (AI v AI Hard, known results, round 12, tools/ai-sims; score change against the default commander, + is better
+// for Germany): Guderian -4 in the campaign (36 games; he loses about 27% more steps) and +1.4 in the quick battle
+// (40 games); de Gaulle +4 (he attacks about 22% more often) and -0.5. A campaign figure is only good to about +-7
+// points, the quick battle's to about +-0.6.
 export const COMMANDER_STYLES: Record<CommanderStyleId, CommanderKnobs> = {
   // Methodical: one point of main effort, massed before it attacks. The German computer as it was, except that up to
   // turn 4 his tanks attack only at the point of main effort; his signature (ai.ts) makes the first big massed
@@ -39,19 +40,19 @@ export const COMMANDER_STYLES: Record<CommanderStyleId, CommanderKnobs> = {
   // Bold: fast, takes risks and outruns his supply; hasty attacks rather than set-pieces, attacks into a possible
   // hidden reserve, pursues further.
   bold: { ...NEUTRAL_KNOBS, aggression: 1.2, caution: 0.8, prepares: -1, supplyRisk: 0.5, riskReserve: 0.6, pursuit: 0.5, advance: 0.7 },
-  // Counterpuncher: throws his armour at any panzer that runs ahead of its support, even for a Pushed back, and can
-  // plan two such strikes a turn. (Keeping the tanks 4 hexes back instead of 3 cost the Allies about 9 points in the
-  // campaign sims, so the reserve distance stays as it was.)
-  counterpuncher: { ...NEUTRAL_KNOBS, pounce: 1.4, strike: 0.6, strikes: 2, aggression: 1.1 },
+  // Counterpuncher: throws his armour at any panzer that runs ahead of its support, even for a Pushed back. (Two strikes
+  // a turn made him 15 points stronger than Gamelin in the campaign sims, so it stays one. Keeping the tanks 4 hexes
+  // back instead of 3 cost the Allies about 9 points, so the reserve distance stays as it was.)
+  counterpuncher: { ...NEUTRAL_KNOBS, pounce: 1.4, strike: 0.6, aggression: 1.1 },
 };
 
 // Round 12 AI, for the start screen ("how he plays"): one line per style, measured in computer-vs-computer sims
 // (tools/ai-sims). The screens lane shows it under the commander's blurb.
 export const COMMANDER_PLAY: Record<CommanderStyleId, string> = {
   methodical: 'Masses his panzers at one point of main effort: until turn 4 his tanks attack nowhere else, and his first big massed attack counts double.',
-  bold: 'Attacks more often and drives deeper, even past a possible hidden reserve, and loses more tanks doing it.',
+  bold: 'Attacks more often and drives deeper, even past a possible hidden reserve, and loses about a quarter more strength doing it.',
   rigid: 'Keeps his reserves where they stand until turn 3; once the breach is plain, the whole line stands fast and reserves come by rail.',
-  counterpuncher: 'Strikes at any panzer that runs ahead of its support, up to twice a turn, even for a small gain.',
+  counterpuncher: 'Strikes at any panzer that runs ahead of its support, even for a small gain: about a fifth more attacks than Gamelin.',
 };
 
 // The commander the computer plays for a side: the one chosen in the game options, else the scenario's default.
