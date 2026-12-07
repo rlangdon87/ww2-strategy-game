@@ -54,7 +54,7 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
     seed,
     ordersUsed: {},
     unitStats: {},
-    options: { ...options, steadyLuck: options?.steadyLuck ?? ai?.difficulty === 'easy' },
+    options: { ...options, steadyLuck: options?.steadyLuck ?? ai?.difficulty === 'easy', ...(options?.commanders ? { commanders: { ...options.commanders } } : {}) },
   };
   if (scenario.plans) {
     state.plans = {};
@@ -68,12 +68,19 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
   }
   // A scenario's own opening effects (the wider-war bridge): applied once, after the plans.
   if (scenario.startEffects?.length) applyEffects(world, state, scenario.firstSide, scenario.startEffects, scenario.name);
+  // Round 11d: what-if dials chosen on the start screen (none by default). Unknown ids are dropped.
+  const whatIfs = (options?.whatIfs ?? []).map((id) => scenario.whatIfs?.find((w) => w.id === id)).filter((w) => !!w);
+  for (const w of whatIfs) applyEffects(world, state, w.side ?? scenario.firstSide, w.effects, `What if: ${w.name}`);
+  if (state.options) {
+    if (whatIfs.length) state.options.whatIfs = whatIfs.map((w) => w.id); else delete state.options.whatIfs;
+  }
   state.control = initialControl(world, state);
   updateControl(world, state);
   updateSupply(world, state, 'german');
   updateSupply(world, state, 'allied');
   const first = scenario.sides[state.side].name;
   log(state, `${scenario.name} begins. ${first} ${/s$/.test(first) ? 'move' : 'moves'} first.`);
+  if (whatIfs.length) log(state, `What if: ${whatIfs.map((w) => w.name).join('; ')}.`);
   startSideTurn(world, state);
   return state;
 }

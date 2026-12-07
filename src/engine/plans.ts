@@ -116,6 +116,16 @@ export function applyEffects(world: World, state: GameState, side: Side, effects
           if (u && !u.onMap && !u.evacuated && u.arrivesTurn > state.turn) u.arrivesTurn = Math.max(state.turn + 1, u.arrivesTurn + e.delta);
         }
         break;
+      case 'traits':
+        for (const u of state.units.filter((x) => matches(world, x, e.filter, side))) {
+          const t = (u.traits ?? []).filter((x) => !e.remove?.includes(x));
+          for (const a of e.add ?? []) if (!t.includes(a)) t.push(a);
+          if (t.length) u.traits = t; else delete u.traits;
+        }
+        break;
+      case 'skipCards':
+        for (const id of e.ids) if (!(state.cardsSeen ??= []).includes(id)) state.cardsSeen.push(id);
+        break;
       case 'relocate': {
         const u = state.units.find((x) => x.id === e.id && x.onMap);
         if (!u) break;

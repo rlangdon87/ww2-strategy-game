@@ -23,6 +23,8 @@ type Kind = 'matchups' | 'audit';
 interface Job { scn: 'quick' | 'campaign'; g: string; a: string; seed: number }
 interface Rec extends Job {
   score?: number;
+  dunkirk?: number; // matchups: the German turn Dunkirk was first held at its end (round 11d)
+  goals?: Record<string, boolean>; // matchups: each plan goal, met or not
   first?: Record<string, number>;
   early?: string[];
   objectives?: { k: string; won: boolean }[];
@@ -49,12 +51,28 @@ function jobs(): Job[] {
   return out;
 }
 
+// Round 11d: WHATIF=<id,id> plays every game with those what-ifs; CMD=german:guderian,allied:georges with those commanders.
+function options() {
+  const whatIfs = env.WHATIF ? env.WHATIF.split(',') : undefined;
+  const commanders = env.CMD ? Object.fromEntries(env.CMD.split(',').map((x) => x.split(':'))) : undefined;
+  return whatIfs || commanders ? { whatIfs, commanders } : undefined;
+}
+
 function play(job: Job): Rec {
   const w = world(job.scn === 'quick' ? quickJson : campaignJson);
-  const s = newGame(w, job.seed * seedBase, undefined, { german: job.g, allied: job.a });
+  const s = newGame(w, job.seed * seedBase, undefined, { german: job.g, allied: job.a }, options());
   if (kind === 'matchups') {
-    playOut(w, s);
-    return { ...job, score: score(w, s).total };
+    // Same as playOut (Normal), watching Dunkirk on the way.
+    const dk = w.scenario.places.find((x) => x.name === 'Dunkirk');
+    let dunkirk: number | undefined, guard = 0;
+    while (!s.gameOver && guard++ < 198) {
+      const side = s.side, turn = s.turn;
+      runAiTurn(w, s);
+      if (dk && side === 'german' && dunkirk === undefined && s.owners[hexKey(dk.hex!)] === 'german') dunkirk = turn;
+    }
+    if (!s.gameOver) playOut(w, s, 'normal', 0);
+    const goals = Object.fromEntries((s.objectives ?? []).filter((o) => o.source.startsWith('plan:')).map((o) => [o.label, o.done === 'won']));
+    return { ...job, score: score(w, s).total, dunkirk, goals };
   }
   const first: Record<string, number> = {};
   const early = w.scenario.places.filter((x) => x.early);
@@ -97,6 +115,18 @@ function reportMatchups(recs: Rec[]): string[] {
     }
     all.sort((x, y) => x - y);
     out.push(`${scn} all: ${all.join(' ')}`);
+    const n = all.length, avg = all.reduce((x, y) => x + y, 0) / Math.max(1, n);
+    const scoring = w.scenario.scoring;
+    const gw = all.filter((x) => x >= scoring.germanVictoryAt).length, aw = all.filter((x) => x <= scoring.alliedVictoryAt).length;
+    out.push(`${scn} avg ${avg.toFixed(1)}; German ${gw}, draw ${n - gw - aw}, Allied ${aw} (at +${scoring.germanVictoryAt} / +${scoring.alliedVictoryAt})`);
+    for (const side of ['german', 'allied'] as const) for (const p of w.scenario.plans![side]) {
+      const games = mine.filter((r) => (side === 'german' ? r.g : r.a) === p.id);
+      if (!games.length) continue;
+      const pavg = games.reduce((x, r) => x + r.score!, 0) / games.length;
+      const met = games.filter((r) => r.goals?.[p.objective.label]).length;
+      const dk = games.filter((r) => r.dunkirk !== undefined).map((r) => r.dunkirk!);
+      out.push(`${scn} ${p.id} (${p.name}): avg ${pavg.toFixed(1)} over ${games.length}; goal "${p.objective.label}" met ${met}/${games.length}${scn === 'campaign' ? `; Dunkirk taken ${dk.length}/${games.length}${dk.length ? ` (turns ${dk.sort((x, y) => x - y).join(',')})` : ''}` : ''}`);
+    }
   }
   return out;
 }
