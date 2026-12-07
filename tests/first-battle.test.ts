@@ -11,7 +11,7 @@ import { advanceAfterCombat, attack, moveUnit, newGame, nextPhase, playInitiativ
 import { nextRandom } from '../src/engine/rng';
 import type { Hex } from '../src/engine/hex';
 import type { GameState, MapData, Rules, Scenario, Unit } from '../src/engine/types';
-import { makeWorld } from '../src/engine/world';
+import { makeWorld, unbridgedRiver } from '../src/engine/world';
 
 const scn = scenarioJson as unknown as Scenario & { bridgesBlown: string[]; guide: { id: string }[] };
 const world = makeWorld(rulesJson as unknown as Rules, scn, mapJson as unknown as MapData);
@@ -51,10 +51,11 @@ describe('guided first battle', () => {
     expect(scn.guide.length).toBeGreaterThan(10);
   });
 
-  it('needs the bridge: tanks cannot attack Sedan until Pontoon bridge', () => {
+  it('needs the bridge: the Sedan bridges start blown, and Pontoon bridge lays one', () => {
     const g = start();
-    nextPhase(world, g);
-    expect(moveUnit(world, g, 'g-t-gd', [24, 36])).toBe(false); // motorised: no bridge over the Meuse yet
+    expect(unbridgedRiver(world, g, [24, 35], SEDAN)).toBe(true);
+    playInitiative(world, g, 'pontoon', U(g, 'g-t-1pz').hex);
+    expect(unbridgedRiver(world, g, [24, 35], SEDAN)).toBe(false);
   });
 
   it('turn 1: alone is 3:2, together is 6:1 and every roll empties Sedan', () => {

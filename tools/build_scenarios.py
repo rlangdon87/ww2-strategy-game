@@ -558,6 +558,8 @@ print(len(GERMAN), "German,", len(ALLIED), "Allied units; quick battle", len(qui
 # A tiny two-turn battle that teaches by doing, in about 5 minutes: the aim pill, one order (Pontoon bridge),
 # moving, odds (alone vs together), the roll call (Next unit, Hold) and reading the enemy's turn.
 # Turn 1: 1st Panzer and Grossdeutschland bridge the Meuse and take Sedan from the 55e DI (6:1, every roll wins).
+# Grossdeutschland was a motorised regiment but crossed in assault boats: here it is infantry, so the lesson reads
+# as tanks + infantry, with the soldier figure on the map.
 # Enemy turn 1 (scripted): an air strike on Sedan, then Lafontaine's counterattack from the south is beaten off.
 # Turn 2: the player's own turn, with the Stuka strike to try. Holding Sedan at the end wins.
 # Three new scenario fields (the engine reads the first two; the screens lane reads "guide"):
@@ -573,7 +575,7 @@ print(len(GERMAN), "German,", len(ALLIED), "Allied units; quick battle", len(qui
 T = lambda c, r: [c, r]
 TUT_UNITS = [
     {"id": "g-t-1pz", "name": "1st Panzer Division", "side": "german", "type": "armor", "quality": "veteran", "hex": T(25, 35), "steps": 3, "nation": "de"},
-    {"id": "g-t-gd", "name": "Grossdeutschland Regiment", "side": "german", "type": "motorized", "quality": "veteran", "hex": T(24, 35), "steps": 3, "nation": "de"},
+    {"id": "g-t-gd", "name": "Grossdeutschland Regiment", "side": "german", "type": "infantry", "quality": "veteran", "hex": T(24, 35), "steps": 3, "nation": "de"},
     {"id": "a-t-55di", "name": "55e DI", "side": "allied", "type": "infantry", "quality": "green", "hex": T(23, 35), "steps": 2, "nation": "fr"},
     # Lafontaine's group (213e RI and the FCM tanks of the 7e BCC) waits out of sight in the woods south of Bulson.
     {"id": "a-t-laf", "name": "Lafontaine group", "side": "allied", "type": "armor", "quality": "regular", "hex": T(23, 39), "steps": 3, "nation": "fr"},

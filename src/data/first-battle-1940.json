@@ -62,7 +62,7 @@
    "id": "g-t-gd",
    "name": "Grossdeutschland Regiment",
    "side": "german",
-   "type": "motorized",
+   "type": "infantry",
    "quality": "veteran",
    "hex": [
     24,
