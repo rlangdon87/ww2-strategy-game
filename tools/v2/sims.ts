@@ -24,7 +24,7 @@ import { defaultRules, type Rules } from '../../src/v2/rules';
 import { start1939, type Scenario } from '../../src/v2/scenario';
 import { industryOfSide, runSeason, type World } from '../../src/v2/season';
 import { lifelineDefs, lifelines } from '../../src/v2/lifelines';
-import { resourceAccess } from '../../src/v2/economy';
+import { oilBombing, resourceAccess } from '../../src/v2/economy';
 import { economicCards } from '../../src/v2/cards';
 import { initialState } from '../../src/v2/setup';
 import { regionSide } from '../../src/v2/state';
@@ -102,6 +102,9 @@ interface Row {
   terms: Record<string, number>;
   /** Each major power's resolve at the end. */
   willEnd: Record<string, number | null>;
+  /** Seasons Romania's oil was bombed, and the first. */
+  bombed: number;
+  firstBombed: number | null;
 }
 
 /** Card options forced on the computer (both sides), e.g. --force plunder-or-harness=a. */
@@ -119,13 +122,14 @@ function play(seed: number, trace = false): Row {
   const row: Row = {
     seed, winner: '', reason: '', margin: 0, turns: 0, franceFalls: null, italyJoins: null, barbarossa: null,
     sovietLost: 0, sovietLostPeak: 0, moscow: false, leningrad: false, lowCountries: null, franceBattles: [], balkansAxis: 0,
-    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [], cut: {}, germanyNoOil: 0, cards: {}, cardSide: {}, goldGone: false, germanyTotal: null, ukTotal: null, terms: {}, willEnd: {},
+    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [], cut: {}, germanyNoOil: 0, cards: {}, cardSide: {}, goldGone: false, germanyTotal: null, ukTotal: null, terms: {}, willEnd: {}, bombed: 0, firstBombed: null,
   };
   const sovietLost = (st: CampaignState) => SOVIET.filter((r) => regionSide(st, r) === 'axis').length;
   for (let i = 0; i < rules.campaign.turns && !s.over; i++) {
     const turn = s.turn;
     for (const l of lifelines(s, world.map, rules, scenario)) if (l.state === 'cut') row.cut[l.id] = (row.cut[l.id] ?? 0) + 1;
     if (s.nations.germany.status === 'active' && !resourceAccess(s, world.map, scenario, 'germany').oil) row.germanyNoOil += 1;
+    if (oilBombing(s, world.map, scenario, 'romania').bombed) { row.bombed += 1; row.firstBombed ??= turn; }
     s = runSeason(world, s, { axis: ordersFor(s, 'axis'), allies: ordersFor(s, 'allies'), neutral: planNeutralOrders(world, s) });
     for (const c of s.reports[s.reports.length - 1].cards ?? []) {
       (row.cards[c.card] ??= []).push(c.option);
@@ -234,7 +238,9 @@ function summary(rows: Row[]): string {
     `North Africa: Egypt lost ${pct(count((r) => r.egyptLost), n)}, Libya lost ${pct(count((r) => r.libyaLost), n)}`,
     `UK will at the end: average ${avg(rows.map((r) => r.ukWill ?? 0)).toFixed(1)}`,
     `Lifelines cut at least once (average seasons cut): ${lifelineDefs.map((d) => `${d.name} ${pct(count((r) => (r.cut[d.id] ?? 0) > 0), n)} (${avg(rows.map((r) => r.cut[d.id] ?? 0)).toFixed(1)})`).join(', ')}; `
-      + `Germany out of oil at least one season ${pct(count((r) => r.germanyNoOil > 0), n)}`,
+      + `Germany out of oil at least one season ${pct(count((r) => r.germanyNoOil > 0), n)}; `
+      + `Romanian oil bombed ${pct(count((r) => r.bombed > 0), n)} (${avg(rows.map((r) => r.bombed)).toFixed(1)} seasons; first: ${
+        [...new Set(rows.map((r) => r.firstBombed).filter((t): t is number => t !== null))].sort((a, b) => a - b).map((t) => `${label(t)} ${pct(count((r) => r.firstBombed === t), n)}`).join(', ')})`,
     `Britain's imports stop before Lend-Lease (gold gone): ${pct(count((r) => r.goldGone), n)}; Germany at total war before 1942: ${pct(count((r) => r.germanyTotal !== null), n)}; `
       + `Britain at total war by autumn 1940: ${pct(count((r) => r.ukTotal !== null && r.ukTotal <= 5), n)}`,
     `Asks for terms (average resolve at the end, where still fighting): ${MAJORS.map((id) => {

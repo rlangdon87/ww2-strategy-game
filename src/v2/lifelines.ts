@@ -5,7 +5,8 @@
 import lifelinesJson from './data/lifelines.json';
 import { seasonOf } from './calendar';
 import { suspendedAgreement } from './cards';
-import { canReach, resourceAccess } from './economy';
+import { canReach, oilBombing, resourceAccess, withinRange } from './economy';
+import { overlandReach } from './movement';
 import { isSeaZone, landNeighbours } from './map';
 import type { Rules } from './rules';
 import type { Scenario } from './scenario';
@@ -102,6 +103,29 @@ function threatText(c: Ctx, threats: string[], side: Side): string {
   return parts.join('; ');
 }
 
+const names = (c: Ctx, ids: string[]) => ids.map((t) => nameOf(c, t)).join(', ');
+const bomberNames = (c: Ctx, field: string) => (c.scenario.resources.oil.bombing?.[field]?.by ?? []).map((n) => (n === 'uk' ? 'British' : nationName(c, n))).join(' and ');
+
+/** Bombers that could fly to a base within range of an oilfield next season and stop its oil: the regions they sit
+ *  in now. Empty when no bombing power has the air strength in reach. */
+function bomberThreats(c: Ctx, field: string): string[] {
+  const def = c.scenario.resources.oil.bombing?.[field];
+  const holderSide = regionSide(c.state, field);
+  if (!def || holderSide === 'neutral') return [];
+  const inRange = withinRange(c.map, field, def.range);
+  let strength = 0;
+  const from = new Set<string>();
+  for (const u of c.state.units) {
+    if (u.kind !== 'air' || !def.by.includes(u.nation) || c.state.nations[u.nation]?.status !== 'active') continue;
+    const side = sideOf(c.state, u.nation);
+    if (side === 'neutral' || side === holderSide) continue;
+    if (![...overlandReach(c.state, c.map, c.rules, side, u)].some((r) => inRange.has(r))) continue;
+    strength += u.strength;
+    from.add(u.location);
+  }
+  return strength >= def.minAir ? [...from].sort() : [];
+}
+
 function routeFor(def: LifelineDef, season: SeasonName): LifelineRoute {
   return def.routes.find((r) => !r.seasons || r.seasons.includes(season)) ?? def.routes[0];
 }
@@ -133,9 +157,14 @@ function statusOf(c: Ctx, def: LifelineDef): LifelineStatus {
       why = season === 'winter' ? `The Baltic is frozen: ore goes by rail to Narvik and down the Norwegian coast` : `Ore crosses the Baltic by ship`;
     }
   } else if (def.kind === 'oil') {
-    flows = canReach(c.state, nation, def.source);
+    const reach = canReach(c.state, nation, def.source);
+    const bombing = oilBombing(c.state, c.map, c.scenario, def.source);
+    flows = reach && !bombing.bombed;
     const holder = c.state.regions[def.source].controller;
-    if (!flows) {
+    if (reach && bombing.bombed) {
+      cutAt = bombing.bases[0];
+      why = `${bomberNames(c, def.source)} bombers from ${names(c, bombing.bases)} hit the oilfields, so no oil reaches ${nationName(c, nation)} this season`;
+    } else if (!flows) {
       cutAt = def.source;
       why = suspendedAgreement(c.state, nation, holder)
         ? `${nationName(c, holder)} has suspended its deliveries: ${nationName(c, nation)} fell behind on its side of the trade`
@@ -159,13 +188,16 @@ function statusOf(c: Ctx, def: LifelineDef): LifelineStatus {
   }
 
   if (!flows) return { ...base, nation, side, state: 'cut', cutAt, why };
-  const threats = threatsOn(c, route.path, side, nation);
+  const pathThreats = threatsOn(c, route.path, side, nation);
+  const bombers = def.kind === 'oil' ? bomberThreats(c, def.source) : [];
+  const threats = [...pathThreats, ...bombers.filter((b) => !pathThreats.includes(b))];
   // The convoys follow the shipping track, which the U-boats will drive once the sea war is in; until then a U-boat in
   // the Atlantic is shown but does not turn the line amber.
   const state: LifelineState = def.kind === 'convoy'
     ? (c.state.shipping < c.rules.shipping.fullAt ? 'threatened' : 'flowing')
     : (threats.length ? 'threatened' : 'flowing');
-  if (threats.length) why = `${why}. ${threatText(c, threats, side)}`;
+  if (pathThreats.length) why = `${why}. ${threatText(c, pathThreats, side)}`;
+  if (bombers.length) why = `${why}. ${bomberNames(c, def.source)} bombers at ${names(c, bombers)} could fly within reach of the oilfields`;
   return { ...base, nation, side, state, threats, why };
 }
 
