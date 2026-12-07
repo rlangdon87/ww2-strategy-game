@@ -19,6 +19,7 @@ import europeJson from '../data/europe-context.json';
 
 import { renderHqLayer } from './hq';
 import { renderSupplyLayer } from './supply-ui';
+import { renderFront1940 } from './verdict';
 import { EUROPE, PAD, UI, dateOf, geo, hexPoints, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { COACH } from './panels';
 import { renderClarityLayer } from './overlay';
@@ -304,6 +305,8 @@ export function renderMap(ui: UI): string {
       o.push(`<g class="ghost-unit" pointer-events="none"><rect x="${x - s2 / 2}" y="${y - s2 / 2}" width="${s2}" height="${s2}" rx="1.4" stroke="${sideColor(world, real.side)}"/><text x="${x}" y="${y + 1}">?</text><title>${real.name} was last seen here (${dateOf(world, gh.turn)})</title></g>`);
     }
   }
+  // The final map after the battle: the real 1940 front under the units, for History's verdict.
+  if (ui.reviewing && game.gameOver) o.push(renderFront1940(ui));
   // Units, back rows first so figures in front overlap the ones behind, like on a table.
   const look = lookFor(z, g.R);
   const tr = lookTransition(world, look);

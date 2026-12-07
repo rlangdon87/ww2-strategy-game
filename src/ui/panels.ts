@@ -25,6 +25,7 @@ import {
 import { sinceLive } from './overlay';
 import { canRestart, turnsBack } from './turns';
 import { advanceGuide, afterRender as afterGuide, isGuided, renderGuideEnd } from './guide';
+import { frontTurn } from './verdict';
 import { animateTug, noteTug, renderAdvice, renderAimStrip, renderGoal, renderTug } from './aim';
 import { renderOrdersHand } from './orders';
 import { renderPlanner, renderResult, shortName, typeIcon } from './combat-ui';
@@ -480,7 +481,7 @@ export function renderActionBar(ui: UI): string {
   const live = game.side === viewer(game) && !game.gameOver;
   // The final map after the battle: look only. No live-turn buttons, and a way back to the result.
   if (game.gameOver) {
-    return `<div class="actionbar"><div class="ab-text"><div class="ab-title">The battle is over: the final map</div><div class="ab-sub">Drag and zoom to look around. Nothing can move any more.</div></div>
+    return `<div class="actionbar"><div class="ab-text"><div class="ab-title">The battle is over: the final map</div><div class="ab-sub">${frontTurn(world, game) !== null ? `<span class="f40-key"></span> Dashed brown line: the real front on ${dateOf(world, frontTurn(world, game)!)} 1940.` : 'Drag and zoom to look around. Nothing can move any more.'}</div></div>
       <button class="primary" data-action="review-end">Show the result</button></div>`;
   }
   // Extra buttons: as many as fit beside the text; the rest go in a More menu, so the main button always fits.

@@ -34,7 +34,7 @@ export function startApp(root: HTMLElement): void {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(), attackStyle: null,
     lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
     key: false, targeting: null, notice: loadNotice, hoverHex: null, zoom: (saved && SCENARIOS.find((s) => s.id === saved.world.scenario.id)?.zoom) || 3.2, scroll: null, confirmNew: false,
-    hold: saved?.hold ?? null, guide: saved?.guide ?? null,
+    hold: saved?.hold ?? null, guide: saved?.guide ?? null, trail: saved?.trail ?? {},
     pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: saved?.aiReport ?? null, aiQueued: false, reviewing: false, tutorial: saved?.tutorial ?? null, confirmSkip: false, ghosts: new Map(), panels: localStorage.getItem('ww2-panels') !== 'off', scoreOpen: false, cards: {}, europe: false, group: new Set(), arrowMode: null,
   };
   // The guided battle's rails: a click off the coach's spot is refused (and the bubble says where to tap).
@@ -268,6 +268,8 @@ export function startScenario(ui: UI, id: string, seed?: number, plan?: string) 
   const plans = plan && p.side !== 'both' ? { [p.side]: plan, [aiSide]: 'auto' } as Partial<Record<Side, string>> : undefined;
   ui.game = newGame(ui.world, seed, p.side === 'both' ? undefined : { side: aiSide, difficulty: p.difficulty }, plans);
   clearTurns();
+  ui.trail = {};
+  ui.verdictAll = false;
   ui.aiReport = null;
   ui.reviewing = false;
   ui.undo = [];
@@ -312,6 +314,7 @@ export function onChange(ui: UI, e: Event) {
         ui.world = r.entry.make();
         ui.game = r.game;
         clearTurns();
+        ui.trail = {};
         ui.undo = [];
         ui.overlay = null;
         resetSelection(ui);
@@ -491,6 +494,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'howto': ui.overlay = 'howto'; return;
     case 'review': ui.reviewing = true; resetSelection(ui); return;
     case 'review-end': ui.reviewing = false; return;
+    case 'verdict-all': ui.verdictAll = !ui.verdictAll; return;
     case 'more': ui.moreOpen = !ui.moreOpen; return;
     case 'full-log': ui.fullLog = !ui.fullLog; return;
     case 'since-ok': ui.fullLog = false; ui.dock = game?.phase === 'command' ? 'orders' : null; return;

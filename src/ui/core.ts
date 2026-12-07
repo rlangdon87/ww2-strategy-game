@@ -22,7 +22,7 @@ export const EUROPE = europeJson as { bounds: number[]; land: string; borders: s
 export const SAVE_KEY = 'ww2-save-v2';
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 10.6.2';
+export const GAME_VERSION = 'Round 10.6.3';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -129,6 +129,8 @@ export interface UI {
   boxMode?: boolean; // the Select button: the next drag on the map draws a box instead of panning
   confirmBack?: number | null; // a turn to go back to, waiting for a second click to confirm
   guide?: import('./guide').GuideState | null; // the guided first battle's coach: which beat, and its flags
+  trail?: Record<number, number>; // the score on each turn (the last seen in it), for History's verdict chart
+  verdictAll?: boolean; // the verdict lists every place, not just the biggest prizes
 }
 
 // The enemy's turn as the screen keeps it: the computer's report plus the score story and the Since card.
@@ -173,10 +175,21 @@ export function hexPoints(cx: number, cy: number, r: number): string {
 export function save(ui: UI) {
   if (!ui.world || !ui.game) return;
   noteTurnStart(ui);
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: ui.world.scenario.id, game: ui.game, undo: ui.undo.slice(-5), lastOutcome: ui.lastOutcome, tutorial: ui.tutorial, aiReport: ui.aiReport, planPick: ui.overlay === 'plan', hold: ui.hold ?? null, guide: ui.guide ?? null })); } catch { /* blocked */ }
+  noteTrail(ui);
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: ui.world.scenario.id, game: ui.game, undo: ui.undo.slice(-5), lastOutcome: ui.lastOutcome, tutorial: ui.tutorial, aiReport: ui.aiReport, planPick: ui.overlay === 'plan', hold: ui.hold ?? null, guide: ui.guide ?? null, trail: ui.trail ?? {} })); } catch { /* blocked */ }
 }
 
-export function load(): { world: World; game: GameState; undo: GameState[]; lastOutcome: UI['lastOutcome']; tutorial: number | null; aiReport: AiReport | null; planPick: boolean; hold: UI['hold']; guide: UI['guide'] } | null {
+// The score on each turn, for History's verdict: the last value seen while that turn was on. Going back a turn
+// drops the turns after it, so the chart follows the game as it was really played.
+export function noteTrail(ui: UI) {
+  const { world, game } = ui;
+  if (!world || !game) return;
+  const t = (ui.trail ??= {});
+  for (const k of Object.keys(t)) if (Number(k) > game.turn) delete t[Number(k)];
+  t[game.turn] = score(world, game).total;
+}
+
+export function load(): { world: World; game: GameState; undo: GameState[]; lastOutcome: UI['lastOutcome']; tutorial: number | null; aiReport: AiReport | null; planPick: boolean; hold: UI['hold']; guide: UI['guide']; trail: Record<number, number> } | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
@@ -187,10 +200,10 @@ export function load(): { world: World; game: GameState; undo: GameState[]; last
       loadNotice = 'Your saved game was from an older version of the game and could not be loaded, so a new game starts. Sorry about that!';
       return null;
     }
-    const { undo, lastOutcome, tutorial, aiReport, planPick, hold, guide } = r.data;
+    const { undo, lastOutcome, tutorial, aiReport, planPick, hold, guide, trail } = r.data;
     const v = typeof r.data.v === 'number' ? r.data.v : 2;
     const undos = Array.isArray(undo) ? undo.map((g: any) => migrateGame(g, v)).filter((g: GameState | null): g is GameState => !!g) : [];
-    return { world: r.entry.make(), game: r.game, undo: undos, lastOutcome: lastOutcome ?? null, tutorial: typeof tutorial === 'number' ? tutorial : null, aiReport: aiReport ?? null, planPick: planPick === true, hold: hold && typeof hold === 'object' && hold.at ? hold : null, guide: guide && typeof guide === 'object' && typeof guide.i === 'number' ? guide : null };
+    return { world: r.entry.make(), game: r.game, undo: undos, lastOutcome: lastOutcome ?? null, tutorial: typeof tutorial === 'number' ? tutorial : null, aiReport: aiReport ?? null, planPick: planPick === true, hold: hold && typeof hold === 'object' && hold.at ? hold : null, guide: guide && typeof guide === 'object' && typeof guide.i === 'number' ? guide : null, trail: trail && typeof trail === 'object' ? trail : {} };
   } catch {
     return null;
   }

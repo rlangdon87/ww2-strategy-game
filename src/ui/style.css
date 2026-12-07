@@ -947,3 +947,56 @@ svg.ic.gold { color: var(--accent); }
 .guided .card.planner .styles, .guided .card.planner [data-style], .guided .card.planner .why1, .guided .card.planner .mods-d,
 .guided .card.result .why-list, .guided .card.result .why-d, .guided .card.result .bad-why,
 .guided .menu-turns { display: none !important; }
+
+/* ---------- History's verdict (end screen) ---------- */
+.hverdict { --then: #c4925a; --ger: #b4c3b2; --all: #7b9be6; border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 10px; padding: 12px 14px 10px; margin: 10px 0 14px; background: rgba(255, 255, 255, .03); }
+.hverdict.hv-good { border-left-color: var(--good); }
+.hverdict.hv-bad { border-left-color: var(--bad); }
+.vd-h { display: flex; gap: 12px; align-items: flex-start; }
+.vd-seal { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 2px solid var(--then); color: var(--then); display: grid; place-items: center; font: 700 12px/1 Georgia, 'Times New Roman', serif; letter-spacing: .5px; transform: rotate(-8deg); }
+.vd-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.vd-head { font-size: 19px; font-weight: 700; line-height: 1.2; }
+.vd-line { font-size: 13.5px; margin-top: 2px; }
+.vd-key { display: flex; gap: 14px; font-size: 11.5px; color: var(--muted); margin: 10px 0 4px; }
+.vd-key span { display: inline-flex; align-items: center; gap: 5px; }
+.vd-key i { position: static; transform: none; }
+.vd-rows { display: grid; grid-template-columns: max-content 1fr max-content; column-gap: 10px; row-gap: 3px; align-items: center; }
+.vd-row { display: contents; }
+.vd-name { font-size: 13px; }
+.vd-track { position: relative; height: 18px; border-radius: 9px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .06) 0 calc(100% / var(--n) - 2px), transparent calc(100% / var(--n) - 2px) calc(100% / var(--n))); }
+.vd-track i, .vd-key i { display: inline-block; }
+.vd-track i { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.vd-then { width: 10px; height: 10px; background: var(--then); transform: translate(-50%, -50%) rotate(45deg); border-radius: 1px; box-shadow: 0 0 0 2px var(--panel); }
+.vd-key .vd-then { transform: rotate(45deg); }
+.vd-track i.vd-then { transform: translate(-50%, -50%) rotate(45deg); }
+.vd-you { width: 12px; height: 12px; border-radius: 50%; background: var(--ger); box-shadow: 0 0 0 2px var(--panel); }
+.vd-you.allied { background: var(--all); }
+.vd-track i.same.vd-then { margin-left: -6px; }
+.vd-track i.same.vd-you { margin-left: 6px; }
+.vd-you.lost { background: transparent; border: 2px solid var(--ger); width: 10px; height: 10px; }
+.vd-you.allied.lost { border-color: var(--all); }
+.vd-diff { font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+.vd-diff.good { color: var(--good); }
+.vd-diff.bad { color: #e98b84; }
+.vd-axis { position: relative; height: 14px; }
+.vd-axis span { position: absolute; transform: translateX(-50%); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.vd-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 6px; }
+.vd-foot .vd-map { margin-left: auto; }
+.vd-chart { margin-top: 10px; }
+.vd-sub { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 2px; }
+.vd-chart svg { width: 100%; height: auto; overflow: visible; display: block; }
+.vd-goal { stroke-width: 1px; stroke-dasharray: 4 3; }
+.vd-goal.ger { stroke: var(--ger); opacity: .55; }
+.vd-goal.all { stroke: var(--all); opacity: .65; }
+.vd-goal-t { font-size: 11px; fill: var(--muted); dominant-baseline: middle; }
+.vd-chart .vd-path { fill: none; stroke: var(--text); stroke-width: 2px; stroke-linejoin: round; }
+.vd-pt circle { fill: var(--text); stroke: var(--panel); stroke-width: 2px; }
+.vd-pt circle.hit { fill: transparent; stroke: none; }
+.vd-pt:hover circle:not(.hit) { fill: var(--accent); }
+.vd-end { font-size: 12px; font-weight: 700; fill: var(--text); text-anchor: end; }
+
+/* The real 1940 front on the final map. */
+.front-1940 path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.front-1940 .f40-halo { stroke: rgba(255, 250, 238, .75); }
+.front-1940 .f40 { stroke: #8a5a2b; }
+.f40-key { display: inline-block; width: 22px; height: 0; border-top: 3px dashed #c4925a; vertical-align: middle; margin-right: 4px; }
