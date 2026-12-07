@@ -102,6 +102,26 @@ function log(state: GameState, text: string): void {
   state.log.push({ turn: state.turn, side: state.side, text });
 }
 
+// Round 13 staff officer: losing a headquarters has a stated cost. Each one destroyed or cut off costs its side a
+// command point every turn (commandIncome); say so once when it happens, and again when a cut-off one is back.
+function noteHeadquarters(world: World, state: GameState): void {
+  const down = (state.hqDown ??= []);
+  for (const u of state.units) {
+    if (!world.rules.unitTypes[u.type].hq || u.arrivesTurn > state.turn) continue;
+    const lost = !u.onMap || u.steps <= 0 || !u.inSupply;
+    const side = world.scenario.sides[u.side].name;
+    if (lost && !down.includes(u.id)) {
+      down.push(u.id);
+      const pts = commandIncome(world, state, u.side).points;
+      state.log.push({ turn: state.turn, side: state.side, tag: 'hq',
+        text: `${u.name} is ${!u.onMap || u.steps <= 0 ? 'destroyed' : 'cut off'}: ${side} gets 1 fewer command point each turn while it is gone (${pts} a turn now).` });
+    } else if (!lost && down.includes(u.id)) {
+      state.hqDown = down.filter((id) => id !== u.id);
+      state.log.push({ turn: state.turn, side: state.side, tag: 'hq', text: `${u.name} is back in supply: ${side} gets its command point back.` });
+    }
+  }
+}
+
 function nearestFreeHex(world: World, state: GameState, hex: Hex): Hex | null {
   if (!unitAt(state, hex)) return hex;
   const seen = new Set([hexKey(hex)]);
@@ -280,33 +300,48 @@ const CTRL: Record<Side, string> = { german: 'g', allied: 'a' };
 
 // Units hold their hex and the empty hexes around them that no enemy unit also touches.
 // Small pockets fully surrounded by one side's ground go to that side.
+// Speed: each hex's neighbours as map indices, worked out once per map.
+const NEIGHBOUR_IDX = new WeakMap<World, number[][]>();
+function neighbourIdx(world: World): number[][] {
+  let nb = NEIGHBOUR_IDX.get(world);
+  if (!nb) {
+    nb = [];
+    for (let row = 0; row < world.rows; row++) for (let col = 0; col < world.cols; col++) nb.push(neighbors([col, row], world.cols, world.rows).map(([c, r]) => r * world.cols + c));
+    NEIGHBOUR_IDX.set(world, nb);
+  }
+  return nb;
+}
+
 export function updateControl(world: World, state: GameState): void {
   if (!state.control || state.control.length !== world.cols * world.rows) state.control = initialControl(world, state);
   const c = state.control.split('');
-  const idx = (h: Hex) => h[1] * world.cols + h[0];
-  const touch = new Map<number, Set<Side>>();
+  const nb = neighbourIdx(world);
+  // Hexes holding a unit (as unitAt sees them) and the sides whose units touch each hex.
+  const occupied = new Uint8Array(c.length);
+  const touch = new Uint8Array(c.length); // 1 german, 2 allied
   for (const u of state.units) {
     if (!u.onMap) continue;
-    c[idx(u.hex)] = CTRL[u.side];
-    for (const n of neighbors(u.hex, world.cols, world.rows)) {
-      const i = idx(n);
-      if (!touch.has(i)) touch.set(i, new Set());
-      touch.get(i)!.add(u.side);
-    }
+    const i = u.hex[1] * world.cols + u.hex[0];
+    c[i] = CTRL[u.side];
+    if (u.steps > 0) occupied[i] = 1;
+    const bit = u.side === 'german' ? 1 : 2;
+    for (const n of nb[i]) touch[n] |= bit;
   }
-  for (const [i, sides] of touch) {
-    const col = i % world.cols, row = Math.floor(i / world.cols);
-    if (c[i] === '-' || unitAt(state, [col, row])) continue;
-    if (sides.size === 1) c[i] = CTRL[[...sides][0]];
+  for (let i = 0; i < c.length; i++) {
+    if (!touch[i] || c[i] === '-' || occupied[i]) continue;
+    if (touch[i] !== 3) c[i] = CTRL[touch[i] === 1 ? 'german' : 'allied'];
   }
   for (let pass = 0; pass < 2; pass++) {
-    for (let row = 0; row < world.rows; row++) {
-      for (let col = 0; col < world.cols; col++) {
-        const i = row * world.cols + col;
-        if (c[i] === '-' || unitAt(state, [col, row])) continue;
-        const ns = neighbors([col, row], world.cols, world.rows).map((n) => c[idx(n)]).filter((x) => x !== '-');
-        if (ns.length >= 3 && ns.every((x) => x === ns[0]) && ns[0] !== c[i]) c[i] = ns[0];
+    for (let i = 0; i < c.length; i++) {
+      if (c[i] === '-' || occupied[i]) continue;
+      let first = '', count = 0, same = true;
+      for (const n of nb[i]) {
+        const x = c[n];
+        if (x === '-') continue;
+        if (!count) first = x; else if (x !== first) same = false;
+        count++;
       }
+      if (count >= 3 && same && first !== c[i]) c[i] = first;
     }
   }
   state.control = c.join('');
@@ -479,6 +514,7 @@ export function endTurn(world: World, state: GameState): void {
     }
   }
   markReserves(world, state);
+  noteHeadquarters(world, state);
   checkSurrenders(world, state);
   if (state.side === 'german') {
     // Tempo: objectives taken ahead of schedule pay a bonus that is kept even if the place is lost later.

@@ -6,6 +6,9 @@
 // A config is comma-separated key=value pairs:
 //   scn=quick|campaign  combat=known|dice  diff=easy|normal|hard  cmdG=rundstedt|guderian  cmdA=gamelin|georges
 //   diffG=, diffA= (one side's level, over diff)
+//   pushG=, pushA=careful|steady|allout (commander play: that side's default operations run by the staff at this push)
+//   targetG=<place> (commander play: the German main operation drives for this place instead of the computer's pick)
+//   pushKnobs=<push>.<knob>:<value>;... (commander play: what a push level changes, e.g. allout.oddsShift:-2)
 //   allied=ai|static (static: the Allies hold a still line and hide reserves, like a careful person)  label=<name>
 // Defaults: scn=quick, combat=known, diff=hard. Every German plan meets every Allied plan, n games each.
 //   node tools/ai-sims/run.mjs 10 scn=quick scn=quick,combat=dice
@@ -87,6 +90,11 @@ for (const c of configs) {
   }
   out.push(`Allied hits on exposed panzers ${f1(sum((r) => r.exposedHits) / N)}/game; turns with a chance ${f1(sum((r) => r.exposedChances) / N)}/game, taken ${pct(sum((r) => r.exposedTaken), sum((r) => r.exposedChances))}`);
   out.push(`Germany lost fewer steps than the Allies: ${pct(rs.filter((r) => r.stepsLost.german < r.stepsLost.allied).length, N)}`);
+  const pairs = [...new Set(rs.map((r) => `${r.g}/${r.a}`))].sort();
+  if (pairs.length > 1) out.push(`by plans: ${pairs.map((k) => { const xs = rs.filter((r) => `${r.g}/${r.a}` === k).map((r) => r.score); return `${k} ${f1(avg(xs))}`; }).join('  ')}`);
+  const takenLine = (names) => names.map((p) => `${p} T${median(rs.map((r) => r.taken?.[p]))} (${pct(rs.filter((r) => r.taken?.[p] !== undefined).length, N)})`).join('  ');
+  if (c.targetG) out.push(`target (German main operation): ${takenLine([c.targetG])}`);
+  if (c.scn === 'quick') out.push(`taken: ${takenLine(['Montcornet', 'Laon', 'Reims'])}`);
   if (c.scn === 'campaign') {
     out.push(`coast (first port) median T${median(rs.map((r) => r.coast))}, by T6 ${pct(rs.filter((r) => r.coast !== undefined && r.coast <= 6).length, N)}, ever ${pct(rs.filter((r) => r.coast !== undefined).length, N)}  Abbeville T${median(rs.map((r) => r.abbeville))} Boulogne T${median(rs.map((r) => r.boulogne))} Calais T${median(rs.map((r) => r.calais))} (${pct(rs.filter((r) => r.calais !== undefined).length, N)}) Dunkirk T${median(rs.map((r) => r.dunkirk))} (${pct(rs.filter((r) => r.dunkirk !== undefined).length, N)})`);
   }

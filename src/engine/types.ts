@@ -119,6 +119,7 @@ export interface ScenarioUnit {
   nation?: string;
   traits?: Trait[];
   arms?: ArmsSlot[]; // slots it lights by itself (a DLM lights both)
+  army?: string; // commander play: the Formation id this unit belongs to
   divisions?: string[]; // text for screens only (history lane): the divisions inside a corps; newGame does not copy it
   reserve?: boolean; // known results: starts in reserve, ready on the first enemy turn (counts against the HQ cap)
 }
@@ -169,6 +170,8 @@ export interface Scenario {
   surrender?: Surrender[];
   aiHints?: { alliedAdvance?: { places: string[]; untilTurn: number; radius: number } };
   plans?: Record<Side, PlanDef[]>; // secret opening plans, one picked per side before turn 1
+  formations?: Formation[]; // commander play: armies and army groups (history lane)
+  callDeck?: CallDef[]; // commander play: the "your call" decisions
   cards?: CardDef[]; // turning-point cards
   bridgesBlown?: string[]; // edge keys of bridges already down when the battle starts
   script?: ScenarioScript; // a guided battle: the computer's turns as written, and fixed dice
@@ -269,6 +272,41 @@ export interface PlanDef {
   advisor?: string; // the commander who gives this plan's advice
   advice?: { from: number; to: number; text: string }[]; // dated tips, shown in the General's advice panel
   history?: string;
+  // Commander play (history lane, PR 99; text and data only until the staff reads them):
+  plainName?: string; // the job and place in plain words ("Break through to the sea")
+  codename?: string; // the historical name, shown under it ("Sichelschnitt")
+  goals?: { text: string; place?: string }[]; // three goals in battle order (shown as stars)
+  operations?: { name: string; job: string; place: string; army: string }[]; // the plan as default operations
+}
+
+// Commander play: a formation above the corps (army or army group), from the history lane.
+export interface Formation {
+  id: string;
+  side: Side;
+  level: 'army group' | 'army';
+  name: string;
+  plainName: string;
+  commander?: string;
+  trait?: string; // one trait; the staff maps it to a set of computer knobs
+  request?: { text: string; date: string | null; voice?: string; call?: string }; // what this general may ask (call: callDeck id)
+  parent?: string; // formation id of the army group above
+  note?: string;
+}
+
+// Commander play: a "your call" decision (who decided it in 1940, when, and the two options).
+export interface CallDef {
+  id: string;
+  side: Side;
+  who: string;
+  date: string;
+  turn: number;
+  title: string;
+  options: { label: string; historical?: boolean }[];
+  history: string;
+  card?: string; // the turning-point card it matches
+  request?: string; // the formation whose general asks it
+  when?: CardWhen; // map trigger, in the same terms as a card's when
+  whenText?: string;
 }
 
 // A data-driven card trigger (round 11b): every condition given must hold. Cards with a when need no code.
@@ -371,7 +409,7 @@ export interface LogEntry {
   turn: number;
   side: Side;
   text: string;
-  tag?: 'signature' | 'reserve'; // round 11d: the computer commander's signature move fired (text names it); 'reserve': a hidden reserve joined a defence
+  tag?: 'signature' | 'reserve' | 'hq'; // round 11d: the computer commander's signature move fired (text names it); 'reserve': a hidden reserve joined a defence
   // With tag 'reserve': which reserve joined which defence, from where. hidden: the attacker had not spotted it.
   reserve?: { unitId: string; defenderId: string; from: Hex; at: Hex; hidden: boolean };
   commander?: string; // with tag 'signature': the commander's id
@@ -440,6 +478,7 @@ export interface GameState {
   options?: GameOptions;
   seed?: number; // the game's seed: with it, luck comes from separate per-side streams (see rng.ts). Older saves have none.
   rngCount?: Record<string, number>; // draws taken so far from each stream ("german:combat" ...)
+  hqDown?: string[]; // headquarters whose loss (destroyed or cut off) has been announced, so it is said once
   knownAcc?: Record<string, number>; // known results: running chance totals per side and kind (rng.ts knownChance)
   luckStreak?: Partial<Record<Side, number>>; // steady luck: good-odds attacks in a row that failed
   ordersUsed?: Record<string, number>; // initiative id -> times played this game

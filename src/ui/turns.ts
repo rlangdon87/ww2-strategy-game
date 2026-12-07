@@ -65,6 +65,9 @@ export function pinTurnStart(ui: UI) {
 export const restartsAfterRecon = (ui: UI) => !!store?.snaps.find((x) => x.turn === ui.game?.turn)?.after;
 
 // The turns you can go back to, oldest first.
+// The copies of the starts of your turns, oldest first (the move that would have won replays the battle from them).
+export const turnSnaps = (): TurnSnap[] => store?.snaps ?? [];
+
 export function turnsBack(ui: UI): number[] {
   const g = ui.game;
   if (!g?.ai || !store || store.scenarioId !== ui.world?.scenario.id) return [];

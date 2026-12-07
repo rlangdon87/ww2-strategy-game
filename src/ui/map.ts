@@ -24,6 +24,7 @@ import { renderKnownLayer, renderKnownTop } from './known-ui';
 import { pennantFor } from './clock';
 import { firstUseOn } from './glyphs';
 import { ghostOn, renderFront1940 } from './ghost-1940';
+import { renderStudyLayer } from './study';
 import { EUROPE, PAD, UI, dateOf, geo, hexPoints, isKnownGame, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { COACH } from './panels';
 import { ghostBoxes, renderClarityLayer } from './overlay';
@@ -230,7 +231,7 @@ export function renderMap(ui: UI): string {
     if (a.stalled) o.push(`<text class="intent-flag" x="${x1.toFixed(1)}" y="${(y1 - g.R * 0.9).toFixed(1)}" text-anchor="middle">stalled</text>`);
   }
   // Arrows for the enemy moves you could see during its last turn.
-  if (ui.aiReport && (game.phase === 'command' || game.phase === 'move')) {
+  if (ui.aiReport && !ui.studyView && (game.phase === 'command' || game.phase === 'move')) {
     for (const m of ui.aiReport.moves) {
       if (!visible.has(m.unitId)) continue;
       const [x1, y1] = g.center(m.from), [x2, y2] = g.center(m.to);
@@ -396,6 +397,7 @@ export function renderMap(ui: UI): string {
   o.push(renderSupplyLayer(ui, sel));
   o.push(renderHqLayer(ui, sel));
   o.push(renderPlanLayer(ui)); // round 11.11: the opening plan being reviewed
+  o.push(renderStudyLayer(ui)); // the move that would have won, replayed over the units (round 11.15)
   o.push('<g id="hl-layer" pointer-events="none"></g>');
   o.push('</svg>');
   return o.join('');
