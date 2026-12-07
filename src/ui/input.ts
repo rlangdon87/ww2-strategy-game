@@ -193,7 +193,10 @@ function playReplay(ui: UI) {
 export let mouse = { x: -999, y: -999 };
 export function placeStatus(el: HTMLElement) {
   // Keep clear of the right-hand panel when it is showing something (attack planner, coach, score).
-  const right = document.querySelector('.right-col.busy') ? 330 : 0;
+  // Measured, not guessed: the right column's cards can be wider than 330 px.
+  const col = document.querySelector('.right-col.busy') as HTMLElement | null;
+  const cards = col ? Array.from(col.children).map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0) : [];
+  const right = cards.length ? window.innerWidth - Math.min(...cards.map((r) => r.left)) + 8 : 0;
   const w = el.offsetWidth || 380;
   const fits = mouse.x + 18 + w < window.innerWidth - right;
   const x = fits ? mouse.x + 18 : Math.max(8, mouse.x - 18 - w), y = mouse.y + 20 > window.innerHeight - 140 ? mouse.y - 110 : mouse.y + 20;

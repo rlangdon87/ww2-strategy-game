@@ -36,6 +36,11 @@ function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolea
   const zone = enemyZone(world, state, side);
   const range = relaxed ? 999 : world.rules.supply.rangeHexes;
   const enemyCost = enemyGroundCost(world);
+  const ownGroundOpen = world.rules.supply.zoneBlocksOwnGround === false;
+  const own = side === 'german' ? 'g' : 'a';
+  const home = side === 'german' ? 'G' : undefined;
+  const captured = (col: number, row: number) => !!world.map && state.control?.[row * world.cols + col] === own
+    && (home ? world.map.country[row]?.[col] !== home : world.map.country[row]?.[col] === 'G');
   const dist = new Map<string, number>();
   const parent = new Map<string, string>();
   const queue: [number, number][] = [];
@@ -45,7 +50,10 @@ function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolea
     if (relaxed) return true;
     const occupant = unitAt(state, [col, row]);
     if (occupant && occupant.side !== side) return false;
-    if (zone.has(hexKey([col, row])) && !occupant) return false;
+    // An enemy zone blocks supply, unless (rules.supply.zoneBlocksOwnGround false) the hex is ground this side has
+    // captured (it holds it, and it lies outside its home country): the corridor an advance has driven through stays
+    // open until the enemy takes the ground back. At home, the enemy's zone still cuts the roads.
+    if (zone.has(hexKey([col, row])) && !occupant && !(ownGroundOpen && captured(col, row))) return false;
     return true;
   };
 
@@ -53,7 +61,8 @@ function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolea
   for (const name of world.scenario.sides[side].supplyCities ?? []) {
     const place = world.scenario.places.find((p) => p.name === name);
     if (place?.hex && state.owners[hexKey(place.hex)] === side && passable(place.hex[0], place.hex[1])) {
-      dist.set(hexKey(place.hex), 0);
+      // Supply landed by sea reaches only rules.supply.portRange hexes inland (default: the full range).
+      dist.set(hexKey(place.hex), relaxed ? 0 : Math.max(0, range - (world.rules.supply.portRange ?? range)));
       queue.push(place.hex);
     }
   }

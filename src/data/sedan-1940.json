@@ -208,7 +208,7 @@
   },
   {
    "id": "a-2-xviii",
-   "name": "Doyen's corps (XVIII, 2nd Army)",
+   "name": "Rochard's corps (XVIII, 2nd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -1101,12 +1101,12 @@
    },
    {
     "id": "georges",
-    "name": "Alphonse Georges",
+    "name": "Charles de Gaulle",
     "style": "counterpuncher",
-    "blurb": "Gamelin's commander of the North-East Front, here with a free hand: he throws his armour at any panzer that runs ahead of its support.",
+    "blurb": "Commander of the 4e DCR and a prophet of tank war, here with the whole front: he throws his armour at any panzer that runs ahead of its support.",
     "signature": {
      "name": "Counterstroke",
-     "text": "A panzer unit runs ahead of its support: Counterattack is free that turn."
+     "text": "A panzer unit runs ahead of its support: Counterattack is free that turn, as at Montcornet on 17 May."
     }
    }
   ]

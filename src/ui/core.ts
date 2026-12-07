@@ -43,7 +43,7 @@ export function goalOf(world: World, game: GameState | null | undefined, side: '
 }
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 11.1.1';
+export const GAME_VERSION = 'Round 11.2';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -80,10 +80,14 @@ export function feedbackUrl(ui: UI): string {
   const g = ui.game, w = ui.world;
   const facts = [`Game version: ${VERSION_LABEL}`];
   if (w && g) {
-    facts.push(`Battle: ${w.scenario.name}`, `Turn: ${g.turn} of ${w.scenario.turns}`, `My side: ${g.ai ? `${humanSide(g)} vs ${g.ai.difficulty} computer` : 'two players'}`, `Luck: ${g.options?.steadyLuck ? 'steady' : 'plain dice'}`);
+    facts.push(`Battle: ${w.scenario.name}`, `Turn: ${g.turn} of ${w.scenario.turns}`, `My side: ${g.ai ? `${humanSide(g)} vs ${g.ai.difficulty} computer` : 'two players'}`,
+      g.options?.combat === 'known' ? 'Combat: known results' : `Combat: dice, ${g.options?.steadyLuck ? 'steady' : 'plain'} luck`);
     if (g.gameOver) facts.push(`Finished: yes`);
   }
-  const body = `**What happened, or what would make it better?**\n\n\n\n---\n${facts.join('\n')}`;
+  // The playtest kit's questions, so friends answer on the same 1-10 scales as the reviewers.
+  const qs = ['Ease (1-10): how easy was it to learn and play?', 'Fun (1-10): how much did you enjoy it?', 'Depth (1-10): did your choices matter?',
+    'Computer opponent (1-10): how smart did it feel?', 'Overall (1-10):', 'What confused you most, and when?', 'Would you play again? What would make it a yes?', 'If you could change one thing, what would it be?'];
+  const body = `${qs.map((q) => `**${q}**\n\n`).join('\n')}\n---\n${facts.join('\n')}`;
   return `https://github.com/rlangdon87/ww2-strategy-game/issues/new?title=${encodeURIComponent('Feedback: ')}&body=${encodeURIComponent(body)}`;
 }
 

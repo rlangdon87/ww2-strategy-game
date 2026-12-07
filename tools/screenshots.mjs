@@ -220,6 +220,63 @@ for (const [w, h] of [[1440, 900], [1024, 768]]) {
   ]);
 }
 
+// Click checks for the guided battle's skip and the next game's mode (round 12): Skip the guide asks on the
+// opening card, Leave closes the coach, and New game afterwards starts in Known results, the default.
+await session('guide-skip', desktop, [
+  ['01-asking', async (page) => {
+    await page.click('[data-action="tutorial"]', { timeout: 5000 });
+    await page.waitForTimeout(600);
+    await page.click('.gd-card [data-action="guide-skip"]', { timeout: 5000 });
+    await page.waitForTimeout(200);
+    if (!(await page.locator('.gd-card.asking').count())) errors.push('guide-skip: Skip the guide on the opening card did not ask to leave');
+  }],
+  ['02-new-game', async (page) => {
+    await page.click('.gd-card [data-action="guide-leave"]', { timeout: 5000 });
+    await page.waitForTimeout(200);
+    if (await page.locator('.gd-card, .gd-bubble').count()) errors.push('guide-skip: Leave did not close the coach');
+    await page.click('[data-action="menu"]', { timeout: 5000 });
+    await page.click('[data-action="new"]', { timeout: 5000 });
+    if (await page.locator('[data-action="new"]:visible').count()) await page.click('[data-action="new"]', { timeout: 2000 }).catch(() => {});
+    await page.click('[data-scn="sedan-1940"]', { timeout: 5000 });
+    const mode = await page.locator('[data-combat].on').getAttribute('data-combat', { timeout: 5000 });
+    if (mode !== 'known') errors.push(`guide-skip: New game after the guided battle starts in ${mode}, not Known results`);
+  }],
+]);
+
+// Click check for the Pursue card (round 12): Stop here takes a real click and ends the pursuit in the saved
+// game too, so a reload can't bring it back.
+await session('pursuit', desktop, [
+  ['01-pursue', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    // A German unit that has just advanced after a Broken result, with somewhere ahead to pursue into.
+    const ok = await page.evaluate(() => {
+      const w = window.__ww2; const g = w.ui.game;
+      const nb = ([c, r]) => { const o = r & 1 ? [[c, r - 1], [c + 1, r - 1], [c, r + 1], [c + 1, r + 1]] : [[c - 1, r - 1], [c, r - 1], [c - 1, r + 1], [c, r + 1]]; return [[c - 1, r], [c + 1, r], ...o]; };
+      g.phase = 'combat';
+      for (const u of g.units.filter((x) => x.side === 'german' && x.onMap)) {
+        for (const from of nb(u.hex)) {
+          u.advanced = true;
+          g.pursuit = { hex: [...u.hex], left: 1, side: 'german', turn: g.turn, from };
+          w.ui.pursuer = u.id; w.ui.pursueFrom = from; w.ui.selected = null; w.render();
+          if (document.querySelector('[data-action="stop-pursuit"]')) return true;
+        }
+      }
+      return false;
+    });
+    if (!ok) throw new Error('could not set up a pursuit');
+  }],
+  ['02-stop', async (page) => {
+    const box = await page.locator('[data-action="stop-pursuit"]').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(200);
+    const left = await page.evaluate(() => ({ saved: !!window.__ww2.ui.game.pursuit, card: !!document.querySelector('.pursue-card') }));
+    if (left.card) errors.push('pursuit: a real click on Stop here did not close the Pursue card');
+    if (left.saved) errors.push('pursuit: Stop here left the pursuit in the saved game');
+  }],
+]);
+
 await browser.close();
 console.log(`screenshots saved to ${out}`);
 // The word-budget table: on the run's summary page when run in GitHub Actions, and in words.md beside the shots.

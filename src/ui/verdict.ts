@@ -8,6 +8,28 @@ import type { World } from '../engine/world';
 import { daysPerTurn } from './clarity';
 import { type UI, dateOf, geo, marks, viewer } from './core';
 
+// A turn's days, like "15–17 May": history records the turn a place fell, not the day, so the verdict gives the
+// turn's span (history thread, round 11 historian: "Montcornet fell on 15 May" when it fell on 16 May).
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function dayOf(text: string | undefined): Date | null {
+  const m = text?.match(/^(\d{1,2})\s+([A-Za-z]{3})/);
+  const mon = m ? MONTHS.indexOf(m[2][0].toUpperCase() + m[2].slice(1, 3).toLowerCase()) : -1;
+  return m && mon >= 0 ? new Date(Date.UTC(1940, mon, Number(m[1]))) : null;
+}
+export function turnSpan(world: World, turn: number): string {
+  const dates = world.scenario.dates;
+  const start = dayOf(dates?.[turn - 1]);
+  if (!dates || !start) return dateOf(world, turn);
+  const next = dayOf(dates[turn]);
+  const prev = dayOf(dates[turn - 2]);
+  // The last turn lasts as long as the one before it.
+  const len = next ? Math.round((+next - +start) / 864e5) : prev ? Math.round((+start - +prev) / 864e5) : 1;
+  if (len <= 1) return dateOf(world, turn);
+  const end = new Date(+start + (len - 1) * 864e5);
+  const sm = MONTHS[start.getUTCMonth()], em = MONTHS[end.getUTCMonth()];
+  return sm === em ? `${start.getUTCDate()}–${end.getUTCDate()} ${em}` : `${start.getUTCDate()} ${sm}–${end.getUTCDate()} ${em}`;
+}
+
 export interface History { taken: Record<string, number>; front?: Record<string, string[]> }
 
 export function historyOf(world: World): History | null {
@@ -98,7 +120,7 @@ export function verdictOf(world: World, game: GameState): Verdict | null {
   // One fact that went Germany's way and one that didn't, each the biggest of its kind.
   const gerGood = sooner.length ? (() => { const r = best(sooner, (x) => x.then! - x.you!); return `${G} took ${r.name} ${gap(r.then! - r.you!)} sooner than in 1940`; })()
     : beyond.length ? `${G} took ${names(beyond)}, which held out in 1940` : '';
-  const gerBad = missed.length ? (side === 'german' ? (() => { const r = [...missed].sort((a, b) => b.vp - a.vp || a.then! - b.then!)[0]; return `${r.name} fell on ${dateOf(world, r.then!)} in 1940, but not to ${you ? 'you' : 'Germany'}`; })() : `You held ${names([...missed].sort((a, b) => b.vp - a.vp || a.then! - b.then!))}, which fell in 1940`)
+  const gerBad = missed.length ? (side === 'german' ? (() => { const r = [...missed].sort((a, b) => b.vp - a.vp || a.then! - b.then!)[0]; return `${r.name} fell ${turnSpan(world, r.then!)} in 1940, but not to ${you ? 'you' : 'Germany'}`; })() : `You held ${names([...missed].sort((a, b) => b.vp - a.vp || a.then! - b.then!))}, which fell in 1940`)
     : later.length ? (() => { const r = best(later, (x) => x.you! - x.then!); return side === 'german' ? `${G} took ${r.name} ${gap(r.you! - r.then!)} later than in 1940` : `Germany reached ${r.name} ${gap(r.you! - r.then!)} later than in 1940`; })() : '';
   const [mine, theirs] = side === 'german' ? [gerGood, gerBad] : [gerBad, gerGood];
   let headline: string, line: string;
@@ -141,10 +163,10 @@ function trackHtml(world: World, v: Verdict, r: PlaceRace, n: number, mySide: Si
   const at = (t: number) => `left:${(((t - 0.5) / n) * 100).toFixed(1)}%`;
   const o: string[] = [];
   const same = r.then !== null && r.then === r.you ? ' same' : '';
-  if (r.then !== null) o.push(`<i class="vd-then${same}" style="${at(r.then)}" title="1940: ${dateOf(world, r.then)}"></i>`);
+  if (r.then !== null) o.push(`<i class="vd-then${same}" style="${at(r.then)}" title="1940: ${turnSpan(world, r.then)}"></i>`);
   if (r.you !== null) {
     const lost = !r.held;
-    o.push(`<i class="vd-you ${mySide}${lost ? ' lost' : ''}${same}" style="${at(r.you)}" title="${youWord(v)}: ${dateOf(world, r.you)}${lost ? ', lost again' : ''}"></i>`);
+    o.push(`<i class="vd-you ${mySide}${lost ? ' lost' : ''}${same}" style="${at(r.you)}" title="${youWord(v)}: ${turnSpan(world, r.you)}${lost ? ', lost again' : ''}"></i>`);
   }
   return `<span class="vd-track">${o.join('')}</span>`;
 }
@@ -167,7 +189,7 @@ function scoreChart(ui: UI, v: Verdict): string {
   const fmt = (n: number) => `${n > 0 ? '+' : ''}${n}`;
   const line = (s: number, cls: string, label: string) => `<line class="vd-goal ${cls}" x1="${L}" x2="${W - R}" y1="${y(s).toFixed(1)}" y2="${y(s).toFixed(1)}"/><text class="vd-goal-t" x="${W - R + 8}" y="${y(s).toFixed(1)}">${label}</text>`;
   const path = pts.map(([t, s], i) => `${i ? 'L' : 'M'}${x(t).toFixed(1)},${y(s).toFixed(1)}`).join(' ');
-  const dots = pts.map(([t, s]) => `<g class="vd-pt"><circle class="hit" cx="${x(t).toFixed(1)}" cy="${y(s).toFixed(1)}" r="10"/><circle cx="${x(t).toFixed(1)}" cy="${y(s).toFixed(1)}" r="4"/><title>Turn ${t}, ${dateOf(world, t)}: ${fmt(s)}</title></g>`).join('');
+  const dots = pts.map(([t, s]) => `<g class="vd-pt"><circle class="hit" cx="${x(t).toFixed(1)}" cy="${y(s).toFixed(1)}" r="10"/><circle cx="${x(t).toFixed(1)}" cy="${y(s).toFixed(1)}" r="4"/><title>Turn ${t}, ${turnSpan(world, t)}: ${fmt(s)}</title></g>`).join('');
   const last = pts[pts.length - 1];
   return `<div class="vd-chart"><div class="vd-sub">Score, turn by turn</div>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Score by turn: ${pts.map(([t, s]) => `turn ${t} ${fmt(s)}`).join(', ')}">

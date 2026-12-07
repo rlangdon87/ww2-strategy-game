@@ -11,7 +11,7 @@ import { type World, liveUnits, placeAt, unbridgedRiver } from '../engine/world'
 import { GLOSS, exposureIfMoved, fmtPts, glossify, helpersFor, nationWord } from './clarity';
 import { type UI, dateOf, half, isKnownGame, sideColor, viewer } from './core';
 import { firstUse, ic } from './glyphs';
-import { battleTip, styleText, cantJoinReason, oddsInWords, plainMod, sortedMods, stukaNote } from './panels';
+import { battleTip, styleText, cantJoinReason, modTitle, oddsInWords, plainMod, sortedMods, stukaNote } from './panels';
 
 export const shortName = (n: string) => n.replace(/ Panzer Corps$/, ' Pz').replace(/ (Corps|Division|Army)$/, '').replace(/^Panzergruppe /, 'Pz Gp ');
 const TYPE_ICON: Record<string, string> = { armor: 'tank', motorized: 'truck', infantry: 'infantry', airborne: 'chute', fortress: 'fort', hq: 'flag' };
@@ -152,7 +152,7 @@ export function oddsTrack(world: World, p: CombatPreview, cls: string, need: num
 export function oddsWhy(p: CombatPreview, baseLabel: string): string {
   const name = (t: string) => shortMod(t).replace(/^Defender (in|behind) (the )?/i, '').replace(/^./, (c) => c.toLowerCase());
   const mods = sortedMods(p.modifiers).filter((m) => m.shift && m.kind !== 'cap');
-  const shown = mods.slice(0, 4).map((m) => `<span class="${m.shift > 0 ? 'up' : 'down'}" title="${plainMod(m).replace(/"/g, '&quot;')}">${name(m.text)} ${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)}</span>`);
+  const shown = mods.slice(0, 4).map((m) => `<span class="${m.shift > 0 ? 'up' : 'down'}" title="${modTitle(m)}">${name(m.text)} ${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)}</span>`);
   const more = mods.length - shown.length;
   const cap = p.modifiers.find((m) => m.kind === 'cap');
   const n = cap?.text.match(/at most (\d+) steps/)?.[1];
@@ -263,8 +263,8 @@ export function renderResult(ui: UI): string {
     ${revealHtml(world, game, o)}
     ${o.steadied ? `<div class="steady-why">${ic('shield', 13)}Steady luck: your last good-odds attack failed, so this one couldn't.</div>` : ''}
     ${o.style !== 'probe' && !o.known && badRollWhy(p, o.roll, o.result) ? `<div class="bad-why">${ic('die', 13)}${badRollWhy(p, o.roll, o.result)}${!ok && game.options?.steadyLuck && goodChances(p).good >= STEADY_MIN_GOOD ? ' Steady luck: your next good-odds attack can\'t fail.' : ''}</div>` : ''}
-    ${def ? `<div class="res-def">${typeIcon(def.type)}<span class="rd-name">${shortName(def.name)}</span> <span class="spips">${pips}</span>${lost && def.onMap && def.steps > 0 ? `<span class="chip down" title="Strength steps it lost">−${lost} step${lost > 1 ? 's' : ''}</span>` : ''}${!def.onMap || def.steps <= 0 ? `<span class="chip down">${ic('cross', 10)}destroyed</span>` : ''}${o.pts ? `<span class="pts ${o.pts > 0 ? 'good' : 'bad'}" title="What this attack did to the score">${fmtPts(o.pts)} score</span>` : ''}</div>` : ''}
-    <div class="row res-btns">${best ? `<button class="primary" data-action="advance" data-unit="${best.u.id}" title="Move ${best.u.name} into ${place?.name ?? 'the gap'}">Advance ▸${gain ? ` <span class="gain">${fmtPts(me === 'german' ? gain : gain)}</span>` : ''}</button>${risk}` : ''}${risks[1] ? `<button data-action="advance" data-unit="${risks[1].u.id}" title="Move ${risks[1].u.name} in instead${risks[1].ex ? ' (it would be alone)' : ''}">${shortName(risks[1].u.name)}</button>` : ''}
+    ${def ? `<div class="res-def">${typeIcon(def.type)}<span class="rd-name">${shortName(def.name)}</span> <span class="spips" title="Strength steps: ${after} of ${maxSteps} left${lost ? `, ${lost} lost in this attack` : ''}">${pips}</span>${lost && def.onMap && def.steps > 0 ? `<span class="chip down" title="Strength steps it lost">−${lost} step${lost > 1 ? 's' : ''}</span>` : ''}${!def.onMap || def.steps <= 0 ? `<span class="chip down">${ic('cross', 10)}destroyed</span>` : ''}${o.pts ? `<span class="pts ${o.pts > 0 ? 'good' : 'bad'}" title="What this attack did to the score">${fmtPts(o.pts)} score</span>` : ''}</div>` : ''}
+    <div class="row res-btns">${best ? `<button class="primary" data-action="advance" data-unit="${best.u.id}" title="Move ${best.u.name} into ${place?.name ?? 'the gap'}">Advance ▸${gain ? ` <span class="gain" title="Taking ${place?.name ?? 'it'} adds this to the score">${fmtPts(me === 'german' ? gain : gain)} score</span>` : ''}</button>${risk}` : ''}${risks[1] ? `<button data-action="advance" data-unit="${risks[1].u.id}" title="Move ${risks[1].u.name} in instead${risks[1].ex ? ' (it would be alone)' : ''}">${shortName(risks[1].u.name)}</button>` : ''}
     <button ${best ? '' : 'class="primary"'} data-action="dismiss">${best ? 'Stay' : 'OK'}</button></div>
     <details class="why-d"><summary class="small">why</summary><ul class="why-list">${rows.join('')}</ul>
       ${events.length ? `<div class="small">${glossify(events.map((e) => e[0].toUpperCase() + e.slice(1)).join('. '))}.</div>` : ''}
