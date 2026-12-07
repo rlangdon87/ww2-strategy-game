@@ -1,9 +1,11 @@
+/// <reference types="vite/client" />
 import mapJson from '../data/france-1940-map.json';
 import rulesJson from '../data/rules.json';
 import campaignJson from '../data/france-1940.json';
 import quickJson from '../data/sedan-1940.json';
 import type { MapData, Rules, Scenario } from '../engine/types';
 import { type World, makeWorld } from '../engine/world';
+import { newGame } from '../engine/game';
 
 export interface ScenarioEntry {
   id: string;
@@ -11,8 +13,15 @@ export interface ScenarioEntry {
   blurb: string;
   length: string;
   zoom: number;
+  hidden?: boolean; // not in the battle picker (the guided first battle starts from "New here?")
   make: () => World;
 }
+
+// The guided first battle's data comes from the tutorial thread. It is loaded only if the file is there,
+// so this list works before and after that data lands.
+const guidedFiles = import.meta.glob('../data/first-battle-1940.json', { eager: true, import: 'default' }) as Record<string, unknown>;
+const firstJson = Object.values(guidedFiles)[0];
+export const GUIDED_ID = 'first-battle-1940';
 
 const rules = rulesJson as unknown as Rules;
 const map = mapJson as unknown as MapData;
@@ -34,4 +43,31 @@ export const SCENARIOS: ScenarioEntry[] = [
     zoom: 3.4,
     make: () => makeWorld(rules, campaignJson as unknown as Scenario, map),
   },
+  ...(firstJson ? [{
+    id: GUIDED_ID,
+    title: 'Guided first battle',
+    blurb: 'A coach walks you through two days at Sedan.',
+    length: '2 turns · about 5 minutes',
+    zoom: 7,
+    hidden: true,
+    make: () => makeWorld(rules, firstJson as Scenario, map),
+  }] : []),
 ];
+
+// The guided first battle can be played: its data is in this build, and the engine sets it up as written
+// (bridges that start blown, the scripted French turn). Until the engine reads those fields, "New here?"
+// keeps the older coach on the quick battle, so a newcomer never meets a beat that can't be done.
+let guidedReady: boolean | null = null;
+export function hasGuided(): boolean {
+  if (guidedReady !== null) return guidedReady;
+  const entry = SCENARIOS.find((s) => s.id === GUIDED_ID);
+  guidedReady = false;
+  if (entry) {
+    try {
+      const w = entry.make();
+      const blown = (w.scenario as { bridgesBlown?: string[] }).bridgesBlown ?? [];
+      guidedReady = newGame(w, 1, { side: 'allied', difficulty: 'easy' }).bridgesBlown.length >= blown.length;
+    } catch { guidedReady = false; }
+  }
+  return guidedReady;
+}

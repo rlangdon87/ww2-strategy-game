@@ -15,7 +15,7 @@ import {
 import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
 import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } from '../engine/arrows';
-import { SCENARIOS } from './scenarios';
+import { GUIDED_ID, SCENARIOS, hasGuided } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
 import { type Report, UI, clearUndo, dateOf, humanSide, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, viewer, visibleIds } from './core';
@@ -26,6 +26,7 @@ import { drawFocus } from './focus';
 import { hqCanMove, isHq } from './hq';
 import { isMuted, moveCue, orderCue, play, quietFrame, setBusVolume, setMuted, setVolume } from './sfx';
 import { canRestart, clearTurns, goBackTo, loadTurns, turnsBack } from './turns';
+import { beatNow, guideClick, isGuided, startGuide } from './guide';
 export function startApp(root: HTMLElement): void {
   const saved = load();
   loadTurns(saved?.world.scenario.id ?? null, saved?.game ?? null);
@@ -33,13 +34,20 @@ export function startApp(root: HTMLElement): void {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(), attackStyle: null,
     lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
     key: false, targeting: null, notice: loadNotice, hoverHex: null, zoom: (saved && SCENARIOS.find((s) => s.id === saved.world.scenario.id)?.zoom) || 3.2, scroll: null, confirmNew: false,
-    hold: saved?.hold ?? null,
+    hold: saved?.hold ?? null, guide: saved?.guide ?? null,
     pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: saved?.aiReport ?? null, aiQueued: false, reviewing: false, tutorial: saved?.tutorial ?? null, confirmSkip: false, ghosts: new Map(), panels: localStorage.getItem('ww2-panels') !== 'off', scoreOpen: false, cards: {}, europe: false, group: new Set(), arrowMode: null,
   };
+  // The guided battle's rails: a click off the coach's spot is refused (and the bubble says where to tap).
+  root.addEventListener('click', (e) => {
+    const r = guideClick(ui, e);
+    if (r === 'flag' && !(e.target as Element).closest('[data-action]')) setTimeout(() => { save(ui); render(ui); });
+  }, true);
   root.addEventListener('click', (e) => onClick(ui, e));
   root.addEventListener('change', (e) => onChange(ui, e));
   // Escape backs out of whatever is open: a picking mode, a help screen, the Europe view, then the selection.
   window.addEventListener('keydown', (e) => {
+    // On a guided beat with rails, keys don't act (the coach asks for one tap at a time).
+    if (beatNow(ui)?.rails && !e.ctrlKey && !e.metaKey) return;
     // Tab: jump to the next unit still to act.
     if (e.key === 'Tab' && !e.altKey && !e.ctrlKey && !e.metaKey && ui.game && !ui.overlay && !(e.target as Element)?.closest?.('input, textarea, select')) {
       const g = ui.game;
@@ -441,6 +449,16 @@ export function handleAction(ui: UI, action: string, el: Element) {
       return;
     }
     case 'tutorial':
+      // The guided first battle (when its data is in this build): a coach walks a newcomer through two days at Sedan.
+      if (hasGuided()) {
+        ui.pick = { scn: GUIDED_ID, side: 'german', difficulty: 'easy' };
+        startScenario(ui, GUIDED_ID, 1940, SCENARIOS.find((x) => x.id === GUIDED_ID)?.make().scenario.plans?.german?.[0]?.id);
+        startGuide(ui);
+        ui.overlay = null;
+        ui.menu = false;
+        if (ui.game?.ai?.side === ui.game?.side) queueAi(ui);
+        return;
+      }
       ui.pick = { scn: 'sedan-1940', side: 'german', difficulty: 'easy' };
       startScenario(ui, 'sedan-1940', 1940); // the same opening every time
       ui.tutorial = 0;
@@ -448,6 +466,23 @@ export function handleAction(ui: UI, action: string, el: Element) {
       if (ui.game?.ai?.side === ui.game?.side) queueAi(ui);
       return;
     case 'skip-tutorial': ui.tutorial = null; return;
+    case 'guide-next':
+      if (!ui.guide) return;
+      ui.guide.flags.next = true;
+      // "Got it" in the coach's bubble does what the Since card's own Got it does: closes the card.
+      if (beatNow(ui)?.wait === 'since:ok') { ui.guide.flags.sinceOk = true; ui.fullLog = false; ui.dock = game?.phase === 'command' ? 'orders' : null; }
+      return;
+    case 'guide-skip': if (ui.guide) ui.guide.asking = true; return;
+    case 'guide-stay': if (ui.guide) ui.guide.asking = false; return;
+    case 'guide-leave': if (ui.guide) { ui.guide.off = true; ui.guide.asking = false; } return;
+    case 'guide-again': ui.overlay = null; handleAction(ui, 'tutorial', el); return;
+    case 'guide-quick':
+      // Straight to the quick battle's plan pick, as Germany on Easy.
+      ui.pick = { scn: 'sedan-1940', side: 'german', difficulty: 'easy' };
+      ui.guide = null;
+      startScenario(ui, 'sedan-1940');
+      ui.overlay = 'plan';
+      return;
     case 'tutorial-next': if (ui.tutorial !== null) ui.tutorial++; return;
     case 'close-overlay':
       ui.overlay = null;
@@ -587,6 +622,8 @@ export function handleAction(ui: UI, action: string, el: Element) {
       // A double-click must not answer a "press again" warning it never let you read.
       if (Date.now() - (ui.nextAt ?? 0) < 600) return;
       ui.nextAt = Date.now();
+      // The guided battle has no "press again" checks: the coach asks for each step itself.
+      const guidedNow = isGuided(ui);
       // The first press with the enemy report still open just closes it, so a turn is never skipped by accident.
       if (ui.overlay === 'report') { ui.overlay = null; break; }
       // A turning point waiting for your choice must be answered first, never decided for you.
@@ -595,13 +632,13 @@ export function handleAction(ui: UI, action: string, el: Element) {
         ui.notice = cardHeld(ui) ? 'A turning-point card is waiting: press Next in the coach box first, then choose on the card.' : 'Choose an option on the turning-point card first.';
         break;
       }
-      if (game.phase === 'move' && !ui.confirmSkip && !game.units.some((u) => u.side === game.side && u.moved)
+      if (game.phase === 'move' && !ui.confirmSkip && !guidedNow && !game.units.some((u) => u.side === game.side && u.moved)
         && liveUnits(game, game.side).some((u) => u.movesLeft > 0)) {
         ui.confirmSkip = true;
         ui.notice = "You haven't moved any units this turn. Press the button again to skip moving.";
         return;
       }
-      if (game.phase === 'move' && !ui.confirmSkip) {
+      if (game.phase === 'move' && !ui.confirmSkip && !guidedNow) {
         const idle = liveUnits(game, game.side).filter((u) => !u.moved && u.movesLeft > 0 && world.rules.unitTypes[u.type].movement > 0 && !world.rules.unitTypes[u.type].hq);
         const front = idle.filter((u) => liveUnits(game, enemyOf(game.side)).some((e) => visibleIds(ui).has(e.id) && distance(e.hex, u.hex) <= 4));
         if (front.length >= 3) {
@@ -610,13 +647,13 @@ export function handleAction(ui: UI, action: string, el: Element) {
           return;
         }
       }
-      if (game.phase === 'command' && !ui.confirmSkip && game.commandPoints[game.side] >= world.rules.command.maxBanked
+      if (game.phase === 'command' && !ui.confirmSkip && !guidedNow && game.commandPoints[game.side] >= world.rules.command.maxBanked
         && availableInitiatives(world, game).some((x) => x.canPlay)) {
         ui.confirmSkip = 'cp';
         ui.notice = `You have ${game.commandPoints[game.side]} command points, the most you can save: any you earn next turn are lost unless you spend some now. Press the button again to continue anyway.`;
         return;
       }
-      if (game.phase === 'combat' && !ui.confirmSkip && !game.units.some((u) => u.side === game.side && u.hasAttacked)
+      if (game.phase === 'combat' && !ui.confirmSkip && !guidedNow && !game.units.some((u) => u.side === game.side && u.hasAttacked)
         && liveUnits(game, enemyOf(game.side)).some((e) => visibleIds(ui).has(e.id) && eligibleAttackers(world, game, e).length)) {
         ui.confirmSkip = true;
         const active = game.effects.some((x) => x.owner === game.side && (x.kind === 'focus' || x.kind === 'disrupt'));
@@ -624,7 +661,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
         return;
       }
       // Before you end: a short check, only when something needs you. Pressing End turn again ends it anyway.
-      if (game.phase === 'exploit' && game.side === viewer(game) && !ui.endCheck && endCheckItems(ui).any) {
+      if (game.phase === 'exploit' && game.side === viewer(game) && !ui.endCheck && !guidedNow && endCheckItems(ui).any) {
         ui.endCheck = true;
         return;
       }

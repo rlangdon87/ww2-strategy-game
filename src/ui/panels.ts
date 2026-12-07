@@ -14,7 +14,7 @@ import {
 } from '../engine/world';
 import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
-import { SCENARIOS } from './scenarios';
+import { SCENARIOS, hasGuided } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
 import { PAD, PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
@@ -24,6 +24,7 @@ import {
 } from './clarity';
 import { sinceLive } from './overlay';
 import { canRestart, turnsBack } from './turns';
+import { advanceGuide, afterRender as afterGuide, isGuided, renderGuideEnd } from './guide';
 import { animateTug, noteTug, renderAdvice, renderAimStrip, renderGoal, renderTug } from './aim';
 import { renderOrdersHand } from './orders';
 import { renderPlanner, renderResult, shortName, typeIcon } from './combat-ui';
@@ -87,11 +88,13 @@ export function render(ui: UI) {
   if (wrapBefore && !ui.scroll) ui.scroll = { left: wrapBefore.scrollLeft, top: wrapBefore.scrollTop };
   if (!ui.world || !ui.game) {
     ui.root.innerHTML = renderStart(ui, false);
+    ui.root.classList.remove('guided');
     cueFrame(null, null, null, true, false);
     return;
   }
   const { world, game } = ui;
   advanceCoach(ui);
+  advanceGuide(ui);
   firstUseTurn(`${world.scenario.id}|${game.turn}|${game.side}`);
   ui.root.innerHTML = `
     ${renderTopBar(ui)}
@@ -117,7 +120,8 @@ export function render(ui: UI) {
     ${ui.overlay === 'handoff' ? renderHandoff(ui) : ''}
     ${ui.aiQueued ? `<div class="overlay"><div class="dialog thinking"><span class="spinner"></span> The ${sideName(world, game.side)} are moving...</div></div>` : ''}
     ${ui.europe ? renderEurope(ui) : ''}
-    ${game.gameOver && !ui.overlay && !ui.reviewing ? renderGameOver(ui) : ''}
+    ${game.gameOver && !ui.overlay && !ui.reviewing ? (isGuided(ui) ? renderGuideEnd(ui) : renderGameOver(ui)) : ''}
+    <div class="gd-layer"></div>
     <input type="file" id="import-file" accept=".json" hidden />`;
   const wrap = ui.root.querySelector('.mapwrap') as HTMLElement;
   if (ui.centerOn && !ui.overlay) {
@@ -144,6 +148,7 @@ export function render(ui: UI) {
   cueFrame(world, game, viewer(game), ui.overlay === 'start' || ui.overlay === 'plan', !!game.ai);
   if (ui.unitCard) wrap.addEventListener('scroll', () => placeUnitCard(ui), { passive: true });
   renderStatus(ui);
+  afterGuide(ui);
 }
 
 // The bottom bar's main button must always fit: extra buttons that don't fit beside the text move,
@@ -254,6 +259,7 @@ export function renderTopBar(ui: UI): string {
       ${ui.menu ? `<div class="menu">
         ${turnsMenu(ui)}
         <button data-action="howto">How to play</button>
+        ${hasGuided() ? '<button data-action="tutorial">Play the guided battle</button>' : ''}
         <button data-action="log">${ui.log ? 'Hide' : 'Show'} battle log</button>
         <button data-action="supply">${ui.showSupply ? 'Hide' : 'Show'} supply</button>
         ${ui.aiReport ? '<button data-action="show-report">What the enemy did last turn</button>' : ''}
@@ -740,7 +746,7 @@ export function renderSince(ui: UI): string {
   if (s.lesson && !(s as { noted?: boolean }).noted) { noteLessonShown(s.lesson); (s as { noted?: boolean }).noted = true; }
   const steps = buildReplay(world, game, s.side, rep.logFrom, rep.moves, visibleIds(ui), rep.snap);
   return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ` · ${s.toDate}`}</div>
-    <div class="since-score"><b>${scoreWord}${change}</b>${tone ? ` <span class="fy ${tone}">${tone === 'good' ? 'good' : 'bad'} for you</span>` : ''}<div class="small muted">in the enemy's turn · ${need}</div></div>
+    <div class="since-score"><b>${scoreWord}${change}</b>${tone ? ` <span class="fy ${tone}">${tone === 'good' ? 'good' : 'bad'} for you</span>` : ''}${isGuided(ui) ? '' : `<div class="small muted">in the enemy's turn · ${need}</div>`}</div>
     <ol class="since-lines">${s.lines.map((l) => `<li class="${l.tone}">${l.n ? `<span class="pin-n ${l.tone}">${l.n}</span>` : '<span class="pin-n none">·</span>'}<div><b>${l.title}</b>${l.text ? ` · ${glossify(l.text)}` : ''}</div>${l.cost ? `<span class="cost-n ${l.cost < 0 ? 'bad' : 'good'}">${fmtPts(l.cost)}</span>` : ''}</li>`).join('')}</ol>
     ${s.extra.length ? `<div class="small muted">Also: ${s.extra.join('; ')}.</div>` : ''}
     ${s.lesson ? `<div class="lesson">💡 <b>Lesson:</b> ${LESSON_TEXT[s.lesson]} <span class="muted">(This fades once you have avoided it twice.)</span></div>` : ''}

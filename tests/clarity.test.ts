@@ -77,6 +77,26 @@ describe('since your last turn', () => {
     expect(since.ghosts.some((g) => g.destroyed && sameHex(g.hex, sedan))).toBe(true);
     expect(since.quiet).toBe(false);
   });
+  it('reports an air strike that only disrupted, and an enemy attack that was beaten off', () => {
+    const s = aloneInSedan();
+    const rows: [string, number, string][] = [['Allied strength destroyed', 0, 'steps:a']];
+    const snap = snapSince(world, s, 'german', rows, 0);
+    const xix = unit(s, 'g-xix');
+    const logFrom = s.log.length;
+    s.effects.push({ kind: 'disrupt', owner: 'allied', name: 'Air strike', unitId: 'g-xix' });
+    s.log.push({ turn: s.turn, side: 'allied', text: `Order: Air strike on ${xix.name}: disrupted.` } as GameState['log'][number]);
+    s.log.push({ turn: s.turn, side: 'allied', text: 'Sedan holds: 3e DCR is thrown back and loses a step. Roll: 2, bad.' } as GameState['log'][number]);
+    const since = buildSince(world, s, snap, [['Allied strength destroyed', 1, 'steps:a']], 1, logFrom, [], (t) => `T${t}`);
+    const air = since.lines.find((l) => l.kind === 'disrupted');
+    expect(air?.title).toBe(`Air strike on ${xix.name}`);
+    expect(air?.text).toBe('half strength today');
+    expect(air?.tone).toBe('bad');
+    const held = since.lines.find((l) => l.kind === 'held');
+    expect(held?.title).toMatch(/on Sedan$/);
+    expect(held?.text).toBe('beaten off');
+    expect(held?.cost).toBe(1); // the enemy's lost strength, carried here
+    expect(since.lines.some((l) => /lost strength/.test(l.title))).toBe(false);
+  });
 });
 
 describe('words', () => {

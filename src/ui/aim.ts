@@ -13,6 +13,7 @@ import { aimOf } from './panels';
 import { objText } from './screens';
 import { danger } from './map';
 import { fmtPts } from './clarity';
+import { isGuided } from './guide';
 
 const q = (s: string) => s.replace(/"/g, '&quot;').replace(/<[^>]+>/g, '');
 
@@ -22,6 +23,7 @@ export function statusPill(status: string, left?: number): string {
     case 'on': return `<span class="pill ok">${ic('check', 11)}on track</span>`;
     case 'done': return `<span class="pill ok">${ic('check', 11)}done</span>`;
     case 'off': return `<span class="pill off">${ic('cross', 11)}off track</span>`;
+    case 'todo': return `<span class="pill todo">○ to do</span>`; // the guided battle's first turn: never "off track" before it had a chance
     case 'missed': return `<span class="pill off">${ic('cross', 11)}missed</span>`;
     case 'due': return `<span class="pill due">${ic('clock', 11)}${left} turn${left === 1 ? '' : 's'}</span>`;
     default: return '';
@@ -37,7 +39,7 @@ export function renderAimStrip(ui: UI): string {
   const busy = !!(ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen);
   const why = (a.status === 'off' || a.status === 'due') && a.missing.length ? ` Not held yet: ${a.missing.join(', ')}.` : '';
   const body = a.places
-    ? `<b>${a.places}</b><span class="chip-d">${ic('clock', 12)}${a.when === 'end' ? 'end' : a.when}</span><span class="chip-p">${a.pts}</span>${statusPill(a.status, a.left)}`
+    ? `<b>${a.places}</b><span class="chip-d">${ic('clock', 12)}${a.when === 'end' ? 'end' : a.when}</span><span class="chip-p">${a.pts}</span>${statusPill(isGuided(ui) && game.turn === 1 && a.status === 'off' ? 'todo' : a.status, a.left)}`
     : `<span class="aim-goal">${world.scenario.sides[me].goal.split(/[.:]/)[0]}</span>`;
   const main = `<button class="aim-main" data-action="hl-pin" data-key="aim" data-hl="aim" title="${q(`${a.label ? `${a.label}: ${a.goal}.` : a.goal}${why} Hover or tap to see it on the map.`)}">${ic('aim', 16, 'gold')}${firstUse('aim', 'aim')}${body}</button>`;
   const who = plan?.advisor ? plan.advisor.split(',')[0].split(' ').pop() : '';
