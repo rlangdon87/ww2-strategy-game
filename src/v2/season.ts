@@ -11,7 +11,9 @@ import { overlandReach, seaReach, zoneReach } from './movement';
 import { activeMajors, enemyOf, heldRegions, isLand, landUnitsAt, regionSide, sideOf, unitById } from './state';
 import { suppliedRegions } from './supply';
 import type { Rules } from './rules';
-import type { EventCondition, Scenario } from './scenario';
+import type { Scenario } from './scenario';
+import { applyEventOutcome, changeWill, conditionMet } from './events';
+import { cardsOnOffer, playCard, stepOccupation, type CardOffer } from './cards';
 import type {
   Alignment, Attack, BattleOutcome, BattleReport, BattleRequest, CampaignState, Move, SeasonReport, Side, SideOrders, StrategicMap, Unit,
 } from './types';
@@ -63,8 +65,11 @@ class SeasonContext {
 
   run(orders: Orders): void {
     const { scenario } = this.world;
+    // Cards are dealt on the state the players saw when they wrote their orders, before this season's events.
+    const offers = cardsOnOffer(this.state);
     this.fireEvents();
     for (const side of ['axis', 'allies'] as Side[]) this.setMobilisation(side, orders[side]?.mobilisation);
+    this.playCards(offers, orders);
     this.collectIncome();
     this.report.events.push(...deployBuilds(this.state));
     for (const side of ['axis', 'allies'] as Side[]) this.spend(side, orders[side]);
@@ -75,26 +80,12 @@ class SeasonContext {
       this.attackAll(side, orders[side]?.attacks ?? []);
     }
     this.resolve();
+    stepOccupation(this.state);
     this.state.reports.push(this.report);
     if (!this.state.over) this.state.turn += 1;
   }
 
   // ---------- 1 events ----------
-
-  private conditionMet(c: EventCondition | undefined): boolean {
-    if (!c) return true;
-    const s = this.state;
-    if (c.anyOf && !c.anyOf.some((x) => this.conditionMet(x))) return false;
-    for (const [n, max] of Object.entries(c.willAtMost ?? {})) {
-      const w = s.nations[n].will;
-      if (w === null || w > max) return false;
-    }
-    for (const [n, status] of Object.entries(c.status ?? {})) if (s.nations[n].status !== status) return false;
-    for (const [r, side] of Object.entries(c.controls ?? {})) if (regionSide(s, r) !== side) return false;
-    for (const [n, side] of Object.entries(c.alignment ?? {})) if (sideOf(s, n) !== side) return false;
-    for (const [f, on] of Object.entries(c.flags ?? {})) if (!!s.flags[f] !== on) return false;
-    return true;
-  }
 
   private fireEvents(): void {
     const s = this.state;
@@ -102,20 +93,9 @@ class SeasonContext {
       if (s.eventsFired.includes(e.id)) continue;
       if (e.from && s.turn < turnOf(e.from)) continue;
       if (e.to && s.turn > turnOf(e.to)) continue;
-      if (!this.conditionMet(e.if)) continue;
+      if (!conditionMet(s, e.if)) continue;
       s.eventsFired.push(e.id);
-      for (const [n, side] of Object.entries(e.then.join ?? {})) if (s.nations[n].status === 'active') s.nations[n].alignment = side;
-      for (const [n, m] of Object.entries(e.then.mobilise ?? {})) s.nations[n].mobilisation = m as CampaignState['nations'][string]['mobilisation'];
-      for (const [n, d] of Object.entries(e.then.will ?? {})) this.changeWill(n, d);
-      Object.assign(s.flags, e.then.flags ?? {});
-      for (const [r, n] of Object.entries(e.then.control ?? {})) {
-        const old = s.regions[r].controller;
-        s.regions[r].controller = n;
-        s.units = s.units.filter((u) => !(u.location === r && u.nation === old));
-        if (old !== n && heldRegions(s, this.world.map, old).home.length === 0 && s.nations[old].status === 'active' && !s.nations[old].major) {
-          s.nations[old].status = 'conquered';
-        }
-      }
+      applyEventOutcome(s, this.world.map, e.then);
       this.report.events.push(e.text);
     }
   }
@@ -131,6 +111,22 @@ class SeasonContext {
         continue;
       }
       n.mobilisation = level;
+    }
+  }
+
+  private playCards(offers: CardOffer[], orders: Orders): void {
+    const offered = new Set(offers.map((o) => o.card.id));
+    for (const side of ['axis', 'allies'] as Side[]) {
+      for (const id of Object.keys(orders[side]?.cards ?? {})) {
+        if (!offered.has(id) || offers.find((o) => o.card.id === id)!.side !== side) this.reject(`card ${id}: not dealt to you this season`);
+      }
+    }
+    for (const { card, side } of offers) {
+      if (this.state.nations[card.nation].status !== 'active') continue;
+      const picked = orders[side]?.cards?.[card.id];
+      const option = picked && picked in card.options ? picked : card.default;
+      this.report.events.push(playCard(this.world, this.state, card, option));
+      (this.report.cards ??= []).push({ card: card.id, nation: card.nation, option });
     }
   }
 
@@ -512,9 +508,7 @@ class SeasonContext {
   // ---------- helpers ----------
 
   private changeWill(id: string, delta: number): void {
-    const n = this.state.nations[id];
-    if (!n || n.will === null || n.status !== 'active') return;
-    n.will = Math.max(0, Math.min(10, n.will + delta));
+    changeWill(this.state, id, delta);
   }
 
   private removeDead(): void {

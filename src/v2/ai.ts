@@ -16,6 +16,8 @@ import { activeMajors, enemyOf, fleetStrength, isLand, landUnitsAt, regionSide, 
 import { suppliedRegions } from './supply';
 import type { AiKnobs } from './rules';
 import { majorSlots, type World } from './season';
+import { hashRandom } from './random';
+import { planCards } from './cards';
 import type { Attack, CampaignState, Move, Purchase, ResultBand, Side, SideOrders, Unit } from './types';
 
 const DEFAULT_KNOBS: AiKnobs = {
@@ -35,13 +37,6 @@ function knobsFor(world: World, state: CampaignState, side: Side | 'neutral'): A
   return k;
 }
 
-/** A small deterministic random number in [0, 1) for a campaign seed and a label, without touching the state. */
-function hashRandom(seed: number, label: string): number {
-  let h = (seed ^ 0x9e3779b9) >>> 0;
-  for (let i = 0; i < label.length; i++) h = Math.imul(h ^ label.charCodeAt(i), 0x01000193) >>> 0;
-  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0; h ^= h >>> 16;
-  return h / 4294967296;
-}
 
 interface Option {
   from: string;
@@ -535,7 +530,9 @@ function spendFor(world: World, state: CampaignState, nations: string[], front: 
 
 export function planOrders(world: World, input: CampaignState, side: Side): SideOrders {
   const state: CampaignState = structuredClone(input);
-  return new Planner(world, state, side).plan();
+  const cards = planCards(world, input, side);
+  const orders = new Planner(world, state, side).plan();
+  return Object.keys(cards).length ? { ...orders, cards } : orders;
 }
 
 /**

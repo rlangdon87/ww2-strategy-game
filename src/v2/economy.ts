@@ -3,6 +3,7 @@
 import { seasonOf } from './calendar';
 import { enemyDominates, heldRegions, isLand, isNaval, regionSide, sideOf, unitById } from './state';
 import { suppliedRegions } from './supply';
+import { cardIncome, occupiedShare } from './cards';
 import type { Rules } from './rules';
 import type { Scenario } from './scenario';
 import type { CampaignState, Mobilisation, Purchase, StrategicMap, UnitKind } from './types';
@@ -50,6 +51,8 @@ export interface IncomeBreakdown {
   ironPenalty: number;
   imports: number;
   tribute: number;
+  /** Economic cards in force (negative for a cost). */
+  cards: number;
   total: number;
 }
 
@@ -58,7 +61,8 @@ export function incomeFor(state: CampaignState, map: StrategicMap, rules: Rules,
   const nation = state.nations[nationId];
   const { home, occupied } = heldRegions(state, map, nationId);
   const homeIndustry = home.reduce((s, id) => s + map.regions[id].industry, 0);
-  const occupiedIndustry = occupied.reduce((s, id) => s + map.regions[id].industry, 0) * rules.occupiedIndustryShare;
+  // Occupied regions pay half their industry, or what the occupation card set for that nation.
+  const occupiedIndustry = occupied.reduce((s, id) => s + map.regions[id].industry * occupiedShare(state, rules, map.regions[id].nation), 0);
   let industry = homeIndustry + occupiedIndustry;
   const res = resourceAccess(state, map, scenario, nationId);
   let ironPenalty = 0;
@@ -84,7 +88,10 @@ export function incomeFor(state: CampaignState, map: StrategicMap, rules: Rules,
     tribute += Math.round(kept * rules.tributeShare * share);
   }
 
-  return { homeIndustry, occupiedIndustry, share, base, ironPenalty, imports, tribute, total: base + imports + tribute };
+  // Card costs can take income down to nothing, never below.
+  const before = base + imports + tribute;
+  const cards = Math.max(cardIncome(state, nationId), -before);
+  return { homeIndustry, occupiedIndustry, share, base, ironPenalty, imports, tribute, cards, total: before + cards };
 }
 
 export function canChangeMobilisation(from: Mobilisation, to: Mobilisation, wonBattleLastSeason: boolean): boolean {

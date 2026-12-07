@@ -2,13 +2,14 @@
 // mobilisation levels side by side, and the race against the Axis of December 1941. A view for the economy layer of the
 // Europe map (design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). E1 changes no rule: every number here comes
 // from the same functions the season loop uses (economy.ts incomeFor, season.ts industryOfSide).
+import { economicCards, playCard } from './cards';
 import { canChangeMobilisation, incomeFor } from './economy';
 import { industryOfSide, type World } from './season';
-import { regionSide } from './state';
-import type { CampaignState, Mobilisation } from './types';
+import { activeMajors, regionSide } from './state';
+import type { CampaignState, CardOptionId, Mobilisation } from './types';
 
 export interface ForecastLine {
-  id: 'home' | 'occupied' | 'iron' | 'imports' | 'tribute';
+  id: 'home' | 'occupied' | 'iron' | 'imports' | 'tribute' | 'cards';
   label: string;
   /** Industry points, after the mobilisation share. Negative for a loss. */
   value: number;
@@ -49,6 +50,7 @@ export function forecastIncome(world: World, state: CampaignState, nationId: str
     { id: 'iron' as const, label: 'Swedish ore cut', value: iron },
     { id: 'imports' as const, label: 'Imports by sea', value: inc.imports },
     { id: 'tribute' as const, label: 'Tribute from the beaten', value: inc.tribute },
+    { id: 'cards' as const, label: 'Economic cards', value: inc.cards },
   ].filter((l) => l.value !== 0);
 
   return {
@@ -132,4 +134,30 @@ export function historyRace(world: World, state: CampaignState): HistoryRace {
     missing: [...hist].filter((r) => map.regions[r] && regionSide(state, r) !== 'axis' && industry(r) > 0).sort(richest),
     beyond: map.regionIds.filter((r) => !hist.has(r) && regionSide(state, r) === 'axis' && industry(r) > 0).sort(richest),
   };
+}
+
+export interface CardPreview {
+  option: CardOptionId;
+  label: string;
+  text: string;
+  /** Change to this season's income for every power it touches (both sides), in IP. */
+  income: Record<string, number>;
+}
+
+/** What each option of an economic card does to this season's income, for the card pop-up. */
+export function previewCard(world: World, state: CampaignState, cardId: string): CardPreview[] {
+  const card = economicCards.find((c) => c.id === cardId);
+  if (!card) return [];
+  const majors = activeMajors(state);
+  const base = Object.fromEntries(majors.map((n) => [n, forecastIncome(world, state, n).total]));
+  return (['a', 'b'] as CardOptionId[]).map((option) => {
+    const after = structuredClone(state);
+    playCard(world, after, card, option);
+    const income: Record<string, number> = {};
+    for (const n of majors) {
+      const d = forecastIncome(world, after, n).total - base[n];
+      if (d !== 0) income[n] = d;
+    }
+    return { option, label: card.options[option].label, text: card.options[option].text, income };
+  });
 }

@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { planNeutralOrders, planOrders } from '../../src/v2/ai';
 import { incomeFor, resourceAccess } from '../../src/v2/economy';
-import { forecastIncome, historyRace, mobilisationOptions } from '../../src/v2/forecast';
+import { cardsOnOffer } from '../../src/v2/cards';
+import { forecastIncome, historyRace, mobilisationOptions, previewCard } from '../../src/v2/forecast';
 import { blockade, lifelineDefs, lifelines, type LifelineStatus } from '../../src/v2/lifelines';
 import { loadMap } from '../../src/v2/map';
 import { defaultRules } from '../../src/v2/rules';
@@ -143,6 +144,11 @@ describe.skipIf(!world)('economy view (E1)', () => {
         for (const id of activeMajors(s)) {
           const side = s.nations[id].alignment as 'axis' | 'allies';
           forecast[id] = forecastIncome(w, s, id, orders[side]?.mobilisation?.[id]).total;
+        }
+        // Cards played this season change it too: the card preview says by how much.
+        for (const { card, side } of cardsOnOffer(s)) {
+          const picked = orders[side]?.cards?.[card.id] ?? card.default;
+          for (const [id, d] of Object.entries(previewCard(w, s, card.id).find((p) => p.option === picked)!.income)) forecast[id] += d;
         }
         const next = runSeason(w, s, orders);
         // Events come before income, so a season with a war declared or a region changing hands can differ.

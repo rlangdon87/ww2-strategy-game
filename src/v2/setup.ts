@@ -80,5 +80,6 @@ export function initialState(map: StrategicMap, scenario: Scenario, rules: Rules
     flags: { ...(scenario.flags ?? {}) },
     reports: [],
     over: false,
+    economy: { played: {}, income: [], occupation: {} },
   };
 }

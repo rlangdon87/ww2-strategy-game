@@ -81,9 +81,9 @@
   },
   "ai": {
     "_readme": "Knobs for the baseline computer opponent (src/v2/ai.ts). Values are chances (0-1), shares of enemy strength, or points of value on the same scale as Industry.",
-    "majorMinWin": 0.45,
+    "majorMinWin": 0.4,
     "minorMinWin": 0.85,
-    "holdRatio": 0.65,
+    "holdRatio": 0.45,
     "capitalHold": 1.0,
     "jitter": 0.25,
     "moodSwing": {"holdRatio": 0.2, "majorMinWin": 0.05},
