@@ -60,6 +60,62 @@ branch, or run the "v2 battle outcome table" workflow by hand. It takes about 45
 `node tools/v2/fetch-table.mjs <run id> src/v2/data/battle-outcomes-france.json`. The sims print a warning when the
 battle rules or France scenario changed since the table was built. Rebuild after any engine AI or rules change.
 
+## Norway's ore, total war as a bet, and resolve for every power (economy step E3, December 2026)
+
+**Norway.** Two new cards, both in 1940:
+
+- *The Narvik ore route* (Germany, spring 1940): secure Norway (Germany takes both Norway regions, loses a third of
+  its fleet and sends 2 infantry points north) or trust neutral Norway. The first draft spent the season's Major
+  offensive on Norway; France then fell in spring 1940 only 10% of the time, so the cost became the 2 infantry points.
+- *Mine the Leads* (Britain, spring to autumn 1940): mine Norway's coastal waters, which cuts the winter ore while
+  Norway stays neutral, but Germany answers by taking Norway the next season 75% of the time; or respect Norway's
+  neutrality.
+- The Swedish ore is now cut only in **winter**, when it ships from Narvik (summer ore crosses the Baltic, which the
+  Allies cannot reach), and costs Germany a tenth of its industry that season. The old summer check let the Soviet
+  Baltic Fleet cut the ore in 83% of campaigns after Barbarossa. Now 25% of campaigns lose the ore at least one
+  winter (0.3 seasons on average).
+
+**Total war as a ramped bet** (`rules.mobilisation.total`): the switch costs 1 resolve at once; the first season pays
+half the gain over war, full after that; each Major offensive lost at total war costs 1 extra resolve; total war
+steps down only after a victory, and peace is gone once a power is at war. Total war no longer costs resolve every
+season, only when a power loses ground without a victory (like war).
+
+**Resolve for every power** (Rob's choice): Germany starts at 9, Italy at 6, the Soviet Union at 10 (Britain 7, France
+5). Losing the capital costs Germany and Italy 3. Germany and the Soviet Union take half of each loss
+(`willLossShare` 0.5 in the scenario): with full losses the Soviet Union broke in 47% of campaigns and Germany in 22%.
+At 0 a power asks for terms; Germany collapsing ends the campaign as an Allied win.
+
+**The computer goes to total war** (`rules.ai.totalWar`): Britain from spring 1940 (35% a season), France from spring
+1940 (15%), Germany from summer 1940 (12%), Italy from spring 1941 (10%), never with resolve at or below a floor
+(Germany 6). The Soviet Union goes to total war when invaded, as before.
+
+400 campaigns with all eight cards and the new rules:
+
+| Measure | Result | Target |
+| --- | --- | --- |
+| Winner | Axis 38%, Allies 41%, draw 22% | even |
+| Germany at total war before 1942 | 55% | 40-70% |
+| Britain at total war by autumn 1940 | 77% | over 60% |
+| Germany asks for terms before 1942 | 7% | rare |
+| Soviet Union asks for terms | 1% | rare |
+| Italy asks for terms | 6% | |
+| France falls in spring 1940 | 27% | |
+
+Germany breaks only in campaigns it had already lost: in all 26 of 400, its 1940 offensive failed, France
+counter-attacked into Germany, and without German resolve 24 of them still end as Allied wins by 30 to 115 Industry
+(the other two: one Allied collapse win, one British peace). The winner shares are the same with or without it.
+
+| Card | Always option a wins | Always option b wins | a does better seed for seed |
+| --- | --- | --- | --- |
+| Deliveries to Stalin | Deliver 35% | Hold back 37% | 51% |
+| Guarantee Romania | Guarantee 37% | Stay out 37% | 49% |
+| The Narvik ore route | Secure Norway 39% | Trust Norway 37% | 54% |
+| Mine the Leads | Mine 43% | Respect 43% | 44% |
+| Plunder or harness France | Plunder 38% | Harness 37% | 53% |
+| Stand down or expand for the East | Stand down 36% | Expand 39% | 48% |
+| Britain's gold | Spend 44% | Save 43% | 51% |
+| Evacuate the factories | Evacuate 43% | Hold 44% | 49% |
+
 ## Economic cards and a fix to the computer's dice (economy step E2, part 1, December 2026)
 
 **The computer's dice were lopsided.** `hashRandom`, the small dice the computer uses for its mood and its target
