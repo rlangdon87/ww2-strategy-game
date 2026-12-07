@@ -135,8 +135,9 @@ export function revealHtml(world: World, game: GameState, o: NonNullable<UI['las
   if (r.joined) {
     const dir = r.from && o.at ? directionWord(world, r.from, o.at) : '';
     const f = flipAttrs(o);
-    return `<div class="kn-reveal"><div class="kn-flip${f.cls}"${f.style} aria-hidden="true"><div class="kn-flip-in"><span class="kn-face kn-front">?</span><span class="kn-face kn-back">${shortName((r.name ?? 'Reserve').replace(/ \(.*\)$/, ''))}</span></div></div>
-      <div class="small">${r.hidden ? 'A hidden reserve was waiting' : 'The reserve you saw joined'}: <b>${r.name}</b> came in${dir ? ` from the ${dir}` : ''} and ${o.reserveLost ? `took the first loss${o.reserveLost > 1 ? ` (${o.reserveLost} steps)` : ''}` : 'joined the defence'}. It is used up now: another attack near it goes in clean.</div></div>`;
+    const short = shortName((r.name ?? 'Reserve').replace(/ \(.*\)$/, '')); // the card says who; the words say what happened
+    return `<div class="kn-reveal"><div class="kn-flip${f.cls}"${f.style} aria-hidden="true"><div class="kn-flip-in"><span class="kn-face kn-front">?</span><span class="kn-face kn-back">${short}</span></div></div>
+      <div class="small"><b>${r.hidden ? 'Hidden reserve' : 'The reserve you saw'}:</b> ${short} came in${dir ? ` from the ${dir}` : ''} and ${o.reserveLost ? `took the first loss${o.reserveLost > 1 ? ` (${o.reserveLost} steps)` : ''}` : 'joined the defence'}. Used up now: the next attack near it goes in clean.</div></div>`;
   }
   if (o.said && o.said !== o.result) return `<div class="kn-changed small">The planner showed <b>${KNOWN_WORD[o.said]}</b>: something the enemy hid changed it${r.hadRisk ? ' (no reserve came)' : ''}. See why below.</div>`;
   return r.hadRisk ? '<div class="kn-noreserve small">No reserve came: exactly what the planner showed.</div>' : '';

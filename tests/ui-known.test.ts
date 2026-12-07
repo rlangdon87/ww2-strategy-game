@@ -137,7 +137,7 @@ describe('result card', () => {
     const h = revealHtml(world, g, { ...base, reserve: { hadRisk: true, joined: true, hidden: true, name: '3e DCR', from: [24, 38] }, at: [23, 36] });
     expect(h).toMatch(/kn-front">\?</);
     expect(h).toMatch(/kn-back">3e DCR</);
-    expect(h).toMatch(/hidden reserve was waiting/);
+    expect(h).toMatch(/Hidden reserve:<\/b> 3e DCR came in/);
     expect(h).toMatch(/from the (north|south|east|west)/);
   });
   it('flips once: the turn carries on across redraws, then the card simply shows the unit', () => {
