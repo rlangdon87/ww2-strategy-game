@@ -194,7 +194,8 @@ export function fitActionBar(): void {
     wrap.hidden = !menu.children.length;
     return;
   }
-  const minText = Math.min(300, bar.clientWidth * 0.3);
+  // A confirmation ("Press the button again to ...") gets more room, so it reads in full (round 13 UX).
+  const minText = text.querySelector('.ab-sub b') ? Math.min(460, bar.clientWidth * 0.45) : Math.min(300, bar.clientWidth * 0.3);
   const tight = () => text.clientWidth < minText || bar.scrollWidth > bar.clientWidth + 1;
   while (inline.lastElementChild && tight()) {
     menu.insertBefore(inline.lastElementChild, menu.firstChild);
