@@ -51,7 +51,8 @@ export interface LifelineStatus {
   path: string[];
   /** Where it is cut, when it is. */
   cutAt?: string;
-  /** Places on the path where the enemy stands next to it or sits on it, when it still flows. */
+  /** Places on the path where the enemy stands next to it or sits on it, when it still flows. Any of them makes the
+   *  line threatened, except on the convoys, which follow the shipping track. */
   threats: string[];
   /** One line for the hover. */
   why: string;
@@ -69,8 +70,9 @@ interface Ctx {
 const nameOf = (c: Ctx, id: string) => c.map.regions[id]?.name ?? c.map.seaZones[id]?.name ?? id;
 const nationName = (c: Ctx, id: string) => c.state.nations[id]?.name ?? id;
 
-/** Enemy pressure on a path: enemy land units on or next to a region, enemy ships in a sea zone. */
-function threatsOn(c: Ctx, path: string[], side: Side): string[] {
+/** Enemy pressure on a path: enemy ships in a sea zone; a region the enemy holds, or with enemy land units on it or next
+ *  to it. The fed nation's own homeland is left out: the route is not what is at stake there. */
+function threatsOn(c: Ctx, path: string[], side: Side, nation: string): string[] {
   const enemy = enemyOf(side);
   const enemyHere = (loc: string, kinds: string[]) => c.state.units.some((u) => u.location === loc && kinds.includes(u.kind) && sideOf(c.state, u.nation) === enemy);
   const out: string[] = [];
@@ -79,10 +81,24 @@ function threatsOn(c: Ctx, path: string[], side: Side): string[] {
       if (enemyHere(id, ['fleet', 'uboat'])) out.push(id);
       continue;
     }
+    if (c.map.regions[id]?.nation === nation) continue;
     if (regionSide(c.state, id) === enemy) { out.push(id); continue; }
     if ([id, ...landNeighbours(c.map, id)].some((r) => enemyHere(r, ['infantry', 'armour']))) out.push(id);
   }
   return out;
+}
+
+/** "Axis U-boats in the Atlantic; Axis troops near Narvik". */
+function threatText(c: Ctx, threats: string[], side: Side): string {
+  const enemy = enemyOf(side) === 'axis' ? 'Axis' : 'Allied';
+  const names = (ids: string[]) => ids.map((t) => nameOf(c, t)).join(', ');
+  const seas = threats.filter((t) => isSeaZone(c.map, t));
+  const lands = threats.filter((t) => !isSeaZone(c.map, t));
+  const uboatsOnly = seas.length > 0 && seas.every((z) => c.state.units.every((u) => u.location !== z || u.kind !== 'fleet' || sideOf(c.state, u.nation) !== enemyOf(side)));
+  const parts: string[] = [];
+  if (seas.length) parts.push(`${enemy} ${uboatsOnly ? 'U-boats' : 'warships'} in the ${names(seas)}`);
+  if (lands.length) parts.push(`${enemy} forces at or near ${names(lands)}`);
+  return parts.join('; ');
 }
 
 function routeFor(def: LifelineDef, season: SeasonName): LifelineRoute {
@@ -137,10 +153,13 @@ function statusOf(c: Ctx, def: LifelineDef): LifelineStatus {
   }
 
   if (!flows) return { ...base, nation, side, state: 'cut', cutAt, why };
-  const threats = threatsOn(c, route.path, side);
-  const halfImports = def.kind === 'convoy' && c.state.shipping < c.rules.shipping.fullAt;
-  const state: LifelineState = threats.length || halfImports ? 'threatened' : 'flowing';
-  if (threats.length && !halfImports) why = `${why}. Enemy forces near ${threats.map((t) => nameOf(c, t)).join(', ')}`;
+  const threats = threatsOn(c, route.path, side, nation);
+  // The convoys follow the shipping track, which the U-boats will drive once the sea war is in; until then a U-boat in
+  // the Atlantic is shown but does not turn the line amber.
+  const state: LifelineState = def.kind === 'convoy'
+    ? (c.state.shipping < c.rules.shipping.fullAt ? 'threatened' : 'flowing')
+    : (threats.length ? 'threatened' : 'flowing');
+  if (threats.length) why = `${why}. ${threatText(c, threats, side)}`;
   return { ...base, nation, side, state, threats, why };
 }
 

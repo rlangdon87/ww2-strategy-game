@@ -60,6 +60,19 @@ branch, or run the "v2 battle outcome table" workflow by hand. It takes about 45
 `node tools/v2/fetch-table.mjs <run id> src/v2/data/battle-outcomes-france.json`. The sims print a warning when the
 battle rules or France scenario changed since the table was built. Rebuild after any engine AI or rules change.
 
+## Lifelines in AI campaigns (economy step E1, December 2026)
+
+The new lifelines view, on 60 AI-vs-AI campaigns (`tools/v2/sims.ts` now prints a line for it):
+
+| Lifeline | Campaigns cut at least once | Seasons cut, average |
+| --- | --- | --- |
+| Swedish ore | 83% | 0.8 |
+| Romanian oil | 5% | 0.1 |
+| Soviet trade | 92% | 1.3 |
+| Atlantic convoys | 0% | 0 (the shipping track is fixed until the sea war) |
+
+Germany runs out of oil in 5% of campaigns. Soviet trade ends with Barbarossa, as in 1941. The ore cut is a rules quirk to fix in step E3: in autumn 1941 the Soviet Baltic Fleet "dominates" the Baltic in most campaigns (26 of 30 traced), so the summer route closes. In 1941 that fleet was bottled up at Kronstadt and Leningrad by German and Finnish minefields from late August, and the ore kept coming. The Royal Navy shows up as a threat to the winter route (North Sea) every winter, which is right: that was the point of the Allied plans for Narvik.
+
 ## What was wrong
 
 1. The computer spent Germany's one Major offensive a season on Luxembourg, because it ranked attacks by odds
