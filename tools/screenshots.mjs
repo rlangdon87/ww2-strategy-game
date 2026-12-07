@@ -741,6 +741,28 @@ await session('film', desktop, [
   }],
 ]);
 
+// Click check for the plan's three goals (round 11.17, commander play groundwork): in the campaign, three numbered
+// bullseyes lead the aim strip (the next one to win with its words) and ring each goal's place on the map; pointing at
+// one lights its place.
+await session('goals', desktop, [
+  ['01-strip', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to read the plan
+    await startBattle('france-1940', 'german')(page);
+    await pickPlan(page);
+    const n = await page.locator('.aimstrip .goal-chip').count();
+    if (n !== 3) errors.push(`goals: the aim strip shows ${n} goals, not 3`);
+    const next = (await page.locator('.aimstrip .goal-chip.next .goal-t').first().textContent({ timeout: 2000 }).catch(() => '')) ?? '';
+    if (!next.trim()) errors.push('goals: the next goal has no words in the aim strip');
+    const marks = await page.locator('svg.map .goal-mark').count();
+    if (marks < 2) errors.push(`goals: ${marks} goal markers on the map, expected one per goal with a place`);
+  }],
+  ['02-hover', async (page) => {
+    await page.locator('.aimstrip .goal-chip.next').first().hover({ timeout: 3000 });
+    await page.waitForTimeout(400);
+    if (!(await page.locator('#hl-layer *').count())) errors.push('goals: pointing at a goal does not light its place on the map');
+  }],
+]);
+
 // Click check for "nothing covered at 1440x900" (round 11.8): the selected unit, the attack target, the attackers and
 // the planner are never under the HUD (top bar, aim strip, reserve pill, dock, right column, zoom, bar, unit plate) or
 // the hover tooltip. Targets are placed under where the planner opens, under the reserve pill and in the middle.

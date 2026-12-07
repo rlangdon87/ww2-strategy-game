@@ -17,6 +17,7 @@ import { fmtPts } from './clarity';
 import { isGuided } from './guide';
 import { shortName } from './combat-ui';
 import { phaseTip } from './tips';
+import { renderGoalChips } from './goals';
 
 const q = (s: string) => s.replace(/"/g, '&quot;').replace(/<[^>]+>/g, '');
 
@@ -50,7 +51,8 @@ export function renderAimStrip(ui: UI): string {
     ? `<span class="aim-sep"></span><span class="aim-steps">${generalChip(plan?.advisor)}${steps.map((s, i) => `${i ? '<span class="aim-gt">›</span>' : ''}<button class="aim-step" data-action="hl-pin" data-key="step:${s.n}" data-hl="step:${s.n}" title="${q(`${s.label}: ${tip!.text}`)}"><span class="n">${s.n}</span>${ic(s.icon, 13)}<span class="lbl">${s.label}</span></button>`).join('')}</span>`
     : '';
   const bubble = tip ? `<button class="aim-tip" data-action="dock" data-card="advice" title="${q(`${who ? `${who}: ` : ''}${tip.text}`)}">${ic('bubble', 15)}</button>` : '';
-  return `<div class="aimstrip ${busy ? 'narrow' : ''}" data-budget="32" data-panel="aim" data-hl-group="advice">${main}${busy ? '' : stepHtml}${bubble}</div>`;
+  const goals = renderGoalChips(ui); // round 11.17: the plan's three goals lead the strip
+  return `<div class="aimstrip ${busy ? 'narrow' : ''}${goals ? ' has-goals' : ''}" data-budget="32" data-panel="aim" data-hl-group="advice">${goals}${main}${busy ? '' : stepHtml}${bubble}</div>`;
 }
 
 // The victory tug meter: one bar with 0 in the middle. The rope is pulled from the centre toward whoever is ahead

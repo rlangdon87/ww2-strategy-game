@@ -536,6 +536,33 @@ abbr.gl { text-decoration: underline dotted rgba(154, 168, 182, .7); text-underl
 .aim-st.due { color: #6b7280; background: #f3f4f6; font-weight: 600; }
 .aim-tip { padding: 0 10px; border-left: 1px solid #e0c46c !important; font-size: 14px; }
 @media (max-width: 1150px) { .aimstrip { max-width: calc(100% - 560px); } .aim-when { display: none; } }
+/* The plan's three goals (round 11.17): numbered bullseyes leading the aim strip, the next one with its words.
+   Purple: part of your plan (your orders). Ticked once won; grey once lost. */
+.aimstrip.has-goals { max-width: min(740px, calc(100% - 600px)); }
+.aimstrip.has-goals.narrow { max-width: min(640px, calc(100% - 900px)); }
+.aim-goals { display: flex; align-items: center; padding: 0 2px 0 6px; flex: none; }
+.aimstrip .goal-chip { gap: 5px; padding: 0 4px; height: 100%; }
+.aimstrip .goal-chip:hover { background: rgba(124, 58, 237, .12); }
+.goal-b { width: 18px; height: 18px; flex: none; }
+.goal-b .gb-o, .goal-b .gb-i { fill: none; stroke: #7c3aed; stroke-width: 1.5; }
+.goal-b .gb-n { font-size: 6.4px; font-weight: 800; fill: #5b21b6; text-anchor: middle; dominant-baseline: middle; }
+.goal-b .gb-tick { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.goal-chip.won .gb-o, .goal-chip.kept .gb-o { fill: #7c3aed; }
+.goal-chip.won .gb-i, .goal-chip.kept .gb-i { stroke: #fff; stroke-width: 1; opacity: .5; }
+.goal-chip.next .gb-o { stroke-width: 2.2; fill: rgba(124, 58, 237, .14); }
+.goal-chip.lost .goal-b, .goal-chip.open .goal-b { opacity: .45; filter: grayscale(1); }
+.goal-chip.todo:not(.next) .goal-b { opacity: .7; }
+.goal-t { font-weight: 700; color: #4c1d95; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.aimstrip .aim-sep { align-self: center; }
+.goal-ring { fill: none; stroke: #7c3aed; stroke-width: .55; opacity: .75; }
+.goal-ring.in { stroke-width: .4; }
+.goal-mark.next .goal-ring { stroke-width: .9; opacity: 1; }
+.goal-mark.won .goal-ring, .goal-mark.kept .goal-ring { opacity: .55; }
+.goal-mark.lost .goal-ring, .goal-mark.lost .goal-badge { stroke: #6b7280; opacity: .5; }
+.goal-badge { fill: #7c3aed; stroke: #fff; stroke-width: .35; }
+.goal-mark.lost .goal-badge { fill: #9ca3af; }
+.goal-n { fill: #fff; font-weight: 800; text-anchor: middle; }
+.goal-tick { fill: none; stroke: #fff; stroke-width: .5; stroke-linecap: round; stroke-linejoin: round; }
 /* Dock: the open card scrolls by itself (no bar showing) and keeps its rounded corners. */
 .left-col.dock { overflow: visible; max-height: none; scrollbar-width: none; }
 .left-col.dock > :not(.dock-tabs) { max-height: calc(100vh - 250px); overflow-y: auto; scrollbar-width: none; border-radius: 12px; box-shadow: inset 0 -18px 14px -14px rgba(0, 0, 0, .55), 0 4px 14px rgba(0, 0, 0, .25); }
