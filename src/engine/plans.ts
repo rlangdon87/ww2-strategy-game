@@ -127,7 +127,8 @@ export function applyEffects(world: World, state: GameState, side: Side, effects
         const lead = pool.sort((a, b) => (u.side === 'german' ? a.hex[0] - b.hex[0] : b.hex[0] - a.hex[0]))[0];
         if (!lead) break;
         u.onMap = false;
-        u.hex = [lead.hex[0] + 1, lead.hex[1]] as Hex;
+        // One hex behind the lead (east for the Germans), but never off the map edge.
+        u.hex = [Math.max(0, Math.min(world.cols - 1, lead.hex[0] + (u.side === 'german' ? 1 : -1))), lead.hex[1]] as Hex;
         u.arrivesTurn = state.turn + 1;
         break;
       }

@@ -139,7 +139,7 @@
     "exploitZocBreakout": true,
     "zocBreakoutCost": 1,
     "_breakout": "exploitZocBreakout: in the Exploit phase, tanks may move on through a hex next to only one enemy unit, paying zocBreakoutCost extra; hexes next to two or more enemy units still stop them.",
-    "moveZocBreakout": true
+    "moveZocBreakout": false
   },
   "combat": {
     "_results": "AL attacker loses a step, NE no effect, DR defender retreats, DL defender loses a step, DLR loses a step and retreats, DB defender broken: loses two steps and retreats.",

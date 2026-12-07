@@ -20,10 +20,13 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
   }
   const startKey = hexKey(unit.hex);
   const startsInZone = zone.has(startKey);
-  // Breakout: in the Exploit phase, tanks may push on through a hex touched by only one enemy unit, at extra cost.
-  // Hexes next to two or more enemy units (a real line) still stop them.
+  // Breakout: tanks may push on through a hex touched by only one enemy unit, at extra cost. Hexes next to two or
+  // more enemy units (a real line) still stop them. In the Exploit phase any tanks may; in the Move phase (with
+  // moveZocBreakout) only tanks free of command delay, that is German ones or Allied ones with radio.
   const mv = world.rules.movement;
-  const breakout = ((state.phase === 'exploit' && !!mv.exploitZocBreakout) || (state.phase === 'move' && !!mv.moveZocBreakout)) && !!world.rules.unitTypes[unit.type].armour;
+  const delayNations = (world.rules.tactics?.commandDelayNations as string[] | undefined) ?? [];
+  const quick = !delayNations.includes(unit.nation ?? '') || !!unit.traits?.includes('radio');
+  const breakout = ((state.phase === 'exploit' && !!mv.exploitZocBreakout) || (state.phase === 'move' && !!mv.moveZocBreakout && quick)) && !!world.rules.unitTypes[unit.type].armour;
   const zoneCount = breakout ? enemyZoneCount(world, state, unit.side) : undefined;
   const best = new Map<string, number>([[startKey, 0]]);
   const queue: { hex: Hex; cost: number }[] = [{ hex: unit.hex, cost: 0 }];

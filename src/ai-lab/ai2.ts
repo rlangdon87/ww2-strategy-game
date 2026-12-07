@@ -47,7 +47,7 @@ const RESULT_VALUE: Record<CombatResult, number> = { AL: -1.2, NE: 0, DR: 0.6, D
 export function runAiTurn2(world: World, state: GameState, difficulty: Difficulty = 'normal'): AiReport {
   const side = state.side;
   if (state.pendingCard && cardDef(world, state.pendingCard)?.side === state.side) resolveCard(world, state, aiCardChoice(world, state));
-  const report: AiReport = { moves: [], logFrom: state.log.length };
+  const report: AiReport = { moves: [], logFrom: state.log.length, attacks: [] };
   const d = DIFFICULTY[difficulty];
   let rng = state.rngSeed ^ 0x5bd1e995;
   const rand = () => { rng = (Math.imul(rng ^ (rng >>> 15), 2246822507) + 0x9e3779b9) | 0; return ((rng >>> 0) % 10000) / 10000; };
