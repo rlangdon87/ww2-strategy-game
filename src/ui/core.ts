@@ -15,6 +15,7 @@ import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '
 import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
 import { noteTurnStart } from './turns';
+import type { PlanVs } from './plan-vs';
 import europeJson from '../data/europe-context.json';
 
 export const EUROPE = europeJson as { bounds: number[]; land: string; borders: string; bordersAll: string; countries: Record<string, string>; labels: { name: string; at: number[]; size: number }[]; cities: { name: string; at: number[] }[]; fronts: { name: string; when: string; at: number[] }[] };
@@ -43,7 +44,7 @@ export function goalOf(world: World, game: GameState | null | undefined, side: '
 }
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 11.12';
+export const GAME_VERSION = 'Round 11.13';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -159,6 +160,7 @@ export interface UI {
   hlPin?: string | null; // a highlight pinned by a tap; tap again or Esc clears it
   planLook?: string | null; // round 11.11: the opening plan being reviewed on the map before you start with it
   planFit?: string | null; // fit the map to a plan's sketch ('all' = every plan's) on the next render
+  planVs?: PlanVs | null; // round 11.13: this turn's arrow orders as given, for plan vs reality (plan-vs.ts)
   orderPin?: string | null; // the order tile tapped open in the Orders hand
   boxMode?: boolean; // the Select button: the next drag on the map draws a box instead of panning
   confirmBack?: number | null; // a turn to go back to, waiting for a second click to confirm
