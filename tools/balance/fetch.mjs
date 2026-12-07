@@ -17,7 +17,8 @@ mkdirSync(outDir, { recursive: true });
 for (const f of readdirSync(outDir)) if (f.endsWith('.jsonl')) writeFileSync(join(outDir, f), '');
 let got = 0;
 for (const j of jobs) {
-  if (j.conclusion !== 'success') { console.error(`${j.name}: ${j.status} ${j.conclusion ?? ''} (skipped)`); continue; }
+  if (j.status !== 'completed') { console.error(`${j.name}: still ${j.status} (skipped)`); continue; }
+  if (j.conclusion !== 'success') console.error(`${j.name}: ${j.conclusion}, reading whatever it printed`);
   const log = gh(`repos/${repo}/actions/jobs/${j.id}/logs`).split('\n').map((l) => l.replace(/^\S+Z /, '').trim());
   const a = log.lastIndexOf('BAL-BEGIN'), b = log.lastIndexOf('BAL-END');
   if (a < 0 || b < a) { console.error(`${j.name}: no results in log`); continue; }

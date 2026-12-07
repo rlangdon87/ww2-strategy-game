@@ -31,6 +31,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Play this machine's share of the games
+        timeout-minutes: 130
         env:
           SPECS: ${{ inputs.specs }}
         run: |
@@ -39,11 +40,13 @@ jobs:
             SHARD=${{ matrix.shard }}/12 OUT="balance-out/$(basename "$s" .json)-${{ matrix.shard }}.jsonl" node tools/balance/run.mjs "tools/balance/specs/$s"
           done
       - name: Print the results for the analyst
+        if: always()
         run: |
           echo "BAL-BEGIN"
           tar czf - balance-out | base64 -w 200
           echo "BAL-END"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: balance-${{ matrix.shard }}
           path: balance-out/

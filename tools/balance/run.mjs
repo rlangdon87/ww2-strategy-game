@@ -112,18 +112,34 @@ const t0 = Date.now();
 let next = 0, done = 0, errors = 0;
 if (!process.env.APPEND && existsSync(out)) writeFileSync(out, '');
 console.error(`${jobs.length} games, ${nWorkers} workers -> ${out}`);
+// One worker per core, fed one game at a time. A game that runs past GAME_TIMEOUT seconds (default 300) is
+// recorded as an error and its worker replaced, so one stuck game can't hold up a whole batch.
+const limit = (Number(process.env.GAME_TIMEOUT) || 300) * 1000;
 await Promise.all(Array.from({ length: nWorkers }, () => new Promise((res) => {
-  const w = new Worker(workerFile);
-  const feed = () => { if (next < jobs.length) w.postMessage(jobs[next++]); else { w.postMessage(null); } };
-  w.on('message', (rec) => {
-    done++;
-    if (rec.error) { errors++; if (errors <= 3) console.error(rec.error, JSON.stringify(rec.job)); }
-    else appendFileSync(out, JSON.stringify(rec) + '\n');
-    if (done % 200 === 0 || done === jobs.length) console.error(`  ${done}/${jobs.length} (${Math.round((Date.now() - t0) / 1000)} s)`);
-    feed();
-  });
-  w.on('exit', res);
-  w.on('error', (e) => { console.error(e); res(); });
+  let w, timer, current;
+  const start = () => {
+    w = new Worker(workerFile);
+    w.on('message', (rec) => {
+      clearTimeout(timer);
+      done++;
+      if (rec.error) { errors++; if (errors <= 3) console.error(rec.error, JSON.stringify(rec.job)); }
+      else appendFileSync(out, JSON.stringify(rec) + '\n');
+      if (done % 200 === 0 || done === jobs.length) console.error(`  ${done}/${jobs.length} (${Math.round((Date.now() - t0) / 1000)} s)`);
+      feed();
+    });
+    w.on('error', (e) => { console.error(e); clearTimeout(timer); res(); });
+  };
+  const feed = () => {
+    if (next >= jobs.length) { w.postMessage(null); w.on('exit', res); return; }
+    current = jobs[next++];
+    timer = setTimeout(() => {
+      done++; errors++;
+      console.error(`timeout after ${limit / 1000} s: ${JSON.stringify({ ...current, cfg: current.cfg.name })}`);
+      w.removeAllListeners(); w.terminate().then(() => { start(); feed(); });
+    }, limit);
+    w.postMessage(current);
+  };
+  start();
   feed();
 })));
 console.error(`done: ${done - errors} games, ${errors} errors, ${Math.round((Date.now() - t0) / 1000)} s`);
