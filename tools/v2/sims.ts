@@ -90,6 +90,13 @@ interface Row {
   germanyNoOil: number;
   /** Economic cards played: card id -> options picked, in order. */
   cards: Record<string, CardOptionId[]>;
+  /** The side each card was played for, the first time. */
+  cardSide: Record<string, string>;
+  /** Britain ran out of gold before Lend-Lease began. */
+  goldGone: boolean;
+  /** First season Germany / Britain was at total war. */
+  germanyTotal: number | null;
+  ukTotal: number | null;
 }
 
 /** Card options forced on the computer (both sides), e.g. --force plunder-or-harness=a. */
@@ -107,7 +114,7 @@ function play(seed: number, trace = false): Row {
   const row: Row = {
     seed, winner: '', reason: '', margin: 0, turns: 0, franceFalls: null, italyJoins: null, barbarossa: null,
     sovietLost: 0, sovietLostPeak: 0, moscow: false, leningrad: false, lowCountries: null, franceBattles: [], balkansAxis: 0,
-    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [], cut: {}, germanyNoOil: 0, cards: {},
+    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [], cut: {}, germanyNoOil: 0, cards: {}, cardSide: {}, goldGone: false, germanyTotal: null, ukTotal: null,
   };
   const sovietLost = (st: CampaignState) => SOVIET.filter((r) => regionSide(st, r) === 'axis').length;
   for (let i = 0; i < rules.campaign.turns && !s.over; i++) {
@@ -115,7 +122,14 @@ function play(seed: number, trace = false): Row {
     for (const l of lifelines(s, world.map, rules, scenario)) if (l.state === 'cut') row.cut[l.id] = (row.cut[l.id] ?? 0) + 1;
     if (s.nations.germany.status === 'active' && !resourceAccess(s, world.map, scenario, 'germany').oil) row.germanyNoOil += 1;
     s = runSeason(world, s, { axis: ordersFor(s, 'axis'), allies: ordersFor(s, 'allies'), neutral: planNeutralOrders(world, s) });
-    for (const c of s.reports[s.reports.length - 1].cards ?? []) (row.cards[c.card] ??= []).push(c.option);
+    for (const c of s.reports[s.reports.length - 1].cards ?? []) {
+      (row.cards[c.card] ??= []).push(c.option);
+      row.cardSide[c.card] ??= s.nations[c.nation].alignment;
+    }
+    const ll = s.economy?.lendLeaseTurn;
+    if (ll !== undefined && s.turn < ll && (s.economy?.gold?.uk ?? 1) <= 0) row.goldGone = true;
+    if (row.germanyTotal === null && s.nations.germany.mobilisation === 'total') row.germanyTotal = turn;
+    if (row.ukTotal === null && s.nations.uk.mobilisation === 'total') row.ukTotal = turn;
     if (row.franceFalls === null && s.nations.france.status !== 'active') row.franceFalls = turn;
     if (row.italyJoins === null && s.nations.italy.alignment === 'axis') row.italyJoins = turn;
     if (row.barbarossa === null && s.nations.ussr.alignment === 'allies') row.barbarossa = turn;
@@ -214,6 +228,8 @@ function summary(rows: Row[]): string {
     `UK will at the end: average ${avg(rows.map((r) => r.ukWill ?? 0)).toFixed(1)}`,
     `Lifelines cut at least once (average seasons cut): ${lifelineDefs.map((d) => `${d.name} ${pct(count((r) => (r.cut[d.id] ?? 0) > 0), n)} (${avg(rows.map((r) => r.cut[d.id] ?? 0)).toFixed(1)})`).join(', ')}; `
       + `Germany out of oil at least one season ${pct(count((r) => r.germanyNoOil > 0), n)}`,
+    `Britain's imports stop before Lend-Lease (gold gone): ${pct(count((r) => r.goldGone), n)}; Germany at total war before 1942: ${pct(count((r) => r.germanyTotal !== null), n)}; `
+      + `Britain at total war by autumn 1940: ${pct(count((r) => r.ukTotal !== null && r.ukTotal <= 5), n)}`,
     `Economic cards (dealt; option a picked): ${economicCards.map((c) => {
       const dealt = rows.filter((r) => r.cards[c.id]?.length);
       const a = dealt.filter((r) => r.cards[c.id][0] === 'a').length;
@@ -236,7 +252,7 @@ function duel(cardId: string, n: number, first: number): string {
   const a = run('a');
   const b = run('b');
   forced = {};
-  const side = initialState(world.map, scenario, rules, 1).nations[card.nation].alignment;
+  const side = [...a, ...b].find((r) => r.cardSide[cardId])?.cardSide[cardId] ?? 'neutral';
   const mine = (r: Row) => (side === 'allies' ? -r.margin : r.margin);
   const wins = (rows: Row[]) => rows.filter((r) => r.winner === side).length;
   let aBetter = 0;

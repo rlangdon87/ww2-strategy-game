@@ -2,7 +2,9 @@
 // default, refusal), the three effect kinds, the computer's answers and the card preview.
 import { describe, expect, it } from 'vitest';
 import { planOrders } from '../../src/v2/ai';
-import { cardIncome, cardsOnOffer, economicCards, economySeasonStart, occupiedShare, planCards } from '../../src/v2/cards';
+import {
+  cardIncome, cardsOnOffer, economicCards, economySeasonStart, lendLeaseBegun, occupiedShare, planCards, regionIndustry, relocatedIndustry, threatenedIndustry,
+} from '../../src/v2/cards';
 import { lifelines } from '../../src/v2/lifelines';
 import { incomeFor } from '../../src/v2/economy';
 import { hashRandom } from '../../src/v2/random';
@@ -31,13 +33,17 @@ function afterFrance(w: World, turn = 4): CampaignState {
   return s;
 }
 
-const offerIds = (s: CampaignState) => cardsOnOffer(s).map((o) => o.card.id);
+/** Cards dealt this season to one power (Germany unless named). */
+const offerIds = (s: CampaignState, nation = 'germany') => cardsOnOffer(world!, s).filter((o) => o.nation === nation).map((o) => o.card.id);
+const germanCards = (s: CampaignState) => (s.reports.at(-1)!.cards ?? []).filter((c) => c.nation === 'germany');
 
 describe.skipIf(!world)('economic cards (E2)', () => {
   const w = world!;
 
-  it('deals nothing at the start of the war', () => {
-    expect(offerIds(initialState(w.map, w.scenario, w.rules, 1))).toEqual([]);
+  it('deals only the card for Britain\'s gold at the start of the war', () => {
+    const s = initialState(w.map, w.scenario, w.rules, 1);
+    expect(offerIds(s)).toEqual([]);
+    expect(offerIds(s, 'uk')).toEqual(['britains-gold']);
   });
 
   it('deals one card per power a season: the occupation first, then the army for the East', () => {
@@ -45,10 +51,10 @@ describe.skipIf(!world)('economic cards (E2)', () => {
     s.economy!.played['guarantee-romania'] = [{ turn: 3, nation: 'germany', option: 'b' }];
     expect(offerIds(s)).toEqual(['plunder-or-harness']);
     const next = runSeason(w, s, {});
-    expect(next.reports.at(-1)!.cards).toEqual([{ card: 'plunder-or-harness', nation: 'germany', option: 'b' }]);
+    expect(germanCards(next)).toEqual([{ card: 'plunder-or-harness', nation: 'germany', option: 'b' }]);
     expect(offerIds(next)).toEqual(['stand-down-or-expand']);
     const later = runSeason(w, next, { axis: { cards: { 'stand-down-or-expand': 'b' } } });
-    expect(later.reports.at(-1)!.cards![0].option).toBe('b');
+    expect(germanCards(later)[0].option).toBe('b');
     expect(offerIds(later)).toEqual(['deliveries-to-stalin']);
   });
 
@@ -127,13 +133,13 @@ describe.skipIf(!world)('economic cards (E2)', () => {
     s.economy!.played['guarantee-romania'] = [{ turn: 3, nation: 'germany', option: 'b' }];
     const t = runSeason(w, s, { axis: { cards: { 'stand-down-or-expand': 'a' } }, allies: { cards: { 'plunder-or-harness': 'a' } } });
     expect(t.reports.at(-1)!.rejected.filter((r) => r.startsWith('card '))).toHaveLength(2);
-    expect(t.reports.at(-1)!.cards).toEqual([{ card: 'plunder-or-harness', nation: 'germany', option: 'b' }]);
+    expect(germanCards(t)).toEqual([{ card: 'plunder-or-harness', nation: 'germany', option: 'b' }]);
   });
 
   it('the computer answers its own cards, from the seed, and plays both options across campaigns', () => {
     const s = afterFrance(w);
     s.economy!.played['guarantee-romania'] = [{ turn: 3, nation: 'germany', option: 'b' }];
-    expect(Object.keys(planCards(w, s, 'allies'))).toEqual([]);
+    expect(Object.keys(planCards(w, s, 'allies'))).not.toContain('plunder-or-harness');
     expect(Object.keys(planOrders(w, s, 'axis').cards ?? {})).toEqual(['plunder-or-harness']);
     const picks = new Set<string>();
     for (let seed = 1; seed <= 40; seed++) picks.add(planCards(w, { ...s, seed }, 'axis')['plunder-or-harness']);
@@ -225,6 +231,59 @@ describe.skipIf(!world)('economic cards (E2)', () => {
     }
     expect(taken).toBeGreaterThan(5);
     expect(taken).toBeLessThan(25);
+  });
+
+  it('starts Britain with gold and a hidden Lend-Lease season between winter 1940 and summer 1941', () => {
+    const turns = new Set<number>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = initialState(w.map, w.scenario, w.rules, seed);
+      expect(s.economy!.gold).toEqual({ uk: 12 });
+      turns.add(s.economy!.lendLeaseTurn!);
+    }
+    expect([...turns].sort()).toEqual([6, 7, 8]);
+  });
+
+  it('spending gold pays 3 IP now; imports drain the rest, and stop when it is gone until Lend-Lease', () => {
+    const s = initialState(w.map, w.scenario, w.rules, 1);
+    s.economy!.lendLeaseTurn = 8;
+    const uk = forecastIncome(w, s, 'uk').total;
+    expect(previewCard(w, s, 'britains-gold').find((p) => p.option === 'a')!.income).toEqual({ uk: 3 });
+    const t = runSeason(w, s, { allies: { cards: { 'britains-gold': 'a' } } });
+    expect(t.reports.at(-1)!.income.uk).toBe(uk + 3);
+    expect(t.economy!.gold!.uk).toBe(12 - 3 - 1);
+    t.economy!.gold!.uk = 0;
+    t.turn = 5;
+    const imports = (st: CampaignState) => forecastIncome(w, st, 'uk').lines.find((l) => l.id === 'imports')?.value ?? 0;
+    expect(imports(t)).toBe(0);
+    expect(offerIds(t)).not.toContain('britains-gold');
+    t.turn = 8;
+    expect(lendLeaseBegun(t)).toBe(true);
+    expect(imports(t)).toBe(w.rules.shipping.importBonus.uk);
+  });
+
+  it('evacuating moves the two richest threatened Soviet regions east: nothing this season, three quarters from the Urals after', () => {
+    const s = afterFrance(w, 8);
+    s.nations.ussr.alignment = 'allies';
+    s.nations.ussr.mobilisation = 'total';
+    for (const r of ['east_poland', 'baltic_states']) s.regions[r].controller = 'germany';
+    const threatened = threatenedIndustry(w, s, 'ussr');
+    expect(threatened.length).toBeGreaterThanOrEqual(2);
+    expect(offerIds(s, 'ussr')).toEqual(['evacuate-factories']);
+    const [first, second] = threatened;
+    const t = runSeason(w, s, { allies: { cards: { 'evacuate-factories': 'a' } } });
+    expect(t.economy!.evacuated!.map((e) => e.region)).toEqual([first, second]);
+    const lost = w.map.regions[first].industry + w.map.regions[second].industry;
+    const x = structuredClone(t);
+    x.turn = 8;
+    expect(regionIndustry(w.map, x, first)).toBe(0);
+    expect(relocatedIndustry(w.map, x, 'ussr')).toBe(0);
+    x.turn = 9;
+    expect(regionIndustry(w.map, x, first)).toBeCloseTo(w.map.regions[first].industry * 0.25);
+    expect(relocatedIndustry(w.map, x, 'ussr')).toBeCloseTo(lost * 0.75);
+    // The front can roll over them: the factories keep paying from the east.
+    x.regions[first].controller = 'germany';
+    expect(relocatedIndustry(w.map, x, 'ussr')).toBeCloseTo(lost * 0.75);
+    expect(threatenedIndustry(w, x, 'ussr')).not.toContain(second);
   });
 
   it('rolls the computer\'s dice between 0 and 1, evenly', () => {

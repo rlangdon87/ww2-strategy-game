@@ -93,6 +93,36 @@ to +4). Plunder or harness is dealt in 96% of campaigns (the computer plunders 4
 
 Both inside the design's bar (no option better in more than about three seeds in four).
 
+## Britain's gold and the Soviet factories (economy step E2, part 3, December 2026)
+
+- *Britain's gold* (every season until Lend-Lease, while gold is left): Britain starts with 12 IP of gold, and until
+  Lend-Lease its imports cost 1 gold a season. With no gold left, the 3 IP of imports stop until Lend-Lease begins.
+  Lend-Lease begins in winter 1940, spring 1941 or summer 1941, drawn from the campaign seed and not shown. Spending
+  gives +3 IP now from the reserve.
+- *Evacuate the factories* (every season the Soviet Union is at war with industry the enemy can reach): the two richest
+  threatened regions pay nothing this season. From the next season, three quarters of their industry pays the Soviet
+  Union from the east wherever the front goes, and whoever holds the regions gets a quarter. The design asked for two
+  seasons out and slower Soviet rail. Here it is one season out and no rail cost, because the campaign ends in winter
+  1941: with two seasons out, the evacuated factories would barely restart before the end.
+
+400 campaigns with all six cards: Axis 33%, Allies 41%, draw 26%; median Axis industry against history 0. Britain's
+gold runs out before Lend-Lease, stopping its imports for at least a season, in 43% of campaigns (65% are out of gold
+by the season Lend-Lease begins; history target 55-80%). The Soviet Union evacuates in 76% of the games where it is
+offered (target over 70%). Neither the computer nor Britain ever goes to total war yet (targets 40-70% and over 60%):
+total war as a bet is step E3.
+
+| Card | Always option a wins | Always option b wins | a does better seed for seed |
+| --- | --- | --- | --- |
+| Deliveries to Stalin | Deliver 33% | Hold back 35% | 47% |
+| Guarantee Romania | Guarantee 31% | Stay out 32% | 53% |
+| Plunder or harness France | Plunder 33% | Harness 31% | 52% |
+| Stand down or expand for the East | Stand down 33% | Expand 30% | 52% |
+| Britain's gold | Spend 40% | Save 44% | 48% |
+| Evacuate the factories | Evacuate 42% | Hold 42% | 50% |
+
+Evacuation rarely changes who wins within the campaign's last three seasons; it will matter more once the war runs
+past 1941.
+
 ## Stalin's trade and Romania's oil (economy step E2, part 2, December 2026)
 
 - *Deliveries to Stalin* (each winter of the pact): a year's trade agreement. Soviet grain and oil bring Germany 3 IP
