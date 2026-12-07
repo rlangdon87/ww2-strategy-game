@@ -42,6 +42,7 @@ export interface Rules {
     defenderOutOfSupplyShift: number;
     depotAfterTurns?: number;
     surrenderAfterTurns?: number;
+    airSupply?: Partial<Record<Side, number>>; // extra turns cut off before step loss and surrender, mech units only
     portRange?: number; // supply cities (ports) hand out supply this many hexes inland
     zoneBlocksOwnGround?: boolean; // false: an enemy zone does not block supply on ground this side has captured
     enemyGroundCost?: number; // supply trace cost of one hex of enemy-held ground (default 2)
