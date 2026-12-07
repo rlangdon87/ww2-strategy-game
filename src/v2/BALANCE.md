@@ -20,6 +20,31 @@ Before, every campaign played out the same way. Now each one tells a different s
 June 1940 or hold into 1941, Barbarossa can stall at the border or reach Leningrad, and Libya changes hands in
 about a third of games.
 
+## Stalin's trust (politics step P2, December 2026)
+
+Stalin's trust in the pact is a fuse of three pips (`politics.trust` in `v2-start-1939.json`). It starts full. Each of
+these German or Axis moves burns one pip, once, at the end of the season it happens: German troops guarding Romania (the
+Guarantee Romania card), Molotov's price unanswered (a history event in autumn 1940 once France is beaten), armies
+gathered for the East (the Expand card), Bulgaria in the Axis, Yugoslavia signing the pact. A year of deliveries paid
+on time (the Deliveries card's first option, not suspended) lets the first blow of that year pass without losing a pip.
+At one pip or none Stalin sends Germany 1 IP more a season, and the USSR defends at 75% strength in the season it is
+attacked instead of 50% (100% when worried and warned: the Warn Stalin flag, which the crisis cards will set).
+
+Tuning: with France's defeat as a burn too, or with on-time deliveries cancelling every burn, trust ran out before
+Barbarossa in 71% of campaigns or almost never. France's defeat is no longer a burn: it is not a German choice, and
+the fuse should be about the German player's trade-offs. Today the second year's Deliveries card is often crowded out
+by other German cards, so the fuse runs out in about 60% of campaigns. With one card per side (step P3), Deliveries
+is played every winter by default and the same rules give 34%, inside the target.
+
+| Measure (400 campaigns, seeds 1-400 / 401-800) | P1 | P2 | Target |
+| --- | --- | --- | --- |
+| Winner | Axis 37/37, Allies 44/42, draw 19/21 | Axis 36/35, Allies 44/43, draw 20/23 | each side 30-45% |
+| Trust when Germany attacks: 3 / 2 / 1 / 0 pips | | 16 / 7 / 20 / 57% and 15 / 7 / 16 / 62% | 0 pips in 20-50% (34% with P3's cards) |
+| Barbarossa in summer 1941 | 93% / 89% | 93% / 89% | over 85% |
+| Soviet regions taken (of 10); Moscow falls | 4.3; 13% | 4.2 / 4.3; 9% / 11% | about 5; Moscow holds |
+
+Card duels with the fuse in (300 seeds): Deliveries 44%, Guarantee Romania 52%, Stand down or expand 45%.
+
 ## Neutrals on a lean and the Balkan crises as history (politics step P1, December 2026)
 
 Spain, Turkey, Yugoslavia and Greece now lean between the sides (`politics` in `v2-start-1939.json`, `rules.politics`).

@@ -107,6 +107,8 @@ interface Row {
   firstBombed: number | null;
   /** First season each watched neutral was in the war, and on which side. */
   neutrals: Record<string, { turn: number; side: string }>;
+  /** Stalin's trust (pips) the season Germany attacked, or at the end if it never did. */
+  trustAtWar: number | null;
 }
 
 /** Neutrals the politics layer cares about: the four that lean, and the scripted joins. */
@@ -127,7 +129,7 @@ function play(seed: number, trace = false): Row {
   const row: Row = {
     seed, winner: '', reason: '', margin: 0, turns: 0, franceFalls: null, italyJoins: null, barbarossa: null,
     sovietLost: 0, sovietLostPeak: 0, moscow: false, leningrad: false, lowCountries: null, franceBattles: [], balkansAxis: 0,
-    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [], cut: {}, germanyNoOil: 0, cards: {}, cardSide: {}, goldGone: false, germanyTotal: null, ukTotal: null, terms: {}, willEnd: {}, bombed: 0, firstBombed: null, neutrals: {},
+    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [], cut: {}, germanyNoOil: 0, cards: {}, cardSide: {}, goldGone: false, germanyTotal: null, ukTotal: null, terms: {}, willEnd: {}, bombed: 0, firstBombed: null, neutrals: {}, trustAtWar: null,
   };
   const sovietLost = (st: CampaignState) => SOVIET.filter((r) => regionSide(st, r) === 'axis').length;
   for (let i = 0; i < rules.campaign.turns && !s.over; i++) {
@@ -135,6 +137,7 @@ function play(seed: number, trace = false): Row {
     for (const l of lifelines(s, world.map, rules, scenario)) if (l.state === 'cut') row.cut[l.id] = (row.cut[l.id] ?? 0) + 1;
     if (s.nations.germany.status === 'active' && !resourceAccess(s, world.map, scenario, 'germany').oil) row.germanyNoOil += 1;
     if (oilBombing(s, world.map, scenario, 'romania').bombed) { row.bombed += 1; row.firstBombed ??= turn; }
+    if (row.barbarossa === null) row.trustAtWar = s.politics?.trust?.pips ?? null;
     s = runSeason(world, s, { axis: ordersFor(s, 'axis'), allies: ordersFor(s, 'allies'), neutral: planNeutralOrders(world, s) });
     for (const c of s.reports[s.reports.length - 1].cards ?? []) {
       (row.cards[c.card] ??= []).push(c.option);
@@ -258,6 +261,7 @@ function summary(rows: Row[]): string {
       const by = (t: number) => count((r) => r.neutrals[id] !== undefined && r.neutrals[id].turn <= t);
       return `${id} ${pct(side('axis'), n)}/${pct(side('allies'), n)} (${pct(by(6), n)}, ${pct(by(7), n)})`;
     }).join(', ')}`,
+    `Stalin's trust when Germany attacks (pips; never attacked: at the end): ${[3, 2, 1, 0].map((p) => `${p} ${pct(count((r) => r.trustAtWar === p), n)}`).join(', ')}`,
     `Economic cards (dealt; option a picked): ${economicCards.map((c) => {
       const dealt = rows.filter((r) => r.cards[c.id]?.length);
       const a = dealt.filter((r) => r.cards[c.id][0] === 'a').length;
