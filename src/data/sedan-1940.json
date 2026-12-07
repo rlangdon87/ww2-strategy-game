@@ -161,7 +161,7 @@
   },
   {
    "id": "a-9-xli",
-   "name": "French XLI Corps (9th Army)",
+   "name": "61e DI (Libaud's corps, 9th Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -188,7 +188,7 @@
   },
   {
    "id": "a-2-xviii",
-   "name": "French XVIII Corps (2nd Army)",
+   "name": "Doyen's corps (XVIII, 2nd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -301,7 +301,7 @@
   },
   {
    "id": "a-102dif",
-   "name": "102e DIF (fortress infantry)",
+   "name": "102e DIF (Libaud's corps, Montherm\u00e9)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -378,12 +378,12 @@
      {
       "from": 1,
       "to": 1,
-      "text": "Every Stuka on Sedan. Strike the defenders there first, then attack with Schwerpunkt (free near Sedan)."
+      "text": "Every Stuka on Sedan: Stuka strike on the Sedan defender first, then Schwerpunkt on Sedan (free there), then attack."
      },
      {
       "from": 2,
       "to": 2,
-      "text": "Hold Sedan this turn for the bridgehead goal and the tempo bonus. Get armour over the Meuse."
+      "text": "Pontoon bridge on XIX Panzer to get the armour over the Meuse, then hold Sedan at the end of this turn for the bridgehead goal and the tempo bonus."
      },
      {
       "from": 3,
@@ -440,7 +440,7 @@
      {
       "from": 1,
       "to": 1,
-      "text": "Cross at Sedan and at Charleville together. Pontoon bridges are free: put one at each crossing."
+      "text": "Cross at Sedan and at Charleville together. Pontoon bridge is free: put one at each crossing."
      },
      {
       "from": 2,
@@ -508,12 +508,12 @@
      {
       "from": 1,
       "to": 1,
-      "text": "Blow the bridges (free this turn) and hold the riverbank at Sedan and Charleville."
+      "text": "Blow bridges (free this turn) at Sedan and Charleville, then hold the riverbank."
      },
      {
       "from": 2,
       "to": 2,
-      "text": "Keep at least one of the two towns at the end of this turn for your secret goal. Air strikes on any tanks that cross."
+      "text": "Keep at least one of the two towns at the end of this turn for your secret goal. Air strike on any tanks that cross."
      },
      {
       "from": 3,

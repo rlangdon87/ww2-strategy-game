@@ -89,6 +89,9 @@ svg.map { display: block; user-select: none; }
 .ctag .tag { fill: rgba(250, 246, 234, .96); stroke: var(--own); stroke-width: .35; }
 .ctag .tag-b.vp { fill: #1f2937; }
 .ctag .tag-b.early { fill: #b45309; }
+.ctag .tag-b.early.met { fill: #15803d; }
+.ctag .tag-b.early.missed { fill: #6b7280; }
+.ctag .tag-strike { stroke: #f3f4f6; stroke-linecap: round; }
 .ctag .tag-bt { fill: #fff; font-size: 2.2px; font-weight: 700; text-anchor: middle; }
 .focus circle { fill: none; stroke: #7b61ff; stroke-width: .7; stroke-dasharray: 2 1.2; }
 .vacated { fill: none; stroke: rgba(40, 30, 20, .5); stroke-width: .4; stroke-dasharray: .8 .6; }
@@ -644,6 +647,11 @@ svg.ic.gold { color: var(--accent); }
 .adv-row.hl-pin, .goal-row.hl-pin { box-shadow: 0 0 0 2px rgba(224,165,38,.5); }
 .adv-row.hint { background: transparent; }
 .adv-row.bad svg { color: #c084fc; }
+/* Danger layer (danger.ts): red hatch on hexes the seen enemy can attack next turn; denser = more units. */
+.danger-layer .dz { stroke: none; }
+.danger-layer .dz.t3 { stroke: rgba(190, 40, 30, .35); stroke-width: .5; }
+.dz-btn.on { color: #fca5a5; }
+.key .dz-sw { display: inline-block; width: 16px; height: 12px; margin-right: 5px; vertical-align: -2px; border-radius: 2px; background: repeating-linear-gradient(-45deg, rgba(190,40,30,.6) 0 1.5px, transparent 1.5px 4px); }
 .goal-proj { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #cbd5e1; margin: 2px 0 4px; }
 .goal-proj svg { color: var(--accent); flex: none; }
 .goal-proj .ok, .since-proj .ok { color: var(--good); font-weight: 700; }
@@ -1072,3 +1080,68 @@ svg.ic.gold { color: var(--accent); }
 .achip.no i { font-style: normal; font-size: 11px; color: #f2a19a; }
 .achip.no { opacity: .8; }
 .ot-heat { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 700; color: #f5c542; }
+
+/* ---------- Phone layout (fan feature S2): the map gets the screen ----------
+   Top bar one line (date, turn, victory knob, Menu); panels behind one "Panels" chip that opens a bottom sheet
+   (40% high, or 85% from its handle; a map tap closes it); 44 px map buttons; a 48 px main button. */
+.panels-chip, .sheet-top { display: none; }
+@media (max-width: 600px), (max-height: 500px) and (orientation: landscape) {
+  .topbar { min-height: 44px; max-height: 48px; gap: 6px; padding: 4px 8px; }
+  .topbar h1, .topbar .stepper, .topbar .phase-pill, .topbar .howto-btn, .topbar [data-action="fullscreen"] { display: none !important; }
+  .track .d:not(.now) { display: none; }
+  .track .turn-of .tl { display: none; }
+  .track .turn-of::before { content: 'T'; }
+  .tb-left { gap: 6px; }
+  .tb-mid { min-width: 0; }
+  .goalbar.tug { grid-template-columns: minmax(96px, 1fr); padding: 3px 4px; column-gap: 0; }
+  .tug-side, .tug-goal { display: none; }
+  .tug-track { height: 18px; }
+  .topbar .menu-btn span { display: none; }
+  .topbar .menu-btn { padding: 7px 9px; }
+
+  /* Panels: one chip; an open panel is a sheet above the bottom bar. */
+  .left-col.dock { top: 8px; left: 8px; width: auto; max-width: calc(100% - 70px); }
+  .left-col.dock:not(.has-open) .dock-tabs { display: none; }
+  .left-col.dock:not(.has-open) .panels-chip { display: inline-block; align-self: flex-start; padding: 6px 12px; font-size: 13px; }
+  .left-col.dock.has-open { position: fixed; top: auto !important; left: 6px; right: 6px; bottom: 78px; width: auto; max-width: none; max-height: 40vh !important; z-index: 15;
+    padding: 0 8px 10px; gap: 6px; background: rgba(17, 23, 30, .97); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 -10px 30px rgba(0,0,0,.45); overflow: hidden; }
+  .left-col.dock.has-open.big { max-height: calc(100vh - 136px) !important; }
+  .left-col.dock.has-open .dock-tab { white-space: nowrap; flex: none; }
+  .left-col.dock.has-open .sheet-top { display: flex; align-items: center; justify-content: center; position: relative; min-height: 26px; }
+  .sheet-handle { width: 90px; height: 26px; padding: 0; background: none; border: 0; display: grid; place-items: center; }
+  .sheet-handle i { display: block; width: 44px; height: 5px; border-radius: 3px; background: #4b5563; }
+  .sheet-x { position: absolute; right: 0; top: 2px; width: 32px; height: 28px; padding: 0; background: none; border: 0; color: var(--muted); font-size: 16px; }
+  .left-col.dock.has-open .dock-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex: none; }
+  .left-col.dock.has-open > :not(.dock-tabs):not(.sheet-top) { max-height: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; box-shadow: none; }
+  .left-col.dock.has-open .card { width: auto; }
+
+  /* Attack planner, result and coach: a sheet too, never a column over the map. */
+  .right-col { left: 8px; right: 8px; width: auto; top: auto; bottom: 84px; max-height: 52vh; }
+  .stage.nopanels .right-col:not(.busy) { display: none; }
+
+  /* Map buttons: one column of 44 px targets, bottom right above the bar. */
+  .zoom { right: 8px; bottom: 84px; gap: 6px; }
+  .zoom button { width: 44px; height: 44px; }
+  .zoom .panels-btn[data-action="panels"] { display: none; }
+  .key-toggle { right: auto; left: 8px; bottom: 84px; }
+
+  /* Bottom bar: the main button 48 px; the rest behind More. */
+  .actionbar { left: 6px; right: 6px; bottom: 8px; width: auto; transform: none; padding: 6px 8px; gap: 6px; z-index: 16; }
+  .actionbar > .primary, .actionbar [data-action="next"] { min-height: 48px; padding: 0 14px; }
+  .actionbar .ab-title { font-size: 14px; }
+  .actionbar .ab-sub { font-size: 12px; }
+  .actionbar > .ab-icon, .actionbar > img, .actionbar > svg { display: none; }
+
+  /* Unit plate: a compact strip above the bar. */
+  .ucard { width: calc(100% - 70px) !important; max-height: 78px; overflow: hidden; font-size: 11.5px; padding: 6px 8px; }
+  .ucard .uc-trait, .ucard .uc-off { display: none; }
+  .aimstrip { display: none; }
+  .version { position: static; margin-top: 8px; text-align: right; }
+}
+/* A phone on its side: little height, so smaller map buttons and only the ones that matter. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .zoom { gap: 4px; bottom: 78px; }
+  .zoom button { width: 38px; height: 38px; }
+  .zoom .box-btn, .zoom [data-action="europe"] { display: none; }
+  .right-col { max-height: calc(100vh - 136px); }
+}

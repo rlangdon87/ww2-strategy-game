@@ -22,7 +22,7 @@ export const EUROPE = europeJson as { bounds: number[]; land: string; borders: s
 export const SAVE_KEY = 'ww2-save-v2';
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 10.7.1';
+export const GAME_VERSION = 'Round 10.8.1';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -81,6 +81,8 @@ export interface UI {
   undo: GameState[];
   fog: boolean;
   showSupply: boolean;
+  sheetBig?: boolean; // phone: the panel sheet pulled up to 85%
+  showDanger?: boolean; // the danger layer (danger.ts): hexes the seen enemy can attack next turn
   overlay: 'start' | 'plan' | 'briefing' | 'howto' | 'handoff' | 'report' | null;
   pick: { scn: string | null; side: Side | 'both'; difficulty: 'easy' | 'normal' | 'hard' };
   aiReport: AiReport | null;
@@ -182,6 +184,10 @@ export function save(ui: UI) {
 
 // The score on each turn, for History's verdict: the last value seen while that turn was on. Going back a turn
 // drops the turns after it, so the chart follows the game as it was really played.
+// A phone (or a phone on its side): the map gets the screen, panels open as a bottom sheet (fan feature S2).
+export const PHONE_QUERY = '(max-width: 600px), (max-height: 500px) and (orientation: landscape)';
+export const isPhone = (): boolean => typeof window !== 'undefined' && !!window.matchMedia?.(PHONE_QUERY).matches;
+
 export function noteTrail(ui: UI) {
   const { world, game } = ui;
   if (!world || !game) return;

@@ -491,7 +491,7 @@
   },
   {
    "id": "g-xxxix",
-   "name": "XXXIX Motorised Corps",
+   "name": "SS-Totenkopf Division (OKH reserve)",
    "side": "german",
    "type": "motorized",
    "quality": "regular",
@@ -875,7 +875,7 @@
   },
   {
    "id": "a-9-xli",
-   "name": "French XLI Corps (9th Army)",
+   "name": "Libaud's corps (XLI, 9th Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "green",
@@ -902,7 +902,7 @@
   },
   {
    "id": "a-2-xviii",
-   "name": "French XVIII Corps (2nd Army)",
+   "name": "Doyen's corps (XVIII, 2nd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -1220,7 +1220,7 @@
     "name": "Sichelschnitt",
     "historical": true,
     "aiWeight": 35,
-    "blurb": "The sickle cut: three panzer corps through the Ardennes to Sedan, then west to the sea.",
+    "blurb": "The sickle cut: three panzer corps through the Ardennes to the Meuse at Sedan, Montherm\u00e9 and Dinant, then west to the sea.",
     "gain": "Blitz advance is free on turn 1.",
     "give": "Little armour in the north: no second punch if the Meuse holds.",
     "watch": "An Allied reserve waiting behind the Meuse.",
@@ -1277,7 +1277,7 @@
      {
       "from": 2,
       "to": 2,
-      "text": "Cross at Sedan on 13 May: Pontoon bridge on XIX, Stuka strike on the Sedan defender, then attack and advance in. Holding Sedan at the end of this turn pays +2."
+      "text": "Cross at Sedan on 13 May: Pontoon bridge on XIX Panzer, Stuka strike on the Sedan defender, then attack and advance in. Holding Sedan at the end of this turn pays +2."
      },
      {
       "from": 3,
@@ -1292,7 +1292,7 @@
      {
       "from": 8,
       "to": 9,
-      "text": "Take Dunkirk by 3 June before they get away by sea. Every unit you trap counts double."
+      "text": "Take Dunkirk by 3 June before they get away by sea. Every unit that surrenders in a pocket is worth 2 extra points."
      },
      {
       "from": 10,
@@ -1565,12 +1565,12 @@
      {
       "from": 3,
       "to": 5,
-      "text": "Watch the south: if the Germans cross at Sedan, move the reserves and rail units to block the road west."
+      "text": "Watch the south: if the Germans cross at Sedan, use Rail reserves to block the road west."
      },
      {
       "from": 6,
       "to": 9,
-      "text": "If you are being cut off, fall back to the coast and get units out of Dunkirk by sea."
+      "text": "If you are being cut off, fall back to the coast and use Evacuate by sea at Dunkirk."
      },
      {
       "from": 10,
@@ -1644,7 +1644,7 @@
      {
       "from": 1,
       "to": 3,
-      "text": "Hold the Dyle, but keep the 7th Army behind the Meuse and the Aisne. Rail moves are cheaper: use them."
+      "text": "Hold the Dyle, but keep the 7th Army behind the Meuse and the Aisne. Rail reserves costs 1 less: use it."
      },
      {
       "from": 4,
@@ -1739,7 +1739,7 @@
      "endOfTurn": 1
     },
     "aiAdvance": null,
-    "history": "Gamelin allowed an Escaut deployment in late September 1939; it was never adopted as the formal plan.",
+    "history": "Plan E, Gamelin's first plan of September 1939: hold the Escaut. It was dropped for the Dyle plan on 9 November 1939.",
     "advisor": "General Maurice Gamelin, Commander-in-Chief",
     "advice": [
      {
@@ -1762,6 +1762,64 @@
   ]
  },
  "cards": [
+  {
+   "id": "rotterdam",
+   "side": "german",
+   "title": "Rotterdam",
+   "date": "14 May",
+   "window": [
+    1,
+    4
+   ],
+   "situation": "German troops are at the gates of Rotterdam, but the Dutch still hold the city and Fortress Holland behind it.",
+   "options": [
+    {
+     "label": "Ultimatum: the city or the army",
+     "blurb": "The Netherlands surrenders now and Germany scores its points. Britain answers by bombing Germany: Allied Air strike costs 1 less for 2 turns.",
+     "effects": [
+      {
+       "kind": "surrenderNow",
+       "nation": "nl"
+      },
+      {
+       "kind": "orderCost",
+       "id": "raf",
+       "side": "allied",
+       "delta": -1,
+       "turns": 2
+      }
+     ],
+     "aiWeight": 3,
+     "historical": true
+    },
+    {
+     "label": "Take it street by street",
+     "blurb": "Your attacks near Rotterdam get 1 better odds this turn and next. The Dutch fight on.",
+     "effects": [
+      {
+       "kind": "columnShift",
+       "shift": 1,
+       "area": {
+        "near": "Rotterdam",
+        "radius": 2
+       },
+       "turns": 2
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "General Schmidt gave Rotterdam an ultimatum on 14 May. The bombers struck while terms were being agreed, and at least 711 people died in that raid. The Dutch army surrendered that evening.",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Rotterdam"
+     ],
+     "radius": 2
+    },
+    "notSurrendered": "nl"
+   }
+  },
   {
    "id": "recon",
    "side": "allied",
@@ -1987,6 +2045,58 @@
     }
    ],
    "history": "General Billotte ordered the northern armies back from the Dyle on 16 May."
+  },
+  {
+   "id": "dowding",
+   "side": "allied",
+   "title": "Dowding's fighters",
+   "date": "15-16 May",
+   "window": [
+    2,
+    4
+   ],
+   "situation": "France asks for ten more fighter squadrons. Air Chief Marshal Dowding warns that Britain's own defence is at risk.",
+   "options": [
+    {
+     "label": "Keep them in Britain",
+     "blurb": "Nothing changes now. From 25 May, Evacuate by sea costs 1 less: fighters cover the beaches from home.",
+     "effects": [
+      {
+       "kind": "orderCost",
+       "id": "evacuate",
+       "delta": -1,
+       "from": 6,
+       "to": 15
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Send the squadrons",
+     "blurb": "Air strike costs 1 less for 3 turns. From 25 May, Evacuate by sea costs 1 more: the fighters are lost.",
+     "effects": [
+      {
+       "kind": "orderCost",
+       "id": "raf",
+       "delta": -1,
+       "turns": 3
+      },
+      {
+       "kind": "orderCost",
+       "id": "evacuate",
+       "delta": 1,
+       "from": 6,
+       "to": 15
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "Dowding warned on 16 May that more fighters for France would leave Britain defenceless. The squadrons stayed home, and later flew over Dunkirk from English bases.",
+   "when": {
+    "turnFrom": 2
+   }
   },
   {
    "id": "hoepner",
@@ -2507,7 +2617,7 @@
      "aiWeight": 1
     }
    ],
-   "history": "Hitler confirmed Rundstedt's halt on 24 May. It was lifted on the evening of 26 May."
+   "history": "Hitler confirmed Rundstedt's halt on 24 May. It was lifted on 26 May, and the panzers moved again on the 27th."
   },
   {
    "id": "gort",
@@ -2576,6 +2686,81 @@
     }
    ],
    "history": "Gort sent the 5th Division north on 25 May. The evacuation saved about 338,000 men."
+  },
+  {
+   "id": "calais",
+   "side": "allied",
+   "title": "Calais",
+   "date": "24-26 May",
+   "window": [
+    5,
+    8
+   ],
+   "situation": "Panzers have reached Calais. Its British and French garrison can hold to the last, or get away by sea while the port is open.",
+   "options": [
+    {
+     "label": "Hold to the last",
+     "blurb": "Units in and next to Calais dig in for 2 turns. Next turn, German armour near Calais can't move (it may still attack).",
+     "effects": [
+      {
+       "kind": "dig",
+       "filter": {
+        "side": "allied",
+        "area": {
+         "near": "Calais",
+         "radius": 1
+        }
+       },
+       "turns": 2
+      },
+      {
+       "kind": "freeze",
+       "filter": {
+        "side": "german",
+        "mech": true,
+        "area": {
+         "near": "Calais",
+         "radius": 3
+        }
+       },
+       "skip": 1,
+       "turns": 1,
+       "mayAttack": true
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Evacuate the garrison",
+     "blurb": "Evacuate by sea is free at Calais this turn.",
+     "effects": [
+      {
+       "kind": "freeOrder",
+       "id": "evacuate",
+       "turns": 1,
+       "area": {
+        "near": "Calais",
+        "radius": 1
+       }
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "On 25 May London told Brigadier Nicholson to hold Calais, not evacuate. It fell on 26 May. Historians still argue over whether it saved Dunkirk.",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Calais"
+     ],
+     "radius": 3,
+     "mech": true
+    },
+    "alliedHolds": [
+     "Calais"
+    ]
+   }
   },
   {
    "id": "leopold",
@@ -2729,6 +2914,89 @@
     }
    ],
    "history": "Germany paused, then attacked across the Somme on 5 June and the Aisne on 9 June."
+  },
+  {
+   "id": "paris",
+   "side": "allied",
+   "title": "Paris, open city",
+   "date": "13 June",
+   "window": [
+    10,
+    15
+   ],
+   "situation": "German troops are nearing Paris. Weygand can spare the city by declaring it open, or turn it into a fortress.",
+   "options": [
+    {
+     "label": "Declare Paris an open city",
+     "blurb": "Paris is worth 5 less to Germany. Your units in and next to Paris get +2 movement now to leave, and German attacks on Paris get 2 better odds from now on.",
+     "effects": [
+      {
+       "kind": "placeVp",
+       "place": "Paris",
+       "delta": -5
+      },
+      {
+       "kind": "moveBonus",
+       "filter": {
+        "side": "allied",
+        "area": {
+         "near": "Paris",
+         "radius": 1
+        }
+       },
+       "amount": 2,
+       "turns": 1
+      },
+      {
+       "kind": "columnShift",
+       "side": "german",
+       "shift": 2,
+       "area": {
+        "near": "Paris",
+        "radius": 0
+       },
+       "turns": 99
+      }
+     ],
+     "aiWeight": 1,
+     "historical": true
+    },
+    {
+     "label": "Fight for every street",
+     "blurb": "Units in and next to Paris dig in for the rest of the battle. Paris is worth 5 more to Germany if it falls.",
+     "effects": [
+      {
+       "kind": "dig",
+       "filter": {
+        "side": "allied",
+        "area": {
+         "near": "Paris",
+         "radius": 1
+        }
+       },
+       "turns": 99
+      },
+      {
+       "kind": "placeVp",
+       "place": "Paris",
+       "delta": 5
+      }
+     ],
+     "aiWeight": 1
+    }
+   ],
+   "history": "The government left Paris on 10 June. Paris was declared an open city on 13 June, and the Germans marched in the next day.",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Paris"
+     ],
+     "radius": 3
+    },
+    "alliedHolds": [
+     "Paris"
+    ]
+   }
   }
  ],
  "ports": [
