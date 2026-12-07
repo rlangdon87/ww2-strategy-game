@@ -1,6 +1,6 @@
 {
   "_readme": "What tools/v2/battle-table.ts plays on GitHub Actions (.github/workflows/v2-battle-table.yml). Editing this file and pushing starts a run: bump `run` to rebuild with the same settings (after the battle engine's computer player or rules change).",
-  "run": 3,
+  "run": 4,
   "theatre": "france-1940",
   "perCell": 30,
   "grid": {
