@@ -30,7 +30,7 @@ The game's rules today use six of these; `cavalry` and `artillery` are drawn rea
 - Draw `body` as a union: first every body path with an ink stroke (`#14171b`, width 2.4), then every body path filled. That gives one clean outline with no seams where shapes overlap.
 - Nothing is thinner than 1.4 grid units except parachute rigging, because one grid unit is about 0.7 px at the default zoom.
 
-Nation tells: German coal-scuttle helmet, panzer and half-track; French Adrian helmet with crest, Char B1; British Brodie helmet, Matilda II and universal carrier; Belgian Adrian with a long peak, light tank; Dutch round M1928 helmet, Landsverk armoured car. Paint is horizon blue (French), khaki (British), olive khaki (Belgian), grey-green (Dutch) and field grey (German).
+Nation tells: German coal-scuttle helmet, panzer and half-track; French Adrian helmet with crest, Char B1; British Brodie helmet, Matilda II and universal carrier; Belgian Adrian with a long peak, light tank; Dutch round M1928 helmet, Landsverk armoured car. Paint is 1940 mustard khaki (French; horizon blue was the 1914-18 colour), khaki (British), olive khaki (Belgian), grey-green (Dutch) and field grey (German).
 
 ## Sizes and the zoom switch
 

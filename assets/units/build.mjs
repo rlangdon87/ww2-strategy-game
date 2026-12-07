@@ -114,7 +114,7 @@ h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:30px 0 4px}p{margin:2p
 .row{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}.cap{font-size:12px;color:#6b604f;margin:4px 0 2px}
 </style></head><body>
 <h1>Unit art: figurines and tiles</h1>
-<p>Look D, the zoom hybrid. Zoomed in (zoom 2.6 and up) each unit is figurines on a side-coloured base with a nameplate: one big figure plus strength pips near the switch zoom, and one figure per strength step from about zoom 4.5. Zoomed out it becomes a bold hex tile with a white silhouette and the nation's mark. Germans face west, Allies face east. Grey bases and tiles are German; blue are Allied. The figure's paint and helmet say which ally: horizon blue French, khaki British (Brodie helmet), olive Belgian, grey-green Dutch.</p>
+<p>Look D, the zoom hybrid. Zoomed in (zoom 2.6 and up) each unit is figurines on a side-coloured base with a nameplate: one big figure plus strength pips near the switch zoom, and one figure per strength step from about zoom 4.5. Zoomed out it becomes a bold hex tile with a white silhouette and the nation's mark. Germans face west, Allies face east. Grey bases and tiles are German; blue are Allied. The figure's helmet and paint say which ally: mustard khaki French (Adrian helmet with crest), khaki British (Brodie helmet), olive Belgian, grey-green Dutch.</p>
 <h2>Figurines, close up</h2>${bigGrid('fig')}
 <h2>Tiles, close up</h2>${bigGrid('tile')}
 <h2>States</h2><p>Reference only: the game keeps its own state rules. A gold ring is selected, grey is done, a dashed orange ring and a toppled figure is disrupted. Strength shows as figures left, with pale dots for the steps lost.</p>${states()}
