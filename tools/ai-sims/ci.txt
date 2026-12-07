@@ -1,4 +1,5 @@
 # AI lane sims batch (see .github/workflows/ai-sims.yml). One batch per line: <games per plan pairing> <config> ...
-# Montcornet follow-up: "nohold" = Gamelin's tanks guard towns from the start; "pr77" = also his signature on any threatened city (as merged in PR 77).
-10 scn=quick scn=quick,tune=tankGuard:1,label=quick-nohold scn=quick,tune=tankGuard:1;rigidAnyCity:true,label=quick-pr77 scn=quick,cmdA=georges scn=quick,diff=normal scn=quick,diff=normal,tune=tankGuard:1;rigidAnyCity:true,label=quick-normal-pr77 scn=quick,diffG=normal,diffA=easy scn=quick,diffG=normal,diffA=easy,tune=tankGuard:1;rigidAnyCity:true,label=quick-Gnormal-Aeasy-pr77
-4 scn=campaign scn=campaign,tune=tankGuard:1;rigidAnyCity:true,label=campaign-pr77 scn=campaign,cmdA=georges scn=campaign,diffG=normal,diffA=easy scn=campaign,diffG=normal,diffA=easy,tune=tankGuard:1;rigidAnyCity:true,label=campaign-Gnormal-Aeasy-pr77 scn=campaign,diff=normal
+# After PR 83: a bigger check of the campaign, including the wider-war lane's pairing (German Normal, Allied Easy).
+# "pr77" = Gamelin's tanks guard towns from the start and his signature fires on any threatened city (as in PR 77).
+12 scn=campaign,diffG=normal,diffA=easy scn=campaign,diffG=normal,diffA=easy,tune=tankGuard:1;rigidAnyCity:true,label=campaign-Gnormal-Aeasy-pr77
+8 scn=campaign scn=campaign,tune=tankGuard:1;rigidAnyCity:true,label=campaign-pr77
