@@ -1,6 +1,6 @@
 // Music: the main theme (about 48 s) and two short end-of-battle stings. An original march in D minor for a
 // small synthetic band: horn melody, low brass and strings, field drum, timpani. Written out note by note here.
-import { N, white, osc, env, decay, lp, hp, bp, mul, gain, sum, mixAt, fade, reverb, pan, midi, shape, cents } from './synth.mjs';
+import { N, white, osc, env, decay, filter, lp, hp, bp, mul, gain, sum, mixAt, fade, reverb, pan, midi, shape, cents } from './synth.mjs';
 import { brass, struck } from './sfx.mjs';
 
 // ---------- instruments ----------
@@ -119,6 +119,20 @@ export const MUSIC = {
       },
     });
     return master(s);
+  },
+  // A hidden reserve revealed: a counter flicked over onto the map table, then a short low brass and timpani
+  // sting on B-flat over D (a surprise, not an alarm). An effect, catalogued on the sfx bus in build.mjs; it lives
+  // here because it uses the band's instruments.
+  reveal(r) {
+    const len = 0.85, n = N(len), x = new Float32Array(n), fl = N(0.07);
+    mixAt(x, mul(filter(white(fl, r), 'bp', (t) => 1800 + 2600 * (t / 0.07), 1.1), env(fl, [[0, 0], [0.04, 1], [0.07, 0]])), 0, 0.35);
+    mixAt(x, mul(bp(white(N(0.08), r), 1200, 0.7), decay(N(0.08), 0.012, 0.0008)), 0.07, 0.9);
+    mixAt(x, struck(r, 0.15, 520, [[1, 0.04, 1], [2.76, 0.02, 0.5], [5.4, 0.01, 0.25]], { tone: 3500, dur: 0.002 }), 0.07, 0.6);
+    const t0 = 0.1;
+    mixAt(x, timpani(r, midi(38), 0.9, len - t0), t0, 0.7);
+    for (const [m, g] of [[50, 0.3], [58, 0.22], [62, 0.2], [65, 0.16]]) mixAt(x, brass(r, midi(m), 0.3, { bright: 0.55, vib: 0, attack: 0.03, release: 0.2, scoop: 0.5 }), t0, g);
+    const [L, R] = reverb(fade(x, 0, 0.3), { room: 0.6, damp: 0.5, wet: 0.18, tail: 0.12 });
+    return [fade(L, 0, 0.12), fade(R, 0, 0.12)];
   },
   // Victory: the opening call in D major, bright, with a cymbal.
   victory(r) {
