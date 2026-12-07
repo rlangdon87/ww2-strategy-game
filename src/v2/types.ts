@@ -61,10 +61,14 @@ export interface NationState {
   status: 'active' | 'surrendered' | 'conquered';
   capital?: string;
   mobilisation: Mobilisation;
+  /** The season this power went to total war: its income climbs over two seasons (see rules.mobilisation.total). */
+  totalSince?: number;
   /** National will 0-10, or null where it is not tracked yet. */
   will: number | null;
   /** Will lost when the capital falls (design: Paris -3). */
   capitalLostWill: number;
+  /** Share of every loss of will it actually takes (absent = all of it). Will can then sit on halves. */
+  willLossShare?: number;
   /** Unspent Industry points carried between seasons. */
   bank: number;
   /** Last season's income, for the briefing and the AI. */
@@ -147,6 +151,15 @@ export interface EconomyState {
   agreements?: TradeAgreement[];
   /** Events a card set off for a later season, which happen with their chance (absent in older saves). */
   pending?: PendingEvent[];
+  /** Seasons a power spent its Major offensive on a card instead (Norway). */
+  noMajor?: { nation: string; turn: number; why: string }[];
+  /** Gold reserves before Lend-Lease, in IP (absent in older saves: no gold rule). */
+  gold?: Record<string, number>;
+  /** The season Lend-Lease begins, drawn at the start and not shown to the player. */
+  lendLeaseTurn?: number;
+  /** Factories moved east: the region pays nothing the season they move, `leftBehind` of its industry after that,
+   *  and its nation draws `share` of the industry from the east from the next season on, wherever the front goes. */
+  evacuated?: { region: string; nation: string; turn: number; share: number; leftBehind: number; card: string }[];
 }
 
 /**

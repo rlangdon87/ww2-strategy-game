@@ -50,18 +50,23 @@ describe('v2 Industry-points economy', () => {
     expect(incomeFor(s, world.map, world.rules, world.scenario, 'uk').total).toBe(base);
   });
 
-  it('cuts German industry by a fifth without Swedish ore, by route and season', () => {
+  it('cuts German industry by a tenth in winter without Swedish ore: Narvik held by the enemy, or the Leads mined', () => {
     const world = miniWorld();
     const s = miniState(world);
     expect(resourceAccess(s, world.map, world.scenario, 'germany').iron).toBe(true);
-    // Summer route: the Royal Navy dominates the North Sea.
+    // Summer: the ore crosses the Baltic, out of the enemy's reach, whoever rules the North Sea.
     s.units.push({ id: 'rn', nation: 'uk', kind: 'fleet', strength: 4, full: 4, location: 'north_sea' });
-    expect(resourceAccess(s, world.map, world.scenario, 'germany').iron).toBe(false);
-    expect(incomeFor(s, world.map, world.rules, world.scenario, 'germany').total).toBe(Math.round(16 * 0.8 * 0.35));
+    expect(resourceAccess(s, world.map, world.scenario, 'germany').iron).toBe(true);
     // Winter route through Narvik is open while Narvik is neutral, closed once the Allies hold it.
     s.turn = 2;
     expect(resourceAccess(s, world.map, world.scenario, 'germany').iron).toBe(true);
     s.regions.narvik.controller = 'uk';
+    expect(resourceAccess(s, world.map, world.scenario, 'germany').iron).toBe(false);
+    expect(incomeFor(s, world.map, world.rules, world.scenario, 'germany').total).toBe(Math.round(16 * 0.9 * 0.35));
+    // Or closed by mines in neutral waters.
+    s.regions.narvik.controller = 'sweden';
+    expect(resourceAccess(s, world.map, world.scenario, 'germany').iron).toBe(true);
+    s.flags['leads-mined'] = true;
     expect(resourceAccess(s, world.map, world.scenario, 'germany').iron).toBe(false);
   });
 

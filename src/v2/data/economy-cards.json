@@ -1,5 +1,5 @@
 {
-  "_readme": "Economic cards for the wider war (design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). A card is dealt to `nation` in a season between `from` and `to` while `if` holds (same conditions as scenario events) and, if `seasons` is given, only in those seasons; at most one card per power per season (highest `priority` first, then the one whose window closes first). `repeat`: once, or every season it qualifies. The player picks option a or b; a card left unanswered takes `default`. Effects: income (IP each season for `seasons` seasons, this one first), reinforce (strength points of a unit kind joining the nation's army groups in or nearest the first held region of `near`, `delay` seasons from now), demobilise (strength points of a unit kind sent home from the biggest army groups away from the enemy, never below one), agreement (a trade agreement for `seasons` seasons: the buyer gets `imports` IP a season and pays `cost`, the seller gets `sellerGain`; with `suspendChance` the seller may suspend it each season after the first, and then the buyer loses `shortage` IP a season and its trade with the seller until it ends; it ends if the two go to war; a new one replaces the old), event (a scenario-style event, now when `delay` is 0, else `delay` seasons later with `chance`, if `if` still holds), occupation (the share of an occupied nation's industry its occupier draws, moving by `step` at the end of each season between min and max; the rules' occupiedIndustryShare otherwise). `ai.a` is the chance the computer picks option a. `history` is the one line on what really happened, with its `source`. Each card's two options are worth about the same in IP over the seasons they last, so the cards change the shape of a war, not its balance.",
+  "_readme": "Economic cards for the wider war (design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). A card is dealt to `nation` in a season between `from` and `to` while `if` holds (same conditions as scenario events) and, if `seasons` is given, only in those seasons, and, with `requires`, only while a power still has gold before Lend-Lease or industry the enemy threatens; at most one card per power per season (highest `priority` first, then the one whose window closes first). `repeat`: once, or every season it qualifies. The player picks option a or b; a card left unanswered takes `default`. Effects: income (IP each season for `seasons` seasons, this one first), reinforce (strength points of a unit kind joining the nation's army groups in or nearest the first held region of `near`, `delay` seasons from now), demobilise (strength points of a unit kind sent home from the biggest army groups away from the enemy, never below one), agreement (a trade agreement for `seasons` seasons: the buyer gets `imports` IP a season and pays `cost`, the seller gets `sellerGain`; with `suspendChance` the seller may suspend it each season after the first, and then the buyer loses `shortage` IP a season and its trade with the seller until it ends; it ends if the two go to war; a new one replaces the old), event (a scenario-style event, now when `delay` is 0, else `delay` seasons later with `chance`, if `if` still holds), gold (up to `amount` IP from the power's gold reserve, this season), evacuate (the power's `regions` richest threatened regions move their factories east: nothing from them this season, `leftBehind` of their industry for whoever holds them after, and `share` of it paid to the power from the east from next season, wherever the front goes), fleetLosses (a share of every fleet's strength), noMajor (the power's Major offensive this season is spent on the card), occupation (the share of an occupied nation's industry its occupier draws, moving by `step` at the end of each season between min and max; the rules' occupiedIndustryShare otherwise). `ai.a` is the chance the computer picks option a. `history` is the one line on what really happened, with its `source`. Each card's two options are worth about the same in IP over the seasons they last, so the cards change the shape of a war, not its balance.",
   "cards": [
     {
       "id": "deliveries-to-stalin",
@@ -161,6 +161,139 @@
       "source": "Romania in World War II (en.wikipedia.org/wiki/Romania_in_World_War_II); Deutsches Historisches Museum, LeMO: Rumänien (dhm.de/lemo/kapitel/zweiter-weltkrieg/kriegsverlauf/rumaenien)"
     },
     {
+      "id": "narvik",
+      "name": "The Narvik ore route",
+      "nation": "germany",
+      "repeat": "once",
+      "from": "1940-spring",
+      "to": "1940-spring",
+      "if": {
+        "alignment": {
+          "norway": "neutral"
+        },
+        "status": {
+          "norway": "active"
+        }
+      },
+      "question": "In winter Swedish ore reaches Germany only by Narvik and the Norwegian coast, and the Allies are eyeing it. Take Norway first?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Secure Norway",
+          "text": "Take Norway before the Allies do: the winter ore route is safe. Two armies' worth of troops stay behind to hold it, and the fleet loses a third of its strength.",
+          "effects": [
+            {
+              "kind": "event",
+              "id": "weserubung",
+              "chance": 1,
+              "delay": 0,
+              "text": "Germany occupies Norway in surprise landings from the sea and the air.",
+              "then": {
+                "control": {
+                  "south_norway": "germany",
+                  "north_norway": "germany"
+                }
+              }
+            },
+            {
+              "kind": "fleetLosses",
+              "nation": "germany",
+              "share": 0.34
+            },
+            {
+              "kind": "demobilise",
+              "nation": "germany",
+              "unit": "infantry",
+              "count": 2
+            }
+          ]
+        },
+        "b": {
+          "label": "Trust neutral Norway",
+          "text": "Spend nothing. But if the Allies mine Norway's coastal waters, the winter ore stops while Norway stays neutral.",
+          "effects": []
+        }
+      },
+      "ai": {
+        "a": 0.5
+      },
+      "history": "Hitler ordered the invasion of Norway on 1 March 1940. The Allies mined Norwegian waters on 8 April; Germany invaded the next day and lost ten destroyers at Narvik, half its destroyer force.",
+      "source": "Operation Wilfred (en.wikipedia.org/wiki/Operation_Wilfred); The Norwegian campaign, 1940 (historyofwar.org/articles/wars_norway_1940.html); Swedish iron ore during World War II (en.wikipedia.org/wiki/Swedish_iron-ore_industry_during_World_War_II)"
+    },
+    {
+      "id": "mine-the-leads",
+      "name": "Mine the Leads",
+      "nation": "uk",
+      "repeat": "once",
+      "priority": 1,
+      "from": "1940-spring",
+      "to": "1940-autumn",
+      "if": {
+        "alignment": {
+          "norway": "neutral"
+        },
+        "status": {
+          "norway": "active"
+        },
+        "flags": {
+          "leads-mined": false
+        }
+      },
+      "question": "German ore ships sail down Norway's coast inside its neutral waters. Mine them, and risk pushing Germany into Norway?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Mine the Leads",
+          "text": "Lay mines in Norway's coastal waters: Germany's winter ore stops while Norway stays neutral. Germany will probably answer by invading Norway.",
+          "effects": [
+            {
+              "kind": "event",
+              "id": "leads-mined",
+              "chance": 1,
+              "delay": 0,
+              "text": "The Royal Navy mines Norway's coastal waters.",
+              "then": {
+                "flags": {
+                  "leads-mined": true
+                }
+              }
+            },
+            {
+              "kind": "event",
+              "id": "germany-answers-in-norway",
+              "chance": 0.75,
+              "delay": 1,
+              "text": "Germany answers the British mines by occupying Norway.",
+              "if": {
+                "alignment": {
+                  "norway": "neutral"
+                },
+                "status": {
+                  "norway": "active"
+                }
+              },
+              "then": {
+                "control": {
+                  "south_norway": "germany",
+                  "north_norway": "germany"
+                }
+              }
+            }
+          ]
+        },
+        "b": {
+          "label": "Respect Norway's neutrality",
+          "text": "Leave Norway's waters alone. The ore keeps coming, but Norway stays out of the war.",
+          "effects": []
+        }
+      },
+      "ai": {
+        "a": 0.5
+      },
+      "history": "The Royal Navy mined the Leads off Norway on 8 April 1940 (Operation Wilfred). Germany, which had already planned its invasion, landed the next morning.",
+      "source": "Operation Wilfred (en.wikipedia.org/wiki/Operation_Wilfred); Swedish iron ore during World War II (en.wikipedia.org/wiki/Swedish_iron-ore_industry_during_World_War_II)"
+    },
+    {
       "id": "plunder-or-harness",
       "name": "Plunder or harness France",
       "nation": "germany",
@@ -289,6 +422,81 @@
       },
       "history": "In early July 1940 Germany shifted output to the air and sea war on Britain. After 31 July Hitler reversed it and ordered 40 more divisions and twice the panzer divisions for the East.",
       "source": "Hitlers Entschluss zum Ostfeldzug, Aus Politik und Zeitgeschichte (bpb.de/shop/zeitschriften/apuz/archiv/525974/hitlers-entschluss-zum-ostfeldzug)"
+    },
+    {
+      "id": "britains-gold",
+      "name": "Britain's gold",
+      "nation": "uk",
+      "repeat": "seasonal",
+      "requires": {
+        "goldBeforeLendLease": "uk"
+      },
+      "question": "Britain pays gold for every shipload from America, and the reserve is running down. Spend some on the war now, or keep it for imports until America lends?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Spend gold",
+          "text": "+3 IP this season from the reserve. If the gold runs out before Lend-Lease begins, imports stop until it does.",
+          "effects": [
+            {
+              "kind": "gold",
+              "nation": "uk",
+              "amount": 3
+            }
+          ]
+        },
+        "b": {
+          "label": "Save it",
+          "text": "Keep the gold for imports. Nobody knows when America will start lending: winter 1940 at the earliest, summer 1941 at the latest.",
+          "effects": []
+        }
+      },
+      "ai": {
+        "a": 0.5
+      },
+      "history": "Britain's gold and dollar reserves fell from £492 million in September 1939 to £66 million by March 1941, nearly all of it spent on American goods. Lend-Lease began that month.",
+      "source": "Bank of England, 1939-1945, part II chapter IV (bankofengland.co.uk/-/media/boe/files/archive/ww/boe-1939-1945-partii-chapteriv.pdf); Cash and carry (en.wikipedia.org/wiki/Cash_and_carry_(World_War_II)); Lend-Lease (en.wikipedia.org/wiki/Lend-Lease)"
+    },
+    {
+      "id": "evacuate-factories",
+      "name": "Evacuate the factories",
+      "nation": "ussr",
+      "repeat": "seasonal",
+      "requires": {
+        "threatenedIndustry": "ussr"
+      },
+      "if": {
+        "alignment": {
+          "ussr": "allies"
+        }
+      },
+      "question": "The enemy is closing on Soviet industry. Load the factories onto trains for the Urals, or keep them working where they are?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Evacuate",
+          "text": "The two richest threatened regions stop work this season while their factories move east. From next season three quarters of their output comes back from the Urals, wherever the front goes; the enemy finds a quarter left.",
+          "effects": [
+            {
+              "kind": "evacuate",
+              "nation": "ussr",
+              "regions": 2,
+              "share": 0.75,
+              "leftBehind": 0.25
+            }
+          ]
+        },
+        "b": {
+          "label": "Hold production",
+          "text": "Full output while the regions hold. If one falls, its factories are lost to the Soviet Union and work for the enemy.",
+          "effects": []
+        }
+      },
+      "ai": {
+        "a": 0.75
+      },
+      "history": "From 24 June 1941 the Soviet Union moved 2,593 enterprises east, most of them between July and December. Output halved that winter and recovered from March 1942.",
+      "source": "Evacuation in the Soviet Union (en.wikipedia.org/wiki/Evacuation_in_the_Soviet_Union); Soviet industry in World War II (en.wikipedia.org/wiki/Soviet_industry_in_World_War_II)"
     }
   ]
 }

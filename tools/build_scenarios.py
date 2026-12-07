@@ -937,6 +937,256 @@ for _scn in (campaign, quick):
     _scn["sides"]["allied"]["commander"] = CMD_GAMELIN
     _scn["commanders"] = {"german": [CMD_RUNDSTEDT, CMD_GUDERIAN], "allied": [CMD_GAMELIN, CMD_GEORGES]}
 
+
+# ---------- Commander play: formations, generals' traits, "your call" deck, plain plan names (history lane) ----------
+# For "Command the front" (designs/engine-api/operations.md, step 1 groundwork). Text and structure only: nothing here
+# changes play until the engine and screens wire it. Field names proposed to the engine lane: ScenarioUnit.army,
+# Scenario.formations, Scenario.callDeck, plan.plainName/codename/goals/operations.
+def F(id, side, level, name, plain, commander, trait, parent=None, request=None, note=None, voice=None, call=None):
+    assert 2 <= len(trait.split()) <= 4, (id, trait)
+    d = {"id": id, "side": side, "level": level, "name": name, "plainName": plain, "commander": commander, "trait": trait}
+    if parent: d["parent"] = parent
+    if request:
+        d["request"] = {"text": request[0], "date": request[1], "voice": voice or commander.split()[-1]}
+        if call: d["request"]["call"] = call
+    if note: d["note"] = note
+    return d
+
+FORMATIONS = [
+    # Germany, 10 May 1940
+    F("de-agb", DE, "army group", "Army Group B", "The northern army group", "Fedor von Bock", "wants the main effort",
+      request=("Bock asks to keep his panzers for the drive on Dunkirk", None)),
+    F("de-18a", DE, "army", "18th Army", "German 18th Army (Holland)", "Georg von Küchler", "fast and ruthless", "de-agb"),
+    F("de-6a", DE, "army", "6th Army", "German 6th Army (Belgium)", "Walter von Reichenau", "relentless attacker", "de-agb"),
+    F("de-aga", DE, "army group", "Army Group A", "The Ardennes army group", "Gerd von Rundstedt", "guards his flanks",
+      request=("Rundstedt asks to halt the panzers on the Aa canal", "24 May"), call="call-haltorder"),
+    F("de-4a", DE, "army", "4th Army", "German 4th Army (Meuse at Dinant)", "Günther von Kluge", "careful about flanks", "de-aga",
+      request=("Rommel asks to drive on through the night", "16 May"), voice="Rommel",
+      note="Rommel's 7th Panzer (XV Panzer Corps) drove on through the night of 16-17 May to Le Cateau. Kluge himself proposed closing up the tanks on 23 May, which led to the halt order."),
+    F("de-kleist", DE, "army", "Panzergruppe Kleist", "Kleist's tanks", "Ewald von Kleist", "halts to close up", "de-aga",
+      request=("Guderian asks to ignore the halt and drive on", "17 May"), voice="Guderian", call="call-halt1",
+      note="Panzer group of three corps, under Army Group A. Kleist halted his corps on 16-17 May; Guderian (XIX Panzer Corps) \"won't stop\", so the request is in his voice: he offered to resign on 17 May and went on as a 'reconnaissance in force'."),
+    F("de-12a", DE, "army", "12th Army", "German 12th Army (behind Kleist)", "Wilhelm List", "keeps up the pace", "de-aga"),
+    F("de-16a", DE, "army", "16th Army", "German 16th Army (southern hinge)", "Ernst Busch", "guards the hinge", "de-aga"),
+    F("de-agc", DE, "army group", "Army Group C", "The Westwall army group", "Wilhelm von Leeb", "doubts the offensive"),
+    F("de-1a", DE, "army", "1st Army", "German 1st Army (Saar)", "Erwin von Witzleben", "holds the Westwall", "de-agc"),
+    F("de-okh", DE, "army", "OKH reserve", "The army's reserve", "Franz Halder", "feeds the breakthrough",
+      note="Reserve corps released by the army high command (Brauchitsch, chief of staff Halder)."),
+    # Allies, 10 May 1940
+    F("fr-ne", AL, "army group", "North-East Front", "French high command in the field", "Alphonse Georges", "shaken by Sedan",
+      note="Under Gamelin (Vincennes) until 19 May, then Weygand. Commands the three French army groups."),
+    F("fr-ag1", AL, "army group", "1st Army Group", "French 1st Army Group (north)", "Gaston Billotte", "stretched too thin", "fr-ne",
+      note="Billotte coordinated the British and Belgians too. He was fatally injured in a car crash on 21 May; Blanchard took over."),
+    F("fr-7a", AL, "army", "7th Army", "French 7th Army", "Henri Giraud", "rushes far forward", "fr-ag1",
+      note="To Breda under Plan D; Giraud left for the 9th Army on 15 May and was captured on 19 May. Re-formed on the Somme under Frère."),
+    F("uk-bef", AL, "army", "British Expeditionary Force", "Gort's British army", "Lord Gort", "guards his army", "fr-ag1",
+      request=("Gort asks to fall back on the coast", "25 May"), call="call-gort"),
+    F("fr-1a", AL, "army", "1st Army", "French 1st Army (Gembloux)", "Georges Blanchard", "fights where placed", "fr-ag1"),
+    F("fr-9a", AL, "army", "9th Army", "French 9th Army (Meuse)", "André Corap", "slow to react", "fr-ag1",
+      request=("Corap asks to fall back from the Meuse", "15 May"), call="call-meuse"),
+    F("fr-2a", AL, "army", "2nd Army", "French 2nd Army (Sedan)", "Charles Huntziger", "shields the Maginot", "fr-ag1",
+      request=("Huntziger asks to swing back and cover Verdun", "14 May")),
+    F("fr-ag2", AL, "army group", "2nd Army Group", "French 2nd Army Group (Maginot)", "André-Gaston Prételat", "trusts the forts", "fr-ne"),
+    F("fr-3a", AL, "army", "3rd Army", "French 3rd Army (Metz)", "Charles Condé", "stays in the forts", "fr-ag2"),
+    F("fr-4a", AL, "army", "4th Army", "French 4th Army (Saar)", "Édouard Réquin", "holds the line", "fr-ag2"),
+    F("fr-gqg", AL, "army", "GQG reserve", "The French general reserve", "Maurice Gamelin", "commits too late", "fr-ne",
+      request=("De Gaulle asks to attack at Montcornet at once", "17 May"), voice="de Gaulle", call="call-montcornet",
+      note="Armoured and motorised reserves sent forward from 13 May."),
+    F("fr-6a", AL, "army", "6th Army", "French 6th Army (the gap)", "Robert Touchon", "plugs the gap", "fr-ne",
+      note="Formed from 15 May to close the breach between the 9th and 2nd Armies."),
+    F("fr-10a", AL, "army", "10th Army", "French 10th Army (Somme)", "Robert Altmayer", "fights on the Somme", "fr-ne",
+      note="Formed on the lower Somme at the end of May (3rd Army Group, Besson)."),
+    F("fr-wey", AL, "army group", "Weygand Line armies", "The Weygand Line", "Maxime Weygand", "fights for time",
+      note="3rd Army Group (Besson) and 4th Army Group (Huntziger) on the Somme and the Aisne from late May."),
+    F("be-army", AL, "army", "Belgian Army", "King Leopold's army", "King Leopold III", "Belgium comes first",
+      request=("Leopold asks the Allies to cover the Lys", "26 May"), voice="Leopold", note="Its surrender on 28 May was the King's decision: an event, not a card."),
+    F("nl-army", AL, "army", "Dutch Field Army", "Winkelman's army", "Henri Winkelman", "holds Fortress Holland",
+      note="Surrender on 14-15 May after the bombing of Rotterdam: an event."),
+]
+ARMY_OF = {
+    "g-x": "de-18a", "g-xxvi": "de-18a", "g-9pz": "de-18a",
+    "g-ix": "de-6a", "g-iv": "de-6a", "g-xi": "de-6a", "g-xvi": "de-6a", "g-xxvii": "de-6a", "g-hq-b": "de-agb",
+    "g-viii": "de-4a", "g-v": "de-4a", "g-ii": "de-4a", "g-xv": "de-4a",
+    "g-iii": "de-12a", "g-xviii": "de-12a", "g-vi": "de-12a",
+    "g-xli": "de-kleist", "g-xix": "de-kleist", "g-xiv": "de-kleist", "g-hq-kleist": "de-kleist",
+    "g-vii": "de-16a", "g-xiii": "de-16a", "g-xxiii": "de-16a",
+    "g-1a": "de-1a", "g-xl": "de-okh", "g-xliv": "de-okh", "g-xxxix": "de-okh",
+    "a-nl1": "nl-army", "a-nl2": "nl-army", "a-nl3": "nl-army", "a-nl4": "nl-army",
+    "a-be-lg": "be-army", "a-be-nm": "be-army", "a-be1": "be-army", "a-be2": "be-army", "a-be3": "be-army", "a-be4": "be-army",
+    "a-be5": "be-army", "a-be6": "be-army", "a-be7": "be-army", "a-be-cav": "be-army", "a-be-ch": "be-army",
+    "a-1dlm": "fr-7a", "a-7-i": "fr-7a", "a-7-xvi": "fr-7a", "a-7-xxiii": "fr-7a",
+    "a-bef1": "uk-bef", "a-bef2": "uk-bef", "a-bef3": "uk-bef", "a-bef-arm": "uk-bef",
+    "a-cc": "fr-1a", "a-1-iii": "fr-1a", "a-1-iv": "fr-1a", "a-1-v": "fr-1a",
+    "a-9-ii": "fr-9a", "a-9-xi": "fr-9a", "a-9-xli": "fr-9a",
+    "a-2-x": "fr-2a", "a-2-xviii": "fr-2a", "a-xxi": "fr-2a", "a-3dcr": "fr-2a", "a-mag1": "fr-2a",
+    "a-2-col": "fr-3a", "a-mag2": "fr-3a", "a-mag3": "fr-3a", "a-3-xxiv": "fr-3a", "a-3-xlii": "fr-3a", "a-3-vi": "fr-3a",
+    "a-4-xx": "fr-4a",
+    "a-1dcr": "fr-gqg", "a-2dcr": "fr-gqg", "a-4dcr": "fr-gqg",
+    "a-6a": "fr-6a", "a-6a-vii": "fr-6a", "a-10a": "fr-10a", "a-wey1": "fr-wey", "a-wey2": "fr-wey",
+    "a-hq-1": "fr-ag1", "a-hq-2": "fr-ag2",
+}
+# Notes on placements: 1re DCR went to the 9th Army (Flavion, 15 May) and 2e DCR was split up between the 9th and 6th
+# Armies, both from the GQG reserve. British 1st Armoured Division landed after the cut and fought with the French 10th
+# Army on the Somme. Montmedy sector: placed with the 2nd Army (check).
+
+def CALL(id, side, who, date, turn, title, a, b, hist, history, card=None, when=None, whenText=None):
+    d = {"id": id, "side": side, "who": who, "date": date, "turn": turn, "title": title,
+         "options": [{"label": a, "historical": hist == "a"}, {"label": b, "historical": hist == "b"}], "history": history}
+    if card: d["card"] = card
+    if when: d["when"] = when
+    if whenText: d["whenText"] = whenText
+    return d
+
+CALL_DECK = [
+    # Germany
+    CALL("call-sedan", DE, "Kleist", "13 May", 2, "Cross at Sedan today?", "Cross this afternoon with what is there",
+         "Wait a day for the guns and infantry", "a",
+         "Kleist ordered the crossing for 4 p.m. on 13 May, with the artillery still on the roads; the Stukas stood in for the guns.", when={"germanNear": {"places": ["Sedan"], "radius": 1, "mech": True}, "turnTo": 3}, whenText="German tanks reach the Meuse at Sedan"),
+    CALL("call-stonne", DE, "Guderian", "14 May", 2, "Turn west, or guard the flank?", "Turn west with two divisions, leave 10th Panzer at Stonne",
+         "Turn west with everything", "a",
+         "Guderian left 10th Panzer and Grossdeutschland on the Stonne heights and drove west with 1st and 2nd Panzer.", card="stonne", when={"germanNear": {"places": ["Sedan"], "radius": 2, "mech": True}, "turnTo": 4}, whenText="German tanks are across the Meuse at Sedan"),
+    CALL("call-hoepner", DE, "Halder (OKH)", "16 May", 3, "Send the northern panzers south?", "Move XVI Panzer Corps to Army Group A",
+         "Keep it with Army Group B in Belgium", "a",
+         "OKH shifted the weight to the breakthrough: XVI Panzer Corps went south to join the drive to the coast.", card="hoepner", when={"germanNear": {"places": ["Laon", "Sedan"], "radius": 3, "mech": True}, "unitOnMap": "g-xvi"}, whenText="The breakthrough is open and XVI Panzer is still in Belgium"),
+    CALL("call-halt1", DE, "Kleist, backed by Hitler", "17 May", 3, "The first halt", "Halt on the Oise and close up",
+         "Let the panzers run", "a",
+         "Kleist halted Guderian on 17 May; Hitler confirmed it at Bastogne the same day. Guderian went on as a 'reconnaissance in force'.", card="halt1", when={"germanNear": {"places": ["Laon"], "radius": 4, "mech": True}, "turnFrom": 3}, whenText="German tanks are well past the Meuse, near the Oise"),
+    CALL("call-wheel", DE, "Halder (OKH)", "20 May", 4, "Wheel north, or strike south?", "Wheel north to the Channel ports",
+         "Turn south across the Somme", "a",
+         "After Abbeville fell on 20 May the panzers turned north for Boulogne, Calais and Dunkirk.", card="wheel", when={"germanNear": {"places": ["Abbeville", "Amiens"], "radius": 2, "mech": True}}, whenText="German tanks reach the Somme or the sea"),
+    CALL("call-arras", DE, "Rundstedt", "22 May", 5, "After Arras", "Pause a day to secure the flank",
+         "Drive on to the ports at once", "a",
+         "The British counterattack at Arras on 21 May made Rundstedt and Kleist cautious; the drive on the ports lost a day.", when={"germanNear": {"places": ["Arras"], "radius": 2, "mech": True}}, whenText="German tanks are beside Arras"),
+    CALL("call-haltorder", DE, "Rundstedt", "24 May", 5, "The halt order", "Halt on the Aa canal",
+         "Push on to Dunkirk", "a",
+         "Rundstedt halted the panzers on 24 May and Hitler upheld him until 26 May; the Allies used the time to build the Dunkirk perimeter.", card="haltorder", when={"germanNear": {"places": ["Dunkirk", "Calais"], "radius": 4, "mech": True}, "alliedHolds": ["Dunkirk"]}, whenText="German tanks are close to Dunkirk while the Allies still hold it"),
+    CALL("call-fallrot", DE, "Brauchitsch (OKH)", "5 June", 9, "Fall Rot", "Attack south across the Somme and the Aisne now",
+         "Rest the panzers first", "a",
+         "Fall Rot began on 5 June on the Somme and on 9 June on the Aisne, a day after the last men left Dunkirk.", card="fallrot", when={"turnFrom": 8}, whenText="The northern pocket is finished (or late May has passed)"),
+    # Allies
+    CALL("call-breda", AL, "Gamelin", "10 May", 1, "Where does the 7th Army go?", "North to Breda and Antwerp",
+         "Keep it behind Sedan in reserve", "a",
+         "Gamelin's Breda variant (12 March) sent his best reserve army to Holland; Georges had asked to keep it back.", whenText="Opening turn"),
+    CALL("call-recon", AL, "Georges", "11-12 May", 1, "Believe the air reports?", "Treat the Ardennes columns as the main blow",
+         "Keep watching Belgium", "b",
+         "Allied pilots reported long columns in the Ardennes on 11-12 May; the high command still saw Belgium as the main front.", card="recon", when={"turnTo": 1}, whenText="First turn: columns seen in the Ardennes"),
+    CALL("call-3dcr", AL, "Flavigny", "14 May", 2, "Mass the tanks, or spread them?", "Mass 3e DCR and counterattack",
+         "Spread it out to block the roads", "b",
+         "General Flavigny split the 3e DCR into small blocking groups south of Sedan instead of counterattacking.", when={"germanNear": {"places": ["Sedan"], "radius": 1}, "turnTo": 3}, whenText="Germans across the Meuse at Sedan"),
+    CALL("call-meuse", AL, "Corap", "15 May", 2, "Hold the Meuse?", "Fall back to a stop line",
+         "Hold the Meuse at all costs", "a",
+         "Corap ordered the 9th Army back from the Meuse on the night of 14-15 May; the withdrawal broke up under the panzers.", when={"germanNear": {"places": ["Sedan", "Namur"], "radius": 2, "mech": True}, "turnTo": 4}, whenText="German tanks across the Meuse"),
+    CALL("call-dyle", AL, "Billotte", "16 May", 3, "Hold the Dyle or fall back?", "Fall back to the Escaut",
+         "Hold the Dyle", "a",
+         "With the Meuse broken behind them, the armies on the Dyle were ordered back to the Escaut from 16 May.", card="dyle", when={"germanNear": {"places": ["Laon", "Namur"], "radius": 3, "mech": True}, "alliedHolds": ["Brussels"]}, whenText="The Meuse is broken behind the Allied armies on the Dyle"),
+    CALL("call-dowding", AL, "Churchill's War Cabinet", "15-16 May", 3, "Send more fighters to France?", "Keep the last squadrons in Britain",
+         "Send them to France", "a",
+         "Dowding's letter of 16 May warned that more losses in France would leave Britain defenceless; the Cabinet held the squadrons back.", card="dowding", when={"germanNear": {"places": ["Sedan"], "radius": 3, "mech": True}, "turnFrom": 2, "turnTo": 4}, whenText="The Meuse front has broken"),
+    CALL("call-montcornet", AL, "de Gaulle", "17 May", 3, "Attack now?", "Attack the flank with what has arrived",
+         "Wait to assemble the whole division", "a",
+         "De Gaulle attacked at Montcornet on 17 May with an incomplete 4e DCR.", card="montcornet", when={"germanNear": {"places": ["Laon"], "radius": 3, "mech": True}, "unitOnMap": "a-4dcr"}, whenText="Panzers near Laon and the 4e DCR has arrived"),
+    CALL("call-weygand", AL, "Reynaud", "19 May", 4, "Replace Gamelin?", "Bring in Weygand", "Keep Gamelin", "a",
+         "Reynaud replaced Gamelin with Weygand on 19 May.", card="weygand", when={"germanNear": {"places": ["Laon", "Amiens"], "radius": 3, "mech": True}, "turnFrom": 3}, whenText="The breakthrough is deep and growing"),
+    CALL("call-arras-a", AL, "Gort", "21 May", 4, "Counterattack at Arras?", "Strike south of Arras",
+         "Hold the canal line", "a",
+         "Two British tank battalions and two infantry battalions attacked south of Arras on 21 May.", card="arras", when={"germanNear": {"places": ["Arras"], "radius": 2, "mech": True}, "alliedHolds": ["Arras"]}, whenText="German tanks pass Arras while the Allies still hold it"),
+    CALL("call-calais", AL, "Churchill", "25 May", 6, "Calais", "Fight to the last", "Evacuate the garrison", "a",
+         "Churchill ordered Calais held to the end; it fell on 26 May, tying down 10th Panzer.", card="calais", when={"germanNear": {"places": ["Calais"], "radius": 3, "mech": True}, "alliedHolds": ["Calais"]}, whenText="German tanks close on Calais"),
+    CALL("call-gort", AL, "Gort", "25 May", 6, "Gort's choice", "Attack south (the Weygand plan)",
+         "Plug the Belgian gap", "b",
+         "On 25 May Gort called off the attack south on his own authority and sent two divisions to close the gap left by the Belgians.", card="gort", when={"germanNear": {"places": ["Abbeville", "Calais"], "radius": 3, "mech": True}, "alliedHolds": ["Lille"]}, whenText="The Allies in the north are cut off and still hold Lille"),
+    CALL("call-paris", AL, "Weygand and the government", "11-13 June", 12, "Paris", "Declare it an open city",
+         "Defend it street by street", "a",
+         "The government decided on 11 June and declared Paris an open city on 12-13 June.", card="paris", when={"germanNear": {"places": ["Paris"], "radius": 8, "mech": True}, "alliedHolds": ["Paris"]}, whenText="German tanks within reach of Paris"),
+]
+EVENTS_NOT_CALLS = ["Dutch surrender (Winkelman, 14-15 May)", "Belgian surrender (King Leopold, 28 May)",
+                    "Bombing of Rotterdam (14 May: history only, never a support chip)"]
+
+def OP(name, job, place, army):
+    assert job in ("breakthrough", "pin", "take", "hold", "fallBack"), job
+    return {"name": name, "job": job, "place": place, "army": army}
+
+PLAN_NAMES = {
+    "g1": {"plainName": "Break through to the sea", "codename": "Sichelschnitt",
+           "goals": [{"text": "Cross the Meuse", "place": "Sedan"}, {"text": "Reach the sea", "place": "Abbeville"},
+                     {"text": "Trap them before Dunkirk", "place": "Dunkirk"}],
+           "operations": [OP("Break through at Sedan", "breakthrough", "Sedan", "de-kleist"),
+                          OP("Cross at Dinant", "breakthrough", "Namur", "de-4a"),
+                          OP("Race to the sea", "take", "Abbeville", "de-kleist"),
+                          OP("Draw them into Belgium", "pin", "Brussels", "de-6a"),
+                          OP("Take Holland", "take", "Rotterdam", "de-18a"),
+                          OP("Guard the southern flank", "hold", "Sedan", "de-16a")]},
+    "g2": {"plainName": "Head-on through Belgium", "codename": "Fall Gelb (first version)",
+           "goals": [{"text": "Break the Dyle line", "place": "Brussels"}, {"text": "Take Antwerp", "place": "Antwerp"},
+                     {"text": "Knock Belgium out", "place": None}],
+           "operations": [OP("Smash through Gembloux", "breakthrough", "Brussels", "de-6a"),
+                          OP("Take Antwerp", "take", "Antwerp", "de-18a"),
+                          OP("Take Holland", "take", "Rotterdam", "de-18a"),
+                          OP("Hold the Ardennes", "hold", "Sedan", "de-12a")]},
+    "g3": {"plainName": "Two thrusts: Sedan and Brussels", "codename": None,
+           "goals": [{"text": "Cross the Meuse", "place": "Sedan"}, {"text": "Take Brussels", "place": "Brussels"},
+                     {"text": "Meet at Lille", "place": "Lille"}],
+           "operations": [OP("Break through at Sedan", "breakthrough", "Sedan", "de-kleist"),
+                          OP("Break the Dyle line", "breakthrough", "Brussels", "de-6a"),
+                          OP("Take Holland", "take", "Rotterdam", "de-18a"),
+                          OP("Close on Lille", "take", "Lille", "de-kleist")]},
+    "a1": {"plainName": "Advance to the Dyle and Breda", "codename": "Plan D, Breda variant",
+           "goals": [{"text": "Hold the Dyle", "place": "Brussels"}, {"text": "Link up with the Dutch", "place": "Antwerp"},
+                     {"text": "Keep Namur", "place": "Namur"}],
+           "operations": [OP("Hold the Dyle", "hold", "Brussels", "uk-bef"),
+                          OP("Hold the Gembloux gap", "hold", "Namur", "fr-1a"),
+                          OP("Reach Breda", "take", "Antwerp", "fr-7a"),
+                          OP("Hold the Meuse", "hold", "Sedan", "fr-9a"),
+                          OP("Hold Sedan", "hold", "Sedan", "fr-2a")]},
+    "a2": {"plainName": "Advance to the Dyle, keep a reserve", "codename": "Plan D",
+           "goals": [{"text": "Hold the Dyle", "place": "Brussels"}, {"text": "Seal the hinge at Namur", "place": "Namur"},
+                     {"text": "Cover Laon and Reims", "place": "Laon"}],
+           "operations": [OP("Hold the Dyle", "hold", "Brussels", "uk-bef"),
+                          OP("Hold the Gembloux gap", "hold", "Namur", "fr-1a"),
+                          OP("Reserve behind the Meuse", "hold", "Laon", "fr-7a"),
+                          OP("Hold Sedan", "hold", "Sedan", "fr-2a")]},
+    "a3": {"plainName": "Hold the Escaut", "codename": "Plan E",
+           "goals": [{"text": "Hold the Escaut", "place": "Lille"}, {"text": "Keep the army whole", "place": None},
+                     {"text": "Hold Arras", "place": "Arras"}],
+           "operations": [OP("Hold the Escaut", "hold", "Lille", "uk-bef"),
+                          OP("Hold the line south of Lille", "hold", "Arras", "fr-1a"),
+                          OP("Delay in Belgium", "fallBack", "Brussels", "be-army"),
+                          OP("Hold Sedan", "hold", "Sedan", "fr-2a")]},
+}
+
+_fids = {f["id"] for f in FORMATIONS}
+for f in FORMATIONS:
+    assert f.get("parent") is None or f["parent"] in _fids, f["id"]
+_place_names = {p["name"] for p in campaign["places"]}
+for u in campaign["units"]:
+    assert u["id"] in ARMY_OF, f"{u['id']} has no army"
+    assert ARMY_OF[u["id"]] in _fids, u["id"]
+    u["army"] = ARMY_OF[u["id"]]
+    _f = next(f for f in FORMATIONS if f["id"] == u["army"])
+    assert _f["side"] == u["side"], u["id"]
+for side in (DE, AL):
+    for _p in campaign["plans"][side]:
+        _n = PLAN_NAMES[_p["id"]]
+        assert len(_n["goals"]) == 3, _p["id"]
+        for _g in _n["goals"]: assert _g["place"] is None or _g["place"] in _place_names, _g
+        for _o in _n["operations"]:
+            assert _o["place"] in _place_names and _o["army"] in _fids, _o
+            assert next(f for f in FORMATIONS if f["id"] == _o["army"])["side"] == side, _o
+        _p.update(_n)
+_card_ids = {c["id"] for c in campaign["cards"]}
+for _c in CALL_DECK:
+    assert _c.get("card") is None or _c["card"] in _card_ids, _c["id"]
+    assert 1 <= _c["turn"] <= campaign["turns"], _c["id"]
+campaign["formations"] = FORMATIONS
+for _f in FORMATIONS:
+    _r = _f.get("request")
+    if _r and _r.get("call"):
+        _c = next(c for c in CALL_DECK if c["id"] == _r["call"])
+        assert _c["side"] == _f["side"] and _c["date"] == _r["date"], _c["id"]
+        _c["request"] = _f["id"]   # one interruption: the general's request IS this turn's call
+campaign["callDeck"] = CALL_DECK
+campaign["callDeckEvents"] = EVENTS_NOT_CALLS
+
 check(campaign["units"]); check(quick["units"])
 for name, data in (("france-1940", campaign), ("sedan-1940", quick)):
     with open(f"src/data/{name}.json", "w") as f:
@@ -1316,7 +1566,7 @@ DK_CARDS = [
           "Panzer divisions cannot attack on T1; one extra German air strike on T1.", True),
       DKO("Push on", "The panzers attack now, but every panzer step lost counts against the battle for France that follows.",
           "No halt; panzer steps lost score double for the Allies."),
-      "Rundstedt halted the armour on 23 May and Hitler confirmed it on 24 May. He lifted the halt at 15:30 on 26 May."),
+      "On 23 May Kluge and Rundstedt paused the armour to close up; on 24 May Rundstedt halted it on the canal line and Hitler upheld him. He lifted the halt at 15:30 on 26 May."),
     C("dk-gort", AL, "Gort's hunch", "25 May", [1, 1],
       "The Belgians are giving way on the Lys and a gap is opening north of Ypres. The 5th and 50th Divisions are ready to attack south.",
       DKO("Plug the gap", "The 5th and 50th Divisions move to the Ypres-Comines canal at once.",

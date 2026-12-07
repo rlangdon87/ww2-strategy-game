@@ -123,9 +123,12 @@ function statusOf(c: Ctx, def: LifelineDef): LifelineStatus {
     flows = resourceAccess(c.state, c.map, c.scenario, nation).iron;
     if (!flows) {
       cutAt = canReach(c.state, nation, def.source) ? route.gate ?? def.source : def.source;
+      const mined = !!c.state.flags['leads-mined'] && cutAt !== def.source && regionSide(c.state, cutAt) === 'neutral';
       why = cutAt === def.source
         ? `${nameOf(c, def.source)} no longer sells ore to ${nationName(c, nation)}`
-        : `The ${season === 'winter' ? 'winter' : 'summer'} route is blocked at ${nameOf(c, cutAt)}`;
+        : mined
+          ? `British mines in Norway's coastal waters stop the winter ore ships from Narvik`
+          : `The winter route is blocked at ${nameOf(c, cutAt)}`;
     } else {
       why = season === 'winter' ? `The Baltic is frozen: ore goes by rail to Narvik and down the Norwegian coast` : `Ore crosses the Baltic by ship`;
     }

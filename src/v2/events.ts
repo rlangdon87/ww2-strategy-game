@@ -18,17 +18,22 @@ export function conditionMet(s: CampaignState, c: EventCondition | undefined): b
   return true;
 }
 
-/** Will 0-10, for powers that track it and are still fighting. */
+/** Will 0-10, for powers that track it and are still fighting. A power with a willLossShare takes only that share
+ *  of each loss. */
 export function changeWill(s: CampaignState, id: string, delta: number): void {
   const n = s.nations[id];
   if (!n || n.will === null || n.status !== 'active') return;
-  n.will = Math.max(0, Math.min(10, n.will + delta));
+  const d = delta < 0 ? delta * (n.willLossShare ?? 1) : delta;
+  n.will = Math.max(0, Math.min(10, n.will + d));
 }
 
 /** Carries out an event: nations join a side or mobilise, will moves, flags are set, regions change hands. */
 export function applyEventOutcome(s: CampaignState, map: StrategicMap, then: CampaignEvent['then']): void {
   for (const [n, side] of Object.entries(then.join ?? {})) if (s.nations[n].status === 'active') s.nations[n].alignment = side;
-  for (const [n, m] of Object.entries(then.mobilise ?? {})) s.nations[n].mobilisation = m as Mobilisation;
+  for (const [n, m] of Object.entries(then.mobilise ?? {})) {
+    if (m === 'total' && s.nations[n].mobilisation !== 'total') s.nations[n].totalSince = s.turn;
+    s.nations[n].mobilisation = m as Mobilisation;
+  }
   for (const [n, d] of Object.entries(then.will ?? {})) changeWill(s, n, d);
   Object.assign(s.flags, then.flags ?? {});
   for (const [r, n] of Object.entries(then.control ?? {})) {

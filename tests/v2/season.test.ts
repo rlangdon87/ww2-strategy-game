@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resultBand } from '../../src/v2/combat';
 import { runSeason } from '../../src/v2/season';
+import { mobilisationShare } from '../../src/v2/economy';
 import { defaultRules } from '../../src/v2/rules';
 import { miniState, miniWorld } from './fixture';
 
@@ -126,14 +127,35 @@ describe('v2 season loop', () => {
     expect(s1.units.find((u) => u.id === inf.id)!.location).toBe('ruhr');
   });
 
-  it('drains will under total war and blocks stepping down without a victory', () => {
+  it('blocks stepping down from total war without a victory, and peace once at war', () => {
     const world = miniWorld();
     const s0 = miniState(world);
     s0.nations.uk.mobilisation = 'total';
+    const will = s0.nations.uk.will!;
     const s1 = runSeason(world, s0, { allies: { mobilisation: { uk: 'war' } } });
     expect(s1.nations.uk.mobilisation).toBe('total');
-    expect(s1.nations.uk.will).toBe(6);
+    expect(s1.nations.uk.will).toBe(will);
     expect(s1.reports[0].rejected[0]).toContain('total war');
+    const s2 = runSeason(world, s1, { allies: { mobilisation: { france: 'peace' } } });
+    expect(s2.nations.france.mobilisation).toBe('war');
+    expect(s2.reports[1].rejected[0]).toContain('peace');
+  });
+
+  it('makes total war a ramped bet: resolve on the switch, half the gain at first, a lost Major costs more', () => {
+    const world = miniWorld();
+    const total = world.rules.mobilisation.total;
+    const s0 = miniState(world);
+    const will = s0.nations.uk.will!;
+    const s1 = runSeason(world, s0, { allies: { mobilisation: { uk: 'total' } } });
+    expect(s1.nations.uk.mobilisation).toBe('total');
+    expect(s1.nations.uk.totalSince).toBe(1);
+    expect(s1.nations.uk.will).toBe(will - total.willCostOnSwitch!);
+    expect(s1.reports[0].events).toContain('UK goes over to total war.');
+    // The first season pays half the gain over war; the next pays all of it.
+    const war = world.rules.mobilisation.war.share;
+    expect(mobilisationShare(s1, world.rules, 'uk')).toBe(total.share);
+    const first = { ...s1, turn: 1 };
+    expect(mobilisationShare(first, world.rules, 'uk')).toBeCloseTo(war + (total.share - war) * total.firstSeasonGain!);
   });
 
   it('replays exactly from the same seed', () => {

@@ -4,7 +4,18 @@ import type { Mobilisation, ResultBand, SeasonName, UnitKind } from './types';
 
 export interface Rules {
   campaign: { turns: number };
-  mobilisation: Record<Mobilisation, { share: number; willCost?: number; willCostIfLosing?: number }>;
+  mobilisation: Record<Mobilisation, {
+    share: number;
+    /** Will lost every season at this level, and every season a power at war loses ground without a win. */
+    willCost?: number;
+    willCostIfLosing?: number;
+    /** Will lost once, on moving up to this level. */
+    willCostOnSwitch?: number;
+    /** The first season at this level pays only this share of the gain over war (total war is a ramped bet). */
+    firstSeasonGain?: number;
+    /** Extra will a power at this level loses for every Major offensive it loses, attacking or defending. */
+    lostMajorExtraWill?: number;
+  }>;
   occupiedIndustryShare: number;
   tributeShare: number;
   carryOverIP: boolean;
@@ -47,6 +58,12 @@ export interface Rules {
   resources: { ironCutIndustryFactor: number };
   shipping: { start: number; fullAt: number; halfAt: number; importBonus: Record<string, number> };
   victory: { drawMargin: number };
+  /**
+   * Britain's gold before Lend-Lease (economy layer): the reserve each power starts with, the gold its imports cost each
+   * season until Lend-Lease begins (no gold left, no imports), and the seasons Lend-Lease can begin in (one is drawn
+   * from the campaign seed and kept hidden).
+   */
+  gold?: { reserve: Record<string, number>; importsCost: number; lendLease: [string, string] };
 }
 
 export interface AiKnobs {
@@ -79,6 +96,8 @@ export interface AiKnobs {
    * Without it every campaign follows one path and a tiny change to a knob can flip the whole war.
    */
   moodSwing?: { holdRatio: number; majorMinWin: number };
+  /** When the computer takes a power to total war: from this season, with this chance each season it is at war. */
+  totalWar?: Record<string, { from: string; chance: number; minWill?: number }>;
 }
 
 export const defaultRules = rulesJson as unknown as Rules;
