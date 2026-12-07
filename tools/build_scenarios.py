@@ -552,3 +552,116 @@ for name, data in (("france-1940", campaign), ("sedan-1940", quick)):
     with open(f"src/data/{name}.json", "w") as f:
         json.dump(data, f, indent=1)
 print(len(GERMAN), "German,", len(ALLIED), "Allied units; quick battle", len(quick_units))
+
+
+# ---------- Guided first battle: Sedan, 13-14 May 1940 ----------
+# A tiny two-turn battle that teaches by doing, in about 5 minutes: the aim pill, one order (Pontoon bridge),
+# moving, odds (alone vs together), the roll call (Next unit, Hold) and reading the enemy's turn.
+# Turn 1: 1st Panzer and Grossdeutschland bridge the Meuse and take Sedan from the 55e DI (6:1, every roll wins).
+# Grossdeutschland was a motorised regiment but crossed in assault boats: here it is infantry, so the lesson reads
+# as tanks + infantry, with the soldier figure on the map.
+# Enemy turn 1 (scripted): an air strike on Sedan, then Lafontaine's counterattack from the south is beaten off.
+# Turn 2: the player's own turn, with the Stuka strike to try. Holding Sedan at the end wins.
+# Three new scenario fields (the engine reads the first two; the screens lane reads "guide"):
+#   bridgesBlown: map bridges that start destroyed (edge keys, as in the map file).
+#   script: the computer's turns played as written instead of by the AI, and fixed die rolls.
+#     ai[turn] steps, in order. A step that can't be done as written is skipped, never improvised:
+#       {"do": "order", "id": <initiative>, "target": {"place"|"unit"|"hex"}, "noLoss": true}  free, no random step loss
+#       {"do": "move", "unit": <id>, "to": [col, row]}           if blocked or out of reach: nearest free hex beside "near", else skip
+#       {"do": "attack", "units": [ids], "target": {"place": ...}, "style": "hasty"}   target = whoever stands there; skip if nobody
+#     rolls: the first attack that matches turn, side and target uses this die roll instead of the random one.
+#   guide: the coach's beats, in order. Each: say (6 words or so), spot (what glows), wait (what moves on), rails
+#     (only the spotted thing can be clicked). Optional: btn (a button in the bubble moves on), hint (shown when a
+#     click is refused), mark (a map mark, e.g. the blown bridge), card (the briefing card), during/after (lines
+#     while the enemy replay runs and when it ends). Vocabulary and screens: designs/first-battle/spec.md.
+T = lambda c, r: [c, r]
+TUT_UNITS = [
+    {"id": "g-t-1pz", "name": "1st Panzer Division", "side": "german", "type": "armor", "quality": "veteran", "hex": T(25, 35), "steps": 3, "nation": "de"},
+    {"id": "g-t-gd", "name": "Grossdeutschland Regiment", "side": "german", "type": "infantry", "quality": "veteran", "hex": T(24, 35), "steps": 3, "nation": "de"},
+    {"id": "a-t-55di", "name": "55e DI", "side": "allied", "type": "infantry", "quality": "green", "hex": T(23, 35), "steps": 2, "nation": "fr"},
+    # Lafontaine's group (213e RI and the FCM tanks of the 7e BCC) waits out of sight in the woods south of Bulson.
+    {"id": "a-t-laf", "name": "Lafontaine group", "side": "allied", "type": "armor", "quality": "regular", "hex": T(23, 39), "steps": 3, "nation": "fr"},
+]
+TUT_PLAN = {"id": "t1", "name": "Cross at Sedan", "historical": True, "aiWeight": 1,
+            "blurb": "Bridge the Meuse, take Sedan, hold it.", "gain": "", "give": "", "watch": "A French counterattack from the south.",
+            "objective": {"label": "Take and hold Sedan", "hold": ["Sedan"], "atEndOfTurn": 2, "points": 2},
+            "advisor": "General Heinz Guderian, XIX Panzer Corps",
+            "advice": [A(1, 1, "Pontoon bridge first, then Grossdeutschland onto the heights and 1st Panzer beside Sedan. Attack together."),
+                       A(2, 2, "Hold Sedan to the end of 14 May. The French tanks are weak now: a Stuka strike, then attack, if you want them.")],
+            "history": "On 13 May 1940 Guderian's corps crossed the Meuse at Sedan behind a day of dive-bombing. Grossdeutschland took the Marfée heights that night."}
+G = lambda id, say, spot, wait, rails=True, **kw: dict({"id": id, "say": say, "spot": spot, "wait": wait, "rails": rails}, **kw)
+TUT_GUIDE = [
+    # One rule for moving on: a beat that only shows something has a button (btn); a beat that asks for an action
+    # names its target and waits for it. A refused click under rails shows the beat's hint line, never just a wiggle.
+    # Turn 1, 13 May
+    G("brief", "13 May 1940. Take Sedan.", {"ui": "briefing"}, "next", btn="Start", card={"art": "ring-place", "place": "Sedan", "sub": "Your tanks reached the Meuse. The bridge is down."}),
+    G("aim", "Your aim. It stays up here.", {"ui": "aim"}, "next", btn="Next"),
+    G("aim-map", "Take Sedan. Hold it to the end of 14 May.", {"place": "Sedan"}, "next", btn="Next"),
+    G("blown", "Sedan's bridge is down. Orders fix that: tap Pontoon bridge.", {"ui": "order", "id": "pontoon"}, "arm:pontoon", mark={"bridge": "23,35|24,35"}, hint="Tap the Pontoon bridge tile."),
+    G("bridge", "Now tap your tanks to bridge the river.", {"unit": "g-t-1pz"}, "order:pontoon", hint="Tap 1st Panzer."),
+    G("to-move", "Bridge built. Next: Move.", {"ui": "next"}, "phase:move"),
+    G("gd", "Infantry first. Tap Grossdeutschland.", {"unit": "g-t-gd"}, "select:g-t-gd", hint="Tap Grossdeutschland."),
+    G("gd-go", "Onto the heights beside Sedan. Tap the ring.", {"hex": T(24, 36)}, "move:g-t-gd", hint="Tap the ringed hex."),
+    G("rollcall", "Who's left? Press Next unit.", {"ui": "nextUnit"}, "select:g-t-1pz"),
+    G("pz-go", "Tanks next to Sedan, over your bridge.", {"hex": T(24, 35)}, "move:g-t-1pz", hint="Tap the ringed hex."),
+    G("to-attack", "Everyone's moved. Next: Attack.", {"ui": "next"}, "phase:combat"),
+    G("odds", "Tap the French to see your odds.", {"unit": "a-t-55di"}, "plan:a-t-55di", hint="Tap the French unit in Sedan."),
+    G("alone", "Untick the infantry. Watch the odds.", {"ui": "attacker", "unit": "g-t-gd"}, "untick:g-t-gd"),
+    G("together", "3:2. Risky: two rolls in six fail. Tick them back.", {"ui": "attacker", "unit": "g-t-gd"}, "tick:g-t-gd"),
+    G("attack", "6:1. Sure win: all six rolls work. Attack!", {"ui": "attack"}, "attack"),
+    G("advance", "They broke. Move your tanks in.", {"ui": "advance", "unit": "g-t-1pz"}, "advance:g-t-1pz"),
+    G("to-exploit", "Next: Exploit, a bonus move.", {"ui": "next"}, "phase:exploit"),
+    G("hold", "Keep your tanks in Sedan. Tap Hold.", {"ui": "hold", "unit": "g-t-1pz"}, "hold:g-t-1pz"),
+    G("end", "All done. End your turn.", {"ui": "next"}, "turn:2"),
+    # Turn 2, 14 May: read the enemy's turn, then play it your way
+    G("since", "Their turn. Watch what they did.", {"ui": "replay"}, "replay:done", during="Watch the map.", after="Back to your turn."),
+    G("since-read", "Green helped you. Red hurt you.", {"ui": "since"}, "since:ok", btn="Got it"),
+    G("aim-ok", "Still on track. Hold Sedan today.", {"ui": "aim"}, "next", btn="Next"),
+    G("free", "Your call. Hold: a sure win. Stuka, then attack: a bigger win.", {"ui": "none"}, "gameover", rails=False),
+]
+first_battle = {
+    "_readme": "Guided first battle: Sedan, 13-14 May 1940. Generated by tools/build_scenarios.py.",
+    "id": "first-battle-1940", "name": "Guided battle: Sedan", "mapId": "france-1940", "guided": True,
+    "description": "13 May 1940. After a day of dive-bombing, the panzers bridge the Meuse at Sedan. Take the town and hold it.",
+    "turns": 2, "dates": ["13 May", "14 May"], "firstSide": "german", "supplyRange": 24, "focus": [4.98, 49.68],
+    "sides": {
+        "german": {"name": "Germany", "supplyEdge": "east", "color": "#5b6b5a", "goal": "Take Sedan and hold it to the end of 14 May."},
+        "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "color": "#16306b", "goal": "Hold Sedan."},
+    },
+    "commandPoints": {"german": 2, "allied": 0},
+    "places": [{"name": "Sedan", "vp": 1, "owner": "allied"}],
+    "units": TUT_UNITS,
+    "plans": {"german": [TUT_PLAN], "allied": []},
+    "cards": [],
+    # Only the two orders the lesson uses.
+    "disabledInitiatives": ["schwerpunkt", "blitz", "paras", "luftwaffe-cover", "digin", "rail", "counter", "blow", "raf-cover", "evacuate"],
+    "bridgesBlown": ["23,34|23,35", "24,34|23,35", "23,35|24,35"],
+    "script": {
+        "ai": {
+            "1": [
+                {"do": "order", "id": "raf", "target": {"place": "Sedan"}, "noLoss": True},
+                {"do": "move", "unit": "a-t-laf", "to": T(23, 36), "near": "Sedan"},
+                {"do": "attack", "units": ["a-t-laf"], "target": {"place": "Sedan"}, "style": "hasty"},
+            ],
+            # Last half-turn: the beaten French pull back to the woods, so the battle ends quietly.
+            "2": [{"do": "move", "unit": "a-t-laf", "to": T(23, 39)}],
+        },
+        "rolls": [
+            # 6:1 already wins on every face; the 6 makes it the same story every time (55e DI broken, Sedan empty).
+            {"turn": 1, "side": "german", "target": "a-t-55di", "roll": 6},
+            # The counterattack fails on 1-4 at these odds; the 2 makes it fail every time.
+            {"turn": 1, "side": "allied", "target": {"place": "Sedan"}, "roll": 2},
+        ],
+    },
+    "guide": TUT_GUIDE,
+    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 5, "germanDecisiveAt": 8, "alliedVictoryAt": 2, "alliedDecisiveAt": 0},
+}
+_seen = set()
+for u in TUT_UNITS:
+    c, r = u["hex"]
+    assert MAP["terrain"][r][c] != "S", f"{u['id']} is at sea"
+    assert (c, r) not in _seen, f"{u['id']} shares a hex"
+    _seen.add((c, r))
+with open("src/data/first-battle-1940.json", "w") as f:
+    json.dump(first_battle, f, indent=1)
+print("guided battle", len(TUT_UNITS), "units")
