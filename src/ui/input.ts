@@ -684,7 +684,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
         ui.lastOutcome = { ...out, attackerIds: ids, at, pts: forMe(viewer(game), score(world, game).total - before), defId: tgt?.id, defSteps };
         clearUndo(ui);
         play('dice');
-        setTimeout(() => play('stamp'), 450);
+        setTimeout(() => play('stamp'), 700);
       }
       ui.target = null;
       ui.attackers.clear();

@@ -68,8 +68,8 @@ export function cueFrame(world: World | null, game: GameState | null, me: Side |
     play(!winner || winner === me || !vsComputer ? 'victory' : 'defeat');
     return;
   }
-  if (now.units < was.units) play('destroyed', { delay: 0.7 });
-  if (now.owners !== was.owners) play('bell', { delay: 0.9 });
+  if (now.units < was.units) play('destroyed', { delay: 0.95 });
+  if (now.owners !== was.owners) play('bell', { delay: 1.2 });
   if (now.hqs[me] < was.hqs[me]) play('alarm', { delay: 0.4 });
   if (now.side !== was.side) {
     setIntensity(intensityOf(game));
