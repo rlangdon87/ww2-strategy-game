@@ -698,6 +698,9 @@ WHATIF_GROUNDED = {"id": "grounded", "name": "The weather breaks on 10 May", "si
 WHATIF_B1 = {"id": "b1-fuelled", "name": "The B1 bis are fuelled", "side": AL,
              "text": "At Flavion on 15 May the 1re DCR was caught refuelling and lost most of its tanks. Here the fuel trucks keep up: all four DCRs lose Fuel-hungry.",
              "effects": [{"kind": "traits", "filter": {"side": AL, "ids": DCRS}, "remove": ["fuelHungry"]}]}
+# Army Group C waits (round 11 historian): the Saar front holds still until Operation Tiger (14 June), so the
+# Maginot Line can't break in May. 1st Army may not move or attack until turn 12.
+campaign["startEffects"] = [{"kind": "freeze", "filter": {"side": DE, "ids": ["g-1a"]}, "mayAttack": False, "from": 1, "to": 11}]
 campaign["whatIfs"] = [
     # sim: score change +7.3 (36 games; every game changed)
     {"id": "georges-reserve", "name": "Gamelin listens to Georges", "side": AL,
