@@ -116,6 +116,20 @@ counter-attacked into Germany, and without German resolve 24 of them still end a
 | Britain's gold | Spend 44% | Save 43% | 51% |
 | Evacuate the factories | Evacuate 43% | Hold 44% | 49% |
 
+## The quartermaster and new armies at the front (economy step E4, December 2026)
+
+`src/v2/quartermaster.ts` spends a power's IP to a priority: balanced (the computer's usual mix), panzers (armour for
+three points in four with oil, an air point in four) or defence (infantry, and a fort where the enemy presses
+hardest). Refits come first. Each purchase comes with a ghost, where and when it arrives, and `placementOptions` lists
+where the player may move it. The computer now spends through the quartermaster at the balanced priority: 200
+campaigns came out identical seed for seed to the old spending code.
+
+New army groups and air fleets now form in any region the power holds in supply, not only at home
+(`rules.newUnitsAt` 'held'); the quartermaster puts them at the front region where the enemy next door most outweighs
+what is there. Most new strength goes onto existing units, so this barely moves the war: 400 campaigns give Axis 38%,
+Allies 41%, draw 22% (38 / 40 / 22 before). It also lets Britain form air fleets in Egypt and Malta, the first half of
+the route to bombing Ploiesti from Greece.
+
 ## Bombers on Ploiesti (economy step E3, December 2026)
 
 Romania's oil is the second lifeline the enemy can cut: British air strength of 2 or more within 2 regions of Romania,
@@ -130,7 +144,7 @@ Italy. The historical case, bombers from Greece, does not happen yet, for two re
 - Greece never enters the war before Germany takes it in one season (late 1941, 14% of campaigns). Italy's invasion
   of October 1940, which brought Greece in and British squadrons with it, belongs to the politics step.
 - British air cannot reach the Mediterranean once France has fallen: air hops only between friendly coasts, and new
-  air appears in Britain. Placing new units at a front (step E4) or ferrying air by sea (the sea war) opens the route.
+  air appeared in Britain. Step E4 lets new air form in Egypt or Malta, a hop from Greece.
 
 Winner shares do not move (Axis 38%, Allies 40%, draw 22%).
 
