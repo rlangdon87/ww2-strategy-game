@@ -578,7 +578,9 @@ CAMPAIGN_CARDS = [
         [{"kind": "dig", "filter": {"side": AL, "area": area("Paris", 1)}, "turns": 99},
          {"kind": "placeVp", "place": "Paris", "delta": 5}], ai=1),
       "The government left Paris on 10 June. Weygand decided on 11 June not to fight for the city, it was declared open over the next two days, and the Germans marched in on 14 June.",
-      when={"germanNear": {"places": ["Paris"], "radius": 8}, "alliedHolds": ["Paris"]}),
+      # Round 13 historian: it fired on 28 May with a corps at Compiegne. The real decision came on 11-13 June with the
+      # Germans about 30 km out: within 4 hexes, not before turn 9.
+      when={"germanNear": {"places": ["Paris"], "radius": 4}, "alliedHolds": ["Paris"], "turnFrom": 9}),
 ]
 QUICK_CARDS = [
     C("sedanCounter", AL, "Counterattack at Sedan", "14 May", [1, 3],
@@ -869,7 +871,11 @@ WHATIF_B1 = {"id": "b1-fuelled", "name": "The B1 bis are fuelled", "side": AL,
              "effects": [{"kind": "traits", "filter": {"side": AL, "ids": DCRS}, "remove": ["fuelHungry"]}]}
 # Army Group C waits (round 11 historian): the Saar front holds still until Operation Tiger (14 June), so the
 # Maginot Line can't break in May. 1st Army may not move or attack until turn 12.
-campaign["startEffects"] = [{"kind": "freeze", "filter": {"side": DE, "ids": ["g-1a"]}, "mayAttack": False, "from": 1, "to": 11}]
+# Round 13 historian: Metz still fell in May to 16th Army infantry (XIII, VII Corps) under Gelb I. 16th Army only covered
+# the southern flank; the fortress region was left to Operation Tiger (Metz fell on 17 June). German units next to
+# Metz may not attack until turn 12.
+campaign["startEffects"] = [{"kind": "freeze", "filter": {"side": DE, "ids": ["g-1a"]}, "mayAttack": False, "from": 1, "to": 11},
+                            {"kind": "noAttack", "filter": {"side": DE, "area": area("Metz", 1)}, "from": 1, "to": 11}]
 # Huntziger holds the Stonne heights (path to 10, quick battle pace): on 14-15 May the 2nd Army called off 3e DCR's
 # massed counterattack and spread it with XXI Corps along the Stonne heights to guard the Maginot flank, which left
 # the road west to Montcornet open (Kempf reached it on 16 May). 3e DCR and XXI Corps may not move on turns 1-2 but
