@@ -6,7 +6,7 @@ import { type Hex, distance, hexKey } from '../engine/hex';
 import type { GameState, Side } from '../engine/types';
 import type { World } from '../engine/world';
 import { daysPerTurn } from './clarity';
-import { type UI, dateOf, geo, viewer } from './core';
+import { type UI, dateOf, geo, marks, viewer } from './core';
 
 export interface History { taken: Record<string, number>; front?: Record<string, string[]> }
 
@@ -151,7 +151,7 @@ function trackHtml(world: World, v: Verdict, r: PlaceRace, n: number, mySide: Si
 
 // Score turn by turn: one line, with the two winning lines dashed behind it.
 function scoreChart(ui: UI, v: Verdict): string {
-  const world = ui.world!, game = ui.game!, S = world.scenario.scoring;
+  const world = ui.world!, game = ui.game!, S = marks(world, game);
   const T = v.lastTurn, trail = ui.trail ?? {};
   const pts: [number, number][] = [];
   for (let t = 1; t <= T; t++) {

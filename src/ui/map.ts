@@ -1,4 +1,4 @@
-import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, previewCombat } from '../engine/combat';
+import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
   controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, stepPoints, visibleEnemies,
@@ -20,10 +20,11 @@ import europeJson from '../data/europe-context.json';
 import { renderHqLayer } from './hq';
 import { renderSupplyLayer } from './supply-ui';
 import { renderDangerLayer } from './danger';
+import { renderKnownLayer } from './known-ui';
 import { pennantFor } from './clock';
 import { firstUseOn } from './glyphs';
 import { renderFront1940 } from './verdict';
-import { EUROPE, PAD, UI, dateOf, geo, hexPoints, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
+import { EUROPE, PAD, UI, dateOf, geo, hexPoints, isKnownGame, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { COACH } from './panels';
 import { ghostBoxes, renderClarityLayer } from './overlay';
 import { exposedUnits, exposureOf } from './clarity';
@@ -325,6 +326,13 @@ export function renderMap(ui: UI): string {
   // The final map after the battle: the real 1940 front under the units, for History's verdict.
   if (ui.reviewing && game.gameOver) o.push(renderFront1940(ui));
   o.push(renderDangerLayer(ui)); // under the units, over the ground
+  // Known results: reserve rings (yours, found enemy ones, and possible ones for the attack being planned) and pursuit.
+  if (isKnownGame(game)) {
+    const tgt = ui.target ? game.units.find((u) => u.id === ui.target && u.onMap) : undefined;
+    const atk = tgt ? game.units.filter((u) => ui.attackers.has(u.id) && u.onMap) : [];
+    const kf = tgt && atk.length ? knownForecast(world, atk, tgt, game, { style: ui.attackStyle ?? undefined, viewer: viewer(game) }) : undefined;
+    o.push(renderKnownLayer(ui, kf?.reserve.ifJoins ? kf.reserve.candidates : [])); // rings only where a reserve could change the result
+  }
   // Units, back rows first so figures in front overlap the ones behind, like on a table.
   const look = lookFor(z, g.R);
   const tr = lookTransition(world, look);

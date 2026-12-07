@@ -1,12 +1,12 @@
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
-  controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, stepPoints, upgradeState, visibleEnemies,
+  controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, scoringFor, stepPoints, upgradeState, visibleEnemies,
 } from '../engine/game';
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
 import { unitMaxMoves } from '../engine/movement';
 import { cutByMove, cutOffReason, depotHexes, supplyPath, suppliedHexes } from '../engine/supply';
-import type { Intent, GameState, Initiative, Objective, Place, Side, Unit } from '../engine/types';
+import type { CombatResult, Intent, GameState, Initiative, Objective, Place, Side, Unit } from '../engine/types';
 import { cardDef, planOf, resolveCard } from '../engine/plans';
 import {
   type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
@@ -22,9 +22,20 @@ export const EUROPE = europeJson as { bounds: number[]; land: string; borders: s
 export const SAVE_KEY = 'ww2-save-v2';
 // Steady luck on the start screen: the player's pick, or on for Easy by default (the engine's default too).
 export const steadyPick = (p: UI['pick']): boolean => p.steady ?? p.difficulty === 'easy';
+// The scenario's scoring with this game's win marks (known-results games have their own: engine scoringFor).
+export const marks = (world: World, game?: GameState | null) => ({ ...world.scenario.scoring, ...scoringFor(world, game ?? undefined) });
+export const isKnownGame = (game?: GameState | null): boolean => game?.options?.combat === 'known';
+// A side's goal text with this game's win marks (known-results games move them; the text says the default ones).
+export function goalOf(world: World, game: GameState | null | undefined, side: 'german' | 'allied'): string {
+  const text = world.scenario.sides[side].goal ?? '';
+  const S = world.scenario.scoring, M = marks(world, game);
+  const sign = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}`;
+  const [from, to] = side === 'german' ? [S.germanVictoryAt, M.germanVictoryAt] : [S.alliedVictoryAt, M.alliedVictoryAt];
+  return from === to ? text : text.replace(`+${from}`, sign(to));
+}
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 10.9';
+export const GAME_VERSION = 'Round 11.0';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -80,7 +91,7 @@ export interface UI {
   target: string | null;
   attackers: Set<string>;
   attackStyle: import('../engine/types').AttackStyle | null; // null: the default (Prepared if ready, else Hasty)
-  lastOutcome: (CombatOutcome & { attackerIds: string[]; tip?: string; at?: Hex; pts?: number; defId?: string; defSteps?: number }) | null;
+  lastOutcome: (CombatOutcome & { attackerIds: string[]; tip?: string; at?: Hex; pts?: number; defId?: string; defSteps?: number; said?: CombatResult }) | null;
   tipTurn?: number; // the turn a battle tip was last shown (one a turn)
   undo: GameState[];
   fog: boolean;
@@ -88,7 +99,9 @@ export interface UI {
   sheetBig?: boolean; // phone: the panel sheet pulled up to 85%
   showDanger?: boolean; // the danger layer (danger.ts): hexes the seen enemy can attack next turn
   overlay: 'start' | 'plan' | 'briefing' | 'howto' | 'handoff' | 'report' | null;
-  pick: { scn: string | null; side: Side | 'both'; difficulty: 'easy' | 'normal' | 'hard'; steady?: boolean }; // steady: undefined = the difficulty's default (on for Easy)
+  // steady: undefined = the difficulty's default (on for Easy). combat: 'dice' (default) or 'known'. whatIfs: ids on.
+  // cmdr: the computer's commander id (default: the scenario's first).
+  pick: { scn: string | null; side: Side | 'both'; difficulty: 'easy' | 'normal' | 'hard'; steady?: boolean; combat?: 'dice' | 'known'; whatIfs?: string[]; cmdr?: string };
   aiReport: AiReport | null;
   aiQueued: boolean;
   reviewing: boolean;
@@ -142,6 +155,7 @@ export interface UI {
   invite?: import('./challenge').Challenge | null; // a challenge link opened on the start screen, not yet answered
   challenge?: import('./challenge').Challenge | null; // the challenge this game plays (kept with the save)
   challengeLink?: string | null; // the link just made on the end screen
+  pursuer?: string | null; // known results: the unit that may pursue after a Broken result (gold hexes on the map)
 }
 
 // The enemy's turn as the screen keeps it: the computer's report plus the score story and the Since card.

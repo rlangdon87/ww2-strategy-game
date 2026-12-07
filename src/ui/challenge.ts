@@ -21,6 +21,9 @@ export interface Challenge {
   vs?: number; // the challenger's final score (Germany's points, as the game counts them)
   trail?: (number | null)[]; // their score at the end of turns 1, 2, ...
   back?: number; // how many times they went back a turn
+  combat?: 'known'; // known results (dice when missing)
+  whatIfs?: string[]; // what-ifs in play (ids)
+  cmdr?: string; // the computer's commander (id; the scenario's default when missing)
 }
 
 const INVITE_KEY = 'ww2-invite';
@@ -35,6 +38,10 @@ export function challengeOf(ui: UI): Challenge | null {
   const me = humanSide(game);
   const c: Challenge = { scn: world.scenario.id, side: me, seed: game.seed, diff: game.ai.difficulty, steady: !!game.options?.steadyLuck };
   if (game.plans?.[me]) c.plan = game.plans[me];
+  if (game.options?.combat === 'known') c.combat = 'known';
+  if (game.options?.whatIfs?.length) c.whatIfs = [...game.options.whatIfs];
+  const cm = game.options?.commanders?.[game.ai.side];
+  if (cm) c.cmdr = cm;
   if (game.gameOver) {
     c.vs = score(world, game).total;
     const T = lastTurnOf(world, game), t = ui.trail ?? {};
@@ -51,6 +58,9 @@ export function challengeUrl(c: Challenge, base = `${location.origin}${location.
   if (c.vs !== undefined) q.set('vs', String(c.vs));
   if (c.trail?.length) q.set('trail', c.trail.map((v) => (v === null ? '' : String(v))).join(','));
   if (c.back) q.set('back', String(c.back));
+  if (c.combat) q.set('combat', c.combat);
+  if (c.whatIfs?.length) q.set('whatif', c.whatIfs.join(','));
+  if (c.cmdr) q.set('cmdr', c.cmdr);
   return `${base}?${q.toString()}`;
 }
 
@@ -82,6 +92,21 @@ export function parseChallenge(search: string): Challenge | null {
   if (trail && trail.split(',').length <= 30) c.trail = trail.split(',').map((x) => int(x, -999, 999) ?? null);
   const back = int(q.get('back'), 1, 999);
   if (back) c.back = back;
+  const scnData = entry.make().scenario;
+  if (q.get('combat') === 'known') c.combat = 'known';
+  // What-ifs and the commander must exist in this build (matched on ids), or the games would differ: then ignore the link.
+  const wi = q.get('whatif');
+  if (wi) {
+    const ids = wi.split(',');
+    if (!ids.every((id) => scnData.whatIfs?.some((w) => w.id === id))) return null;
+    c.whatIfs = ids;
+  }
+  const cmdr = q.get('cmdr');
+  if (cmdr) {
+    const ai: Side = side === 'german' ? 'allied' : 'german';
+    if (!(scnData.commanders?.[ai]?.some((x) => x.id === cmdr) || scnData.sides[ai].commander?.id === cmdr)) return null;
+    c.cmdr = cmdr;
+  }
   return c;
 }
 
@@ -106,9 +131,10 @@ export function keepInvite(c: Challenge | null) {
 // Whether score a beats score b for this side (Germany wants it high, the Allies low).
 export const beats = (side: Side, a: number, b: number) => (side === 'german' ? a > b : a < b);
 
-function resultWord(scn: string, total: number, side: Side): string {
-  const S = entryOf(scn)?.make().scenario.scoring;
-  if (!S) return '';
+function resultWord(scn: string, total: number, side: Side, known = false): string {
+  const sc = entryOf(scn)?.make().scenario.scoring;
+  if (!sc) return '';
+  const S = known && sc.known ? { ...sc, ...sc.known } : sc;
   const won = side === 'german' ? total >= S.germanVictoryAt : total <= S.alliedVictoryAt;
   const lost = side === 'german' ? total <= S.alliedVictoryAt : total >= S.germanVictoryAt;
   return won ? 'a win' : lost ? 'a defeat' : 'a draw';
@@ -120,8 +146,12 @@ export function renderInvite(ui: UI): string {
   if (!c) return '';
   const entry = entryOf(c.scn)!;
   const planName = c.plan ? entry.make().scenario.plans?.[c.side]?.find((p) => p.id === c.plan)?.name : undefined;
-  const setup = `<b>${entry.title}</b> as ${sideWord(c.side)} against the ${c.diff} computer${planName ? `, plan "${planName}"` : ''}, ${c.steady ? 'steady luck' : 'plain dice'}.`;
-  const theirs = c.vs !== undefined ? `<p>Your friend finished on <b>${fmt(c.vs)}</b> (${resultWord(c.scn, c.vs, c.side)})${c.back ? `, going back ${c.back} turn${c.back > 1 ? 's' : ''}` : ''}. Same battle, same dice: can you do better?</p>` : '<p>Same battle, same dice as your friend.</p>';
+  const scn = entry.make().scenario;
+  const ai: Side = c.side === 'german' ? 'allied' : 'german';
+  const cm = c.cmdr ? (scn.commanders?.[ai]?.find((x) => x.id === c.cmdr)?.name) : undefined;
+  const wi = (c.whatIfs ?? []).map((id) => scn.whatIfs?.find((w) => w.id === id)?.name).filter(Boolean);
+  const setup = `<b>${entry.title}</b> as ${sideWord(c.side)} against the ${c.diff} computer${cm ? ` (${cm})` : ''}${planName ? `, plan "${planName}"` : ''}, ${c.combat === 'known' ? 'known results' : c.steady ? 'steady luck' : 'plain dice'}${wi.length ? `, what-if${wi.length > 1 ? 's' : ''}: ${wi.join(', ')}` : ''}.`;
+  const theirs = c.vs !== undefined ? `<p>Your friend finished on <b>${fmt(c.vs)}</b> (${resultWord(c.scn, c.vs, c.side, c.combat === 'known')})${c.back ? `, going back ${c.back} turn${c.back > 1 ? 's' : ''}` : ''}. Same battle, same dice: can you do better?</p>` : '<p>Same battle, same dice as your friend.</p>';
   return `<div class="invite" data-panel="invite" data-budget="50"><div class="card-h">${ic('sword', 15)} A friend challenges you</div>
     <p>${setup}</p>${theirs}
     <div class="row"><button class="primary" data-action="accept-challenge">Accept the challenge</button><button data-action="decline-challenge">Not now</button></div></div>`;

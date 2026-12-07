@@ -71,3 +71,7 @@ export function hasGuided(): boolean {
   }
   return guidedReady;
 }
+
+// A battle's scenario data without building its world (start-screen options: commanders, what-ifs).
+const DATA: Record<string, Scenario> = { 'sedan-1940': quickJson as unknown as Scenario, 'france-1940': campaignJson as unknown as Scenario, ...(firstJson ? { [GUIDED_ID]: firstJson as Scenario } : {}) };
+export const scenarioData = (id: string): Scenario | undefined => DATA[id];

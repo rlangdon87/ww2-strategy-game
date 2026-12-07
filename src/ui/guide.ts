@@ -10,7 +10,7 @@
 import { score } from '../engine/game';
 import type { Hex } from '../engine/hex';
 import type { Phase } from '../engine/types';
-import { type UI, viewer } from './core';
+import { type UI, marks, viewer } from './core';
 import { ic } from './glyphs';
 
 export interface GuideSpot { ui?: string; id?: string; unit?: string; hex?: [number, number]; place?: string }
@@ -277,7 +277,7 @@ export function afterRender(ui: UI) {
 // ---------- the end card (spec section 5) ----------
 export function renderGuideEnd(ui: UI): string {
   const world = ui.world!, game = ui.game!;
-  const won = score(world, game).total >= world.scenario.scoring.germanVictoryAt;
+  const won = score(world, game).total >= marks(world, game).germanVictoryAt;
   const learnt = [['bridge', 'Orders'], ['advance', 'Move'], ['die', 'Odds'], ['retry', 'Their turn'], ['aim', 'Your aim']];
   const date = world.scenario.dates?.[world.scenario.turns - 1] ?? '';
   return `<div class="overlay gd-end"><div class="dialog gd-endcard">

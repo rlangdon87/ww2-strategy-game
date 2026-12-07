@@ -6,7 +6,7 @@ import { score } from '../engine/game';
 import { hexKey } from '../engine/hex';
 import type { GameState, Side } from '../engine/types';
 import type { World } from '../engine/world';
-import { type UI, dateOf, viewer } from './core';
+import { type UI, dateOf, marks, viewer } from './core';
 import { ic } from './glyphs';
 import { retries } from './turns';
 import { firstTaken } from './verdict';
@@ -76,7 +76,7 @@ export function medalsFor(world: World): Medal[] {
 export function ctxOf(world: World, game: GameState): Ctx | null {
   if (!game.ai || !game.gameOver) return null; // medals are for battles against the computer
   const side = viewer(game);
-  const S = world.scenario.scoring as World['scenario']['scoring'] & { germanDecisiveAt?: number; alliedDecisiveAt?: number };
+  const S = marks(world, game);
   const total = score(world, game).total;
   const gWon = !!game.armistice || total >= S.germanVictoryAt, aWon = !game.armistice && total <= S.alliedVictoryAt;
   const won = side === 'german' ? gWon : aWon;
