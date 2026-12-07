@@ -67,7 +67,7 @@ export const COACH: CoachStep[] = [
   { title: 'Step 7: Exploit', done: (g) => g.phase === 'command' && g.turn > 1,
     text: 'Tanks and motorised units that did not attack (or that advanced into a gap) can move again at half speed, to grab ground or close gaps. Watch your supply: units cut off from your lines get weaker. When you are done, press <b>End turn</b>.' },
   { title: 'Supply: keep your army fed', manual: true, spot: 'g-hq-kleist',
-    text: 'Click your <b>headquarters</b> (the glowing flag counter). The <b>green line</b> shows how far supply reaches; units beyond it get a <b>red dot</b>: half strength, and they lose strength after 2 turns. In the Move step, hover a gold hex: a <b>gold dashed line</b> shows where supply would reach if the HQ moved there. The <b>gold flag</b> marks the best spot, and <b>red hatching</b> is where the enemy can strike next turn. Each HQ also guards 1 command point: lose it and that point cracks.' },
+    text: 'Click your <b>headquarters</b> (the glowing flag counter). The <b>green line</b> shows how far supply reaches; units beyond it get an <b>orange dot</b>: half strength, and they lose strength after 2 turns. In the Move step, hover a gold hex: a <b>gold dashed line</b> shows where supply would reach if the HQ moved there. The <b>gold flag</b> marks the best spot, and <b>red hatching</b> is where the enemy can strike next turn. Each HQ also guards 1 command point: lose it and that point cracks.' },
   { title: 'You are on your own now', manual: true,
     text: 'The <b>Since your last turn</b> card shows what the French did and what it cost you, with numbered pins on the map. The strip at the top always shows your aim. A <b>red dot</b> on a unit means it could be destroyed next turn: pull it back or put a friend beside it. Keep a unit in every city you take, or the French walk back in. You need the score at the target shown at the top when turn 5 ends, and cities can be retaken, so hold what you take. Hover over anything for details, click the score for a breakdown, and open How to play any time. Play this battle to the end, or start a fresh one from Menu, New game. Good luck!' },
 ];
@@ -460,7 +460,7 @@ export function renderActionBar(ui: UI): string {
     title = sel.name;
     const fx = game.effects.filter((e) => e.unitId === sel.id).map((e) => ({ disrupt: 'disrupted by air (yellow dot): half attack', digIn: 'dug in', rail: 'can move by rail', focus: '', forcedMarch: '', fighterCover: 'centre of fighter cover', shaken: 'shaken: attacks on it are 1 step better' })[e.kind]);
     const supply = sel.inSupply ? `${type.name}, ${sel.quality}, strength ${sel.steps} of ${type.maxSteps}, in supply (green dashed line: its supply route; supply reaches ${world.rules.supply.rangeHexes} steps from your map edge, held cities and HQs)`
-      : `<b class="warn">Out of supply</b> (red dot): half attack and moves${sel.turnsCutOff ? `, cut off ${sel.turnsCutOff} turn(s), loses a step at ${world.rules.supply.turnsCutOffBeforeStepLoss}` : ''}. ${sel.side === viewer(game) ? cutOffReason(world, game, sel.side, sel.hex).text : ''}`;
+      : `<b class="warn">Out of supply</b> (orange dot): half attack and moves${sel.turnsCutOff ? `, cut off ${sel.turnsCutOff} turn(s), loses a step at ${world.rules.supply.turnsCutOffBeforeStepLoss}` : ''}. ${sel.side === viewer(game) ? cutOffReason(world, game, sel.side, sel.hex).text : ''}`;
     const reachNow = (game.phase === 'move' || game.phase === 'exploit') && sel.movesLeft > 0 ? reachableHexes(world, game, sel) : new Map();
     const canHit = [...reachNow.values()].some(({ hex }) => reachMark(world, game, sel, hex, visibleIds(ui)) === 'attack')
       || liveUnits(game, enemyOf(sel.side)).some((e) => visibleIds(ui).has(e.id) && distance(e.hex, sel.hex) === 1);
@@ -594,7 +594,7 @@ export function hint(ui: UI): string {
     const tip = phaseTip(ui);
     // From turn 2 a named move replaces the how-to line (turn 1 shows both).
     const say = tip && game.turn > 1 ? tipChip(tip) : `${game.phase === 'move' ? 'Click a unit, then a gold hex.' : 'Tanks that did not attack move again.'}${tip ? ` ${tipChip(tip)}` : ''}`;
-    return `${stuckChip || say} ${n ? chip('act', 'advance', `${n} to act`, `${n} unit${n > 1 ? 's' : ''} still to act. Tab: next unit.`) : chip('good', 'check', 'all acted', 'All your units have acted.')}${risk ? chip('bad', 'warn', `${risk}`, `${risk} unit${risk > 1 ? 's are' : ' is'} in danger (red ${game.phase === 'exploit' ? 'ring' : 'dot'})`) : ''}${cut ? chip('bad', 'cut', `${cut}`, `${cut} unit${cut > 1 ? 's are' : ' is'} out of supply (red dot): click one to see why`) : ''}`;
+    return `${stuckChip || say} ${n ? chip('act', 'advance', `${n} to act`, `${n} unit${n > 1 ? 's' : ''} still to act. Tab: next unit.`) : chip('good', 'check', 'all acted', 'All your units have acted.')}${risk ? chip('bad', 'warn', `${risk}`, `${risk} unit${risk > 1 ? 's are' : ' is'} in danger (red ${game.phase === 'exploit' ? 'ring' : 'dot'})`) : ''}${cut ? chip('bad', 'cut', `${cut}`, `${cut} unit${cut > 1 ? 's are' : ' is'} out of supply (orange dot): click one to see why`) : ''}`;
   }
   if (stuckChip) return stuckChip;
   const t = liveUnits(game, enemyOf(viewer(game))).filter((e) => seen.has(e.id) && eligibleAttackers(world, game, e).length).length;

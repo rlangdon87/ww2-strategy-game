@@ -44,6 +44,13 @@ describe('the map Key', () => {
     expect(BADGES.preparing.color).toBe(fams.find((f) => f.id === 'violet')!.color);
   });
 
+  it('help text names the colours the map uses', () => {
+    const files = ['core', 'panels', 'screens', 'aim', 'orders', 'map', 'tips', 'guide', 'input'];
+    const text = files.map((f) => readFileSync(`src/ui/${f}.ts`, 'utf8')).join('\n');
+    // Danger was purple and cut off was red before round 11.7; out of supply was once pink.
+    expect(text).not.toMatch(/purple (dot|ring)s?|pink hex|supply<\/b> \(red dot\)|supply \(red dot\)|get a <b>red dot<\/b>|Cut-off units \(red/i);
+  });
+
   it('lists only what is on the map now, unless asked for all', () => {
     const svg = '<svg class="map"><polygon class="reach" points=""/><polygon class="dz t1" points=""/></svg>';
     const ui = { world: null, keyAll: false } as unknown as UI;

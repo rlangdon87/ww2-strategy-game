@@ -79,7 +79,7 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
       { id: 'res-dot', label: 'In reserve', marks: [], on: badgeOn(BADGES.reserve), swatch: ground + dot(BADGES.reserve) },
       { id: 'ghost', label: 'Enemy last seen here', marks: ['ghost-unit'], on: /class="ghost-unit"/, swatch: ground + `<g class="ghost-unit"><rect x="-3.7" y="-3.7" width="7.4" height="7.4" rx="1.4" stroke="#6b7280"/><text x="0" y="1">?</text></g>` },
     ] },
-    { id: 'violet', name: 'Violet', rule: 'your orders', color: '#7c3aed', rows: [
+    { id: 'violet', name: 'Purple', rule: 'your orders', color: '#7c3aed', rows: [
       { id: 'tgt', label: 'Where an order can go', marks: ['tgt'], on: /class="tgt"/, swatch: ground + hex('tgt') },
       { id: 'bold', label: 'Bold arrow order', marks: ['intent', 'intent-dest', 'intent-flag'], on: /class="intent bold"|class="intent-dest bold/, swatch: ground + '<path class="intent bold" d="M-5 3.5 Q-1 -1 3 -2.5" marker-end="url(#k-vb)"/>' },
       { id: 'cautious', label: 'Cautious arrow order', marks: [], on: /class="intent cautious"|class="intent-dest cautious/, swatch: ground + '<path class="intent cautious" d="M-5 3.5 Q-1 -1 3 -2.5" marker-end="url(#k-vc)"/>' },

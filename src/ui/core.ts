@@ -306,7 +306,7 @@ export function mapMargins(ui: UI) {
 // ---------- text helpers ----------
 export const PHASES: { id: GameState['phase']; label: string; help: string }[] = [
   { id: 'command', label: 'Orders', help: 'Spend command points on orders that shape this turn, or save them.' },
-  { id: 'move', label: 'Move', help: 'Click one of your units, then a gold hex. ⚔ marks hexes it could attack from; pink hexes are out of supply. To move several at once, press the Select button (dashed square by the zoom buttons) and drag a box, or Shift-drag.' },
+  { id: 'move', label: 'Move', help: 'Click one of your units, then a gold hex. ⚔ marks hexes it could attack from; orange hexes would leave it cut off from supply. To move several at once, press the Select button (dashed square by the zoom buttons) and drag a box, or Shift-drag.' },
   { id: 'combat', label: 'Attack', help: 'Click an enemy outlined in red to plan an attack: the planner shows what it will do.' },
   { id: 'exploit', label: 'Exploit', help: 'Tanks and motorised units that did not attack, or that advanced into a gap they opened, move again at half speed.' },
 ];
