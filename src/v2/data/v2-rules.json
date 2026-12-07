@@ -82,6 +82,8 @@
     },
     "mild": {"attack": {"winter": 0.85}}
   },
+  "_politics": "Neutrals on a lean (src/v2/politics.ts): a Major offensive won within winRange regions, a neighbour falling, or borderRatio times the neutral's own strength on its border (once every borderEvery seasons) pulls it one step; at most maxStep steps a season; it joins at joinAt steps, and then majors on the side it joins gain joinWill.friend resolve and the others joinWill.enemy (not when a neutral is attacked or dragged in by a war event).",
+  "politics": {"winRange": 2, "borderRatio": 3, "borderEvery": 4, "joinAt": 3, "maxStep": 1, "joinWill": {"friend": 1, "enemy": -1}},
   "ai": {
     "_readme": "Knobs for the baseline computer opponent (src/v2/ai.ts). Values are chances (0-1), shares of enemy strength, or points of value on the same scale as Industry.",
     "majorMinWin": 0.4,
