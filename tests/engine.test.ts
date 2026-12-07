@@ -628,3 +628,26 @@ describe('round 8: plans and cards', () => {
     expect(s.log.some((l) => l.text.includes("doesn't count"))).toBe(true);
   });
 });
+
+describe('a surrender hands over the ground', () => {
+  it('Dutch ground passes to German control when the Netherlands give up, so cut-off Germans there are relieved', () => {
+    const s = newGame(campaign, 1);
+    const ams = campaign.scenario.places.find((p) => p.name === 'Amsterdam')!.hex!;
+    const i = ams[1] * campaign.cols + ams[0];
+    expect(s.control![i]).toBe('a');
+    const u = s.units.find((x) => x.side === 'german' && x.type === 'infantry' && x.onMap)!;
+    // Clear Amsterdam and drop a German unit into it, cut off for two turns.
+    for (const x of s.units) if (x.onMap && x.hex[0] === ams[0] && x.hex[1] === ams[1]) x.onMap = false;
+    u.hex = [...ams] as [number, number];
+    u.turnsCutOff = 1;
+    const owner = s.owners[`${ams[0]},${ams[1]}`];
+    s.forceSurrender = ['nl'];
+    endTurn(campaign, s);
+    expect(s.surrendered).toContain('nl');
+    expect(s.control![i]).toBe('g');
+    expect(u.inSupply).toBe(true);
+    expect(u.turnsCutOff).toBe(0);
+    // Cities keep their owners: no points change hands.
+    expect(s.owners[`${ams[0]},${ams[1]}`]).toBe(owner);
+  });
+});

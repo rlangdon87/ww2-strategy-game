@@ -228,6 +228,24 @@ function markReserves(world: World, state: GameState): void {
 }
 
 // The Netherlands and Belgium give up when enough of their cities fall.
+// A surrendered country's ground passes to German control (for supply; its cities keep their owners, so no points move),
+// except hexes Allied units still stand on. German units cut off there are relieved at once.
+function handOverGround(world: World, state: GameState, letter: string): void {
+  if (!world.map || !state.control) return;
+  const c = state.control.split('');
+  const allied = new Set(state.units.filter((u) => u.onMap && u.side === 'allied').map((u) => hexKey(u.hex)));
+  for (let row = 0; row < world.rows; row++) {
+    for (let col = 0; col < world.cols; col++) {
+      const i = row * world.cols + col;
+      if (world.map.country[row]?.[col] !== letter || c[i] === '-' || allied.has(`${col},${row}`)) continue;
+      c[i] = CTRL.german;
+    }
+  }
+  state.control = c.join('');
+  updateSupply(world, state, 'german');
+  for (const u of liveUnits(state, 'german')) if (u.inSupply) u.turnsCutOff = 0;
+}
+
 function checkSurrenders(world: World, state: GameState): void {
   for (const s of world.scenario.surrender ?? []) {
     if (state.surrendered?.includes(s.nation)) continue;
@@ -248,6 +266,7 @@ function checkSurrenders(world: World, state: GameState): void {
     (state.surrendered ??= []).push(s.nation);
     const gone = state.units.filter((u) => u.nation === s.nation && u.onMap);
     for (const u of gone) u.onMap = false;
+    if (s.ground) handOverGround(world, state, s.ground);
     const extra = surrenderBonus(state, s.nation);
     if (extra) (state.bonus ??= []).push({ side: 'german', points: extra, label: `${s.name} out of the war` });
     log(state, `${s.name} surrenders. ${gone.length ? `${gone.map((u) => u.name).join(', ')} lay down their arms. ` : ''}Germany gains ${s.vp + extra} points.`);

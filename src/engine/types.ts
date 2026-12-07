@@ -370,6 +370,9 @@ export interface Surrender {
   // Or: the Germans hold all of `cities` and have held a Channel port (`ports`) for `turns` turns: the army is cut off
   // from France (Belgium, 28 May 1940: three turns after the Germans reached the sea at Abbeville).
   cutOff?: { cities: string[]; ports: string[]; turns: number };
+  // The map's country letter (map.country) for this nation: on surrender its ground passes to German control (supply only), except
+  // hexes Allied units stand on (German units there are relieved: 7th Air Division at Rotterdam, 14 May 1940).
+  ground?: string;
 }
 
 export interface Unit {

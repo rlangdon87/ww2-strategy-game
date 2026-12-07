@@ -623,7 +623,8 @@ campaign = {
     "plans": CAMPAIGN_PLANS, "cards": CAMPAIGN_CARDS,
     "ports": ["Dunkirk", "Calais", "Boulogne", "Antwerp"],
     "surrender": [
-        {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 1, "vp": 3},
+        # ground: on surrender Dutch ground passes to German control, so the paras at Rotterdam are relieved (13-14 May).
+        {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 1, "vp": 3, "ground": "N"},
         {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4,
          # 1940: Belgium fought on after its cities fell and gave up on 28 May (turn 7), three turns after the Germans
          # reached the sea and cut its army off with the BEF. So: or 3 turns after Germany first holds a Channel port it
