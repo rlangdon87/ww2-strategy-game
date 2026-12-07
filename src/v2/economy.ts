@@ -1,6 +1,7 @@
 // The Industry-points economy: income = industry held x mobilisation share, adjusted for
 // resources, imports and tribute; purchases and repairs spend from the same bank.
 import { seasonOf } from './calendar';
+import { landNeighbours } from './map';
 import { heldRegions, isLand, isNaval, regionSide, sideOf, unitById } from './state';
 import { suppliedRegions } from './supply';
 import { cardIncome, importsPaid, occupiedShare, regionIndustry, relocatedIndustry } from './cards';
@@ -21,10 +22,52 @@ export function canReach(state: CampaignState, nationId: string, regionId: strin
   return sideOf(state, holder) === 'neutral' && state.nations[nationId].tradeWith.includes(holder);
 }
 
+/** Regions within `range` land steps of a region (flying over anything), itself included. */
+export function withinRange(map: StrategicMap, from: string, range: number): Set<string> {
+  const seen = new Set([from]);
+  let frontier = [from];
+  for (let i = 0; i < range; i++) {
+    const next: string[] = [];
+    for (const id of frontier) for (const n of landNeighbours(map, id)) if (!seen.has(n)) { seen.add(n); next.push(n); }
+    frontier = next;
+  }
+  return seen;
+}
+
+export interface OilBombing {
+  /** Air strength of the bombing powers within range of the field, and the regions it flies from. */
+  strength: number;
+  bases: string[];
+  /** Enough to stop the oil this season. */
+  bombed: boolean;
+}
+
+/** Bombers over an oilfield (Ploiesti: British bombers from Greece, the threat that helped send Germany into Greece in
+ *  April 1941). Only a field held by the bombers' enemy is bombed. */
+export function oilBombing(state: CampaignState, map: StrategicMap, scenario: Scenario, field: string): OilBombing {
+  const def = scenario.resources.oil.bombing?.[field];
+  const none = { strength: 0, bases: [], bombed: false };
+  if (!def) return none;
+  const holderSide = regionSide(state, field);
+  const reach = withinRange(map, field, def.range);
+  let strength = 0;
+  const bases = new Set<string>();
+  for (const u of state.units) {
+    if (u.kind !== 'air' || !def.by.includes(u.nation) || state.nations[u.nation]?.status !== 'active') continue;
+    const side = sideOf(state, u.nation);
+    if (side === 'neutral' || holderSide === side || holderSide === 'neutral' || !reach.has(u.location)) continue;
+    if (regionSide(state, u.location) !== side) continue;
+    strength += u.strength;
+    bases.add(u.location);
+  }
+  return { strength, bases: [...bases].sort(), bombed: strength >= def.minAir };
+}
+
 export function resourceAccess(state: CampaignState, map: StrategicMap, scenario: Scenario, nationId: string): ResourceAccess {
   const { oil, iron } = scenario.resources;
   const side = sideOf(state, nationId);
-  const hasOil = !oil.needs.includes(nationId) || oil.regions.some((r) => canReach(state, nationId, r));
+  const hasOil = !oil.needs.includes(nationId)
+    || oil.regions.some((r) => canReach(state, nationId, r) && !oilBombing(state, map, scenario, r).bombed);
 
   let hasIron = true;
   if (iron.needs.includes(nationId)) {
@@ -122,8 +165,9 @@ export interface PurchaseResult {
   reason?: string;
 }
 
-/** Where a nation may place a new unit: home regions it holds that are in supply (coastal zones for fleets). */
-export function placementOk(state: CampaignState, map: StrategicMap, nationId: string, kind: UnitKind | 'fort', location: string, supplied: Set<string>): boolean {
+/** Where a nation may place a new unit: home regions it holds that are in supply, or with `anywhereHeld` any region it
+ *  holds in supply (rules.newUnitsAt 'held': new army groups form at the front); coastal zones for fleets. */
+export function placementOk(state: CampaignState, map: StrategicMap, nationId: string, kind: UnitKind | 'fort', location: string, supplied: Set<string>, anywhereHeld = false): boolean {
   if (kind === 'fleet' || kind === 'uboat') {
     const zone = map.seaZones[location];
     return !!zone && zone.coast.some((c) => map.regions[c].nation === nationId && state.regions[c].controller === nationId && supplied.has(c));
@@ -131,7 +175,7 @@ export function placementOk(state: CampaignState, map: StrategicMap, nationId: s
   const region = map.regions[location];
   if (!region || !supplied.has(location)) return false;
   if (kind === 'fort') return sideOf(state, state.regions[location].controller) === sideOf(state, nationId);
-  return region.nation === nationId && state.regions[location].controller === nationId;
+  return (anywhereHeld || region.nation === nationId) && state.regions[location].controller === nationId;
 }
 
 /** Validate and pay for one purchase. Repairs apply at once; builds join the queue. */
@@ -182,8 +226,9 @@ export function applyPurchase(state: CampaignState, map: StrategicMap, rules: Ru
     state.builds.push({ nation: p.nation, kind: p.kind, location: unit.location, target: unit.id, readyTurn: ready });
     return { ok: true, cost };
   }
-  if (!p.location || !placementOk(state, map, p.nation, p.kind, p.location, inSupply)) {
-    return { ok: false, cost, reason: `new ${p.kind} must appear in a home region (or home coast) in supply` };
+  const anywhere = rules.newUnitsAt === 'held';
+  if (!p.location || !placementOk(state, map, p.nation, p.kind, p.location, inSupply, anywhere)) {
+    return { ok: false, cost, reason: `new ${p.kind} must appear in a ${anywhere ? '' : 'home '}region it holds (or home coast) in supply` };
   }
   nation.bank -= cost;
   state.builds.push({ nation: p.nation, kind: p.kind, location: p.location, readyTurn: ready });

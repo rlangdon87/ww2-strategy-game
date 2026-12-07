@@ -6,6 +6,8 @@
     "war": {"share": 0.35, "willCostIfLosing": 1},
     "total": {"share": 0.55, "willCostIfLosing": 1, "willCostOnSwitch": 1, "firstSeasonGain": 0.5, "lostMajorExtraWill": 1}
   },
+  "newUnitsAt": "held",
+  "_newUnitsAt": "New army groups and air fleets form in any region the power holds in supply (home: home regions only). The quartermaster puts them at the front region that needs them most (economy step E4).",
   "occupiedIndustryShare": 0.5,
   "tributeShare": 0.25,
   "carryOverIP": true,

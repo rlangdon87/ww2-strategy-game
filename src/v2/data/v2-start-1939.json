@@ -94,7 +94,11 @@
     "sweden": 1
   },
   "resources": {
-    "oil": {"needs": ["germany", "italy"], "regions": ["romania", "caucasus"]},
+    "oil": {
+      "needs": ["germany", "italy"],
+      "regions": ["romania", "caucasus"],
+      "bombing": {"romania": {"by": ["uk"], "minAir": 2, "range": 2}}
+    },
     "iron": {
       "needs": ["germany"],
       "regions": ["north_sweden"],
