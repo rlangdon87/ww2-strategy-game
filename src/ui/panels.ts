@@ -17,7 +17,7 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS, hasGuided } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { PAD, PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
+import { PAD, PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, viewer, visibleIds, isPhone } from './core';
 import {
   GLOSS, LESSON_TEXT, buildReplay, daysPerTurn, exposedUnits, exposureIfMoved, exposureText, fmtPts, forMe, gl, glossify, helpersFor, inTown,
   isHeld, nationWord, noteLessonShown, rollCall, stuckReason, threatsTo, townName,
@@ -106,7 +106,7 @@ export function render(ui: UI) {
     <main class="stage ${ui.panels || (game?.phase === 'command' && game.side === viewer(game)) ? '' : 'nopanels'}">
       <div class="mapwrap${ui.boxMode ? ' boxing' : ''}">${renderMap(ui)}</div>
       ${renderAimStrip(ui)}
-      <div class="left-col dock">${renderDock(ui)}</div>
+      <div class="left-col dock${dockOpen(ui) && !ui.replay ? ' has-open' : ''}${ui.sheetBig ? ' big' : ''}">${renderDock(ui)}</div>
       <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderResult(ui) : ''}${ui.target ? renderPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
       <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="supply" class="sup-btn${ui.showSupply ? ' on' : ''}" aria-pressed="${ui.showSupply ? 'true' : 'false'}" title="${ui.showSupply ? 'Hide supply' : 'Supply: where yours reaches, and where you could cut the enemy\'s'}" aria-label="Supply">${ic('supply', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="danger" class="sup-btn dz-btn${ui.showDanger ? ' on' : ''}" aria-pressed="${ui.showDanger ? 'true' : 'false'}" title="${ui.showDanger ? 'Hide danger' : 'Danger: where the enemy units you can see could attack next turn'}" aria-label="Danger">${ic('warn', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
       ${ui.key ? renderKey(ui) : '<button class="key-toggle" data-action="key">Key</button>'}
@@ -166,6 +166,13 @@ export function fitActionBar(): void {
   const menu = bar?.querySelector('.more-menu') as HTMLElement | null;
   const text = bar?.querySelector('.ab-text') as HTMLElement | null;
   if (!bar || !inline || !wrap || !menu || !text) return;
+  // Phones: every extra button, Undo too, goes behind More, so the text and the main button get the room.
+  if (isPhone()) {
+    const undo = bar.querySelector(':scope > [data-action="undo"]');
+    for (const el of [...Array.from(inline.children), ...(undo ? [undo] : [])].reverse()) menu.insertBefore(el, menu.firstChild);
+    wrap.hidden = !menu.children.length;
+    return;
+  }
   const minText = Math.min(300, bar.clientWidth * 0.3);
   const tight = () => text.clientWidth < minText || bar.scrollWidth > bar.clientWidth + 1;
   while (inline.lastElementChild && tight()) {
@@ -254,7 +261,7 @@ export function renderTopBar(ui: UI): string {
   return `<header class="topbar">
     <div class="tb-left">
       <h1>${world.scenario.name}</h1>
-      <div class="track">${track}<span class="turn-of">turn ${game.turn}/${turns}</span></div>
+      <div class="track">${track}<span class="turn-of"><span class="tl">turn </span>${game.turn}/${turns}</span></div>
       <span class="phase-pill" title="${PHASES[idx].help}">${idx + 1}/4 ${PHASES[idx].label}</span>
       <ol class="stepper">${PHASES.map((p, i) => `<li class="${i < idx ? 'done' : i === idx ? 'now' : ''}" title="${p.help}"><span>${i + 1}</span>${p.label}</li>`).join('')}</ol>
     </div>
@@ -384,7 +391,7 @@ export function dockOpen(ui: UI): string | null {
   const key = `${game.turn}-${game.side}-${game.phase}`;
   if (ui.dockFor !== key) { ui.dockFor = key; ui.dock = undefined; }
   if (ui.dock !== undefined) return ui.dock;
-  if (game.phase === 'command' && game.side === viewer(game)) return 'orders';
+  if (game.phase === 'command' && game.side === viewer(game) && !isPhone()) return 'orders';
   return null;
 }
 export const cardOpen = (ui: UI, k: string) => dockOpen(ui) === k;
@@ -406,7 +413,11 @@ export function renderDock(ui: UI): string {
   const badge = (k: string) => k === 'orders' && game.phase === 'command' && game.side === viewer(game) ? ` <span class="cp-n">${game.commandPoints[viewer(game)]}</span>`
     : k === 'units' && rc?.toAct.length ? ` <span class="cp-n">${rc.toAct.length}</span>` : '';
   // While the replay plays, the panels step aside so the map is clear.
-  return `<div class="dock-tabs">${tabs.map(([k, label]) => `<button class="dock-tab ${open === k ? 'on' : ''}" data-action="dock" data-card="${k}" title="${open === k ? 'Close' : 'Open'} ${label.toLowerCase()}">${label}${badge(k)}</button>`).join('')}</div>
+  // Phones: one "Panels" chip; an open panel becomes a bottom sheet with a handle (40% or 85% high) and a close button.
+  const first = tabs.find(([k]) => k === 'report') ?? tabs.find(([k]) => k === (game.phase === 'command' ? 'orders' : 'units')) ?? tabs.find(([k]) => k === 'goal') ?? tabs[0];
+  const sheetTop = `<div class="sheet-top"><button class="sheet-handle" data-action="sheet-size" aria-label="${ui.sheetBig ? 'Make the panel shorter' : 'Make the panel taller'}"><i></i></button>${open ? `<button class="sheet-x" data-action="dock" data-card="${open}" aria-label="Close the panel">✕</button>` : ''}</div>`;
+  const total = (game.phase === 'command' && game.side === viewer(game) ? game.commandPoints[viewer(game)] : rc?.toAct.length) || 0;
+  return `${first ? `<button class="dock-tab panels-chip" data-action="dock" data-card="${first[0]}" title="Open the panels">Panels${total ? ` <span class="cp-n">${total}</span>` : ''}</button>` : ''}${sheetTop}<div class="dock-tabs">${tabs.map(([k, label]) => `<button class="dock-tab ${open === k ? 'on' : ''}" data-action="dock" data-card="${k}" title="${open === k ? 'Close' : 'Open'} ${label.toLowerCase()}">${label}${badge(k)}</button>`).join('')}</div>
     ${open && bodies[open] && !ui.replay ? bodies[open] : ''}`;
 }
 

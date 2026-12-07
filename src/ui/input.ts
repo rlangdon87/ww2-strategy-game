@@ -18,7 +18,7 @@ import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } fro
 import { GUIDED_ID, SCENARIOS, hasGuided } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { type Report, UI, clearUndo, dateOf, humanSide, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, viewer, visibleIds } from './core';
+import { type Report, UI, clearUndo, dateOf, humanSide, isPhone, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, viewer, visibleIds } from './core';
 import { attackWarning, whyCantAttack } from './map';
 import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderStatus, scoreDiff, scoreRows } from './panels';
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
@@ -623,6 +623,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'fog': ui.fog = !ui.fog; return;
     case 'supply': ui.showSupply = !ui.showSupply; return;
     case 'danger': ui.showDanger = !ui.showDanger; return;
+    case 'sheet-size': ui.sheetBig = !ui.sheetBig; break;
     case 'restart-turn':
     case 'back-to': {
       if (!world || !game) return;
@@ -850,6 +851,8 @@ export function clickHex(ui: UI, hex: Hex) {
   ui.notice = null;
   ui.moreOpen = false;
   const world = ui.world!, game = ui.game!;
+  // Phones: a tap on the map first closes the panel sheet, so the map is never hidden behind it.
+  if (isPhone() && ui.dock) { ui.dock = null; ui.sheetBig = false; return; }
   const clicked = unitAt(game, hex);
   const visible = visibleIds(ui);
   if (game.side !== viewer(game) || game.gameOver) return;
