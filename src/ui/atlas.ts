@@ -10,8 +10,12 @@ import { geo } from './core';
 // inner tier over the battle whose edge is feathered into it.
 export const ATLAS = { x0: -330, y0: -330, x1: 695, y1: 758 };
 const INNER = { x0: -20, y0: -20, x1: 385, y1: 448 };
-const OUTER_IMG = new URL('../../assets/map/atlas-natural.webp', import.meta.url).href;
-const INNER_IMG = new URL('../../assets/map/atlas-natural-inner.webp', import.meta.url).href;
+// TEMP (look review, removed before merge): ?look=now (live), default = calmer fix, ?look=clear = fallback.
+export const LOOK = typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('look') ?? '';
+const NAT = { o: new URL('../../assets/map/atlas-natural.webp', import.meta.url).href, i: new URL('../../assets/map/atlas-natural-inner.webp', import.meta.url).href };
+const CALM = { o: new URL('../../assets/map/atlas-calm.webp', import.meta.url).href, i: new URL('../../assets/map/atlas-calm-inner.webp', import.meta.url).href };
+const OUTER_IMG = LOOK === 'now' ? NAT.o : CALM.o;
+const INNER_IMG = LOOK === 'now' ? NAT.i : CALM.i;
 
 const D = detailJson as unknown as { sides: Record<string, string>; borders: string };
 const CELL = 2.5; // km per cell of the colour layer
@@ -123,7 +127,9 @@ function blur(buf: Float32Array, r: number, passes: number) {
 // Rob's pick (7 Dec 2026, "light tint, front glow"): each side's colour (German grey, Allied blue, as on the Europe
 // view) soaks lightly into the real map as hue only, so relief and forests stay, and deepens towards fronts and borders.
 const INK: Record<1 | 2, number[]> = { 1: rgb('#6b6e75'), 2: rgb('#4470b8') };
-const alphaAt = (dKm: number) => 0.24 + 0.36 * Math.exp(-dKm / 10);
+const alphaAt = LOOK === 'now' ? (dKm: number) => 0.24 + 0.36 * Math.exp(-dKm / 10)
+  : LOOK === 'clear' ? (dKm: number) => 0.75 * Math.exp(-dKm / 4)
+  : (dKm: number) => 0.22 + 0.34 * Math.exp(-dKm / 8);
 
 export function atlasControl(world: World, game: GameState): string {
   const key = `${world.scenario.id ?? ''}|${game.control ?? ''}`;

@@ -118,12 +118,12 @@ shade = np.clip(hs / math.sin(alt), 0.2, 1.4)
 def hexc(s):
     s = s.lstrip('#'); return np.array([int(s[i:i + 2], 16) for i in (0, 2, 4)], np.float32)
 
-def build(pal, sea_near, sea_far, relief, tint, seaw, coastc):
+def build(pal, sea_near, sea_far, relief, tint, seaw, coastc, soft=1.0):
     rgb = np.zeros((H, W, 3), np.float32)
     for k, c in pal.items():
         rgb[cls == k] = hexc(c)
     rgb[(cls == 0) | (cls == 50)] = hexc(pal[40])     # 1940: no modern sprawl; no-data inland reads as farmland
-    for c in range(3): rgb[..., c] = ndimage.gaussian_filter(rgb[..., c], 1.1 * (0.4 / RES) ** 0.5)
+    for c in range(3): rgb[..., c] = ndimage.gaussian_filter(rgb[..., c], soft * 1.1 * (0.4 / RES) ** 0.5)
     t = np.clip((elev - 250) / 1300, 0, 1)[..., None]
     rgb = rgb * (1 - tint[1] * t) + hexc(tint[0]) * tint[1] * t
     hi = np.clip((elev - 1900) / 900, 0, 1)[..., None]
@@ -141,6 +141,10 @@ def build(pal, sea_near, sea_far, relief, tint, seaw, coastc):
     return np.clip(out, 0, 255).astype(np.uint8)
 
 looks = {
+    # Calm (the default since 7 Dec): forests and fields in close, quiet tones and softer relief, so hexes, units and
+    # the game's own terrain marks read clearly on top.
+    'calm': dict(pal={10: '#c9d4b0', 20: '#dcdfc1', 30: '#e6e8cf', 40: '#efecdb', 60: '#ece6d8', 70: '#f4f4f2', 80: '#b4d0e0', 90: '#d6e0d0', 95: '#d6e0d0', 100: '#e2e3d2'},
+                 sea_near='#c9dee8', sea_far='#b3cfdd', relief=0.38, tint=('#ddd0b0', 0.35), seaw=25, coastc='#5b8199', soft=2.6),
     'natural': dict(pal={10: '#a7bd8f', 20: '#cdd3a6', 30: '#dfe5c2', 40: '#eeead3', 60: '#e8e1d1', 70: '#f4f4f2', 80: '#a9cbe0', 90: '#c6d8c8', 95: '#c6d8c8', 100: '#dadcc8'},
                     sea_near='#c3dbe6', sea_far='#a8c9da', relief=0.55, tint=('#d9c9a2', 0.45), seaw=25, coastc='#4f7790'),
     'paper': dict(pal={10: '#cfd0a8', 20: '#e2dcbc', 30: '#ebe4c8', 40: '#f1e9d2', 60: '#ece3cd', 70: '#f6f2e8', 80: '#b9cfd2', 90: '#d9ddc6', 95: '#d9ddc6', 100: '#e8e2cb'},
