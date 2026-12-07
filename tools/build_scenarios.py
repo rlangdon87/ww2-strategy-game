@@ -613,9 +613,9 @@ campaign = {
                 "_readme": "The Allied computer moves its northern armies up to the Dyle line (Antwerp-Brussels-Namur) in the first turns, as Plan D did."},
     "sides": {
         "german": {"name": "Germany", "supplyEdge": "east", "color": "#5b6b5a",
-                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +40 to win."},
+                   "goal": "Break the Allied line, reach the Channel and take Paris. Every city captured and every Allied strength step destroyed scores points. You need +58 to win."},
         "allied": {"name": "Allies", "supplyEdge": ["south", "west"], "supplyCities": ["Dunkirk", "Calais", "Boulogne", "Antwerp", "Rotterdam", "Amsterdam"], "color": "#16306b",
-                   "goal": "Hold the line and keep Germany at +8 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
+                   "goal": "Hold the line and keep Germany at +32 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."},
     },
     "commandPoints": {"german": 3, "allied": 2},
     "places": [dict({"name": n, "vp": v, "owner": "allied"}, **({"early": EARLY_CAMPAIGN[n]} if n in EARLY_CAMPAIGN else {})) for n, v in PLACES],
@@ -630,11 +630,12 @@ campaign = {
          # still holds. Never before turn 6 (history lane, surrender-timings.md).
          "notBefore": 6, "cutOff": {"cities": [], "ports": ["Abbeville", "Boulogne", "Calais", "Dunkirk"], "turns": 3}},
     ],
-    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 40, "germanDecisiveAt": 65, "alliedVictoryAt": 8, "alliedDecisiveAt": -22,
-                # Known results and hidden reserves (options.combat 'known'): marks retuned by sim after supply lines (PR 86) and
-                # AI rounds 12-13 (PR 77, 83): 54 games, Normal v Normal, average +27; Germany wins 22, draw 15, Allies 17;
-                # decisive 4 and 5.
-                "known": {"germanVictoryAt": 47, "germanDecisiveAt": 72, "alliedVictoryAt": 5, "alliedDecisiveAt": -20},
+    # Marks retuned by sim after round 13 (AI PRs 125/130, air supply PR 129, quick keepOut PR 127): GitHub batch, 72
+    # campaigns per mode, all plan pairings. Dice: average +46; Germany 27, draw 23, Allies 22.
+    "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 58, "germanDecisiveAt": 83, "alliedVictoryAt": 32, "alliedDecisiveAt": 7,
+                # Known results and hidden reserves (options.combat 'known'): average +45; Germany 22, draw 30, Allies 20;
+                # decisive 3 and 6. AI lane baselines on main agree (Hard 46.6, Normal 46.5, G Normal v A Easy 49.5).
+                "known": {"germanVictoryAt": 58, "germanDecisiveAt": 83, "alliedVictoryAt": 32, "alliedDecisiveAt": 7},
                 "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw. In games with known results, scoring.known replaces the marks."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15

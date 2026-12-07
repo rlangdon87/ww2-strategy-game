@@ -152,12 +152,13 @@ describe('from the battle back to the map', () => {
     bs.armistice = true;
     bs.gameOver = true;
     const french = bs.units.filter((u) => u.nation === 'fr' && u.onMap);
-    for (const u of french.slice(0, 8)) { u.steps = 0; u.onMap = false; }
+    // Destroyed units count as steps lost, as in play (the score reads stepsLost).
+    for (const u of french.slice(0, 8)) { bs.stepsLost.allied += u.steps; u.steps = 0; u.onMap = false; }
     bs.pocketedIds = french.slice(0, 8).map((u) => u.id);
     const british = bs.units.filter((u) => u.nation === 'uk' && u.onMap);
     british[0].evacuated = true;
     british[0].onMap = false;
-    for (const u of british.slice(1)) { u.steps = 0; u.onMap = false; }
+    for (const u of british.slice(1)) { bs.stepsLost.allied += u.steps; u.steps = 0; u.onMap = false; }
     const out = finishBattle(world, s, th, r, setup, bw, bs, 'computer');
     expect(out.captured.map((c) => c.region)).toEqual(['france_north', 'paris']);
     expect(out.captured.every((c) => c.by === 'axis')).toBe(true);
