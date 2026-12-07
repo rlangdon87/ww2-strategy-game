@@ -1,6 +1,165 @@
 {
-  "_readme": "Economic cards for the wider war (design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). A card is dealt to `nation` in a season between `from` and `to` while `if` holds (same conditions as scenario events), at most one card per power per season (highest `priority` first, then the one whose window closes first). `repeat`: once, or every season it qualifies. The player picks option a or b; a card left unanswered takes `default`. Effects: income (IP each season for `seasons` seasons, this one first), reinforce (strength points of a unit kind joining the nation's army groups in or nearest the first held region of `near`, `delay` seasons from now), demobilise (strength points of a unit kind sent home from the biggest army groups away from the enemy, never below one), occupation (the share of an occupied nation's industry its occupier draws, moving by `step` at the end of each season between min and max; the rules' occupiedIndustryShare otherwise). `ai.a` is the chance the computer picks option a. `history` is the one line on what really happened, with its `source`. Each card's two options are worth about the same in IP over the seasons they last, so the cards change the shape of a war, not its balance.",
+  "_readme": "Economic cards for the wider war (design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). A card is dealt to `nation` in a season between `from` and `to` while `if` holds (same conditions as scenario events) and, if `seasons` is given, only in those seasons; at most one card per power per season (highest `priority` first, then the one whose window closes first). `repeat`: once, or every season it qualifies. The player picks option a or b; a card left unanswered takes `default`. Effects: income (IP each season for `seasons` seasons, this one first), reinforce (strength points of a unit kind joining the nation's army groups in or nearest the first held region of `near`, `delay` seasons from now), demobilise (strength points of a unit kind sent home from the biggest army groups away from the enemy, never below one), agreement (a trade agreement for `seasons` seasons: the buyer gets `imports` IP a season and pays `cost`, the seller gets `sellerGain`; with `suspendChance` the seller may suspend it each season after the first, and then the buyer loses `shortage` IP a season and its trade with the seller until it ends; it ends if the two go to war; a new one replaces the old), event (a scenario-style event, now when `delay` is 0, else `delay` seasons later with `chance`, if `if` still holds), occupation (the share of an occupied nation's industry its occupier draws, moving by `step` at the end of each season between min and max; the rules' occupiedIndustryShare otherwise). `ai.a` is the chance the computer picks option a. `history` is the one line on what really happened, with its `source`. Each card's two options are worth about the same in IP over the seasons they last, so the cards change the shape of a war, not its balance.",
   "cards": [
+    {
+      "id": "deliveries-to-stalin",
+      "name": "Deliveries to Stalin",
+      "nation": "germany",
+      "repeat": "seasonal",
+      "seasons": [
+        "winter"
+      ],
+      "if": {
+        "flags": {
+          "pact": true
+        },
+        "alignment": {
+          "ussr": "neutral"
+        }
+      },
+      "question": "A new year's trade with the Soviet Union: grain, oil and metals for German machine tools and arms. Deliver on time, or hold back?",
+      "default": "a",
+      "options": {
+        "a": {
+          "label": "Deliver on time",
+          "text": "Soviet grain and oil bring 3 IP a season for a year. The machine tools cost 2 IP a season, and the Soviet Union gains 1.",
+          "effects": [
+            {
+              "kind": "agreement",
+              "id": "soviet-trade",
+              "buyer": "germany",
+              "seller": "ussr",
+              "imports": 3,
+              "cost": 2,
+              "sellerGain": 1,
+              "seasons": 4,
+              "suspendChance": 0,
+              "shortage": 0
+            }
+          ]
+        },
+        "b": {
+          "label": "Hold back",
+          "text": "Keep the machine tools: 3 IP a season from the trade, nothing paid. But each season Stalin may suspend deliveries for the rest of the year: then 3 IP a season are lost, and his oil with them.",
+          "effects": [
+            {
+              "kind": "agreement",
+              "id": "soviet-trade",
+              "buyer": "germany",
+              "seller": "ussr",
+              "imports": 3,
+              "cost": 0,
+              "sellerGain": 0,
+              "seasons": 4,
+              "suspendChance": 0.35,
+              "shortage": 3
+            }
+          ]
+        }
+      },
+      "ai": {
+        "a": 0.7
+      },
+      "history": "Germany and the Soviet Union signed trade agreements on 11 February 1940 and 10 January 1941. In August 1940 Moscow held back its deliveries because German goods had fallen behind, until Berlin caught up.",
+      "source": "German-Soviet Commercial Agreement (1940) (en.wikipedia.org/wiki/German–Soviet_Commercial_Agreement_(1940)); German-Soviet Border and Commercial Agreement (en.wikipedia.org/wiki/German–Soviet_Border_and_Commercial_Agreement)"
+    },
+    {
+      "id": "guarantee-romania",
+      "name": "Guarantee Romania",
+      "nation": "germany",
+      "repeat": "once",
+      "priority": 2,
+      "from": "1940-summer",
+      "to": "1940-autumn",
+      "if": {
+        "alignment": {
+          "romania": "neutral",
+          "ussr": "neutral"
+        },
+        "status": {
+          "romania": "active"
+        }
+      },
+      "question": "The Soviet Union has taken Bessarabia from Romania. Guarantee what is left, and its oilfields, with German troops?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Guarantee Romania",
+          "text": "Romania comes under German protection, and two German armies' worth of troops leave Germany to stiffen its defence of the oilfields. Stalin's price goes up: 1 IP a season for a year.",
+          "effects": [
+            {
+              "kind": "event",
+              "id": "romania-guaranteed",
+              "chance": 1,
+              "delay": 0,
+              "text": "Germany guarantees Romania; German troops arrive to guard the oilfields.",
+              "then": {
+                "join": {
+                  "romania": "axis"
+                },
+                "flags": {
+                  "romania-guaranteed": true
+                }
+              }
+            },
+            {
+              "kind": "demobilise",
+              "nation": "germany",
+              "unit": "infantry",
+              "count": 2
+            },
+            {
+              "kind": "reinforce",
+              "nation": "romania",
+              "unit": "infantry",
+              "count": 2,
+              "delay": 0,
+              "near": [
+                "romania"
+              ]
+            },
+            {
+              "kind": "income",
+              "nation": "germany",
+              "amount": -1,
+              "seasons": 4
+            }
+          ]
+        },
+        "b": {
+          "label": "Stay out",
+          "text": "No troops tied down, but the Soviet Union may move on the rest of Romania next season and take its oilfields.",
+          "effects": [
+            {
+              "kind": "event",
+              "id": "soviets-take-romania",
+              "chance": 0.35,
+              "delay": 1,
+              "text": "The Soviet Union seizes the rest of Romania and its oilfields.",
+              "if": {
+                "alignment": {
+                  "romania": "neutral",
+                  "ussr": "neutral"
+                },
+                "status": {
+                  "romania": "active"
+                }
+              },
+              "then": {
+                "control": {
+                  "romania": "ussr"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "ai": {
+        "a": 0.65
+      },
+      "history": "The Soviet Union took Bessarabia and northern Bukovina on 28 June 1940. Germany guaranteed Romania's new borders on 30 August, and German troops arrived in October.",
+      "source": "Romania in World War II (en.wikipedia.org/wiki/Romania_in_World_War_II); Deutsches Historisches Museum, LeMO: Rumänien (dhm.de/lemo/kapitel/zweiter-weltkrieg/kriegsverlauf/rumaenien)"
+    },
     {
       "id": "plunder-or-harness",
       "name": "Plunder or harness France",

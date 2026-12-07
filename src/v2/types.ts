@@ -143,6 +143,43 @@ export interface EconomyState {
    * occupiedIndustryShare when absent), and how that share moves at the end of every season, between min and max.
    */
   occupation: Record<string, { share: number; step: number; min: number; max: number; card: string }>;
+  /** Trade agreements (absent in saves from before they existed). */
+  agreements?: TradeAgreement[];
+  /** Events a card set off for a later season, which happen with their chance (absent in older saves). */
+  pending?: PendingEvent[];
+}
+
+/**
+ * A trade agreement from `fromTurn` to `untilTurn`: the buyer gets `imports` IP a season and pays `cost`, of which the
+ * seller gets `sellerGain`. If the buyer stalls (`suspendChance` > 0), each season after the first the seller may
+ * suspend it: no imports, `shortage` IP lost each season and no trade with the seller (so no oil from it) until it ends.
+ * It ends early if the two go to war.
+ */
+export interface TradeAgreement {
+  id: string;
+  card: string;
+  buyer: string;
+  seller: string;
+  imports: number;
+  cost: number;
+  sellerGain: number;
+  suspendChance: number;
+  shortage: number;
+  fromTurn: number;
+  untilTurn: number;
+  suspended?: boolean;
+  /** The seller was taken off the buyer's trading partners by the suspension, to be put back when it ends. */
+  tradeCut?: boolean;
+}
+
+export interface PendingEvent {
+  id: string;
+  card: string;
+  turn: number;
+  chance: number;
+  text: string;
+  if?: import('./scenario').EventCondition;
+  then: import('./scenario').CampaignEvent['then'];
 }
 
 export interface CampaignResult {
