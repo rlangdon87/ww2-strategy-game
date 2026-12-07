@@ -24,9 +24,10 @@ about a third of games.
 
 Germany's Major offensives into France and the Low Countries are auto-resolved from a table of real
 computer-played Battle of France games, instead of the dice (`src/v2/data/battle-outcomes-france.json`,
-4,050 battles: 135 starting situations x 30). Table run 3 (now) was built on main after engine PRs 54 and 56, in
-known results, the battle game's default since round 11.1 (`combat` in `theatres.json`). Runs 1 and 2 used dice.
-Same 400 campaigns:
+4,050 battles: 135 starting situations x 30). Table run 4 (now) was built on main after the engine's Stage 1 batch
+(supply through captured ground and linked depots, the Belgian surrender rule, Army Group C held back), in known
+results, the battle game's default since round 11.1 (`combat` in `theatres.json`). Runs 1 and 2 used dice. Runs 1-3
+were compared on the same 400 campaigns before the economy layer:
 
 | Measure | Dice | Table run 1 | Table run 2 | Table run 3 (now) |
 | --- | --- | --- | --- | --- |
@@ -39,8 +40,25 @@ Same 400 campaigns:
 The war can end in France in the first spring, as it did, or bog down into a second try, which Germany usually wins
 in summer or autumn 1940.
 
+**Run 4**, on the same 400 campaigns with the full economy (eight cards, resolve for every power, the quartermaster):
+
+| Measure | Table run 3 | Table run 4 (now) |
+| --- | --- | --- |
+| Winner | Axis 38%, Allies 40%, draw 22% | Axis 34%, Allies 44%, draw 22% |
+| France falls in spring 1940 | 27% | 31% |
+| France falls by the end of 1940 | 83% | 83% |
+| First German offensive in the west | win 43%, loss 48% (decisive loss 8%) | win 43%, loss 48% (decisive loss 2%) |
+| Germany asks for terms | 7% | 2% |
+
+In the table itself, Germany at historical strength against neutral Low Countries now wins 39% of battles (run 3:
+34%) and almost never loses decisively (3%, was 12%), so the 1940 disasters that let France march into Germany are
+rarer. A second battle with the Low Countries already German got much harder: Germany wins 24% at even strength (was
+50%), and French armistices fall from 44% to 30% of all battles. Allies slightly ahead overall.
+
 What the table says about the battle itself (computer Germany on normal against computer Allies on easy, the
 levels that came closest to history after engine PR 45):
+
+Run 3's notes, kept for the comparison:
 
 - At historical strength with the Low Countries still neutral, Germany wins 35% and France asks for terms in 33%
   (run 1: 46% and 43%; the engine's newer campaign AI is a little slower). At 1.45x Germany wins 74%; at 0.7x, 9%.
@@ -59,6 +77,94 @@ Rebuilding the table: change `tools/v2/battle-table.json` (bump `run` to rebuild
 branch, or run the "v2 battle outcome table" workflow by hand. It takes about 45 minutes on 12 GitHub machines. Then
 `node tools/v2/fetch-table.mjs <run id> src/v2/data/battle-outcomes-france.json`. The sims print a warning when the
 battle rules or France scenario changed since the table was built. Rebuild after any engine AI or rules change.
+
+## Norway's ore, total war as a bet, and resolve for every power (economy step E3, December 2026)
+
+**Norway.** Two new cards, both in 1940:
+
+- *The Narvik ore route* (Germany, spring 1940): secure Norway (Germany takes both Norway regions, loses a third of
+  its fleet and sends 2 infantry points north) or trust neutral Norway. The first draft spent the season's Major
+  offensive on Norway; France then fell in spring 1940 only 10% of the time, so the cost became the 2 infantry points.
+- *Mine the Leads* (Britain, spring to autumn 1940): mine Norway's coastal waters, which cuts the winter ore while
+  Norway stays neutral, but Germany answers by taking Norway the next season 75% of the time; or respect Norway's
+  neutrality.
+- The Swedish ore is now cut only in **winter**, when it ships from Narvik (summer ore crosses the Baltic, which the
+  Allies cannot reach), and costs Germany a tenth of its industry that season. The old summer check let the Soviet
+  Baltic Fleet cut the ore in 83% of campaigns after Barbarossa. Now 25% of campaigns lose the ore at least one
+  winter (0.3 seasons on average).
+
+**Total war as a ramped bet** (`rules.mobilisation.total`): the switch costs 1 resolve at once; the first season pays
+half the gain over war, full after that; each Major offensive lost at total war costs 1 extra resolve; total war
+steps down only after a victory, and peace is gone once a power is at war. Total war no longer costs resolve every
+season, only when a power loses ground without a victory (like war).
+
+**Resolve for every power** (Rob's choice): Germany starts at 9, Italy at 6, the Soviet Union at 10 (Britain 7, France
+5). Losing the capital costs Germany and Italy 3. Germany and the Soviet Union take half of each loss
+(`willLossShare` 0.5 in the scenario): with full losses the Soviet Union broke in 47% of campaigns and Germany in 22%.
+At 0 a power asks for terms; Germany collapsing ends the campaign as an Allied win.
+
+**The computer goes to total war** (`rules.ai.totalWar`): Britain from spring 1940 (35% a season), France from spring
+1940 (15%), Germany from summer 1940 (12%), Italy from spring 1941 (10%), never with resolve at or below a floor
+(Germany 6). The Soviet Union goes to total war when invaded, as before.
+
+400 campaigns with all eight cards and the new rules:
+
+| Measure | Result | Target |
+| --- | --- | --- |
+| Winner | Axis 38%, Allies 41%, draw 22% | even |
+| Germany at total war before 1942 | 55% | 40-70% |
+| Britain at total war by autumn 1940 | 77% | over 60% |
+| Germany asks for terms before 1942 | 7% | rare |
+| Soviet Union asks for terms | 1% | rare |
+| Italy asks for terms | 6% | |
+| France falls in spring 1940 | 27% | |
+
+Germany breaks only in campaigns it had already lost: in all 26 of 400, its 1940 offensive failed, France
+counter-attacked into Germany, and without German resolve 24 of them still end as Allied wins by 30 to 115 Industry
+(the other two: one Allied collapse win, one British peace). The winner shares are the same with or without it.
+
+| Card | Always option a wins | Always option b wins | a does better seed for seed |
+| --- | --- | --- | --- |
+| Deliveries to Stalin | Deliver 35% | Hold back 37% | 51% |
+| Guarantee Romania | Guarantee 37% | Stay out 37% | 49% |
+| The Narvik ore route | Secure Norway 39% | Trust Norway 37% | 54% |
+| Mine the Leads | Mine 43% | Respect 43% | 44% |
+| Plunder or harness France | Plunder 38% | Harness 37% | 53% |
+| Stand down or expand for the East | Stand down 36% | Expand 39% | 48% |
+| Britain's gold | Spend 44% | Save 43% | 51% |
+| Evacuate the factories | Evacuate 43% | Hold 44% | 49% |
+
+## The quartermaster and new armies at the front (economy step E4, December 2026)
+
+`src/v2/quartermaster.ts` spends a power's IP to a priority: balanced (the computer's usual mix), panzers (armour for
+three points in four with oil, an air point in four) or defence (infantry, and a fort where the enemy presses
+hardest). Refits come first. Each purchase comes with a ghost, where and when it arrives, and `placementOptions` lists
+where the player may move it. The computer now spends through the quartermaster at the balanced priority: 200
+campaigns came out identical seed for seed to the old spending code.
+
+New army groups and air fleets now form in any region the power holds in supply, not only at home
+(`rules.newUnitsAt` 'held'); the quartermaster puts them at the front region where the enemy next door most outweighs
+what is there. Most new strength goes onto existing units, so this barely moves the war: 400 campaigns give Axis 38%,
+Allies 41%, draw 22% (38 / 40 / 22 before). It also lets Britain form air fleets in Egypt and Malta, the first half of
+the route to bombing Ploiesti from Greece.
+
+## Bombers on Ploiesti (economy step E3, December 2026)
+
+Romania's oil is the second lifeline the enemy can cut: British air strength of 2 or more within 2 regions of Romania,
+in Allied ground, stops it for the season while Romania is in the Axis (`resources.oil.bombing` in the scenario).
+Germany then has oil only from Stalin; Italy has none. The oil line shows the threat a season ahead (bombers that can
+fly to a base in range) and the cut from the base. The computer sends a bomber fleet to a base in range and values
+taking a base the enemy bombs its oil from, as Germany took Greece in April 1941.
+
+In 400 computer campaigns the oil is bombed in 5%, all from Allied armies that have broken into Austria or northern
+Italy. The historical case, bombers from Greece, does not happen yet, for two reasons outside the economy:
+
+- Greece never enters the war before Germany takes it in one season (late 1941, 14% of campaigns). Italy's invasion
+  of October 1940, which brought Greece in and British squadrons with it, belongs to the politics step.
+- British air cannot reach the Mediterranean once France has fallen: air hops only between friendly coasts, and new
+  air appeared in Britain. Step E4 lets new air form in Egypt or Malta, a hop from Greece.
+
+Winner shares do not move (Axis 38%, Allies 40%, draw 22%).
 
 ## Economic cards and a fix to the computer's dice (economy step E2, part 1, December 2026)
 

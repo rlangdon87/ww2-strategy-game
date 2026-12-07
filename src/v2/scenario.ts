@@ -6,6 +6,8 @@ export interface MajorSetup {
   mobilisation: string;
   will: number | null;
   capitalLostWill?: number;
+  /** Share of every loss of will this power actually takes (default 1): a dictatorship's grip makes it slower to break. */
+  willLossShare?: number;
   tradeWith?: string[];
 }
 
@@ -55,7 +57,16 @@ export interface Scenario {
   garrisonDefault: number;
   garrisons: Record<string, number>;
   resources: {
-    oil: { needs: string[]; regions: string[] };
+    oil: {
+      needs: string[];
+      regions: string[];
+      /**
+       * Oilfields enemy bombers can hit: the powers that bomb, the air strength needed and the range in land steps from
+       * the air base. A field is bombed in a season when that much of their air sits within range of it, in regions
+       * they hold, and the field is held by the other side. It then sends no oil that season.
+       */
+      bombing?: Record<string, { by: string[]; minAir: number; range: number }>;
+    };
     iron: { needs: string[]; regions: string[]; winterRoute: string; summerRoute: string };
   };
   events: CampaignEvent[];

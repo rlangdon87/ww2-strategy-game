@@ -6,7 +6,7 @@ import {
   cardIncome, cardsOnOffer, economicCards, economySeasonStart, lendLeaseBegun, occupiedShare, planCards, regionIndustry, relocatedIndustry, threatenedIndustry,
 } from '../../src/v2/cards';
 import { lifelines } from '../../src/v2/lifelines';
-import { incomeFor } from '../../src/v2/economy';
+import { incomeFor, resourceAccess } from '../../src/v2/economy';
 import { hashRandom } from '../../src/v2/random';
 import { forecastIncome, previewCard } from '../../src/v2/forecast';
 import { loadMap } from '../../src/v2/map';
@@ -151,7 +151,7 @@ describe.skipIf(!world)('economic cards (E2)', () => {
     s.turn = 2;
     expect(offerIds(s)).toEqual(['deliveries-to-stalin']);
     s.turn = 3;
-    expect(offerIds(s)).toEqual([]);
+    expect(offerIds(s)).not.toContain('deliveries-to-stalin');
     s.turn = 6;
     expect(offerIds(s)).toContain('deliveries-to-stalin');
     s.nations.ussr.alignment = 'allies';
@@ -284,6 +284,60 @@ describe.skipIf(!world)('economic cards (E2)', () => {
     x.regions[first].controller = 'germany';
     expect(relocatedIndustry(w.map, x, 'ussr')).toBeCloseTo(lost * 0.75);
     expect(threatenedIndustry(w, x, 'ussr')).not.toContain(second);
+  });
+
+  it('cuts the ore only in winter, by 10%, when the Leads are mined and Norway is neutral', () => {
+    const s = initialState(w.map, w.scenario, w.rules, 1);
+    s.flags['leads-mined'] = true;
+    s.turn = 3;
+    expect(resourceAccess(s, w.map, w.scenario, 'germany').iron).toBe(true);
+    s.turn = 6;
+    expect(resourceAccess(s, w.map, w.scenario, 'germany').iron).toBe(false);
+    const ore = lifelines(s, w.map, w.rules, w.scenario).find((l) => l.id === 'swedish_ore')!;
+    expect(ore).toMatchObject({ state: 'cut', cutAt: 'north_norway' });
+    expect(ore.why).toMatch(/mines/);
+    const inc = incomeFor(s, w.map, w.rules, w.scenario, 'germany');
+    expect(inc.ironPenalty).toBeCloseTo((inc.homeIndustry + inc.occupiedIndustry) * 0.1);
+    s.regions.north_norway.controller = 'germany';
+    s.regions.south_norway.controller = 'germany';
+    expect(resourceAccess(s, w.map, w.scenario, 'germany').iron).toBe(true);
+  });
+
+  it('never cuts the summer ore by sea, whoever holds the Baltic', () => {
+    const s = initialState(w.map, w.scenario, w.rules, 1);
+    s.turn = 8;
+    s.nations.ussr.alignment = 'allies';
+    s.units.push({ id: 'redfleet', nation: 'ussr', kind: 'fleet', strength: 9, full: 9, location: 'baltic' });
+    s.nations.germany.tradeWith.push('sweden');
+    expect(resourceAccess(s, w.map, w.scenario, 'germany').iron).toBe(true);
+  });
+
+  it('securing Norway takes it with a third of the fleet and two armies; the Allies can then no longer mine', () => {
+    const s = initialState(w.map, w.scenario, w.rules, 1);
+    s.turn = 3;
+    expect(offerIds(s)).toEqual(['narvik']);
+    expect(offerIds(s, 'uk')).toEqual(['mine-the-leads']);
+    const fleet = (st: CampaignState) => st.units.filter((u) => u.nation === 'germany' && u.kind === 'fleet').reduce((t, u) => t + u.strength, 0);
+    const t = runSeason(w, s, { axis: { cards: { narvik: 'a' } }, allies: { cards: { 'mine-the-leads': 'b' } } });
+    expect(t.regions.north_norway.controller).toBe('germany');
+    expect(t.nations.norway.status).toBe('conquered');
+    expect(fleet(t)).toBeLessThan(fleet(s));
+    expect(offerIds(t, 'uk')).not.toContain('mine-the-leads');
+  });
+
+  it('mining the Leads cuts the winter ore while Norway stays neutral, and Germany usually answers in Norway', () => {
+    let answered = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = initialState(w.map, w.scenario, w.rules, seed);
+      s.turn = 3;
+      const t = runSeason(w, s, { axis: { cards: { narvik: 'b' } }, allies: { cards: { 'mine-the-leads': 'a' } } });
+      expect(t.flags['leads-mined']).toBe(true);
+      const x = structuredClone(t);
+      economySeasonStart(w, x);
+      if (x.regions.south_norway.controller === 'germany') answered += 1;
+    }
+    expect(answered).toBeGreaterThan(20);
+    expect(answered).toBeLessThan(40);
   });
 
   it('rolls the computer\'s dice between 0 and 1, evenly', () => {

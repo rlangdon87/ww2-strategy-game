@@ -44,7 +44,7 @@ export function goalOf(world: World, game: GameState | null | undefined, side: '
 }
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 11.13';
+export const GAME_VERSION = 'Round 11.15';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -161,6 +161,8 @@ export interface UI {
   planLook?: string | null; // round 11.11: the opening plan being reviewed on the map before you start with it
   planFit?: string | null; // fit the map to a plan's sketch ('all' = every plan's) on the next render
   planVs?: PlanVs | null; // round 11.13: this turn's arrow orders as given, for plan vs reality (plan-vs.ts)
+  study?: import('./study').StudyState | null; // round 11.15: the move that would have won (study.ts)
+  studyView?: import('./study').StudyView | null; // its replay on the map: ui.game is a view, the real game is kept here
   orderPin?: string | null; // the order tile tapped open in the Orders hand
   boxMode?: boolean; // the Select button: the next drag on the map draws a box instead of panning
   confirmBack?: number | null; // a turn to go back to, waiting for a second click to confirm
@@ -217,7 +219,7 @@ export function hexPoints(cx: number, cy: number, r: number): string {
 
 // ---------- save / load ----------
 export function save(ui: UI) {
-  if (!ui.world || !ui.game) return;
+  if (!ui.world || !ui.game || ui.studyView) return; // a replay of the move that would have won shows a view, not the game
   noteTurnStart(ui);
   noteTrail(ui);
   try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: ui.world.scenario.id, game: ui.game, undo: ui.undo.slice(-5), lastOutcome: ui.lastOutcome, tutorial: ui.tutorial, aiReport: ui.aiReport, planPick: ui.overlay === 'plan', hold: ui.hold ?? null, guide: ui.guide ?? null, trail: ui.trail ?? {}, challenge: ui.challenge ?? null })); } catch { /* blocked */ }

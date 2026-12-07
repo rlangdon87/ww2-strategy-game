@@ -26,7 +26,8 @@ import { sinceLive } from './overlay';
 import { divisionsHtml, readingLink, showReading } from './reading';
 import { canRestart, restartsAfterRecon, turnsBack } from './turns';
 import { advanceGuide, afterRender as afterGuide, isGuided, renderGuideEnd } from './guide';
-import { frontTurn } from './verdict';
+import { frontTurn, paceLine } from './ghost-1940';
+import { maybeAutoStudy, renderStudyBar } from './study';
 import { renderCabinet } from './medals';
 import { animateTug, noteTug, projectText, renderAdvice, renderAimStrip, renderGoal, renderTug } from './aim';
 import { renderOrdersHand } from './orders';
@@ -106,6 +107,7 @@ export function render(ui: UI) {
     return;
   }
   const { world, game } = ui;
+  if (game.gameOver && !ui.overlay && !ui.reviewing) maybeAutoStudy(ui); // a quick battle's study starts with the end screen
   advanceCoach(ui);
   advanceGuide(ui);
   firstUseTurn(`${world.scenario.id}|${game.turn}|${game.side}`);
@@ -524,9 +526,11 @@ export function renderActionBar(ui: UI): string {
     text = hint(ui);
   }
   const live = game.side === viewer(game) && !game.gameOver;
+  // The move that would have won, played on the map (round 11.15).
+  if (ui.studyView) return renderStudyBar(ui);
   // The final map after the battle: look only. No live-turn buttons, and a way back to the result.
   if (game.gameOver) {
-    return `<div class="actionbar"><div class="ab-text"><div class="ab-title">The battle is over: the final map</div><div class="ab-sub">${frontTurn(world, game) !== null ? `<span class="f40-key"></span> Dashed brown line: the real front on ${dateOf(world, frontTurn(world, game)!)} 1940.` : 'Drag and zoom to look around. Nothing can move any more.'}</div></div>
+    return `<div class="actionbar"><div class="ab-text"><div class="ab-title">The battle is over: the final map</div><div class="ab-sub">${frontTurn(world, game) !== null ? `<span class="f40-key"></span> Grey dots: the real front on ${dateOf(world, frontTurn(world, game)!)} 1940.` : 'Drag and zoom to look around. Nothing can move any more.'}</div></div>
       <button class="primary" data-action="review-end">Show the result</button></div>`;
   }
   // Extra buttons: as many as fit beside the text; the rest go in a More menu, so the main button always fits.
@@ -799,7 +803,7 @@ export function renderSince(ui: UI): string {
   if (s.lesson && !(s as { noted?: boolean }).noted) { noteLessonShown(s.lesson); (s as { noted?: boolean }).noted = true; }
   const steps = buildReplay(world, game, s.side, rep.logFrom, rep.moves, visibleIds(ui), rep.snap);
   return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ` · ${s.toDate}`}</div>
-    <div class="since-score"><b>${scoreWord}${change}</b>${tone ? ` <span class="fy ${tone}">${tone === 'good' ? 'good' : 'bad'} for you</span>` : ''}${isGuided(ui) ? '' : `<div class="small muted">in the enemy's turn · ${need}</div>`}${projectText(world, game, ui.trail) ? `<div class="small since-proj">${projectText(world, game, ui.trail)}</div>` : ''}</div>
+    <div class="since-score"><b>${scoreWord}${change}</b>${tone ? ` <span class="fy ${tone}">${tone === 'good' ? 'good' : 'bad'} for you</span>` : ''}${isGuided(ui) ? '' : `<div class="small muted">in the enemy's turn · ${need}</div>`}${projectText(world, game, ui.trail) ? `<div class="small since-proj">${projectText(world, game, ui.trail)}</div>` : ''}${since1940(ui)}</div>
     ${signatureMoment(world, game, rep.logFrom)}
     <ol class="since-lines">${s.lines.map((l) => `<li class="${l.tone}">${l.n ? `<span class="pin-n ${l.tone}">${l.n}</span>` : '<span class="pin-n none">·</span>'}<div><b>${l.title}</b>${l.text ? ` · ${glossify(l.text)}` : ''}</div>${l.cost ? `<span class="cost-n ${l.cost < 0 ? 'bad' : 'good'}">${fmtPts(l.cost)}</span>` : ''}</li>`).join('')}</ol>
     ${s.extra.length ? `<div class="small muted">Also: ${s.extra.join('; ')}.</div>` : ''}
@@ -808,6 +812,13 @@ export function renderSince(ui: UI): string {
     <button class="link" data-action="full-log">${ui.fullLog ? 'Hide the full enemy log ▴' : 'Full enemy log ▸'}</button>
     ${ui.fullLog ? renderReport(ui, true) : ''}
   </div>`;
+}
+
+// Germany's pace against 1940 (round 11.14), keyed to the grey dots of the 1940 front on the map.
+function since1940(ui: UI): string {
+  if (isGuided(ui)) return '';
+  const p = paceLine(ui.world!, ui.game!);
+  return p ? `<div class="small since-1940${p.tone ? ` ${p.tone}` : ''}"><span class="f40-key" aria-hidden="true"></span>${p.text}</div>` : '';
 }
 
 // The replay bar: one step at a time, with a one-line cause and effect.

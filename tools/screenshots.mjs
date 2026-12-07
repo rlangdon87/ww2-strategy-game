@@ -608,6 +608,77 @@ await session('plan-vs', desktop, [
   }],
 ]);
 
+// Click check for the 1940 ghost (round 11.14, commander play groundwork): while you play, the real 1940 front for this
+// turn is drawn as grey dots with its date, and after a turn the Since card gives the pace against 1940 in days.
+await session('ghost-1940', desktop, [
+  ['01-line', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to read the turn
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    if (!(await page.locator('svg.map .front-1940 .f40').count())) errors.push('ghost-1940: no 1940 front on the map in turn 1');
+    const tag = await page.locator('svg.map .front-1940 .f40-tag').first().textContent({ timeout: 3000 }).catch(() => '');
+    if (!/^1940 · \d{1,2} [A-Z][a-z]{2}$/.test(tag ?? '')) errors.push(`ghost-1940: the 1940 line's tag reads "${tag}", not "1940 · <day> <month>"`);
+    const dashed = await page.evaluate(() => [...document.querySelectorAll('svg.map .front-1940 path')].some((p) => !/^0(px)?[ ,]/.test(getComputedStyle(p).strokeDasharray)));
+    if (dashed) errors.push('ghost-1940: the 1940 line is dashed; it should be dots (dashes mean maybe / not yet)');
+  }],
+  ['02-pace', async (page) => {
+    const turn = await page.evaluate(() => window.__ww2.ui.game.turn);
+    for (let i = 0; i < 12 && (await page.evaluate(() => window.__ww2.ui.game.turn)) === turn; i++) {
+      await page.locator('[data-action="next"]:visible, [data-action="end-anyway"]:visible').first().click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(700);
+    }
+    await page.waitForTimeout(2500);
+    await closeOverlays(page);
+    const pace = await page.locator('.since .since-1940').first().textContent({ timeout: 3000 }).catch(() => '');
+    if (!/(ahead of|behind) 1940|1940's pace/.test(pace ?? '')) errors.push(`ghost-1940: the Since card in turn 2 gives no pace against 1940 ("${pace}")`);
+    if (!(await page.locator('svg.map .front-1940 .f40').count())) errors.push('ghost-1940: the 1940 front is gone in turn 2');
+  }],
+]);
+
+// Click check for "the move that would have won" (round 11.15): a quick battle played to the end studies itself on the
+// end screen; Show me plays the line with the change on the map, step by step, then as it went, and Done goes back.
+await session('study', desktop, [
+  ['01-end', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to read the game and the study
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    for (let i = 0; i < 140 && !(await page.evaluate(() => window.__ww2.ui.game?.gameOver)); i++) {
+      await page.locator('[data-action="next"]:visible, [data-action="end-anyway"]:visible, [data-action="close-overlay"]:visible, [data-action="skip-tutorial"]:visible').first().click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(400);
+    }
+    if (!(await page.evaluate(() => window.__ww2.ui.game?.gameOver))) { errors.push('study: could not play the quick battle to the end'); return; }
+    await page.waitForTimeout(800);
+    if (!(await page.locator('.study-card').count())) errors.push('study: the end screen has no "move that would have won" card');
+  }],
+  ['02-found', async (page) => {
+    for (let i = 0; i < 120; i++) { if (await page.evaluate(() => window.__ww2.ui.study && window.__ww2.ui.study.status !== 'running')) break; await page.waitForTimeout(1000); }
+    const st = await page.evaluate(() => ({ status: window.__ww2.ui.study?.status, verdict: window.__ww2.ui.study?.result?.verdict }));
+    if (st.status !== 'done') { errors.push(`study: the study did not finish (${st.status})`); return; }
+    const card = await page.locator('.study-card').innerText().catch(() => '');
+    if (st.verdict === 'none') { if (!/No single change/.test(card)) errors.push('study: nothing found, but the card does not say so'); return; }
+    if (!(await page.locator('.study-card [data-action="study-show"]').count())) errors.push(`study: a change was found (${st.verdict}) but there is no Show me button`);
+  }],
+  ['03-replay', async (page) => {
+    if (!(await page.locator('.study-card [data-action="study-show"]').count())) return;
+    await page.click('.study-card [data-action="study-show"]', { timeout: 5000 });
+    await page.waitForTimeout(500);
+    if (!(await page.locator('svg.map .study-layer .study-change').count())) errors.push('study: Show me does not mark the change on the map');
+    for (let i = 0; i < 12 && (await page.locator('.actionbar [data-action="study-next"]').count()); i++) { await page.click('.actionbar [data-action="study-next"]'); await page.waitForTimeout(300); }
+    const bar = await page.locator('.actionbar').innerText().catch(() => '');
+    if (!/Played on:/.test(bar)) errors.push('study: the last step of the replay does not give the result played on');
+  }],
+  ['04-as-it-went', async (page) => {
+    if (!(await page.locator('.actionbar [data-action="study-line"]').count())) return;
+    await page.locator('.actionbar [data-action="study-line"]').first().click({ timeout: 3000 });
+    await page.waitForTimeout(400);
+    if (!/As it went/.test(await page.locator('.actionbar .ab-title').innerText().catch(() => ''))) errors.push('study: "Show it as it went" does not switch to the line without the change');
+    await page.locator('.actionbar [data-action="study-done"]').first().click({ timeout: 3000 });
+    await page.waitForTimeout(400);
+    if (!(await page.locator('.study-card').count())) errors.push('study: Done does not go back to the result');
+    if (await page.evaluate(() => !!window.__ww2.ui.studyView || !window.__ww2.ui.game.gameOver)) errors.push('study: the real game is not back after the replay');
+  }],
+]);
+
 // Click check for "nothing covered at 1440x900" (round 11.8): the selected unit, the attack target, the attackers and
 // the planner are never under the HUD (top bar, aim strip, reserve pill, dock, right column, zoom, bar, unit plate) or
 // the hover tooltip. Targets are placed under where the planner opens, under the reserve pill and in the middle.

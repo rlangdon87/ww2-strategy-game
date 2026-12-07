@@ -1,7 +1,8 @@
 // The Industry-points economy: income = industry held x mobilisation share, adjusted for
 // resources, imports and tribute; purchases and repairs spend from the same bank.
 import { seasonOf } from './calendar';
-import { enemyDominates, heldRegions, isLand, isNaval, regionSide, sideOf, unitById } from './state';
+import { landNeighbours } from './map';
+import { heldRegions, isLand, isNaval, regionSide, sideOf, unitById } from './state';
 import { suppliedRegions } from './supply';
 import { cardIncome, importsPaid, occupiedShare, regionIndustry, relocatedIndustry } from './cards';
 import type { Rules } from './rules';
@@ -21,22 +22,64 @@ export function canReach(state: CampaignState, nationId: string, regionId: strin
   return sideOf(state, holder) === 'neutral' && state.nations[nationId].tradeWith.includes(holder);
 }
 
+/** Regions within `range` land steps of a region (flying over anything), itself included. */
+export function withinRange(map: StrategicMap, from: string, range: number): Set<string> {
+  const seen = new Set([from]);
+  let frontier = [from];
+  for (let i = 0; i < range; i++) {
+    const next: string[] = [];
+    for (const id of frontier) for (const n of landNeighbours(map, id)) if (!seen.has(n)) { seen.add(n); next.push(n); }
+    frontier = next;
+  }
+  return seen;
+}
+
+export interface OilBombing {
+  /** Air strength of the bombing powers within range of the field, and the regions it flies from. */
+  strength: number;
+  bases: string[];
+  /** Enough to stop the oil this season. */
+  bombed: boolean;
+}
+
+/** Bombers over an oilfield (Ploiesti: British bombers from Greece, the threat that helped send Germany into Greece in
+ *  April 1941). Only a field held by the bombers' enemy is bombed. */
+export function oilBombing(state: CampaignState, map: StrategicMap, scenario: Scenario, field: string): OilBombing {
+  const def = scenario.resources.oil.bombing?.[field];
+  const none = { strength: 0, bases: [], bombed: false };
+  if (!def) return none;
+  const holderSide = regionSide(state, field);
+  const reach = withinRange(map, field, def.range);
+  let strength = 0;
+  const bases = new Set<string>();
+  for (const u of state.units) {
+    if (u.kind !== 'air' || !def.by.includes(u.nation) || state.nations[u.nation]?.status !== 'active') continue;
+    const side = sideOf(state, u.nation);
+    if (side === 'neutral' || holderSide === side || holderSide === 'neutral' || !reach.has(u.location)) continue;
+    if (regionSide(state, u.location) !== side) continue;
+    strength += u.strength;
+    bases.add(u.location);
+  }
+  return { strength, bases: [...bases].sort(), bombed: strength >= def.minAir };
+}
+
 export function resourceAccess(state: CampaignState, map: StrategicMap, scenario: Scenario, nationId: string): ResourceAccess {
   const { oil, iron } = scenario.resources;
   const side = sideOf(state, nationId);
-  const hasOil = !oil.needs.includes(nationId) || oil.regions.some((r) => canReach(state, nationId, r));
+  const hasOil = !oil.needs.includes(nationId)
+    || oil.regions.some((r) => canReach(state, nationId, r) && !oilBombing(state, map, scenario, r).bombed);
 
   let hasIron = true;
   if (iron.needs.includes(nationId)) {
     const source = iron.regions.some((r) => canReach(state, nationId, r));
-    // Winter: the Gulf of Bothnia freezes and ore goes by rail to Narvik, then down the Norwegian coast.
-    // Summer: by ship across the Baltic.
+    // Winter: the Gulf of Bothnia freezes and ore goes by rail to Narvik, then down the Norwegian coast, where the
+    // enemy can cut it by holding northern Norway, or by mining Norway's neutral waters (the Leads).
+    // Summer: by ship across the Baltic, out of the enemy's reach (the Soviet Baltic Fleet was mined in from 1941).
     let route = true;
     if (seasonOf(state.turn).season === 'winter') {
       const narvik = regionSide(state, iron.winterRoute);
-      route = narvik === side || narvik === 'neutral';
-    } else if (side !== 'neutral') {
-      route = !enemyDominates(state, iron.summerRoute, side);
+      const mined = !!state.flags['leads-mined'] && narvik === 'neutral';
+      route = (narvik === side || narvik === 'neutral') && !mined;
     }
     hasIron = source && route;
   }
@@ -71,7 +114,7 @@ export function incomeFor(state: CampaignState, map: StrategicMap, rules: Rules,
     ironPenalty = industry * (1 - rules.resources.ironCutIndustryFactor);
     industry -= ironPenalty;
   }
-  const share = rules.mobilisation[nation.mobilisation].share;
+  const share = mobilisationShare(state, rules, nationId);
   const base = Math.round(industry * share);
 
   let imports = 0;
@@ -96,8 +139,21 @@ export function incomeFor(state: CampaignState, map: StrategicMap, rules: Rules,
   return { homeIndustry, occupiedIndustry, share, base, ironPenalty, imports, tribute, cards, total: before + cards };
 }
 
-export function canChangeMobilisation(from: Mobilisation, to: Mobilisation, wonBattleLastSeason: boolean): boolean {
+/** The share of industry a power's mobilisation turns into IP this season: total war pays only part of its gain in
+ *  its first season (rules.mobilisation.total.firstSeasonGain). */
+export function mobilisationShare(state: CampaignState, rules: Rules, nationId: string): number {
+  const n = state.nations[nationId];
+  const level = rules.mobilisation[n.mobilisation];
+  const ramp = level.firstSeasonGain;
+  if (ramp === undefined || n.totalSince !== state.turn || n.mobilisation !== 'total') return level.share;
+  const war = rules.mobilisation.war.share;
+  return war + (level.share - war) * ramp;
+}
+
+export function canChangeMobilisation(from: Mobilisation, to: Mobilisation, wonBattleLastSeason: boolean, atWar = false): boolean {
   if (from === to) return true;
+  // Peace is gone once a power is at war.
+  if (to === 'peace' && atWar) return false;
   // Total war can only be stepped down after a victory.
   if (from === 'total' && !wonBattleLastSeason) return false;
   return true;
@@ -109,8 +165,9 @@ export interface PurchaseResult {
   reason?: string;
 }
 
-/** Where a nation may place a new unit: home regions it holds that are in supply (coastal zones for fleets). */
-export function placementOk(state: CampaignState, map: StrategicMap, nationId: string, kind: UnitKind | 'fort', location: string, supplied: Set<string>): boolean {
+/** Where a nation may place a new unit: home regions it holds that are in supply, or with `anywhereHeld` any region it
+ *  holds in supply (rules.newUnitsAt 'held': new army groups form at the front); coastal zones for fleets. */
+export function placementOk(state: CampaignState, map: StrategicMap, nationId: string, kind: UnitKind | 'fort', location: string, supplied: Set<string>, anywhereHeld = false): boolean {
   if (kind === 'fleet' || kind === 'uboat') {
     const zone = map.seaZones[location];
     return !!zone && zone.coast.some((c) => map.regions[c].nation === nationId && state.regions[c].controller === nationId && supplied.has(c));
@@ -118,7 +175,7 @@ export function placementOk(state: CampaignState, map: StrategicMap, nationId: s
   const region = map.regions[location];
   if (!region || !supplied.has(location)) return false;
   if (kind === 'fort') return sideOf(state, state.regions[location].controller) === sideOf(state, nationId);
-  return region.nation === nationId && state.regions[location].controller === nationId;
+  return (anywhereHeld || region.nation === nationId) && state.regions[location].controller === nationId;
 }
 
 /** Validate and pay for one purchase. Repairs apply at once; builds join the queue. */
@@ -169,8 +226,9 @@ export function applyPurchase(state: CampaignState, map: StrategicMap, rules: Ru
     state.builds.push({ nation: p.nation, kind: p.kind, location: unit.location, target: unit.id, readyTurn: ready });
     return { ok: true, cost };
   }
-  if (!p.location || !placementOk(state, map, p.nation, p.kind, p.location, inSupply)) {
-    return { ok: false, cost, reason: `new ${p.kind} must appear in a home region (or home coast) in supply` };
+  const anywhere = rules.newUnitsAt === 'held';
+  if (!p.location || !placementOk(state, map, p.nation, p.kind, p.location, inSupply, anywhere)) {
+    return { ok: false, cost, reason: `new ${p.kind} must appear in a ${anywhere ? '' : 'home '}region it holds (or home coast) in supply` };
   }
   nation.bank -= cost;
   state.builds.push({ nation: p.nation, kind: p.kind, location: p.location, readyTurn: ready });

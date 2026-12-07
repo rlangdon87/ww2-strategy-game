@@ -4,8 +4,10 @@
   "mobilisation": {
     "peace": {"share": 0.15, "willCost": 0},
     "war": {"share": 0.35, "willCostIfLosing": 1},
-    "total": {"share": 0.55, "willCost": 1}
+    "total": {"share": 0.55, "willCostIfLosing": 1, "willCostOnSwitch": 1, "firstSeasonGain": 0.5, "lostMajorExtraWill": 1}
   },
+  "newUnitsAt": "held",
+  "_newUnitsAt": "New army groups and air fleets form in any region the power holds in supply (home: home regions only). The quartermaster puts them at the front region that needs them most (economy step E4).",
   "occupiedIndustryShare": 0.5,
   "tributeShare": 0.25,
   "carryOverIP": true,
@@ -67,7 +69,7 @@
     "_surpriseDefence": "A country invaded while neutral defends at this share in that season (Belgium 1940, the Soviet Union 1941)."
   },
   "supply": {"attrition": 1},
-  "resources": {"ironCutIndustryFactor": 0.8},
+  "resources": {"ironCutIndustryFactor": 0.9},
   "shipping": {"start": 8, "fullAt": 8, "halfAt": 4, "importBonus": {"uk": 3}},
   "gold": {"_readme": "Britain pays gold for its imports until Lend-Lease (cash and carry): importsCost a season from the reserve; with none left the imports stop. Lend-Lease begins in a season between the two given, drawn from the campaign seed. The Britain's gold card turns gold into IP.", "reserve": {"uk": 12}, "importsCost": 1, "lendLease": ["1940-winter", "1941-summer"]},
   "victory": {"drawMargin": 2},
@@ -94,6 +96,12 @@
     "strengthValue": 0.6,
     "armourEvery": {"default": 3, "germany": 2, "ussr": 4, "italy": 5},
     "stagingLead": 3,
-    "newUnitsPerSeason": 2
+    "newUnitsPerSeason": 2,
+    "totalWar": {
+      "uk": {"from": "1940-spring", "chance": 0.35, "minWill": 3},
+      "germany": {"from": "1940-summer", "chance": 0.12, "minWill": 6},
+      "italy": {"from": "1941-spring", "chance": 0.1, "minWill": 4},
+      "france": {"from": "1940-spring", "chance": 0.15, "minWill": 3}
+    }
   }
 }
