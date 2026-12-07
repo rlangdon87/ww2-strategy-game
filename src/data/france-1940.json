@@ -2751,7 +2751,7 @@
     5,
     8
    ],
-   "situation": "Panzers have reached Calais. Its British and French garrison can hold to the last, or get away by sea while the port is open.",
+   "situation": "Panzers are closing on Calais. Its British and French garrison can hold to the last, or get away by sea while the port is open.",
    "options": [
     {
      "label": "Hold to the last",
@@ -2775,7 +2775,7 @@
         "mech": true,
         "area": {
          "near": "Calais",
-         "radius": 3
+         "radius": 5
         }
        },
        "skip": 1,
@@ -2809,7 +2809,7 @@
      "places": [
       "Calais"
      ],
-     "radius": 3,
+     "radius": 5,
      "mech": true
     },
     "alliedHolds": [
@@ -2976,10 +2976,10 @@
    "title": "Paris, open city",
    "date": "13 June",
    "window": [
-    10,
+    3,
     15
    ],
-   "situation": "German troops are nearing Paris. Weygand can spare the city by declaring it open, or turn it into a fortress.",
+   "situation": "German troops are nearing Paris. The government can spare the city by declaring it open, or turn it into a fortress.",
    "options": [
     {
      "label": "Declare Paris an open city",
@@ -3046,7 +3046,7 @@
      "places": [
       "Paris"
      ],
-     "radius": 3
+     "radius": 8
     },
     "alliedHolds": [
      "Paris"
