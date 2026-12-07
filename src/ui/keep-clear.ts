@@ -58,7 +58,7 @@ export function keepClear(ui: UI): void {
   const key = `${ui.selected ?? ''}|${ui.target ?? ''}|${game.phase}|${game.turn}`;
   if (key === keptFor) return;
   keptFor = key;
-  if ((!ui.selected && !ui.target) || ui.replay || ui.overlay) return;
+  if ((!ui.selected && !ui.target) || ui.replay || ui.film || ui.overlay) return;
   const wrap = document.querySelector('.mapwrap') as HTMLElement | null;
   if (!wrap) return;
   const ids = [ui.selected, ui.target, ...(ui.target ? [...(ui.attackers ?? [])] : [])].filter((x): x is string => !!x);

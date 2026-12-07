@@ -47,7 +47,7 @@ export function dangerText(d: Danger): string {
 // The danger at a hex, if the layer or the selected unit's reach is showing it.
 export function dangerAt(ui: UI, h: Hex): Danger | null {
   const world = ui.world, game = ui.game;
-  if (!world || !game || game.gameOver || ui.replay) return null;
+  if (!world || !game || game.gameOver || ui.replay || ui.film) return null;
   const me = viewer(game);
   if (game.side !== me) return null;
   const shown = shownKeys(ui);
@@ -72,7 +72,7 @@ export const dangerPatternDef = (t: 1 | 2 | 3, id = `dz${t}`): string => `<patte
 
 export function renderDangerLayer(ui: UI): string {
   const world = ui.world, game = ui.game;
-  if (!world || !game || game.gameOver || ui.replay || ui.reviewing) return '';
+  if (!world || !game || game.gameOver || ui.replay || ui.film || ui.reviewing) return '';
   const me = viewer(game);
   if (game.side !== me) return '';
   const shown = shownKeys(ui);

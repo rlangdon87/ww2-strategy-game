@@ -1,3 +1,3 @@
-# Commander play: push levels as "drive harder" (careful / steady / all-out), a gentler all-out, and the computer.
-8 scn=campaign scn=campaign,pushG=steady,label=staff-steady scn=campaign,pushG=careful,label=staff-careful scn=campaign,pushG=allout,label=staff-allout scn=campaign,pushG=allout,pushKnobs=allout.aggression:1;allout.caution:0.9;allout.supplyRisk:0.7;allout.riskReserve:0.8,label=staff-allout-gentle scn=campaign,targetG=Paris,pushG=allout,label=to-Paris-allout
-10 scn=quick scn=quick,pushG=steady,label=q-staff-steady scn=quick,pushG=careful,label=q-careful scn=quick,pushG=allout,label=q-allout
+# Round 13: front garrisons, retakes, no peeking at hidden units; German HQ safety and pocket break-out. Parts off in turn.
+8 scn=campaign scn=campaign,tune=noPeek:false,label=peek scn=campaign,tune=retakeStrikes:false;garrisonValue:0,label=no-garrison-retake scn=campaign,tune=hqOwnLine:0;hqBreakOut:0;pocketBreakOut:0,label=no-hq-line scn=campaign,diffG=normal,diffA=easy,label=Gn-Ae scn=campaign,pushG=steady,label=staff-steady
+10 scn=quick scn=quick,diff=normal,label=q-normal scn=quick,diff=easy,label=q-easy scn=quick,diffG=normal,diffA=hard,label=q-Gn-Ah scn=quick,tune=noPeek:false,label=q-peek scn=quick,pushG=steady,label=q-staff

@@ -114,7 +114,7 @@ let memo: { key: string; tip: Tip | null } | null = null;
 // The tip for the step of the turn you are on, or null (not your turn, the coach is talking, nothing worth saying).
 export function phaseTip(ui: UI): Tip | null {
   const world = ui.world, game = ui.game;
-  if (!world || !game || game.gameOver || game.side !== viewer(game) || ui.tutorial !== null || coachOn(ui) || ui.replay) return null;
+  if (!world || !game || game.gameOver || game.side !== viewer(game) || ui.tutorial !== null || coachOn(ui) || ui.replay || ui.film) return null;
   const me = viewer(game);
   const seen = visibleIds(ui);
   const key = `${game.turn}|${game.phase}|${game.side}|${game.bridgesBuilt.join()}|${game.bridgesBlown.join()}|${[...seen].join()}|${game.units.map((u) => (u.onMap ? `${u.id}@${u.hex}:${u.steps}:${u.movesLeft}:${u.hasAttacked ? 1 : 0}` : '')).join(';')}`;
