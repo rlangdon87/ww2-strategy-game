@@ -7,15 +7,17 @@ import { weatherFactor } from '../combat';
 import { resourceAccess } from '../economy';
 import { regionSide } from '../state';
 import type { World } from '../season';
-import type { BattleRequest, CampaignState, Side } from '../types';
+import type { BattleRequest, CampaignState, SeasonName, Side } from '../types';
 import { theatreForces, type BattleSide, type Theatre } from './theatres';
 
 export interface BattleSetup {
   theatre: string;
   scenario: BattleScenario;
+  /** What the campaign said about this battle (also the key into the outcome tables). */
+  situation: BattleSituation;
   /** Dice seed for the battle, taken from the campaign so a replay gives the same battle. */
   seed: number;
-  /** Strength scale applied to each battle nation (1 = as in history). */
+  /** Strength scale applied to each battle nation (1 = as in history, 0 = absent). */
   scale: Record<string, number>;
   /** Campaign army groups that take part. */
   units: string[];
@@ -26,46 +28,105 @@ export interface BattleSetup {
   notes: string[];
 }
 
+/** Everything about the campaign that changes the battle. Plain data: the outcome-table tool builds these directly. */
+export interface BattleSituation {
+  season: SeasonName;
+  /** Calendar year the battle starts in. */
+  year: number;
+  /** e.g. "Summer 1940". */
+  label: string;
+  /** Strength scale per battle nation code; 0 = no units. */
+  scale: Record<string, number>;
+  /** Battle nation codes out of the war (units and surrender rule removed). */
+  outOfWar: string[];
+  /** Theatre regions held by the attacker's side (their cities start with it). */
+  heldByGerman: string[];
+  /** Orders-per-turn change per side from air power (-1, 0 or +1). */
+  cpShift: Record<BattleSide, number>;
+  /** The defender's national will. */
+  will: number;
+  /** Sides short of oil. */
+  oilShort: BattleSide[];
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const ADJECTIVE: Record<string, string> = { de: 'German', fr: 'French', uk: 'British', be: 'Belgian', nl: 'Dutch' };
 
-export function buildBattleSetup(
-  world: World, state: CampaignState, th: Theatre, req: BattleRequest, template: BattleScenario, battleRules: BattleRules,
-): BattleSetup {
+/** Reads the campaign: which army groups fight, how strong each side is against history, air, will, oil, season. */
+export function situationFor(world: World, state: CampaignState, th: Theatre, req: BattleRequest): { situation: BattleSituation; units: string[] } {
   const { map, rules, scenario } = world;
-  const sc: BattleScenario = structuredClone(template);
-  const notes: string[] = [];
   const forces = theatreForces(world, state, th, req.side);
   const info = seasonOf(state.turn);
   const toBattle = (side: Side | 'neutral'): BattleSide => (side === th.sides.german ? 'german' : 'allied');
-  const steps = (u: ScenarioUnit) => u.steps ?? battleRules.unitTypes[u.type].maxSteps;
 
-  // Armies: each nation's divisions grow or shrink with its campaign strength in the theatre.
   const scale: Record<string, number> = {};
+  const outOfWar: string[] = [];
   for (const [code, nation] of Object.entries(th.nations)) {
     const n = state.nations[nation];
-    if (!sc.units.some((u) => u.nation === code)) continue;
-    if (!n || n.status !== 'active') {
-      sc.units = sc.units.filter((u) => u.nation !== code);
-      sc.surrender = sc.surrender?.filter((s) => s.nation !== code);
-      scale[code] = 0;
-      notes.push(`${n?.name ?? nation} is out of the war: no ${ADJECTIVE[code] ?? code} units`);
-      continue;
-    }
+    if (!n || n.status !== 'active') { outOfWar.push(code); scale[code] = 0; continue; }
     const have = forces.strength[nation] ?? 0;
-    if (have <= 0) {
-      sc.units = sc.units.filter((u) => u.nation !== code);
-      scale[code] = 0;
-      notes.push(`No ${n.name} army groups in the theatre: no ${ADJECTIVE[code] ?? code} units`);
-      continue;
-    }
+    if (have <= 0) { scale[code] = 0; continue; }
     const smooth = th.scaleSmoothing ?? 0;
     let ratio = (have + smooth) / ((th.baseline[nation] || have) + smooth);
     if (nation === req.nation) ratio *= weatherFactor(rules, info.season, map.regions[req.target].nation, req.nation);
-    ratio = Math.max(th.scaleLimits[0], Math.min(th.scaleLimits[1], ratio));
-    scale[code] = Math.round(ratio * 100) / 100;
-    sc.units = scaleNation(sc.units, code, ratio, battleRules);
+    scale[code] = Math.round(Math.max(th.scaleLimits[0], Math.min(th.scaleLimits[1], ratio)) * 100) / 100;
+  }
+
+  const cpShift = { german: 0, allied: 0 } as Record<BattleSide, number>;
+  for (const bs of ['german', 'allied'] as BattleSide[]) {
+    const side = th.sides[bs];
+    const air = forces.air[side].reduce((t, u) => t + u.strength, 0);
+    const ratio = air / (th.airBaseline[side] || 1);
+    cpShift[bs] = Math.max(-1, Math.min(1, Math.round(Math.log2(Math.max(ratio, 0.01)))));
+  }
+
+  const oilShort: BattleSide[] = [];
+  if (th.oilShort) {
+    for (const bs of ['german', 'allied'] as BattleSide[]) {
+      const majors = [...new Set(Object.values(th.nations))].filter((n) => state.nations[n]?.major && toBattle(state.nations[n].alignment) === bs);
+      if (majors.some((n) => !resourceAccess(state, map, scenario, n).oil)) oilShort.push(bs);
+    }
+  }
+
+  return {
+    situation: {
+      season: info.season,
+      year: info.season === 'winter' ? info.year + 1 : info.year,
+      label: info.label,
+      scale,
+      outOfWar,
+      heldByGerman: th.regions.filter((r) => toBattle(regionSide(state, r)) === 'german'),
+      cpShift,
+      will: state.nations[th.will.nation]?.will ?? th.will.baseline,
+      oilShort,
+    },
+    units: [...forces.land.axis, ...forces.land.allies].map((u) => u.id),
+  };
+}
+
+/** Writes the battle's scenario for a situation: a copy of the template with only its starting data changed. */
+export function scenarioFor(th: Theatre, sit: BattleSituation, template: BattleScenario, battleRules: BattleRules): { scenario: BattleScenario; notes: string[] } {
+  const sc: BattleScenario = structuredClone(template);
+  const notes: string[] = [];
+
+  // Armies: each nation's divisions grow or shrink with its campaign strength in the theatre.
+  for (const [code, nation] of Object.entries(th.nations)) {
+    if (!sc.units.some((u) => u.nation === code)) continue;
+    const name = ADJECTIVE[code] ?? code;
+    if (sit.outOfWar.includes(code)) {
+      sc.units = sc.units.filter((u) => u.nation !== code);
+      sc.surrender = sc.surrender?.filter((x) => x.nation !== code);
+      notes.push(`${nation} is out of the war: no ${name} units`);
+      continue;
+    }
+    const ratio = sit.scale[code] ?? 1;
+    if (ratio <= 0) {
+      sc.units = sc.units.filter((u) => u.nation !== code);
+      notes.push(`No ${name} army groups in the theatre: no ${name} units`);
+      continue;
+    }
+    if (ratio !== 1) sc.units = scaleNation(sc.units, code, ratio, battleRules);
   }
 
   // Cities start with whoever holds their region on the Europe map.
@@ -73,57 +134,62 @@ export function buildBattleSetup(
   for (const [r, places] of Object.entries(th.keyPlaces)) for (const p of places) regionOf.set(p, r);
   for (const p of sc.places) {
     const r = regionOf.get(p.name);
-    if (r) p.owner = toBattle(regionSide(state, r));
+    if (r) p.owner = sit.heldByGerman.includes(r) ? 'german' : 'allied';
   }
 
   // Air power: orders per turn.
   for (const bs of ['german', 'allied'] as BattleSide[]) {
-    const side = th.sides[bs];
-    const air = forces.air[side].reduce((t, u) => t + u.strength, 0);
-    const ratio = air / (th.airBaseline[side] || 1);
-    const shift = Math.max(-1, Math.min(1, Math.round(Math.log2(Math.max(ratio, 0.01)))));
+    const shift = sit.cpShift[bs] ?? 0;
     sc.commandPoints[bs] = Math.max(1, template.commandPoints[bs] + shift);
     if (shift) notes.push(`${sc.sides[bs].name} ${shift > 0 ? 'rule the air' : 'are short of aircraft'}: ${shift > 0 ? '+1' : '-1'} order per turn`);
   }
 
   // The defender's will: how far ahead the attacker must get before it asks for an armistice.
-  const willNation = state.nations[th.will.nation];
-  const will = willNation?.will ?? th.will.baseline;
-  const victoryAt = Math.max(th.will.min, Math.min(th.will.max, template.scoring.germanVictoryAt + (will - th.will.baseline) * th.will.pointsPerWill));
+  const shift = Math.max(th.will.range[0], Math.min(th.will.range[1], (sit.will - th.will.baseline) * th.will.pointsPerWill));
+  const victoryAt = template.scoring.germanVictoryAt + shift;
   sc.scoring.germanVictoryAt = victoryAt;
-  sc.scoring.germanDecisiveAt = Math.max(template.scoring.germanDecisiveAt + (victoryAt - template.scoring.germanVictoryAt), victoryAt + 10);
-  if (victoryAt !== template.scoring.germanVictoryAt) notes.push(`${willNation?.name ?? th.will.nation} will ${will}: armistice at +${victoryAt}`);
+  sc.scoring.germanDecisiveAt = Math.max(template.scoring.germanDecisiveAt + shift, victoryAt + 10);
+  if (shift) notes.push(`${th.will.nation} will ${sit.will}: armistice at +${victoryAt}`);
 
-  // Oil: a side cut off from oil moves its tanks and lorries more slowly.
+  // Oil: a side cut off from oil moves its tanks and lorries more slowly, for the whole battle.
   if (th.oilShort) {
-    for (const bs of ['german', 'allied'] as BattleSide[]) {
-      const majors = [...new Set(Object.values(th.nations))].filter((n) => state.nations[n]?.major && toBattle(state.nations[n].alignment) === bs);
-      const short = majors.some((n) => !resourceAccess(state, map, scenario, n).oil);
-      if (!short || !sc.plans?.[bs]?.length) continue;
+    for (const bs of sit.oilShort) {
       const effect: PlanEffect = { kind: 'moveBonus', filter: { side: bs, mech: true }, amount: th.oilShort.mechMove, from: 1, to: sc.turns };
-      for (const plan of sc.plans[bs]) plan.effects = [...(plan.effects ?? []), effect];
+      sc.startEffects = [...(sc.startEffects ?? []), effect];
       notes.push(`${sc.sides[bs].name} are short of oil: tanks and lorries move ${-th.oilShort.mechMove} less`);
     }
   }
 
   // Dates follow the season.
-  const [day, month] = th.startDates[info.season];
-  const year = info.season === 'winter' ? info.year + 1 : info.year;
-  sc.dates = turnDates(day, month, year, sc.turns, th.turnDays);
-  sc.id = `${template.id}@${info.key}`;
-  sc.name = `${th.name}, ${info.label}`;
-  sc.description = sc.description.replace(/^\d+ \w+ \d{4}\./, `${day} ${MONTH_NAMES[month - 1]} ${year}.`);
+  const [day, month] = th.startDates[sit.season];
+  sc.dates = turnDates(day, month, sit.year, sc.turns, th.turnDays);
+  sc.id = `${template.id}@${sit.year}-${sit.season}`;
+  sc.name = `${th.name}, ${sit.label}`;
+  sc.description = sc.description.replace(/^\d+ \w+ \d{4}\./, `${day} ${MONTH_NAMES[month - 1]} ${sit.year}.`);
+  return { scenario: sc, notes };
+}
 
-  const fielded = { german: 0, allied: 0 } as Record<BattleSide, number>;
-  for (const u of sc.units) fielded[u.side] += steps(u);
+/** Strength steps each side fields in a scenario (including later arrivals). */
+export function fieldedSteps(sc: BattleScenario, battleRules: BattleRules): Record<BattleSide, number> {
+  const out = { german: 0, allied: 0 } as Record<BattleSide, number>;
+  for (const u of sc.units) out[u.side] += u.steps ?? battleRules.unitTypes[u.type].maxSteps;
+  return out;
+}
+
+export function buildBattleSetup(
+  world: World, state: CampaignState, th: Theatre, req: BattleRequest, template: BattleScenario, battleRules: BattleRules,
+): BattleSetup {
+  const { situation, units } = situationFor(world, state, th, req);
+  const { scenario, notes } = scenarioFor(th, situation, template, battleRules);
   return {
     theatre: th.id,
-    scenario: sc,
+    scenario,
+    situation,
     seed: battleSeed(state.seed, `battle:${state.turn}:${req.target}`),
-    scale,
-    units: [...forces.land.axis, ...forces.land.allies].map((u) => u.id),
+    scale: situation.scale,
+    units,
     sides: th.sides,
-    steps: fielded,
+    steps: fieldedSteps(scenario, battleRules),
     notes,
   };
 }

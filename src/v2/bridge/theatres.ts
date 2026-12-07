@@ -30,7 +30,10 @@ export interface Theatre {
   /** Added to strength and baseline before dividing, so small armies don't swing wildly. */
   scaleSmoothing?: number;
   scaleLimits: [number, number];
-  will: { nation: string; baseline: number; pointsPerWill: number; min: number; max: number };
+  /** Defender's will moves the armistice line by pointsPerWill per point from baseline, within range. */
+  will: { nation: string; baseline: number; pointsPerWill: number; range: [number, number] };
+  /** Computer settings per battle side for computer-played battles and the outcome tables. */
+  computer: Record<BattleSide, 'easy' | 'normal' | 'hard'>;
   oilShort?: { mechMove: number };
   keyPlaces: Record<string, string[]>;
   pockets: { unitsPerWill: number; maxWill: number };

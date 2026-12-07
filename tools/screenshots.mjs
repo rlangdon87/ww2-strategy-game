@@ -148,6 +148,14 @@ await session('phone-landscape', { device: 'iPhone 13 landscape' }, [
   ['01-map', async (page) => { await startBattle('sedan-1940', 'german')(page); await pickPlan(page); }],
 ]);
 
+// Challenge a friend: the invite a challenge link opens, then the briefing once accepted.
+await session('challenge', desktop, [
+  ['01-invite', async (page) => {
+    await page.goto(`${url}?battle=sedan-1940&side=german&seed=4242&diff=normal&luck=steady&plan=gq2&vs=9&trail=1,4,6,8,9`, { waitUntil: 'networkidle' });
+  }],
+  ['02-briefing', click('[data-action="accept-challenge"]')],
+]);
+
 await browser.close();
 console.log(`screenshots saved to ${out}`);
 // The word-budget table: on the run's summary page when run in GitHub Actions, and in words.md beside the shots.

@@ -16,18 +16,21 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, viewer, visibleIds } from './core';
+import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, steadyPick, viewer, visibleIds } from './core';
 import { scoreRowHtml, scoreRows } from './panels';
 import { retries, turnsBack } from './turns';
 import { ic } from './glyphs';
 import { renderVerdict } from './verdict';
 import { renderMedalsEnd } from './medals';
+import { renderBestUnit } from './service';
+import { challengeBrief, challengeButton, challengeLinkRow, renderChallengeEnd, renderInvite } from './challenge';
 // ---------- overlays ----------
 export function renderStart(ui: UI, overlay: boolean): string {
   const resume = overlay && ui.game && !ui.game.gameOver;
   return `<div class="overlay ${overlay ? '' : 'solid'}"><div class="dialog start">
     <h2>Battle of France, 1940 <button class="link" data-action="fullscreen">${document.fullscreenElement ? '⤡ Exit full screen' : '⤢ Full screen'}</button></h2>
     <p class="muted">A turn-based strategy game on a real map of 1940. Command either side against the computer, or play a friend on one screen.</p>
+    ${renderInvite(ui)}
     <button class="tut" data-action="tutorial"><b>New here? Play the guided first battle</b><span>A coach walks you through your first turn at Sedan, as Germany against an easy computer. About 5 minutes.</span></button>
     <div class="scn-grid">${SCENARIOS.filter((s) => !s.hidden).map((s) => `<button class="scn ${ui.pick.scn === s.id ? 'on' : ''}" data-action="pick" data-scn="${s.id}"><b>${s.title}</b><span>${s.blurb}</span><span class="muted">${s.length}</span></button>`).join('')}</div>
     ${ui.pick.scn ? `<div class="setup">
@@ -37,6 +40,9 @@ export function renderStart(ui: UI, overlay: boolean): string {
       ${ui.pick.side !== 'both' ? `<div><div class="card-h">Computer</div><div class="seg">
         ${([['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] as const).map(([v, l]) => `<button class="${ui.pick.difficulty === v ? 'on' : ''}" data-action="pick-diff" data-diff="${v}">${l}</button>`).join('')}
       </div></div>` : ''}
+      <div><div class="card-h">Luck</div><div class="seg">
+        ${([[true, 'Steady'], [false, 'Plain dice']] as const).map(([v, l]) => `<button class="${steadyPick(ui.pick) === v ? 'on' : ''}" data-action="pick-luck" data-luck="${v ? 'steady' : 'plain'}" title="${v ? 'A good-odds attack (4 or more good rolls in 6) never fails twice in a row.' : 'Every roll stands, as in a board game.'}">${l}</button>`).join('')}
+      </div></div>
       <button class="primary" data-action="begin">Start battle</button>
     </div>` : '<p class="small muted">Pick a battle to start.</p>'}
     <div class="row">${resume ? '<button data-action="close-overlay">Back to my game</button>' : ''}<button data-action="import">Load a saved game</button><button data-action="cabinet">${ic('star', 14)} Medals</button><a class="feedback" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Send feedback</a></div>
@@ -46,10 +52,26 @@ export function renderStart(ui: UI, overlay: boolean): string {
   </div></div>`;
 }
 
+// An objective's places in words: "Sedan and Stonne", "Abbeville or Calais", "3 of Stonne, Laon and Reims".
+// and: the word between the last two when all are needed ('and' in sentences, '+' on chips).
+export function objPlaces(o: Objective, and = 'and'): string {
+  const list = o.hold.length > 1 ? `${o.hold.slice(0, -1).join(', ')} ${o.any || o.count ? (o.count ? 'and' : 'or') : and} ${o.hold[o.hold.length - 1]}` : o.hold[0];
+  return o.count && o.count < o.hold.length ? `${o.count} of ${list}` : list;
+}
+// Whether enough of an objective's places are held right now (all, any one, or at least count).
+export function objMet(o: Objective, holds: (name: string) => boolean): boolean {
+  const n = o.hold.filter(holds).length;
+  return o.count ? n >= Math.min(o.count, o.hold.length) : o.any ? n > 0 : n === o.hold.length;
+}
+// "reach X by 15 May" for a reach objective (met the first turn it holds), "hold X at the end of turn 3" otherwise.
+export function objVerb(o: Objective): string { return o.reach ? 'reach' : 'hold'; }
+
 export function objText(world: World, o: Objective): string {
-  const list = o.hold.length > 1 ? `${o.hold.slice(0, -1).join(', ')} ${o.any ? 'or' : 'and'} ${o.hold[o.hold.length - 1]}` : o.hold[0];
-  const when = o.atEndOfTurn === 'end' ? 'at the end of the battle' : `at the end of turn ${o.atEndOfTurn} (${dateOf(world, o.atEndOfTurn)})`;
-  return `"${o.label}": hold ${list}${o.supplied ? ' with a unit in supply' : ''} ${when}${o.maxPocketed ? `, losing no more than ${o.maxPocketed.count} French or British unit in a pocket` : ''}: +${o.points} point${o.points > 1 ? 's' : ''}.`;
+  const list = objPlaces(o);
+  const when = o.reach
+    ? (o.atEndOfTurn === 'end' ? 'by the end of the battle' : `by the end of turn ${o.atEndOfTurn} (${dateOf(world, o.atEndOfTurn)})`)
+    : (o.atEndOfTurn === 'end' ? 'at the end of the battle' : `at the end of turn ${o.atEndOfTurn} (${dateOf(world, o.atEndOfTurn)})`);
+  return `"${o.label}": ${objVerb(o)} ${list}${o.supplied ? ' with a unit in supply' : ''} ${when}${o.maxPocketed ? `, losing no more than ${o.maxPocketed.count} French or British unit in a pocket` : ''}: +${o.points} point${o.points > 1 ? 's' : ''}.`;
 }
 
 // Before turn 1: pick your secret opening plan.
@@ -126,6 +148,7 @@ export function renderBriefing(ui: UI): string {
     <p class="muted">The computer commands ${game.ai.side === 'allied' ? 'the ' : ''}${sideName(world, game.ai.side)} (${game.ai.difficulty}).${game.ai.side === world.scenario.firstSide ? ' It moves first.' : ''}</p>`
     : `<p><b>Germany:</b> ${world.scenario.sides.german.goal}</p>
     <p><b>Allies:</b> ${world.scenario.sides.allied.goal}</p>`}
+    ${challengeBrief(ui)}
     <p class="muted">Each turn: Orders, then Move, Attack and Exploit. Click a unit to start; the bar at the bottom always tells you what to do next.</p>
     <div class="row"><button class="primary" data-action="close-overlay">Start</button><button data-action="howto">How to play</button></div>
   </div></div>`;
@@ -154,6 +177,7 @@ export function renderHowTo(ui: UI): string {
     </ul>
     <h3>Attacking</h3>
     <p>Click an enemy outlined in red. The attack planner shows the odds (like 3:1, your strength against theirs), every bonus and penalty, and the chance of each result, before you commit. Better odds mean better results.</p>
+    <p><b>Steady luck</b> (picked on the start screen, on for Easy): an attack where 4 or more of the 6 rolls do some good can't fail twice in a row. The planner says when it covers an attack.</p>
     <details><summary>More rules</summary>
     <ul>
       <li><b>Orders</b> cost command points: air strikes weaken a target, Schwerpunkt or Counterattack improves attacks around one spot, defenders can dig in. An order used turn after turn costs more (shown with ↑) until you rest it for a turn.</li>
@@ -282,8 +306,10 @@ export function renderGameOver(ui: UI): string {
   return `<div class="overlay"><div class="dialog wide">
     <h2>${title}</h2>
     <p>Germany finished on <b>${pts(sc.total)}</b>. Germany needed ${pts(S.germanVictoryAt)} or more to win; the Allies needed ${pts(S.alliedVictoryAt)} or less.</p>
+    ${renderChallengeEnd(ui)}
     ${renderVerdict(ui)}
     ${renderMedalsEnd(ui)}
+    ${game.ai ? renderBestUnit(game, me) : (['german', 'allied'] as Side[]).map((sd) => renderBestUnit(game, sd, `Best ${sd === 'german' ? 'German' : 'Allied'} unit`)).join('')}
     <table class="obj summary">
       ${scoreRows(world, game).map((r) => scoreRowHtml(r, me)).join('')}
       <tr><td><b>Final score</b></td><td class="num"><b>${pts(sc.total)}</b></td><td></td></tr>
@@ -294,7 +320,8 @@ export function renderGameOver(ui: UI): string {
     ${howYouFought(game)}
     ${lastEnemy.length ? `<div class="card-h">The enemy's last turn</div><div class="report">${lastEnemy.map((l) => `<div class="log-line">${l.text}</div>`).join('')}</div>` : ''}
     ${retryRow(ui)}
-    <div class="row"><button class="primary" data-action="new">Play again</button><button data-action="review">Look at the final map</button><a class="feedback" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Tell us what you thought</a></div>
+    <div class="row"><button class="primary" data-action="new">Play again</button>${challengeButton(ui)}<button data-action="review">Look at the final map</button><a class="feedback" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Tell us what you thought</a></div>
+    ${challengeLinkRow(ui)}
   </div></div>`;
 }
 

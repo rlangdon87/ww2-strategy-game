@@ -10,7 +10,8 @@ import { type UI, dateOf, sideColor, sideName, viewer, visibleIds } from './core
 import { firstUse, generalChip, ic } from './glyphs';
 import { currentAdvice } from './focus';
 import { aimOf } from './panels';
-import { objText } from './screens';
+import { objPlaces, objText, objVerb } from './screens';
+import { challengeGoal } from './challenge';
 import { danger } from './map';
 import { fmtPts } from './clarity';
 import { isGuided } from './guide';
@@ -194,7 +195,7 @@ export function renderAdvice(ui: UI): string {
   const seen = visibleIds(ui);
   const cut = liveUnits(game, enemyOf(me)).filter((u) => seen.has(u.id) && !u.inSupply && world.rules.unitTypes[u.type].movement > 0);
   if (cut.length) rows.push(`<button class="adv-row hint" data-action="hl-pin" data-key="units:${cut.map((u) => u.id).join(',')}" data-hl="units:${cut.map((u) => u.id).join(',')}" title="Enemy units cut off from supply. Keep them surrounded and they surrender: that pays a bonus.">${ic('cut', 15)}<span>${cut.length} enemy cut off</span></button>`);
-  for (const o of game.objectives ?? []) if (o.side === me && !o.done && o.atEndOfTurn === game.turn) rows.push(`<button class="adv-row hint" data-action="hl-pin" data-key="place:${o.hold[0]}" data-hl="place:${o.hold[0]}" title="${q(`"${o.label}" is due at the end of this turn: hold ${o.hold.join(o.any ? ' or ' : ' and ')}.`)}">${ic('clock', 15)}<span>${o.hold[0]} due now</span></button>`);
+  for (const o of game.objectives ?? []) if (o.side === me && !o.done && o.atEndOfTurn === game.turn) rows.push(`<button class="adv-row hint" data-action="hl-pin" data-key="place:${o.hold[0]}" data-hl="place:${o.hold[0]}" title="${q(`"${o.label}" is due at the end of this turn: ${objVerb(o)} ${objPlaces(o)}.`)}">${ic('clock', 15)}<span>${o.hold[0]} due now</span></button>`);
   const open = me === 'german' ? world.scenario.places.filter((p) => p.early && game.turn <= p.early.by && !game.early?.includes(p.name) && tempoInReach(world, game, p.name)).sort((a, b) => a.early!.by - b.early!.by) : [];
   if (open[0]) rows.push(`<button class="adv-row hint" data-action="hl-pin" data-key="place:${open[0].name}" data-hl="place:${open[0].name}" title="Tempo bonus: take ${open[0].name} by ${dateOf(world, open[0].early!.by)} for ${fmtPts(open[0].early!.vp)}, kept for good.">${ic('clock', 15)}<span>${open[0].name} by ${dateOf(world, open[0].early!.by)} ${fmtPts(open[0].early!.vp)}</span></button>`);
   const risk = liveUnits(game, me).filter((u) => danger(world, game, u));
@@ -222,9 +223,10 @@ export function renderGoal(ui: UI): string {
     : '';
   return `<div class="card goal-card" data-budget="40" data-panel="goal"><div class="card-h">Goal <span class="info" title="${q(world.scenario.sides[me].goal)}">${ic('info', 13)}</span></div>
     <div class="goal-win">${ic('aim', 14, 'gold')} Win: <b>${winLine}</b> <span class="muted">after ${dateOf(world, world.scenario.turns)}</span></div>
+    ${challengeGoal(ui)}
     ${projectText(world, game, ui.trail) ? `<div class="goal-proj" title="The score you would end with if the last few turns' gains and losses carry on. Cities retaken or a pocket closed change it fast.">${ic('clock', 13)}<span>${projectText(world, game, ui.trail)}</span></div>` : ''}
     ${mine && ui.overlay !== 'plan' ? `<button class="goal-row" data-action="hl-pin" data-key="aim" data-hl="aim" title="${q(`Your plan: ${mine.name}. ${a.label}: ${a.goal}.`)}"><span class="gname">${ic('flag', 12)} ${mine.name}</span>${a.places ? `<b>${a.places}</b><span class="chip-d">${ic('clock', 11)}${a.when === 'end' ? 'end' : a.when}</span><span class="chip-p">${a.pts}</span>${statusPill(game.turn === 1 && a.status === 'off' ? 'todo' : a.status, a.left)}` : ''}</button>` : ''}
-    ${extra.map((o) => `<button class="goal-row" data-action="hl-pin" data-key="place:${o.hold[0]}" data-hl="place:${o.hold[0]}" title="${q(`${o.source}: ${objText(world, o)}`)}">${ic('clock', 13)}<span>${o.hold.join(o.any ? ' or ' : ' + ')}</span><span class="chip-p">${fmtPts(o.points)}</span>${o.done ? statusPill(o.done === 'won' ? 'done' : 'missed') : ''}</button>`).join('')}
+    ${extra.map((o) => `<button class="goal-row" data-action="hl-pin" data-key="place:${o.hold[0]}" data-hl="place:${o.hold[0]}" title="${q(`${o.source}: ${objText(world, o)}`)}">${ic('clock', 13)}<span>${objPlaces(o, '+')}</span><span class="chip-p">${fmtPts(o.points)}</span>${o.done ? statusPill(o.done === 'won' ? 'done' : 'missed') : ''}</button>`).join('')}
     ${enemyCard}</div>`;
 }
 

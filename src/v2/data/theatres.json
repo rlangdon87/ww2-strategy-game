@@ -1,5 +1,5 @@
 {
-  "_readme": "Battle theatres: fronts with a playable zoom-in battle. A Major offensive by `attacker` into one of `regions`, between `from` and `to`, while `requires` holds, is fought as `battle` instead of the quick dice roll. `nations` maps the battle's nation codes to campaign nations. `baseline` is each nation's campaign strength (land) in the theatre plus the staging regions that matches the battle's historical setup (median at Germany's first Major in 400 AI campaigns): more strength scales its divisions up, less scales them down, as (strength + scaleSmoothing) / (baseline + scaleSmoothing). `shipHome`: with an armistice, that nation's troops evacuated by sea, plus `survivorsShare` of those still fighting in supply (the later evacuations from the western ports), sail home. `airBaseline` is the same for air units per side (it sets orders per turn). `will`: the defender's national will moves the armistice threshold. `keyPlaces`: the battle's cities that decide who holds each region afterwards. Design: https://claude.ai/artifact/F9nW9hVD3u6QqL1NSzqSe9",
+  "_readme": "Battle theatres: fronts with a playable zoom-in battle. A Major offensive by `attacker` into one of `regions`, between `from` and `to`, while `requires` holds, is fought as `battle` instead of the quick dice roll. `nations` maps the battle's nation codes to campaign nations. `baseline` is each nation's campaign strength (land) in the theatre plus the staging regions that matches the battle's historical setup (median at Germany's first Major in 400 AI campaigns): more strength scales its divisions up, less scales them down, as (strength + scaleSmoothing) / (baseline + scaleSmoothing). `shipHome`: with an armistice, that nation's troops evacuated by sea, plus `survivorsShare` of those still fighting in supply (the later evacuations from the western ports), sail home. `airBaseline` is the same for air units per side (it sets orders per turn). `will`: the defender's national will moves the armistice threshold by pointsPerWill per point, within range. `computer`: the computer's level for each side in computer-played battles and the outcome tables (Allied easy = the slow Allied command of 1940; normal vs normal hands Germany only about 1 win in 12). `keyPlaces`: the battle's cities that decide who holds each region afterwards. Design: https://claude.ai/artifact/F9nW9hVD3u6QqL1NSzqSe9",
   "theatres": [
     {
       "id": "france-1940",
@@ -19,7 +19,8 @@
       "airBaseline": { "axis": 5, "allies": 5 },
       "scaleSmoothing": 2,
       "scaleLimits": [0.25, 2.5],
-      "will": { "nation": "france", "baseline": 5, "pointsPerWill": 4, "min": 16, "max": 48 },
+      "will": { "nation": "france", "baseline": 5, "pointsPerWill": 4, "range": [-16, 12] },
+      "computer": { "german": "normal", "allied": "easy" },
       "oilShort": { "mechMove": -1 },
       "keyPlaces": {
         "paris": ["Paris"],
