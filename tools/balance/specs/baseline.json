@@ -1,12 +1,74 @@
 [
-  { "name": "q-old-old", "scn": "quick", "gAi": "old", "aAi": "old", "n": 100 },
-  { "name": "q-new-old", "scn": "quick", "gAi": "new", "aAi": "old", "n": 100 },
-  { "name": "q-old-new", "scn": "quick", "gAi": "old", "aAi": "new", "n": 100 },
-  { "name": "q-new-new", "scn": "quick", "gAi": "new", "aAi": "new", "n": 100 },
-  { "name": "q-old-old-hard", "scn": "quick", "gAi": "old", "aAi": "old", "diff": "hard", "n": 100 },
-  { "name": "c-old-old", "scn": "campaign", "gAi": "old", "aAi": "old", "n": 15 },
-  { "name": "c-new-old", "scn": "campaign", "gAi": "new", "aAi": "old", "n": 15 },
-  { "name": "c-old-new", "scn": "campaign", "gAi": "old", "aAi": "new", "n": 15 },
-  { "name": "c-new-new", "scn": "campaign", "gAi": "new", "aAi": "new", "n": 15 },
-  { "name": "c-old-old-hard", "scn": "campaign", "gAi": "old", "aAi": "old", "diff": "hard", "n": 15 }
+ {
+  "name": "q-old-old",
+  "scn": "quick",
+  "gAi": "old",
+  "aAi": "old",
+  "n": 250
+ },
+ {
+  "name": "q-new-old",
+  "scn": "quick",
+  "gAi": "new",
+  "aAi": "old",
+  "n": 250
+ },
+ {
+  "name": "q-old-new",
+  "scn": "quick",
+  "gAi": "old",
+  "aAi": "new",
+  "n": 250
+ },
+ {
+  "name": "q-new-new",
+  "scn": "quick",
+  "gAi": "new",
+  "aAi": "new",
+  "n": 250
+ },
+ {
+  "name": "q-old-old-hard",
+  "scn": "quick",
+  "gAi": "old",
+  "aAi": "old",
+  "diff": "hard",
+  "n": 250
+ },
+ {
+  "name": "c-old-old",
+  "scn": "campaign",
+  "gAi": "old",
+  "aAi": "old",
+  "n": 40
+ },
+ {
+  "name": "c-new-old",
+  "scn": "campaign",
+  "gAi": "new",
+  "aAi": "old",
+  "n": 40
+ },
+ {
+  "name": "c-old-new",
+  "scn": "campaign",
+  "gAi": "old",
+  "aAi": "new",
+  "n": 40
+ },
+ {
+  "name": "c-new-new",
+  "scn": "campaign",
+  "gAi": "new",
+  "aAi": "new",
+  "n": 40
+ },
+ {
+  "name": "c-old-old-hard",
+  "scn": "campaign",
+  "gAi": "old",
+  "aAi": "old",
+  "diff": "hard",
+  "n": 40
+ }
 ]
