@@ -31,6 +31,17 @@
     "france": {
       "occupy": ["france_north", "paris", "france_west", "france_east"],
       "text": "France signs an armistice. The north and the Atlantic coast are occupied; Vichy France stays neutral."
+    },
+    "italy": {
+      "occupy": [],
+      "toEnemyNextDoor": ["libya", "albania"],
+      "occupiedBy": {"nation": "germany", "text": "German troops pour into Italy and take it over, as they did in September 1943.", "otherwise": "With no German troops at hand, what is left of Italy leaves the war."},
+      "text": "Italy signs an armistice. Its fleet sails to Malta, and Libya and Albania pass to the enemy next door."
+    },
+    "ussr": {
+      "occupy": [],
+      "cede": {"baltic_states": "germany", "kiev": "germany", "odessa": "germany"},
+      "text": "The Soviet Union signs a peace like Brest-Litovsk, as Beria sounded out in July 1941: the Baltic states and the Ukraine go to Germany, and the Soviet Union leaves the war."
     }
   },
   "units": [
@@ -132,7 +143,7 @@
       "id": "bulgaria-joins",
       "text": "Bulgaria joins the Axis and lets German armies through to Greece.",
       "from": "1941-spring",
-      "if": {"status": {"france": "surrendered"}, "alignment": {"bulgaria": "neutral"}},
+      "if": {"status": {"france": "surrendered"}, "alignment": {"bulgaria": "neutral"}, "flags": {"molotov-deal": false}},
       "then": {"join": {"bulgaria": "axis"}}
     },
     {
@@ -146,17 +157,16 @@
       "text": "Mussolini invades Greece from Albania without telling Hitler (28 October 1940). Greece fights back and joins the Allies.",
       "from": "1940-autumn",
       "to": "1941-spring",
-      "if": {"alignment": {"italy": "axis", "greece": "neutral"}},
+      "if": {"alignment": {"italy": "axis", "greece": "neutral"}, "flags": {"mussolini-reined": false}},
       "chance": 0.45,
       "then": {"join": {"greece": "allies"}}
     },
     {
-      "id": "molotov-berlin",
-      "text": "Molotov comes to Berlin (12-13 November 1940). Stalin's price for joining the Axis, Finland and Bulgaria in his sphere, goes unanswered, and German troops stay in Finland.",
-      "from": "1940-autumn",
-      "to": "1941-spring",
-      "if": {"flags": {"pact": true}, "alignment": {"ussr": "neutral"}, "status": {"france": "surrendered"}},
-      "then": {"flags": {"molotov-refused": true}}
+      "id": "spain-joins",
+      "text": "Paid his price, Franco declares war on Britain, and German and Spanish troops move on Gibraltar.",
+      "from": "1940-summer",
+      "if": {"flags": {"franco-paid": true}, "alignment": {"spain": "neutral"}, "leanAtLeast": {"spain": 2}},
+      "then": {"join": {"spain": "axis"}, "will": {"uk": -1}}
     },
     {
       "id": "belgrade-coup",
@@ -165,6 +175,11 @@
       "to": "1941-summer",
       "if": {"alignment": {"yugoslavia": "neutral", "bulgaria": "axis"}},
       "chance": 0.6,
+      "chances": [
+        {"if": {"flags": {"coup-backed": true, "generals-courted": true}}, "chance": 0.6},
+        {"if": {"flags": {"coup-backed": true}}, "chance": 1},
+        {"if": {"flags": {"generals-courted": true}}, "chance": 0.2}
+      ],
       "once": true,
       "then": {"join": {"yugoslavia": "allies"}}
     },
@@ -179,7 +194,7 @@
     {
       "id": "finland-joins",
       "text": "Finland joins the war on the Soviet Union to win back what it lost in the Winter War.",
-      "if": {"alignment": {"ussr": "allies", "finland": "neutral"}},
+      "if": {"alignment": {"ussr": "allies", "finland": "neutral"}, "flags": {"molotov-deal": false}},
       "then": {"join": {"finland": "axis"}}
     },
     {

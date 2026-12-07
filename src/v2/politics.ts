@@ -384,3 +384,31 @@ export function politicsView(world: PoliticsWorld, state: CampaignState): LeanVi
     };
   });
 }
+
+export interface TermsRisk {
+  nation: string;
+  name: string;
+  will: number;
+  /** What its terms would do, in words. */
+  terms: string;
+  /** Its surrender ends the campaign (Britain makes peace, Germany collapses). */
+  ends: boolean;
+}
+
+/**
+ * Powers at war whose resolve could reach 0 next season (`rules.politics.termsWarnAt`, default 2: one lost Major and a
+ * war economy's cost), with what their terms would be: the white flag on a capital, a season ahead.
+ */
+export function termsAtRisk(world: PoliticsWorld, state: CampaignState): TermsRisk[] {
+  const warnAt = world.rules.politics?.termsWarnAt ?? 2;
+  const out: TermsRisk[] = [];
+  for (const n of Object.values(state.nations)) {
+    if (!n.major || n.status !== 'active' || n.alignment === 'neutral' || n.will === null || n.will > warnAt) continue;
+    const t = world.scenario.surrender?.[n.id];
+    const ends = n.id === 'uk' || n.id === 'germany';
+    const terms = t ? [t.text, t.occupiedBy?.text, t.occupiedBy?.otherwise && `(${t.occupiedBy.otherwise})`].filter(Boolean).join(' ')
+      : n.id === 'uk' ? 'Britain makes peace, and the Axis wins the war.' : n.id === 'germany' ? 'Germany collapses, and the Allies win the war.' : `${n.name} surrenders.`;
+    out.push({ nation: n.id, name: n.name, will: n.will, terms, ends });
+  }
+  return out.sort((a, b) => a.will - b.will || a.nation.localeCompare(b.nation));
+}

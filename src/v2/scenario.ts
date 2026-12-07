@@ -20,6 +20,12 @@ export interface EventCondition {
   flags?: Record<string, boolean>;
   /** Economic or crisis card -> the option that must have been picked at least once. */
   cardPlayed?: Record<string, 'a' | 'b'>;
+  /** Stalin's trust in the pact (pips) at most / at least this (the politics layer; false without it). */
+  trustAtMost?: number;
+  trustAtLeast?: number;
+  /** Neutral -> its lean at least / at most this many steps (+ Axis, - Allies); false once it has joined a side. */
+  leanAtLeast?: Record<string, number>;
+  leanAtMost?: Record<string, number>;
   anyOf?: EventCondition[];
 }
 
@@ -33,6 +39,8 @@ export interface CampaignEvent {
   chance?: number;
   /** With a chance: a failed roll ends it (a one-off moment such as a coup), instead of rolling again next season. */
   once?: boolean;
+  /** The chance set by what the players did: the first entry whose condition holds replaces `chance` (crisis cards). */
+  chances?: { if: EventCondition; chance: number }[];
   then: {
     join?: Record<string, 'axis' | 'allies'>;
     mobilise?: Record<string, string>;
@@ -43,6 +51,19 @@ export interface CampaignEvent {
     /** Neutral -> steps its lean moves (+ toward the Axis, - toward the Allies). */
     lean?: Record<string, number>;
   };
+}
+
+/** A nation's terms when it surrenders. Its armies and fleets leave the war; regions it had taken go back. */
+export interface SurrenderTerms {
+  /** Home regions the enemy that beat it occupies (France's north and Atlantic coast). */
+  occupy: string[];
+  text: string;
+  /** Regions that pass to the enemy next door: the enemy power with most troops beside it (Italy's Libya and Albania). */
+  toEnemyNextDoor?: string[];
+  /** Regions ceded outright to a power still fighting (the Soviet Union's Brest-Litovsk peace). */
+  cede?: Record<string, string>;
+  /** An ally that takes over the rest of its home regions if it has troops in or next to them (Germany in Italy). */
+  occupiedBy?: { nation: string; text: string; /** When the ally cannot step in: the rest leaves the war. */ otherwise?: string };
 }
 
 /** A favour a leaning neutral gives the side it leans to, once it is `steps` steps that way. */
@@ -105,8 +126,8 @@ export interface Scenario {
   flags?: Record<string, boolean>;
   /** Will lost by a nation when the enemy takes a key region (region -> nation -> points), e.g. the Meuse crossings. */
   willHits?: Record<string, Record<string, number>>;
-  /** What happens to regions when a nation surrenders. */
-  surrender?: Record<string, { occupy: string[]; text: string }>;
+  /** What happens to regions when a nation surrenders (asks for terms). */
+  surrender?: Record<string, SurrenderTerms>;
   /** [nation, kind, strength, location] */
   units: [string, string, number, string][];
   garrisonDefault: number;

@@ -73,6 +73,7 @@ export function initialState(map: StrategicMap, scenario: Scenario, rules: Rules
     version: 1,
     turn: 1,
     seed,
+    startSeed: seed,
     nations,
     regions,
     units,

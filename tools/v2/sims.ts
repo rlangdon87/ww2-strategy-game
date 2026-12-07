@@ -7,7 +7,8 @@
 //   npx vite-node tools/v2/sims.ts -- --json out.json    also save the per-campaign rows
 //   npx vite-node tools/v2/sims.ts -- --battles dice     fight theatre Majors with the old dice instead of the tables
 //   npx vite-node tools/v2/sims.ts -- --force plunder-or-harness=a   the computer always picks that card option
-//   npx vite-node tools/v2/sims.ts -- --duel all --n 200  each economic card: always option a against always b, same seeds
+//   npx vite-node tools/v2/sims.ts -- --duel all --n 200  each card (or --duel crises): always option a against always b, same seeds
+//   npx vite-node tools/v2/sims.ts -- --greedy both --n 300  a side changing history with every card against leaving them all
 //
 // --rules and --scenario are JSON patches deep-merged over src/v2/data/*.json (arrays are replaced),
 // so a value can be tried without editing the files. Campaigns take a few milliseconds each.
@@ -25,7 +26,7 @@ import { start1939, type Scenario } from '../../src/v2/scenario';
 import { industryOfSide, runSeason, type World } from '../../src/v2/season';
 import { lifelineDefs, lifelines } from '../../src/v2/lifelines';
 import { oilBombing, resourceAccess } from '../../src/v2/economy';
-import { economicCards } from '../../src/v2/cards';
+import { allCards, cardsOnOffer, crisisCards, economicCards, planCards } from '../../src/v2/cards';
 import { initialState } from '../../src/v2/setup';
 import { regionSide } from '../../src/v2/state';
 import type { CampaignState, CardOptionId, Side, SideOrders } from '../../src/v2/types';
@@ -109,6 +110,8 @@ interface Row {
   neutrals: Record<string, { turn: number; side: string }>;
   /** Stalin's trust (pips) the season Germany attacked, or at the end if it never did. */
   trustAtWar: number | null;
+  /** Italy asked for terms and German troops took it over (else a neutral rump). */
+  italyTakenOver?: boolean;
 }
 
 /** Neutrals the politics layer cares about: the four that lean, and the scripted joins. */
@@ -116,12 +119,19 @@ const NEUTRALS = ['greece', 'yugoslavia', 'spain', 'turkey', 'bulgaria', 'hungar
 
 /** Card options forced on the computer (both sides), e.g. --force plunder-or-harness=a. */
 let forced: Record<string, CardOptionId> = Object.fromEntries((arg('force') ?? '').split(',').filter(Boolean).map((x) => x.split('=') as [string, CardOptionId]));
+/** The greedy test's card policy for a side: always change history (the first card due), or never answer a card. */
+let cardPolicy: Partial<Record<Side, 'greedy' | 'history'>> = {};
 const ordersFor = (s: CampaignState, side: Side): SideOrders => {
   const o = planOrders(world, s, side);
-  if (!o.cards) return o;
-  const cards = { ...o.cards };
-  for (const id of Object.keys(cards)) if (forced[id]) cards[id] = forced[id];
-  return { ...o, cards };
+  const policy = cardPolicy[side];
+  if (policy === 'history') return { ...o, cards: {} };
+  if (policy === 'greedy') {
+    const due = cardsOnOffer(world, s).find((x) => x.side === side);
+    return { ...o, cards: due ? { [due.card.id]: due.card.default === 'a' ? 'b' : 'a' } : {} };
+  }
+  if (!Object.keys(forced).length) return o;
+  // A forced option takes the side's one card when it changes history; a forced default leaves the card alone.
+  return { ...o, cards: planCards(world, s, side, allCards, forced) };
 };
 
 function play(seed: number, trace = false): Row {
@@ -147,7 +157,11 @@ function play(seed: number, trace = false): Row {
     if (ll !== undefined && s.turn < ll && (s.economy?.gold?.uk ?? 1) <= 0) row.goldGone = true;
     if (row.germanyTotal === null && s.nations.germany.mobilisation === 'total') row.germanyTotal = turn;
     if (row.ukTotal === null && s.nations.uk.mobilisation === 'total') row.ukTotal = turn;
-    for (const id of MAJORS) if (row.terms[id] === undefined && s.nations[id].status === 'surrendered') row.terms[id] = turn;
+    for (const id of MAJORS) {
+      if (row.terms[id] !== undefined || s.nations[id].status !== 'surrendered') continue;
+      row.terms[id] = turn;
+      if (id === 'italy') row.italyTakenOver = s.regions.north_italy.controller === 'germany';
+    }
     if (row.franceFalls === null && s.nations.france.status !== 'active') row.franceFalls = turn;
     for (const id of NEUTRALS) if (!row.neutrals[id] && s.nations[id]?.alignment !== 'neutral') row.neutrals[id] = { turn, side: s.nations[id].alignment };
     if (row.italyJoins === null && s.nations.italy.alignment === 'axis') row.italyJoins = turn;
@@ -255,7 +269,7 @@ function summary(rows: Row[]): string {
     `Asks for terms (average resolve at the end, where still fighting): ${MAJORS.map((id) => {
       const left = rows.map((r) => r.willEnd[id]).filter((w): w is number => w !== null && w > 0);
       return `${id} ${pct(count((r) => r.terms[id] !== undefined), n)} (${avg(left).toFixed(1)})`;
-    }).join(', ')}`,
+    }).join(', ')}; Italy taken over by Germany ${count((r) => !!r.italyTakenOver)} of ${count((r) => r.terms.italy !== undefined)}`,
     `Neutrals in the war (Axis / Allies; by winter 1940, by spring 1941): ${NEUTRALS.map((id) => {
       const side = (x: string) => count((r) => r.neutrals[id]?.side === x);
       const by = (t: number) => count((r) => r.neutrals[id] !== undefined && r.neutrals[id].turn <= t);
@@ -267,6 +281,11 @@ function summary(rows: Row[]): string {
       const a = dealt.filter((r) => r.cards[c.id][0] === 'a').length;
       return `${c.name} ${pct(dealt.length, n)}; ${c.options.a.label} ${pct(a, dealt.length || 1)}`;
     }).join(' | ')}`,
+    `Crisis cards (dealt; history changed): ${crisisCards.map((c) => {
+      const dealt = rows.filter((r) => r.cards[c.id]?.length);
+      const changed = dealt.filter((r) => r.cards[c.id].some((o) => o !== c.default)).length;
+      return `${c.name} ${pct(dealt.length, n)}; ${pct(changed, dealt.length || 1)}`;
+    }).join(' | ')}`,
   ].join('\n');
 }
 
@@ -275,7 +294,7 @@ function summary(rows: Row[]): string {
  * each way, and how often a beats b seed for seed (by the Axis industry margin, flipped for the Allies; ties split).
  */
 function duel(cardId: string, n: number, first: number): string {
-  const card = economicCards.find((c) => c.id === cardId);
+  const card = allCards.find((c) => c.id === cardId);
   if (!card) throw new Error(`no card ${cardId}`);
   const run = (option: CardOptionId) => {
     forced = { [cardId]: option };
@@ -294,16 +313,49 @@ function duel(cardId: string, n: number, first: number): string {
     dealt += 1;
     aBetter += mine(a[i]) > mine(b[i]) ? 1 : mine(a[i]) === mine(b[i]) ? 0.5 : 0;
   }
+  const how = (rows: Row[]) => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(`${r.winner} ${r.reason}`, (m.get(`${r.winner} ${r.reason}`) ?? 0) + 1);
+    return [...m].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, v]) => `${k} ${pct(v, n)}`).join(', ');
+  };
+  const median = (rows: Row[]) => [...rows.map((r) => r.margin)].sort((x, y) => x - y)[Math.floor(rows.length / 2)];
   return `${card.name} (${card.nation}, dealt in ${pct(dealt, n)}): always ${card.options.a.label} wins ${pct(wins(a), n)}, `
-    + `always ${card.options.b.label} wins ${pct(wins(b), n)}; ${card.options.a.label} does better seed for seed in ${pct(aBetter, dealt || 1)}`;
+    + `always ${card.options.b.label} wins ${pct(wins(b), n)}; ${card.options.a.label} does better seed for seed in ${pct(aBetter, dealt || 1)}`
+    + (process.argv.includes('--detail') ? `\n  a: ${how(a)}; median margin ${median(a)}\n  b: ${how(b)}; median margin ${median(b)}` : '');
+}
+
+/**
+ * The greedy test (design target): a side that changes history with every card it can, against the same side leaving
+ * every card to history, on the same seeds; the other side plays as usual. Greedy should not do better in more than
+ * three seeds in four.
+ */
+function greedy(side: Side, n: number, first: number): string {
+  const run = (policy: 'greedy' | 'history') => {
+    cardPolicy = { [side]: policy };
+    return Array.from({ length: n }, (_, i) => play(first + i));
+  };
+  const g = run('greedy');
+  const h = run('history');
+  cardPolicy = {};
+  const mine = (r: Row) => (side === 'allies' ? -r.margin : r.margin);
+  const wins = (rows: Row[]) => rows.filter((r) => r.winner === side).length;
+  let better = 0;
+  for (let i = 0; i < n; i++) better += mine(g[i]) > mine(h[i]) ? 1 : mine(g[i]) === mine(h[i]) ? 0.5 : 0;
+  return `Greedy ${side} (changes history with every card) wins ${pct(wins(g), n)}, history ${pct(wins(h), n)}; greedy does better seed for seed in ${pct(better, n)}`;
 }
 
 const traceSeed = arg('trace');
+const greedySide = arg('greedy');
 const duelCard = arg('duel');
-if (duelCard) {
+if (greedySide) {
   const n = Number(arg('n') ?? 200);
   const first = Number(arg('seed') ?? 1);
-  for (const id of duelCard === 'all' ? economicCards.map((c) => c.id) : duelCard.split(',')) console.log(duel(id, n, first));
+  for (const side of (greedySide === 'both' ? ['axis', 'allies'] : [greedySide]) as Side[]) console.log(greedy(side, n, first));
+} else if (duelCard) {
+  const n = Number(arg('n') ?? 200);
+  const first = Number(arg('seed') ?? 1);
+  const ids = duelCard === 'all' ? allCards.map((c) => c.id) : duelCard === 'crises' ? crisisCards.map((c) => c.id) : duelCard.split(',');
+  for (const id of ids) console.log(duel(id, n, first));
 } else if (traceSeed) {
   play(Number(traceSeed), true);
 } else {
