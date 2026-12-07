@@ -975,6 +975,152 @@
     "26,36",
     "26,37"
    ]
+  },
+  "routes": {
+   "g-xix": [
+    [
+     1,
+     "Sedan"
+    ],
+    [
+     2,
+     "Montcornet"
+    ],
+    [
+     3,
+     "Laon"
+    ]
+   ],
+   "g-xli": [
+    [
+     1,
+     "Charleville"
+    ],
+    [
+     2,
+     "Montcornet"
+    ],
+    [
+     3,
+     "Laon"
+    ]
+   ],
+   "g-xiv": [
+    [
+     1,
+     "Sedan"
+    ],
+    [
+     2,
+     "Stonne"
+    ],
+    [
+     3,
+     "Stonne"
+    ]
+   ],
+   "g-vi": [
+    [
+     1,
+     "Sedan"
+    ],
+    [
+     2,
+     "Stonne"
+    ]
+   ],
+   "g-xviii": [
+    [
+     2,
+     "Charleville"
+    ],
+    [
+     3,
+     "Montcornet"
+    ],
+    [
+     4,
+     "Laon"
+    ]
+   ],
+   "a-55di": [
+    [
+     1,
+     "Sedan"
+    ]
+   ],
+   "a-lafontaine": [
+    [
+     1,
+     "Sedan"
+    ]
+   ],
+   "a-2-x": [
+    [
+     1,
+     "Sedan"
+    ],
+    [
+     2,
+     "Stonne"
+    ]
+   ],
+   "a-xxi": [
+    [
+     2,
+     "Stonne"
+    ],
+    [
+     5,
+     "Stonne"
+    ]
+   ],
+   "a-3dcr": [
+    [
+     2,
+     "Stonne"
+    ],
+    [
+     3,
+     "Stonne"
+    ]
+   ],
+   "a-2dcr": [
+    [
+     2,
+     "Montcornet"
+    ]
+   ],
+   "a-102dif": [
+    [
+     1,
+     "Charleville"
+    ]
+   ],
+   "a-9-xli": [
+    [
+     1,
+     "Charleville"
+    ]
+   ]
+  },
+  "fate": {
+   "a-55di": [
+    1,
+    "destroyed"
+   ],
+   "a-lafontaine": [
+    1,
+    "destroyed"
+   ],
+   "a-102dif": [
+    2,
+    "destroyed"
+   ],
+   "a-9-xli": [
+    2,
+    "destroyed"
+   ]
   }
  },
  "whatIfs": [

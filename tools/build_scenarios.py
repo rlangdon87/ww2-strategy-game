@@ -685,6 +685,110 @@ quick["history"] = {
     },
 }
 
+# ---------- 1940 routes: baseline targets for a history-mode AI (path to 10, Stage 3) ----------
+# routes[unitId] = [[turn, place], ...]: the game place nearest to where the corps (or the bulk of it) stood at the end
+# of that turn in 1940. Sparse: between waypoints a corps moves from one to the next; after the last one it holds,
+# or meets its fate. Only waypoints the history supports; no guesses for corps whose 1940 movements are unclear.
+# fate[unitId] = [turn, "destroyed" | "surrendered" | "evacuated"]: when the formation was gone in 1940
+# (nation-wide surrenders are in history.surrendered). Place names only, so the v2 bridge contract is untouched.
+# Campaign turns: T1 10-12 May, T2 13-15, T3 16-18, T4 19-21, T5 22-24, T6 25-27, T7 28-30, T8 31 May-2 Jun,
+# T9 3-5 Jun, T10 6-8, T11 9-11, T12 12-14, T13 15-17 Jun.
+campaign["history"]["routes"] = {
+    # Panzers and motorised corps
+    "g-xix": [[1, "Sedan"], [2, "Sedan"], [3, "Laon"], [4, "Abbeville"], [5, "Boulogne"], [6, "Calais"], [7, "Dunkirk"],
+              [11, "Reims"], [13, "Verdun"]],          # Meuse 12 May, Montcornet 16-17, the sea 20, Boulogne 25, Calais 26; Aisne 9-11 Jun, then south-east
+    "g-xli": [[1, "Sedan"], [2, "Sedan"], [3, "Laon"], [4, "Arras"], [6, "Dunkirk"], [11, "Reims"]],  # Monthermé 13-15 May, Montcornet 16, Aa canal by 24
+    "g-xv": [[2, "Namur"], [4, "Arras"], [5, "Lille"], [7, "Lille"], [9, "Abbeville"]],  # Dinant 13 May, Arras 21, La Bassée canal, Lille pocket; Somme 5 Jun
+    "g-xvi": [[1, "Liege"], [2, "Namur"], [4, "Arras"], [6, "Lille"]],  # Maastricht 11 May, Hannut 12-13, Gembloux 14-15, then south to Arras and Lille
+    "g-xiv": [[2, "Sedan"], [3, "Sedan"], [4, "Laon"], [6, "Amiens"], [9, "Amiens"], [11, "Compiegne"]],  # Stonne flank, Aisne flank, Amiens bridgehead 5 Jun, the Oise
+    "g-9pz": [[1, "Rotterdam"], [2, "Rotterdam"], [3, "Antwerp"], [9, "Amiens"]],  # Moerdijk 12 May, Rotterdam 13-14, into Belgium, Amiens bridgehead 5 Jun
+    "g-xxxix": [[5, "Arras"], [6, "Lille"]],  # SS-Totenkopf: Arras 21 May, La Bassée canal 27 May
+    # Army Group B infantry
+    "g-x": [[2, "Amsterdam"]],  # Grebbe line 13 May, Amsterdam 15 May
+    "g-xxvi": [[1, "Rotterdam"], [2, "Antwerp"], [3, "Antwerp"], [9, "Dunkirk"]],  # North Brabant to Moerdijk, Antwerp 18 May; its 254th ID entered Dunkirk 4 Jun
+    "g-iv": [[1, "Liege"], [3, "Brussels"], [6, "Lille"]],
+    "g-ix": [[1, "Liege"], [3, "Brussels"], [6, "Lille"]],
+    "g-xi": [[1, "Liege"], [3, "Brussels"], [6, "Lille"]],
+    "g-xxvii": [[1, "Liege"], [3, "Brussels"], [6, "Lille"]],  # 6th Army: Albert canal, Brussels 17 May, the Lys 24-28 May
+    # Army Group A infantry
+    "g-viii": [[2, "Namur"], [3, "Namur"]],  # the Meuse forts around Namur
+    "g-v": [[2, "Namur"], [5, "Arras"]],
+    "g-ii": [[2, "Namur"], [5, "Arras"]],  # 4th Army infantry behind Hoth's panzers
+    "g-iii": [[2, "Sedan"], [4, "Laon"]],
+    "g-xviii": [[2, "Sedan"], [4, "Laon"], [11, "Reims"]],
+    "g-vi": [[2, "Sedan"], [3, "Sedan"], [11, "Reims"]],  # 12th Army: over the Meuse behind Kleist, the Aisne front, Reims 11 Jun
+    "g-vii": [[2, "Sedan"], [13, "Verdun"]],
+    "g-xiii": [[13, "Verdun"]],  # 16th Army: the hinge at Sedan, Verdun 15 Jun
+    "g-1a": [[13, "Metz"]],  # 1st Army: through the Maginot line on the Saar 14 Jun, Metz 17 Jun
+    # Allies: the Dyle-Breda plan and after
+    "a-7-i": [[1, "Antwerp"], [3, "Antwerp"], [5, "Amiens"], [9, "Amiens"]],  # Breda 11-12 May, back to Antwerp, then the 7th Army moves to the Somme
+    "a-7-xvi": [[1, "Antwerp"], [3, "Antwerp"], [6, "Dunkirk"], [9, "Dunkirk"]],  # Zeeland to 17 May; Fagalde holds the Dunkirk perimeter
+    "a-1dlm": [[1, "Antwerp"], [2, "Antwerp"]],  # Tilburg 11 May, then back
+    "a-bef1": [[1, "Brussels"], [3, "Brussels"], [4, "Lille"], [7, "Dunkirk"]],
+    "a-bef2": [[1, "Brussels"], [3, "Brussels"], [4, "Arras"], [6, "Lille"], [7, "Dunkirk"]],  # Louvain 14-15 May; 50th Div at Arras 21 May; Ypres-Comines 26-28
+    "a-bef3": [[4, "Lille"], [7, "Dunkirk"]],  # the Escaut 20-23 May, then back
+    "a-bef-arm": [[6, "Abbeville"], [7, "Abbeville"]],  # the Somme bridgeheads, 27 May
+    "a-cc": [[1, "Namur"], [2, "Namur"], [4, "Arras"], [5, "Lille"]],  # Hannut 12-13 May, Gembloux, the Arras flank, then the pocket
+    "a-1-iii": [[1, "Namur"], [2, "Namur"], [4, "Lille"], [7, "Lille"]],
+    "a-1-iv": [[1, "Namur"], [2, "Namur"], [4, "Lille"], [7, "Lille"]],
+    "a-1-v": [[1, "Namur"], [2, "Namur"], [4, "Lille"], [7, "Lille"]],  # Dyle line Wavre-Gembloux-Namur, held 14-15 May, then back to the Lille pocket
+    "a-9-ii": [[1, "Namur"], [2, "Namur"]],
+    "a-9-xi": [[1, "Namur"], [2, "Namur"]],  # the Meuse from Namur to Givet, broken at Dinant 13-15 May
+    "a-9-xli": [[1, "Sedan"], [2, "Sedan"]],  # Monthermé
+    "a-2-x": [[1, "Sedan"], [2, "Sedan"]],
+    "a-xxi": [[2, "Sedan"], [9, "Sedan"]],  # Stonne 15-17 May, then the Ardennes canal front to June
+    "a-3dcr": [[2, "Sedan"], [3, "Sedan"]],
+    "a-1dcr": [[2, "Namur"]],  # Flavion, 15 May
+    "a-4dcr": [[3, "Laon"], [4, "Laon"], [6, "Abbeville"], [7, "Abbeville"]],  # Montcornet 17 May, Crécy-sur-Serre 19, Abbeville 28-30
+    "a-6a": [[3, "Laon"], [4, "Soissons"], [10, "Soissons"]],  # Groupement Touchon, then the Aisne line until 9 Jun
+    "a-10a": [[7, "Abbeville"], [9, "Abbeville"]],
+    "a-7-xxiii": [[5, "Amiens"], [9, "Amiens"]],
+    "a-wey1": [[6, "Soissons"], [10, "Soissons"]],
+    "a-wey2": [[7, "Reims"], [11, "Reims"]],  # the Weygand line on the Somme and Aisne, broken 5-11 Jun
+    "a-nl1": [[1, "The Hague"], [2, "The Hague"]],  # against the paratroopers around The Hague
+    "a-nl2": [[1, "Amsterdam"], [2, "Amsterdam"]],
+    "a-nl4": [[1, "Amsterdam"], [2, "Amsterdam"]],  # the Grebbe line
+    "a-nl3": [[1, "Rotterdam"], [2, "Rotterdam"]],  # back from the Peel-Raam line behind Fortress Holland
+    "a-be1": [[1, "Liege"], [2, "Brussels"], [3, "Antwerp"], [6, "Lille"]],  # Albert canal at Maastricht, broken 11 May
+    "a-be2": [[1, "Antwerp"], [3, "Antwerp"], [6, "Lille"]],
+    "a-be3": [[1, "Liege"], [2, "Brussels"], [3, "Antwerp"], [6, "Lille"]],  # out of Liège to the K-W line
+    "a-be6": [[1, "Brussels"], [3, "Antwerp"], [6, "Lille"]],  # Louvain until the BEF arrives
+    "a-be7": [[1, "Namur"], [2, "Namur"], [3, "Antwerp"]],  # Namur
+    "a-be-ch": [[1, "Namur"]],  # delay in the Ardennes, back over the Meuse
+}
+campaign["history"]["fate"] = {
+    "a-9-xli": [2, "destroyed"], "a-1dcr": [2, "destroyed"],
+    "a-9-xi": [3, "destroyed"], "a-9-ii": [3, "destroyed"],
+    "a-1-iv": [8, "surrendered"], "a-1-v": [8, "surrendered"],     # Lille, 31 May-1 Jun
+    "a-bef3": [8, "evacuated"], "a-bef2": [8, "evacuated"], "a-bef1": [9, "evacuated"],
+    "a-7-xvi": [9, "surrendered"],                                  # the Dunkirk rearguard, 4 Jun
+}
+# Quick battle turns: T1 12-14 May, T2 15-17, T3 18-20, T4 21-23, T5 24-26.
+quick["history"]["routes"] = {
+    "g-xix": [[1, "Sedan"], [2, "Montcornet"], [3, "Laon"]],        # Sedan 13-14 May, Montcornet 16, then west past Laon
+    "g-xli": [[1, "Charleville"], [2, "Montcornet"], [3, "Laon"]],  # Monthermé 13-15 May, Montcornet 16
+    "g-xiv": [[1, "Sedan"], [2, "Stonne"], [3, "Stonne"]],          # over at Sedan 14 May, takes over the Stonne flank
+    "g-vi": [[1, "Sedan"], [2, "Stonne"]],                          # its 16th ID relieved the panzers at Stonne
+    "g-xviii": [[2, "Charleville"], [3, "Montcornet"], [4, "Laon"]],
+    "a-55di": [[1, "Sedan"]], "a-lafontaine": [[1, "Sedan"]],       # Sedan and the Bulson counterattack, 14 May
+    "a-2-x": [[1, "Sedan"], [2, "Stonne"]],
+    "a-xxi": [[2, "Stonne"], [5, "Stonne"]], "a-3dcr": [[2, "Stonne"], [3, "Stonne"]],  # Stonne 15-17 May
+    "a-2dcr": [[2, "Montcornet"]],                                   # scattered along the Oise and Serre, 15-16 May
+    "a-102dif": [[1, "Charleville"]], "a-9-xli": [[1, "Charleville"]],
+}
+quick["history"]["fate"] = {"a-55di": [1, "destroyed"], "a-lafontaine": [1, "destroyed"], "a-102dif": [2, "destroyed"], "a-9-xli": [2, "destroyed"]}
+for _scn in (campaign, quick):
+    _ids = {u["id"]: u for u in _scn["units"]}
+    _places = {p["name"] for p in _scn["places"]}
+    for _uid, _route in _scn["history"]["routes"].items():
+        assert _uid in _ids, f"route for unknown unit {_uid}"
+        _turns = [t for t, _ in _route]
+        assert _turns == sorted(set(_turns)) and 1 <= _turns[0] and _turns[-1] <= _scn["turns"], f"{_uid}: bad turns {_turns}"
+        assert _turns[0] >= _ids[_uid].get("arrivesTurn", 1), f"{_uid}: waypoint before it arrives"
+        for _t, _p in _route: assert _p in _places, f"{_uid}: unknown place {_p}"
+    for _uid, (_t, _how) in _scn["history"]["fate"].items():
+        assert _uid in _ids and _how in ("destroyed", "surrendered", "evacuated") and 1 <= _t <= _scn["turns"], _uid
+
 # ---------- round 11d: what-if dials and enemy commanders ----------
 # What-ifs are off by default; the player turns them on at the start (newGame options.whatIfs). Each changes the
 # opening through the plan effects interpreter. side: the side it helps. Texts: history pass 4 (each says what really happened, then the change).
