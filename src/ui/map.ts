@@ -29,6 +29,7 @@ import { COACH } from './panels';
 import { ghostBoxes, renderClarityLayer } from './overlay';
 import { exposedUnits, exposureOf } from './clarity';
 import { renderPlanLayer } from './plan-sketch';
+import { gridOutline, renderBeyond } from './europe-map';
 // Plain-words reason an enemy unit can't be attacked right now.
 export function whyCantAttack(world: World, game: GameState, target: Unit): string {
   const adj = liveUnits(game, game.side).filter((u) => distance(u.hex, target.hex) === 1);
@@ -61,80 +62,8 @@ export function attackWarning(world: World, game: GameState, u: Unit): string {
   return `Heads up: ${u.name} faces the enemy across the ${riverBetween(world, u.hex, blocked[0].hex)} with no bridge, so it can't attack from here.`;
 }
 
-// Sides on 10 May 1940, for the Europe map and the land beyond the battle.
-export const SIDE_1940: Record<string, { fill: string; label: string }> = {
-  axis: { fill: '#a9b896', label: 'Germany and its allies' },
-  occupied: { fill: '#c4b8a4', label: 'Occupied by Germany' },
-  allied: { fill: '#a8b8d2', label: 'Allies' },
-  soviet: { fill: '#d4b0a8', label: 'Soviet Union (neutral for now)' },
-};
-
-// Europe beyond the battle: muted coast, nearby borders and 1940 names, with the battle area framed.
-export function renderContext(w: number, h: number): string {
-  const e = EUROPE;
-  const out = [`<rect x="${-PAD}" y="${-PAD}" width="${w + 2 * PAD}" height="${h + 2 * PAD}" fill="#c9dbe2"/>`,
-    `<path d="${e.land}" fill="#e4ddca" stroke="#a9bcc4" stroke-width=".8" pointer-events="none"/>`,
-    ...Object.entries(e.countries).map(([k, d]) => `<path d="${d}" fill="${SIDE_1940[k].fill}" fill-opacity=".55" pointer-events="none"/>`),
-    `<path d="${e.borders}" fill="none" stroke="#a89c84" stroke-width=".8" stroke-dasharray="3 2" pointer-events="none"/>`,
-    // Outside the battle: hatched, so it reads as "not in play" at a glance.
-    `<clipPath id="ctxland"><path d="${e.land}"/></clipPath>`,
-    `<rect x="${-PAD}" y="${-PAD}" width="${w + 2 * PAD}" height="${h + 2 * PAD}" fill="url(#outhatch)" clip-path="url(#ctxland)" pointer-events="none"/>`];
-  const inView = (x: number, y: number) => x > -PAD && x < w + PAD && y > -PAD && y < h + PAD && !(x > -5 && x < w + 5 && y > -5 && y < h + 5);
-  for (const l of e.labels) if (inView(l.at[0], l.at[1])) out.push(`<text class="ctx-label s${l.size}" x="${l.at[0]}" y="${l.at[1]}">${l.name}</text>`);
-  for (const c of e.cities) if (inView(c.at[0], c.at[1])) out.push(`<g class="ctx-city" pointer-events="none"><circle cx="${c.at[0]}" cy="${c.at[1]}" r="1.6"/><text x="${c.at[0]}" y="${c.at[1] + 6}">${c.name}</text></g>`);
-  out.push(`<rect class="ctx-frame" x="0" y="0" width="${w}" height="${h}"/>`);
-  return out.join('');
-}
-
-// The whole of Europe in 1940, with this battle outlined and the war's other fronts marked as battles to come.
-export function renderEurope(ui: UI): string {
-  const world = ui.world!, game = ui.game!, g = geo(world), e = EUROPE;
-  const [x0, y0, w, h] = e.bounds;
-  // German-held ground inside the battle box, so the box shows how this battle stands right now.
-  const held: string[] = [];
-  for (let r = 0; r < world.rows; r++) for (let c = 0; c < world.cols; c++) {
-    if (controlAt(world, game, [c, r]) !== 'german') continue;
-    const [x, y] = g.center([c, r]);
-    held.push(`M${(x - g.R).toFixed(0)} ${(y - g.R).toFixed(0)}h${(2 * g.R).toFixed(0)}v${(2 * g.R).toFixed(0)}h-${(2 * g.R).toFixed(0)}z`);
-  }
-  // Big places inside the battle box, most valuable first, skipping any whose name would overlap one already shown.
-  const inBox: [number, number, Place][] = [];
-  for (const p of [...world.scenario.places].filter((q) => q.vp >= 4 && q.hex).sort((a, b) => b.vp - a.vp)) {
-    const [x, y] = g.center(p.hex!);
-    if (!inBox.some(([x2, y2, q]) => Math.abs(y2 - y) < 50 && Math.abs(x2 - x) < (p.name.length + q.name.length) * 13)) inBox.push([x, y, p]);
-  }
-  const big = ['London', 'Berlin', 'Rome', 'Madrid', 'Warsaw', 'Moscow', 'Vienna', 'Oslo', 'Copenhagen', 'Bern', 'Munich', 'Lyon'];
-  return `<div class="overlay" data-action="europe"><div class="dialog europe" data-action="noop">
-    <div class="card-h">Europe, ${dateOf(world, game.turn)} <button class="link" data-action="europe">close</button></div>
-    <svg viewBox="${x0} ${y0} ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
-      <defs><pattern id="euhatch" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="40" stroke="rgba(80,80,80,.13)" stroke-width="12"/></pattern></defs>
-      <rect x="${x0}" y="${y0}" width="${w}" height="${h}" fill="#c9dbe2"/>
-      <path d="${e.land}" fill="#e4ddca" stroke="#9fb3bb" stroke-width="2"/>
-      ${Object.entries(e.countries).map(([k, d]) => `<path d="${d}" fill="${SIDE_1940[k].fill}"/>`).join('')}
-      <path d="${e.bordersAll}" fill="none" stroke="#8f846e" stroke-width="2.5" stroke-dasharray="9 6"/>
-      <clipPath id="euland"><path d="${e.land}"/></clipPath>
-      <path fill-rule="evenodd" d="M${x0} ${y0}h${w}v${h}h-${w}z M0 0v${g.height}h${g.width}v-${g.height}z" fill="url(#euhatch)" clip-path="url(#euland)"/>
-      <path fill-rule="evenodd" d="M${x0} ${y0}h${w}v${h}h-${w}z M0 0v${g.height}h${g.width}v-${g.height}z" fill="rgba(60,60,60,.12)"/>
-      <clipPath id="eubox"><rect x="0" y="0" width="${g.width}" height="${g.height}"/></clipPath>
-      <rect x="0" y="0" width="${g.width}" height="${g.height}" fill="#b9d4df"/>
-      ${world.map ? `<path d="${world.map.art.land}" fill="#f4eedc" fill-rule="evenodd" clip-path="url(#eubox)"/>` : ''}
-      <path d="${held.join('')}" fill="${sideColor(world, 'german')}" fill-opacity=".45"/>
-      ${e.labels.filter((l) => l.size >= 2).map((l) => `<text class="eu-label" x="${l.at[0]}" y="${l.at[1]}">${l.name}</text>`).join('')}
-      ${e.cities.filter((c) => big.includes(c.name)).map((c) => `<circle cx="${c.at[0]}" cy="${c.at[1]}" r="7" fill="#6e6252"/><text class="eu-city" x="${c.at[0]}" y="${c.at[1] + 52}">${c.name}</text>`).join('')}
-      ${inBox.map(([x, y, p]) => `<circle cx="${x}" cy="${y}" r="6" fill="#3b3125"/><text class="eu-city in" x="${x}" y="${y + 40}">${p.name}</text>`).join('')}
-      <rect x="0" y="0" width="${g.width}" height="${g.height}" fill="none" stroke="#b3261e" stroke-width="7"/>
-      <text class="eu-here" x="${g.width / 2}" y="${g.height + 70}">${world.scenario.name}: playing now</text>
-      ${e.fronts.map((f) => `<g class="eu-front"><circle cx="${f.at[0]}" cy="${f.at[1]}" r="16"/><text x="${f.at[0]}" y="${f.at[1] + 80}">${f.name}</text><text class="when" x="${f.at[0]}" y="${f.at[1] + 134}">${f.when} · coming later</text></g>`).join('')}
-    </svg>
-    <div class="eu-legend">
-      <span><i class="eu-sw here"></i>In play: this battle (green tint is German-held ground)</span>
-      <span><i class="eu-sw out"></i>Not in play yet</span>
-      ${Object.values(SIDE_1940).map((v) => `<span><i class="eu-sw" style="background:${v.fill}"></i>${v.label}</span>`).join('')}
-      <span><i class="eu-sw" style="background:#e4ddca"></i>Neutral</span>
-      <span><i class="eu-sw front"></i>Other battles, coming in a later version</span>
-    </div>
-  </div></div>`;
-}
+// The land beyond the battle and the Europe view live in europe-map.ts.
+export { renderEurope } from './europe-map';
 
 export function renderMap(ui: UI): string {
   const world = ui.world!, game = ui.game!;
@@ -167,9 +96,10 @@ export function renderMap(ui: UI): string {
   o.push(`<defs>${outhatchDef()}</defs>`);
  o.push(`<defs><marker id="arrow-bold" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b21b6"/></marker><marker id="arrow-cautious" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker></defs>`);
   o.push(`<defs><marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b3261e"/></marker></defs>`);
-  o.push(renderContext(g.width, g.height));
-  o.push(`<rect width="${g.width}" height="${g.height}" fill="#b9d4df"/>`);
-  o.push(`<clipPath id="battlebox"><rect width="${g.width}" height="${g.height}"/></clipPath>`);
+  // Real Europe around the battle; the battle's own sea and land are cut to the hex grid's zigzag edge.
+  o.push(renderBeyond(world, g.width, g.height, z));
+  o.push(`<clipPath id="battlebox"><path d="${gridOutline(world)}"/></clipPath>`);
+  o.push(`<rect width="${g.width}" height="${g.height}" fill="#b9d4df" clip-path="url(#battlebox)"/>`);
   if (world.map) o.push(`<path d="${world.map.art.land}" fill="#efe8d4" fill-rule="evenodd" stroke="#9fb7c2" stroke-width=".6" clip-path="url(#battlebox)"/>`);
   for (let r = 0; r < world.rows; r++) {
     for (let c = 0; c < world.cols; c++) {
