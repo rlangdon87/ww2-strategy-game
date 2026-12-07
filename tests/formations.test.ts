@@ -65,3 +65,18 @@ describe('commander play: formations, calls and plan names', () => {
     }
   });
 });
+
+describe('commander play: one interruption stream', () => {
+  it('a request that is also a call links both ways, and every request has a voice', () => {
+    const calls = new Map(s.callDeck.map((c) => [c.id, c as typeof c & { request?: string }]));
+    for (const f of s.formations) {
+      const r = f.request as (Formation['request'] & { voice?: string; call?: string }) | undefined;
+      if (!r) continue;
+      expect(r.voice, f.id).toBeTruthy();
+      if (r.call) {
+        expect(calls.get(r.call)?.request, f.id).toBe(f.id);
+        expect(calls.get(r.call)?.date, f.id).toBe(r.date);
+      }
+    }
+  });
+});

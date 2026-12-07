@@ -5445,7 +5445,8 @@
    "trait": "wants the main effort",
    "request": {
     "text": "Bock asks to keep his panzers for the drive on Dunkirk",
-    "date": null
+    "date": null,
+    "voice": "Bock"
    }
   },
   {
@@ -5478,7 +5479,9 @@
    "trait": "guards his flanks",
    "request": {
     "text": "Rundstedt asks to halt the panzers on the Aa canal",
-    "date": "24 May"
+    "date": "24 May",
+    "voice": "Rundstedt",
+    "call": "call-haltorder"
    }
   },
   {
@@ -5491,9 +5494,11 @@
    "trait": "careful about flanks",
    "parent": "de-aga",
    "request": {
-    "text": "Kluge asks to halt the tanks and close up",
-    "date": "23 May"
-   }
+    "text": "Rommel asks to drive on through the night",
+    "date": "16 May",
+    "voice": "Rommel"
+   },
+   "note": "Rommel's 7th Panzer (XV Panzer Corps) drove on through the night of 16-17 May to Le Cateau. Kluge himself proposed closing up the tanks on 23 May, which led to the halt order."
   },
   {
    "id": "de-kleist",
@@ -5505,10 +5510,12 @@
    "trait": "halts to close up",
    "parent": "de-aga",
    "request": {
-    "text": "Kleist asks to halt on the Oise for the infantry",
-    "date": "16 May"
+    "text": "Guderian asks to ignore the halt and drive on",
+    "date": "17 May",
+    "voice": "Guderian",
+    "call": "call-halt1"
    },
-   "note": "Panzer group of three corps, under Army Group A. Guderian (XIX Panzer Corps) \"won't stop\": he asked to ignore the halt on 17 May and went on as a 'reconnaissance in force'."
+   "note": "Panzer group of three corps, under Army Group A. Kleist halted his corps on 16-17 May; Guderian (XIX Panzer Corps) \"won't stop\", so the request is in his voice: he offered to resign on 17 May and went on as a 'reconnaissance in force'."
   },
   {
    "id": "de-12a",
@@ -5602,7 +5609,9 @@
    "parent": "fr-ag1",
    "request": {
     "text": "Gort asks to fall back on the coast",
-    "date": "25 May"
+    "date": "25 May",
+    "voice": "Gort",
+    "call": "call-gort"
    }
   },
   {
@@ -5626,7 +5635,9 @@
    "parent": "fr-ag1",
    "request": {
     "text": "Corap asks to fall back from the Meuse",
-    "date": "15 May"
+    "date": "15 May",
+    "voice": "Corap",
+    "call": "call-meuse"
    }
   },
   {
@@ -5640,7 +5651,8 @@
    "parent": "fr-ag1",
    "request": {
     "text": "Huntziger asks to swing back and cover Verdun",
-    "date": "14 May"
+    "date": "14 May",
+    "voice": "Huntziger"
    }
   },
   {
@@ -5682,6 +5694,12 @@
    "commander": "Maurice Gamelin",
    "trait": "commits too late",
    "parent": "fr-ne",
+   "request": {
+    "text": "De Gaulle asks to attack at Montcornet at once",
+    "date": "17 May",
+    "voice": "de Gaulle",
+    "call": "call-montcornet"
+   },
    "note": "Armoured and motorised reserves sent forward from 13 May."
   },
   {
@@ -5726,7 +5744,8 @@
    "trait": "Belgium comes first",
    "request": {
     "text": "Leopold asks the Allies to cover the Lys",
-    "date": "26 May"
+    "date": "26 May",
+    "voice": "Leopold"
    },
    "note": "Its surrender on 28 May was the King's decision: an event, not a card."
   },
@@ -5759,7 +5778,18 @@
      "historical": false
     }
    ],
-   "history": "Kleist ordered the crossing for 4 p.m. on 13 May, with the artillery still on the roads; the Stukas stood in for the guns."
+   "history": "Kleist ordered the crossing for 4 p.m. on 13 May, with the artillery still on the roads; the Stukas stood in for the guns.",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Sedan"
+     ],
+     "radius": 1,
+     "mech": true
+    },
+    "turnTo": 3
+   },
+   "whenText": "German tanks reach the Meuse at Sedan"
   },
   {
    "id": "call-stonne",
@@ -5779,7 +5809,18 @@
     }
    ],
    "history": "Guderian left 10th Panzer and Grossdeutschland on the Stonne heights and drove west with 1st and 2nd Panzer.",
-   "card": "stonne"
+   "card": "stonne",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Sedan"
+     ],
+     "radius": 2,
+     "mech": true
+    },
+    "turnTo": 4
+   },
+   "whenText": "German tanks are across the Meuse at Sedan"
   },
   {
    "id": "call-hoepner",
@@ -5799,7 +5840,19 @@
     }
    ],
    "history": "OKH shifted the weight to the breakthrough: XVI Panzer Corps went south to join the drive to the coast.",
-   "card": "hoepner"
+   "card": "hoepner",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Laon",
+      "Sedan"
+     ],
+     "radius": 3,
+     "mech": true
+    },
+    "unitOnMap": "g-xvi"
+   },
+   "whenText": "The breakthrough is open and XVI Panzer is still in Belgium"
   },
   {
    "id": "call-halt1",
@@ -5819,7 +5872,19 @@
     }
    ],
    "history": "Kleist halted Guderian on 17 May; Hitler confirmed it at Bastogne the same day. Guderian went on as a 'reconnaissance in force'.",
-   "card": "halt1"
+   "card": "halt1",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Laon"
+     ],
+     "radius": 4,
+     "mech": true
+    },
+    "turnFrom": 3
+   },
+   "whenText": "German tanks are well past the Meuse, near the Oise",
+   "request": "de-kleist"
   },
   {
    "id": "call-wheel",
@@ -5839,7 +5904,18 @@
     }
    ],
    "history": "After Abbeville fell on 20 May the panzers turned north for Boulogne, Calais and Dunkirk.",
-   "card": "wheel"
+   "card": "wheel",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Abbeville",
+      "Amiens"
+     ],
+     "radius": 2,
+     "mech": true
+    }
+   },
+   "whenText": "German tanks reach the Somme or the sea"
   },
   {
    "id": "call-arras",
@@ -5858,7 +5934,17 @@
      "historical": false
     }
    ],
-   "history": "The British counterattack at Arras on 21 May made Rundstedt and Kleist cautious; the drive on the ports lost a day."
+   "history": "The British counterattack at Arras on 21 May made Rundstedt and Kleist cautious; the drive on the ports lost a day.",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Arras"
+     ],
+     "radius": 2,
+     "mech": true
+    }
+   },
+   "whenText": "German tanks are beside Arras"
   },
   {
    "id": "call-haltorder",
@@ -5878,7 +5964,22 @@
     }
    ],
    "history": "Rundstedt halted the panzers on 24 May and Hitler upheld him until 26 May; the Allies used the time to build the Dunkirk perimeter.",
-   "card": "haltorder"
+   "card": "haltorder",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Dunkirk",
+      "Calais"
+     ],
+     "radius": 4,
+     "mech": true
+    },
+    "alliedHolds": [
+     "Dunkirk"
+    ]
+   },
+   "whenText": "German tanks are close to Dunkirk while the Allies still hold it",
+   "request": "de-aga"
   },
   {
    "id": "call-fallrot",
@@ -5898,7 +5999,11 @@
     }
    ],
    "history": "Fall Rot began on 5 June on the Somme and on 9 June on the Aisne, a day after the last men left Dunkirk.",
-   "card": "fallrot"
+   "card": "fallrot",
+   "when": {
+    "turnFrom": 8
+   },
+   "whenText": "The northern pocket is finished (or late May has passed)"
   },
   {
    "id": "call-breda",
@@ -5917,7 +6022,8 @@
      "historical": false
     }
    ],
-   "history": "Gamelin's Breda variant (12 March) sent his best reserve army to Holland; Georges had asked to keep it back."
+   "history": "Gamelin's Breda variant (12 March) sent his best reserve army to Holland; Georges had asked to keep it back.",
+   "whenText": "Opening turn"
   },
   {
    "id": "call-recon",
@@ -5937,7 +6043,11 @@
     }
    ],
    "history": "Allied pilots reported long columns in the Ardennes on 11-12 May; the high command still saw Belgium as the main front.",
-   "card": "recon"
+   "card": "recon",
+   "when": {
+    "turnTo": 1
+   },
+   "whenText": "First turn: columns seen in the Ardennes"
   },
   {
    "id": "call-3dcr",
@@ -5956,7 +6066,17 @@
      "historical": true
     }
    ],
-   "history": "General Flavigny split the 3e DCR into small blocking groups south of Sedan instead of counterattacking."
+   "history": "General Flavigny split the 3e DCR into small blocking groups south of Sedan instead of counterattacking.",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Sedan"
+     ],
+     "radius": 1
+    },
+    "turnTo": 3
+   },
+   "whenText": "Germans across the Meuse at Sedan"
   },
   {
    "id": "call-meuse",
@@ -5975,7 +6095,20 @@
      "historical": false
     }
    ],
-   "history": "Corap ordered the 9th Army back from the Meuse on the night of 14-15 May; the withdrawal broke up under the panzers."
+   "history": "Corap ordered the 9th Army back from the Meuse on the night of 14-15 May; the withdrawal broke up under the panzers.",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Sedan",
+      "Namur"
+     ],
+     "radius": 2,
+     "mech": true
+    },
+    "turnTo": 4
+   },
+   "whenText": "German tanks across the Meuse",
+   "request": "fr-9a"
   },
   {
    "id": "call-dyle",
@@ -5995,7 +6128,21 @@
     }
    ],
    "history": "With the Meuse broken behind them, the armies on the Dyle were ordered back to the Escaut from 16 May.",
-   "card": "dyle"
+   "card": "dyle",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Laon",
+      "Namur"
+     ],
+     "radius": 3,
+     "mech": true
+    },
+    "alliedHolds": [
+     "Brussels"
+    ]
+   },
+   "whenText": "The Meuse is broken behind the Allied armies on the Dyle"
   },
   {
    "id": "call-dowding",
@@ -6015,7 +6162,19 @@
     }
    ],
    "history": "Dowding's letter of 16 May warned that more losses in France would leave Britain defenceless; the Cabinet held the squadrons back.",
-   "card": "dowding"
+   "card": "dowding",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Sedan"
+     ],
+     "radius": 3,
+     "mech": true
+    },
+    "turnFrom": 2,
+    "turnTo": 4
+   },
+   "whenText": "The Meuse front has broken"
   },
   {
    "id": "call-montcornet",
@@ -6035,7 +6194,19 @@
     }
    ],
    "history": "De Gaulle attacked at Montcornet on 17 May with an incomplete 4e DCR.",
-   "card": "montcornet"
+   "card": "montcornet",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Laon"
+     ],
+     "radius": 3,
+     "mech": true
+    },
+    "unitOnMap": "a-4dcr"
+   },
+   "whenText": "Panzers near Laon and the 4e DCR has arrived",
+   "request": "fr-gqg"
   },
   {
    "id": "call-weygand",
@@ -6055,7 +6226,19 @@
     }
    ],
    "history": "Reynaud replaced Gamelin with Weygand on 19 May.",
-   "card": "weygand"
+   "card": "weygand",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Laon",
+      "Amiens"
+     ],
+     "radius": 3,
+     "mech": true
+    },
+    "turnFrom": 3
+   },
+   "whenText": "The breakthrough is deep and growing"
   },
   {
    "id": "call-arras-a",
@@ -6075,7 +6258,20 @@
     }
    ],
    "history": "Two British tank battalions and two infantry battalions attacked south of Arras on 21 May.",
-   "card": "arras"
+   "card": "arras",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Arras"
+     ],
+     "radius": 2,
+     "mech": true
+    },
+    "alliedHolds": [
+     "Arras"
+    ]
+   },
+   "whenText": "German tanks pass Arras while the Allies still hold it"
   },
   {
    "id": "call-calais",
@@ -6095,7 +6291,20 @@
     }
    ],
    "history": "Churchill ordered Calais held to the end; it fell on 26 May, tying down 10th Panzer.",
-   "card": "calais"
+   "card": "calais",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Calais"
+     ],
+     "radius": 3,
+     "mech": true
+    },
+    "alliedHolds": [
+     "Calais"
+    ]
+   },
+   "whenText": "German tanks close on Calais"
   },
   {
    "id": "call-gort",
@@ -6115,7 +6324,22 @@
     }
    ],
    "history": "On 25 May Gort called off the attack south on his own authority and sent two divisions to close the gap left by the Belgians.",
-   "card": "gort"
+   "card": "gort",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Abbeville",
+      "Calais"
+     ],
+     "radius": 3,
+     "mech": true
+    },
+    "alliedHolds": [
+     "Lille"
+    ]
+   },
+   "whenText": "The Allies in the north are cut off and still hold Lille",
+   "request": "uk-bef"
   },
   {
    "id": "call-paris",
@@ -6135,7 +6359,20 @@
     }
    ],
    "history": "The government decided on 11 June and declared Paris an open city on 12-13 June.",
-   "card": "paris"
+   "card": "paris",
+   "when": {
+    "germanNear": {
+     "places": [
+      "Paris"
+     ],
+     "radius": 8,
+     "mech": true
+    },
+    "alliedHolds": [
+     "Paris"
+    ]
+   },
+   "whenText": "German tanks within reach of Paris"
   }
  ],
  "callDeckEvents": [
