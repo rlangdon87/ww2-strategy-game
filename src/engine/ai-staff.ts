@@ -2,35 +2,17 @@
 // The player (or the computer) sets a few operations: a job, a target place, how hard to push; the staff moves every
 // unit with the same brain as the computer opponent (ai.ts), each unit acting by its operation's style.
 //
-// API notes: /mnt/project-files/designs/engine-api/operations.md. The Operation shape lives here until the engine lane
-// moves it into types.ts; keep the two in step.
+// API notes: /mnt/project-files/designs/engine-api/operations.md. The Operation shape lives in types.ts.
 import { type AiAttack, type AiMove, type AiReport, type CrisisMode, type StaffCrisis, runAiTurn, withOps } from './ai';
 import { eligibleAttackers, previewCombat } from './combat';
 import type { CommanderKnobs } from './commanders';
 import { type Hex, distance, hexKey, neighbors } from './hex';
 import { tr, wears } from './tactics';
-import type { GameState, LogEntry, Side, Unit } from './types';
+import type { GameState, LogEntry, Operation, Push, Side, Unit } from './types';
 import { type World, enemyOf, liveUnits, riverBetween, unbridgedRiver } from './world';
 
-export type OpJob = 'breakthrough' | 'pin' | 'take' | 'hold' | 'fallBack';
-export type Push = 'careful' | 'steady' | 'allout';
-// When it starts: now, or on a given turn (Rob 2026-12-07: no links between arrows).
-export type OpWhen = { kind: 'now' } | { kind: 'turn'; turn: number };
-
-export interface Operation {
-  id: string;
-  side: Side;
-  job: OpJob;
-  // A place name, a hex, or 'auto': the staff picks the target each turn (the computer's own plan, re-aimed as it goes).
-  target: string | Hex | 'auto';
-  unitIds: string[];
-  push: Push;
-  when?: OpWhen; // default: now
-  until?: number; // last turn the operation runs; after it, its units hold
-  support?: string[]; // order ids the staff may spend for it (not used yet)
-  main?: boolean; // the side's main effort
-  name?: string; // codename, text only
-}
+// The operation shapes live in types.ts (shared with the screens and commander-play lanes); re-exported here.
+export type { OpJob, Operation, OpWhen, Push } from './types';
 
 // How hard to push, as changes to the commander's knobs (ai.ts styleOf). Steady is the computer as it plays today.
 // All-out drives harder for the objective (drive) and pursues and outruns supply more; it does not lower the odds bar,

@@ -132,6 +132,8 @@
     "defenderOutOfSupplyShift": 1,
     "depotAfterTurns": 1,
     "surrenderAfterTurns": 3,
+    "airSupply": { "german": 2 },
+    "_airSupply": "Cut-off tanks and motorised units of this side hold out this many turns longer before losing steps or surrendering: the Luftwaffe flew supplies to its spearheads (round 13 historian: no panzer corps surrendered in 1940).",
     "zoneBlocksOwnGround": false,
     "portRange": 3,
     "_portRange": "Ports and other supply cities hand out supply only this many hexes inland (sea supply is thin); the map edge and connected depots give the full range.",
