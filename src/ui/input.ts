@@ -34,12 +34,17 @@ import { keepInvite, readInvite, shareChallenge } from './challenge';
 import { pickOptions } from './options';
 import { FLIP_HOLD, FLIP_TURN, pursuitTargets, restartFlip } from './known-ui';
 import { type CoachStep, coachActed, markCoachSeen, resetCoach } from './known-coach';
+import { freeOrders } from './orders';
+// Two players on one device: a reloaded or imported game opens on the pass-the-device cover, so nobody sees the other
+// side's plan, aim or reserves (round 13 bug).
+const coverOnLoad = (g: GameState) => !g.ai && !g.gameOver;
+
 export function startApp(root: HTMLElement): void {
   const saved = load();
   loadTurns(saved?.world.scenario.id ?? null, saved?.game ?? null);
   const ui: UI = {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(), attackStyle: null,
-    lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
+    lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? (coverOnLoad(saved.game) ? 'handoff' : null) : 'start', menu: false, log: false,
     key: false, targeting: null, notice: loadNotice, hoverHex: null, zoom: (saved && SCENARIOS.find((s) => s.id === saved.world.scenario.id)?.zoom) || 3.2, scroll: null, confirmNew: false,
     hold: saved?.hold ?? null, guide: saved?.guide ?? null, trail: saved?.trail ?? {}, challenge: saved?.challenge ?? null, invite: readInvite(),
     planFit: saved?.planPick ? 'all' : null,
@@ -364,9 +369,15 @@ export function onChange(ui: UI, e: Event) {
         clearTurns();
         ui.trail = {};
         ui.undo = [];
-        ui.overlay = null;
+        // Round 13 bugs: a save made on the plan screen reopens the plan pick, a two-player save lands on the cover,
+        // and if it is the computer's turn the computer plays it (the human never gets its phases).
+        const planPick = (r.data as { planPick?: unknown }).planPick === true;
+        ui.overlay = planPick ? 'plan' : coverOnLoad(r.game) ? 'handoff' : null;
+        ui.planFit = planPick ? 'all' : null;
+        ui.aiReport = null;
         resetSelection(ui);
         save(ui);
+        if (!ui.overlay && r.game.ai?.side === r.game.side && !r.game.gameOver) queueAi(ui);
       }
       render(ui);
     });
@@ -538,9 +549,17 @@ export function handleAction(ui: UI, action: string, el: Element) {
       const opt = Number(attr('opt'));
       const c = cardDef(world!, game.pendingCard)!;
       ui.undo = [];
+      const freeBefore = new Set(freeOrders(ui));
       resolveCard(world!, game, opt);
       ui.notice = `${c.title}: you chose "${c.options[opt].label}". ${c.options[opt].blurb}`;
       ui.clickGuard = Date.now() + 700;
+      // Round 13: a card that makes an order free opens it, ready to play (it is not played by itself).
+      const freed = freeOrders(ui).find((id) => !freeBefore.has(id));
+      if (freed) {
+        const ini = world!.rules.initiatives.find((i) => i.id === freed)!;
+        ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'orders'; ui.orderPin = freed;
+        ui.notice = `${c.options[opt].label}: ${ini.name} is free this turn. It is open in Orders: play it now.`;
+      }
       return;
     }
     case 'tutorial-allies': {
@@ -729,7 +748,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       return;
     case 'export': {
       if (!world || !game) return;
-      const blob = new Blob([exportSave(world, game)], { type: 'application/json' });
+      const blob = new Blob([exportSave(world, game, ui.overlay === 'plan')], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `${world.scenario.id}-turn${game.turn}.json`;

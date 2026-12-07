@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { SCENARIOS } from '../src/ui/scenarios';
 import { newGame } from '../src/engine/game';
-import { dateOf } from '../src/ui/core';
+import { lastDay } from '../src/ui/verdict';
 import { pennantFor } from '../src/ui/clock';
 
 const world = SCENARIOS.find((s) => s.id === 'sedan-1940')!.make();
@@ -16,7 +16,7 @@ describe('clock pennants', () => {
     const mont = place('Montcornet');
     const p = pennantFor(world, g, mont)!;
     expect(p.state).toBe('open');
-    expect(p.text).toBe(`⏱${dateOf(world, 2)}`);
+    expect(p.text).toBe(`⏱${lastDay(world, 2)}`); // the turn's last day (historian, round 13)
     expect(p.title).toMatch(/Race to Montcornet medal/);
     if (mont.early) expect(p.title).toMatch(/tempo bonus/);
   });

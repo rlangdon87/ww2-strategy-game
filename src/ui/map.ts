@@ -15,7 +15,6 @@ import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '
 import { TRAIT_TEXT, canStandFast, orderKnown, traitsKnown } from '../engine/tactics';
 import { type Look, type UnitView, artNation, artType, labelBelow, lookFor, lookTransition, overlaps, unitArt, unitArtDefs, unitBox, unitPlate } from './units';
 import { SCENARIOS } from './scenarios';
-import europeJson from '../data/europe-context.json';
 
 import { renderHqLayer } from './hq';
 import { renderSupplyLayer } from './supply-ui';
@@ -180,7 +179,9 @@ export function renderMap(ui: UI): string {
   // First sightings of your own pontoon say what it is (fades after a few turns, like the other glyph words).
   // One label per group of planks: a pontoon bridges several edges side by side (round 11 review saw it twice).
   const labelAt = pontoonLabels.filter((p, i) => pontoonLabels.slice(0, i).every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > g.R * 4));
-  for (const [x, y] of labelAt.slice(0, 2)) o.push(`<text class="fu-map" x="${x.toFixed(2)}" y="${y.toFixed(2)}" style="font-size:${(g.R * 0.42).toFixed(2)}px" pointer-events="none">your bridge</text>`);
+  // Pontoons are built only by a side with the Pontoon bridge order: the other side sees "enemy bridge" (round 13).
+  const ownPontoon = world.rules.initiatives.some((i) => i.effect === 'buildBridge' && i.side === viewer(game));
+  for (const [x, y] of labelAt.slice(0, 2)) o.push(`<text class="fu-map" x="${x.toFixed(2)}" y="${y.toFixed(2)}" style="font-size:${(g.R * 0.42).toFixed(2)}px" pointer-events="none">${ownPontoon ? 'your' : 'enemy'} bridge</text>`);
   if (targetIni?.effect === 'buildBridge') {
     const edges = new Set([...targets].flatMap((k) => pontoonEdges(world, game, k.split(',').map(Number) as Hex)));
     for (const key of edges) {
@@ -326,7 +327,8 @@ export function renderMap(ui: UI): string {
       let fs = Math.max(place ? 2.9 : 2.3, (place ? 11 : 9.5) / z);
       const sizeOf = (fs: number) => {
         const pen = place ? pennantFor(world, game, place) : null; // the clock pennant (clock.ts)
-        const vpT = place ? String(place.vp) : '', erT = pen?.text ?? '';
+        // Round 13: the value reads as points ("+4", like the aim strip), not a bare number.
+        const vpT = place ? `+${place.vp}` : '', erT = pen?.text ?? '';
         const nameW = c.name.length * fs * (place ? 0.62 : 0.56);
         const vpW = place ? vpT.length * fs * 0.62 + fs * 0.35 : 0, erW = erT ? erT.length * fs * 0.62 + fs * 0.35 : 0;
         const w = place ? fs * 0.5 + fs * 0.9 + nameW + fs * 0.28 + vpW + (erW ? erW + fs * 0.2 : 0) + fs * 0.28 : nameW + fs * 0.35;

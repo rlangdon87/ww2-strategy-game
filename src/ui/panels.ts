@@ -29,7 +29,7 @@ import { advanceGuide, afterRender as afterGuide, isGuided, renderGuideEnd } fro
 import { frontTurn, paceLine } from './ghost-1940';
 import { renderCabinet } from './medals';
 import { animateTug, noteTug, projectText, renderAdvice, renderAimStrip, renderGoal, renderTug } from './aim';
-import { renderOrdersHand } from './orders';
+import { renderOrdersHand, freeOrders } from './orders';
 import { renderPlanner, renderResult, shortName, typeIcon } from './combat-ui';
 import { phaseTip, tipChip } from './tips';
 import { dangerAt, dangerText } from './danger';
@@ -49,6 +49,7 @@ import { anyCoachSeen, coachFrame } from './known-coach';
 import { signatureMoment } from './options';
 import { pursueCard, reserveButton, reserveLine, reservePill } from './known-ui';
 import { objMet, objPlaces, objText, objVerb, renderBriefing, renderCard, renderGameOver, renderHandoff, renderHowTo, renderPlanPick, renderReport, renderStart } from './screens';
+import { lastDay } from './verdict';
 export { renderReport };
 // ---------- guided first battle ----------
 export interface CoachStep { title: string; text: string; done?: (g: GameState) => boolean; manual?: boolean; spot?: string }
@@ -220,11 +221,11 @@ export function aimOf(world: World, game: GameState, me: Side): Aim {
   // A place you own but need a unit in (in supply) says so.
   const why = (n: string) => { const p = world.scenario.places.find((x) => x.name === n); return p && game.owners[hexKey(p.hex!)] === me ? `${n} (needs a unit in it, in supply)` : n; };
   const list = objPlaces(o, '+');
-  const when = o.reach ? (o.atEndOfTurn === 'end' ? 'by the end' : `by ${dateOf(world, o.atEndOfTurn)}`) : o.atEndOfTurn === 'end' ? 'at the end' : `on ${dateOf(world, o.atEndOfTurn)}`;
+  const when = o.reach ? (o.atEndOfTurn === 'end' ? 'by the end' : `by ${lastDay(world, o.atEndOfTurn)}`) : o.atEndOfTurn === 'end' ? 'at the end' : `on ${lastDay(world, o.atEndOfTurn)}`;
   const left = typeof o.atEndOfTurn === 'number' ? o.atEndOfTurn - game.turn : world.scenario.turns - game.turn;
   // Not holding it yet is normal early on: only call it off track when the deadline is this turn or next.
   const status = o.done === 'won' ? 'done' : o.done === 'failed' ? 'missed' : ok ? 'on' : left <= 1 ? 'off' : 'due';
-  return { left, places: list, when: o.atEndOfTurn === 'end' ? 'end' : dateOf(world, o.atEndOfTurn), pts: fmtPts(o.points), label: o.label, goal: `${objVerb(o)} ${list}${o.supplied ? ' (in supply)' : ''} ${when} (${fmtPts(o.points)})`, status, missing: (o.any || o.count) && ok ? [] : missing.map(why) };
+  return { left, places: list, when: o.atEndOfTurn === 'end' ? 'end' : lastDay(world, o.atEndOfTurn), pts: fmtPts(o.points), label: o.label, goal: `${objVerb(o)} ${list}${o.supplied ? ' (in supply)' : ''} ${when} (${fmtPts(o.points)})`, status, missing: (o.any || o.count) && ok ? [] : missing.map(why) };
 }
 
 // The unit card sits beside the selected counter: to its left, or to its right near the left edge.
@@ -389,17 +390,9 @@ export function scoreRowHtml([t, v]: ScoreRow, me: Side): string {
 export function renderScore(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   const sc = score(world, game), s = marks(world, game);
-  const left = Math.max(0, world.scenario.turns - game.turn + 1);
-  const ger = viewer(game) === 'german';
-  const gap = ger ? s.germanVictoryAt - sc.total : sc.total - s.alliedVictoryAt;
-  const pace = gap <= 0
-    ? (ger ? `You are on course to win. Hold on to what you have: cities can be retaken.` : `You are on course to win. Keep Germany at ${fmtPts(s.alliedVictoryAt)} or less.`)
-    : (ger ? `You need ${gap} more point${gap > 1 ? 's' : ''} in ${left} turn${left > 1 ? 's' : ''}: about ${Math.ceil(gap / Math.max(1, left))} a turn. Cities are the fastest way.`
-           : `Germany is ${gap} point${gap > 1 ? 's' : ''} over your limit. Retake cities or destroy German units.`);
   return `<div class="card"><div class="card-h">Score ${sc.total >= 0 ? '+' : ''}${sc.total} <button class="link" data-action="score">close</button></div>
     <table class="obj">${scoreRows(world, game).map((r) => scoreRowHtml(r, viewer(game))).join('')}</table>
-    <div class="small"><b>${pace}</b></div>
-    ${projectText(world, game, ui.trail) ? `<div class="small">${projectText(world, game, ui.trail)}</div>` : ''}
+    ${projectText(world, game, ui.trail) ? `<div class="small"><b>${projectText(world, game, ui.trail)}</b></div>` : ''}
     <div class="small muted">Germany wins at +${s.germanVictoryAt} or more, the Allies at ${fmtPts(s.alliedVictoryAt)} or less, counted after turn ${world.scenario.turns}. ${marksNote(world, game)}</div></div>`;
 }
 
@@ -431,7 +424,7 @@ export function renderDock(ui: UI): string {
   const open = dockOpen(ui);
   if (open === 'units' && live) bodies.units = renderRollCall(ui);
   const tabs = DOCK_TABS.filter(([k]) => bodies[k]);
-  const badge = (k: string) => k === 'orders' && game.phase === 'command' && game.side === viewer(game) ? ` <span class="cp-n">${game.commandPoints[viewer(game)]}</span>`
+  const badge = (k: string) => k === 'orders' && game.phase === 'command' && game.side === viewer(game) ? ` <span class="cp-n">${game.commandPoints[viewer(game)]}</span>${freeOrders(ui).length ? ' <span class="ot-free tab-free" title="A free order is waiting: play it from Orders">FREE</span>' : ''}`
     : k === 'units' && rc?.toAct.length ? ` <span class="cp-n">${rc.toAct.length}</span>` : '';
   // While the replay plays, the panels step aside so the map is clear.
   // Phones: one "Panels" chip; an open panel becomes a bottom sheet with a handle (40% or 85% high) and a close button.
@@ -448,7 +441,7 @@ export function renderObjectives(ui: UI): string {
   return foldCard(ui, 'obj', 'Objectives', `
     <table class="obj">${places.map((p) => {
       const owner = game.owners[hexKey(p.hex!)];
-      return `<tr><td>${p.name}${earlyOpen(world, game, p) ? ` <span class="muted" title="Tempo bonus: Germany gets +${p.early!.vp} more, kept for good, if it holds ${p.name} at the end of its turn by ${dateOf(world, p.early!.by)}.">⏱ +${p.early!.vp} by ${dateOf(world, p.early!.by)}</span>` : game.early?.includes(p.name) ? ' <span class="muted">⏱ bonus won</span>' : ''}</td><td class="num">${p.vp}</td><td><i class="dot" style="background:${sideColor(world, owner)}"></i>${sideName(world, owner)}</td></tr>`;
+      return `<tr><td>${p.name}${earlyOpen(world, game, p) ? ` <span class="muted" title="Tempo bonus: Germany gets +${p.early!.vp} more, kept for good, if it holds ${p.name} at the end of its turn by ${lastDay(world, p.early!.by)}.">⏱ +${p.early!.vp} by ${lastDay(world, p.early!.by)}</span>` : game.early?.includes(p.name) ? ' <span class="muted">⏱ bonus won</span>' : ''}</td><td class="num">${p.vp}</td><td><i class="dot" style="background:${sideColor(world, owner)}"></i>${sideName(world, owner)}</td></tr>`;
     }).join('')}</table>
     <div class="small muted">Strength destroyed: Allied ${game.stepsLost.allied}, German ${game.stepsLost.german}.${game.evacuatedSteps ? ` Evacuated by sea: ${game.evacuatedSteps} Allied strength (+${Math.floor(game.evacuatedSteps / 2)} Allies).` : ''}</div>
     ${(world.scenario.surrender ?? []).map((s) => {

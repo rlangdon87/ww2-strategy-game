@@ -635,6 +635,66 @@ await session('ghost-1940', desktop, [
   }],
 ]);
 
+// Click checks for the round 13 screens fixes: a card that makes an order free opens it, glowing, ready to play; a
+// two-player game reloaded on the pass-the-device cover stays covered; a save exported on the plan screen reopens
+// the plan pick when imported.
+await session('round13', desktop, [
+  ['01-free-order', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to hand the Allies their turning point
+    await startBattle('sedan-1940', 'allied')(page);
+    await pickPlan(page);
+    // Play to turn 2, when the Germans are over the Meuse and "Counterattack at Sedan" comes (handed over if not).
+    for (let i = 0; i < 12 && (await page.evaluate(() => window.__ww2.ui.game.turn)) === 1; i++) {
+      if (!(await page.evaluate(() => window.__ww2.ui.aiQueued || window.__ww2.ui.game.side !== 'allied'))) await page.locator('[data-action="next"]:visible, [data-action="end-anyway"]:visible').first().click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(600);
+    }
+    for (let i = 0; i < 40 && (await page.evaluate(() => window.__ww2.ui.aiQueued || window.__ww2.ui.game.side !== 'allied')); i++) await page.waitForTimeout(250);
+    const ok = await page.evaluate(() => { const w = window.__ww2; const g = w.ui.game; if (g.side !== 'allied' || g.phase !== 'command') return false; if (g.pendingCard !== 'sedanCounter') { g.pendingCard = 'sedanCounter'; w.render(); } return true; });
+    if (!ok) { errors.push('round13: the Allies are not in their Orders step on turn 2'); return; }
+    await page.locator('[data-action="card-pick"][data-opt="0"]').click({ timeout: 3000 });
+    await page.waitForTimeout(400);
+    const why = await page.locator('.otile[data-ini="counter"]').getAttribute('title').catch(() => '');
+    if (await page.locator('.otile.off[data-ini="counter"]').count()) { errors.push(`round13: Counterattack cannot be played on turn 2 (${why}), so the free-order check could not run`); return; }
+    if (!(await page.locator('.otile.free-now').count())) errors.push('round13: after "Counterattack now" the free order does not glow in Orders');
+    if (!(await page.locator('.dock-tab .tab-free').count())) errors.push('round13: the Orders tab has no FREE tag while a free order waits');
+    if (!(await page.locator('.ocard [data-action="play"]').count())) errors.push('round13: the free order is not open, ready to play, after the card');
+  }],
+  ['02-cover-reload', async (page) => {
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('ww2-film', 'off'); });
+    await page.reload({ waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'both')(page);
+    for (let i = 0; i < 6; i++) {
+      const b = page.locator('[data-action="pick-plan"]:visible, [data-action="confirm-plan"]:visible, [data-action="close-overlay"]:visible').first();
+      if (!(await b.count())) break;
+      await b.click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(300);
+    }
+    for (let i = 0; i < 10 && !(await page.locator('.overlay.solid').count()); i++) {
+      await page.locator('[data-action="next"]:visible, [data-action="end-anyway"]:visible').first().click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(500);
+    }
+    if (!(await page.locator('.overlay.solid').count())) { errors.push('round13: no pass-the-device cover after the first player ends the turn'); return; }
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForTimeout(500);
+    if (!(await page.locator('.overlay.solid [data-action="close-overlay"]').count())) errors.push('round13: reloading on the pass-the-device cover shows the other side (the cover is gone)');
+  }],
+  ['03-import-plan', async (page) => {
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('ww2-film', 'off'); });
+    await page.reload({ waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await page.click('[data-action="menu"]', { timeout: 3000 });
+    const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('.menu [data-action="export"]', { timeout: 3000 })]);
+    const file = join(out, 'round13-plan-save.json');
+    await dl.saveAs(file);
+    await pickPlan(page);
+    await page.setInputFiles('#import-file', file);
+    await page.waitForTimeout(800);
+    if (!(await page.locator('[data-action="pick-plan"]:visible').count())) errors.push('round13: importing a save made on the plan screen skips the plan pick');
+  }],
+]);
+
 // Click check for "nothing covered at 1440x900" (round 11.8): the selected unit, the attack target, the attackers and
 // the planner are never under the HUD (top bar, aim strip, reserve pill, dock, right column, zoom, bar, unit plate) or
 // the hover tooltip. Targets are placed under where the planner opens, under the reserve pill and in the middle.
