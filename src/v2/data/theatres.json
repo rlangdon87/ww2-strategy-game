@@ -1,0 +1,37 @@
+{
+  "_readme": "Battle theatres: fronts with a playable zoom-in battle. A Major offensive by `attacker` into one of `regions`, between `from` and `to`, while `requires` holds, is fought as `battle` instead of the quick dice roll. `nations` maps the battle's nation codes to campaign nations. `baseline` is each nation's campaign strength (land) in the theatre plus the staging regions that matches the battle's historical setup (median at Germany's first Major in 400 AI campaigns): more strength scales its divisions up, less scales them down, as (strength + scaleSmoothing) / (baseline + scaleSmoothing). `shipHome`: with an armistice, that nation's troops evacuated by sea, plus `survivorsShare` of those still fighting in supply (the later evacuations from the western ports), sail home. `airBaseline` is the same for air units per side (it sets orders per turn). `will`: the defender's national will moves the armistice threshold. `keyPlaces`: the battle's cities that decide who holds each region afterwards. Design: https://claude.ai/artifact/F9nW9hVD3u6QqL1NSzqSe9",
+  "theatres": [
+    {
+      "id": "france-1940",
+      "name": "Battle of France",
+      "battle": "france-1940",
+      "attacker": "germany",
+      "defender": "france",
+      "regions": ["netherlands", "belgium", "luxembourg", "france_north", "france_east", "paris"],
+      "staging": ["rhineland", "north_germany", "south_germany"],
+      "airFrom": { "allies": ["southeast_england"] },
+      "from": "1940-spring",
+      "to": "1941-spring",
+      "requires": { "active": ["france"], "notHeldByAttacker": ["france_north", "paris"] },
+      "nations": { "de": "germany", "fr": "france", "uk": "uk", "be": "belgium", "nl": "netherlands" },
+      "sides": { "german": "axis", "allied": "allies" },
+      "baseline": { "germany": 27, "france": 22, "uk": 2, "belgium": 3, "netherlands": 2 },
+      "airBaseline": { "axis": 5, "allies": 5 },
+      "scaleSmoothing": 2,
+      "scaleLimits": [0.25, 2.5],
+      "will": { "nation": "france", "baseline": 5, "pointsPerWill": 4, "min": 16, "max": 48 },
+      "oilShort": { "mechMove": -1 },
+      "keyPlaces": {
+        "paris": ["Paris"],
+        "france_north": ["Lille", "Arras", "Amiens", "Abbeville", "Dunkirk", "Calais", "Boulogne", "Laon", "Soissons", "Compiegne"],
+        "france_east": ["Sedan", "Reims", "Verdun", "Metz"],
+        "belgium": ["Brussels", "Antwerp", "Liege", "Namur"],
+        "netherlands": ["Rotterdam", "The Hague", "Amsterdam"]
+      },
+      "pockets": { "unitsPerWill": 4, "maxWill": 2 },
+      "shipHome": { "nation": "uk", "to": "southeast_england", "survivorsShare": 0.5 },
+      "startDates": { "spring": [10, 5], "summer": [10, 7], "autumn": [10, 9], "winter": [10, 1] },
+      "turnDays": 3
+    }
+  ]
+}
