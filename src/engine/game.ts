@@ -374,6 +374,11 @@ export function pursuitHexes(world: World, state: GameState, unitId: string): He
     && !(mech && world.rules.river.mechanizedNeedBridge && unbridgedRiverAt(world, state, u.hex, h)));
 }
 
+// Known results: the player stops a pursuit (Stop here, Escape, a click elsewhere). It can't be taken up again.
+export function endPursuit(state: GameState): void {
+  delete state.pursuit;
+}
+
 // Pursue one hex further (known results, after advancing into a Broken defender's hex).
 export function pursueAfterCombat(world: World, state: GameState, unitId: string, hex: Hex): boolean {
   if (!pursuitHexes(world, state, unitId).some((h) => sameHex(h, hex))) return false;
@@ -401,7 +406,11 @@ export function nextPhase(world: World, state: GameState): void {
   if (state.phase === 'command') {
     state.phase = 'move';
     // A unit marked Preparing this turn stands still.
-    for (const u of liveUnits(state, state.side)) u.movesLeft = u.preparing?.turn === state.turn || u.reserveSet !== undefined ? 0 : unitMaxMoves(world, u, state);
+    for (const u of liveUnits(state, state.side)) {
+      u.movesLeft = u.preparing?.turn === state.turn || u.reserveSet !== undefined ? 0 : unitMaxMoves(world, u, state);
+      // Put in reserve during this turn's Orders: releasing it in the Move phase gives it a full move.
+      if (u.reserveSet === state.turn && u.preparing?.turn !== state.turn) u.reserveMoves = unitMaxMoves(world, u, state);
+    }
   } else if (state.phase === 'move') {
     state.phase = 'combat';
     updateSupply(world, state, state.side);
