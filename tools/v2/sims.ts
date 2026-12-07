@@ -7,7 +7,7 @@
 //   npx vite-node tools/v2/sims.ts -- --json out.json    also save the per-campaign rows
 //   npx vite-node tools/v2/sims.ts -- --battles dice     fight theatre Majors with the old dice instead of the tables
 //   npx vite-node tools/v2/sims.ts -- --force plunder-or-harness=a   the computer always picks that card option
-//   npx vite-node tools/v2/sims.ts -- --duel all --n 200  each economic card: always option a against always b, same seeds
+//   npx vite-node tools/v2/sims.ts -- --duel all --n 200  each card (or --duel crises): always option a against always b, same seeds
 //
 // --rules and --scenario are JSON patches deep-merged over src/v2/data/*.json (arrays are replaced),
 // so a value can be tried without editing the files. Campaigns take a few milliseconds each.
@@ -25,7 +25,7 @@ import { start1939, type Scenario } from '../../src/v2/scenario';
 import { industryOfSide, runSeason, type World } from '../../src/v2/season';
 import { lifelineDefs, lifelines } from '../../src/v2/lifelines';
 import { oilBombing, resourceAccess } from '../../src/v2/economy';
-import { economicCards, planCards } from '../../src/v2/cards';
+import { allCards, crisisCards, economicCards, planCards } from '../../src/v2/cards';
 import { initialState } from '../../src/v2/setup';
 import { regionSide } from '../../src/v2/state';
 import type { CampaignState, CardOptionId, Side, SideOrders } from '../../src/v2/types';
@@ -120,7 +120,7 @@ const ordersFor = (s: CampaignState, side: Side): SideOrders => {
   const o = planOrders(world, s, side);
   if (!Object.keys(forced).length) return o;
   // A forced option takes the side's one card when it changes history; a forced default leaves the card alone.
-  return { ...o, cards: planCards(world, s, side, economicCards, forced) };
+  return { ...o, cards: planCards(world, s, side, allCards, forced) };
 };
 
 function play(seed: number, trace = false): Row {
@@ -266,6 +266,11 @@ function summary(rows: Row[]): string {
       const a = dealt.filter((r) => r.cards[c.id][0] === 'a').length;
       return `${c.name} ${pct(dealt.length, n)}; ${c.options.a.label} ${pct(a, dealt.length || 1)}`;
     }).join(' | ')}`,
+    `Crisis cards (dealt; history changed): ${crisisCards.map((c) => {
+      const dealt = rows.filter((r) => r.cards[c.id]?.length);
+      const changed = dealt.filter((r) => r.cards[c.id].some((o) => o !== c.default)).length;
+      return `${c.name} ${pct(dealt.length, n)}; ${pct(changed, dealt.length || 1)}`;
+    }).join(' | ')}`,
   ].join('\n');
 }
 
@@ -274,7 +279,7 @@ function summary(rows: Row[]): string {
  * each way, and how often a beats b seed for seed (by the Axis industry margin, flipped for the Allies; ties split).
  */
 function duel(cardId: string, n: number, first: number): string {
-  const card = economicCards.find((c) => c.id === cardId);
+  const card = allCards.find((c) => c.id === cardId);
   if (!card) throw new Error(`no card ${cardId}`);
   const run = (option: CardOptionId) => {
     forced = { [cardId]: option };
@@ -302,7 +307,8 @@ const duelCard = arg('duel');
 if (duelCard) {
   const n = Number(arg('n') ?? 200);
   const first = Number(arg('seed') ?? 1);
-  for (const id of duelCard === 'all' ? economicCards.map((c) => c.id) : duelCard.split(',')) console.log(duel(id, n, first));
+  const ids = duelCard === 'all' ? allCards.map((c) => c.id) : duelCard === 'crises' ? crisisCards.map((c) => c.id) : duelCard.split(',');
+  for (const id of ids) console.log(duel(id, n, first));
 } else if (traceSeed) {
   play(Number(traceSeed), true);
 } else {

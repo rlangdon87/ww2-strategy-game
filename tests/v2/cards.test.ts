@@ -33,9 +33,10 @@ function afterFrance(w: World, turn = 4): CampaignState {
   return s;
 }
 
-/** Cards dealt this season to one power (Germany unless named). */
-const offerIds = (s: CampaignState, nation = 'germany') => cardsOnOffer(world!, s).filter((o) => o.nation === nation).map((o) => o.card.id);
-const germanCards = (s: CampaignState) => (s.reports.at(-1)!.cards ?? []).filter((c) => c.nation === 'germany');
+/** Economic cards dealt this season to one power (Germany unless named); crisis cards have their own tests. */
+const ECONOMIC = new Set(economicCards.map((c) => c.id));
+const offerIds = (s: CampaignState, nation = 'germany') => cardsOnOffer(world!, s, economicCards).filter((o) => o.nation === nation).map((o) => o.card.id);
+const germanCards = (s: CampaignState) => (s.reports.at(-1)!.cards ?? []).filter((c) => c.nation === 'germany' && ECONOMIC.has(c.card));
 
 describe.skipIf(!world)('economic cards (E2)', () => {
   const w = world!;
@@ -50,7 +51,7 @@ describe.skipIf(!world)('economic cards (E2)', () => {
     const s = afterFrance(w);
     s.economy!.played['guarantee-romania'] = [{ turn: 3, nation: 'germany', option: 'b' }];
     expect(offerIds(s)).toEqual(['plunder-or-harness', 'stand-down-or-expand']);
-    expect(cardsOnOffer(w, s).filter((o) => o.nation === 'germany').map((o) => o.last)).toEqual([true, false]);
+    expect(cardsOnOffer(w, s, economicCards).filter((o) => o.nation === 'germany').map((o) => o.last)).toEqual([true, false]);
     const next = runSeason(w, s, {});
     // Left alone: the occupation goes as history did now; the army for the East stays on offer until spring 1941.
     expect(germanCards(next)).toEqual([{ card: 'plunder-or-harness', nation: 'germany', option: 'b' }]);
