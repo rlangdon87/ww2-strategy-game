@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { battleTemplates } from '../../src/v2/bridge/battles';
 import { outcomeTables } from '../../src/v2/bridge/outcomes';
-import { situationFor } from '../../src/v2/bridge/setup';
+import { scenarioFor, situationFor } from '../../src/v2/bridge/setup';
 import { cellSituation, cellOdds, nearestCell, outcomeFromRow, rowsAfterSedan, situationFeatures, tableBattles, type OutcomeTable, type TableCell } from '../../src/v2/bridge/tables';
 import { theatres } from '../../src/v2/bridge/theatres';
 import { loadMap } from '../../src/v2/map';
@@ -59,6 +59,18 @@ describe('outcome table grid', () => {
       expect(f.lowCountries).toBe(lowCountries);
       expect(Math.abs(f.ratio - ratio) / ratio).toBeLessThan(0.05);
     }
+  });
+
+  it('cities Germany already holds count partly toward its score: every score line drops', () => {
+    const base = scenarioFor(th, cellSituation(th, { ratio: 1, lowCountries: 'in', will: 5, air: 0 }, t.scenario, t.rules), t.scenario, t.rules).scenario.scoring;
+    const gone = scenarioFor(th, cellSituation(th, { ratio: 1, lowCountries: 'gone', will: 5, air: 0 }, t.scenario, t.rules), t.scenario, t.rules).scenario.scoring;
+    // Belgium (Brussels 4, Antwerp 3, Liege 1, Namur 1) and the Netherlands (2 + 2 + 2) are 15 points.
+    const banked = Math.round(15 * th.bankedShare!);
+    expect(banked).toBeGreaterThan(0);
+    expect(base.germanVictoryAt - gone.germanVictoryAt).toBe(banked);
+    expect(base.alliedVictoryAt - gone.alliedVictoryAt).toBe(banked);
+    expect(base.alliedDecisiveAt - gone.alliedDecisiveAt).toBe(banked);
+    expect(gone.germanDecisiveAt).toBeLessThan(base.germanDecisiveAt);
   });
 
   it('a campaign at historical strength lands on the 1.0 cell with the Low Countries in', () => {
