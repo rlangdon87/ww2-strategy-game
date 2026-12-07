@@ -22,6 +22,7 @@ import { scoreRowHtml, scoreRows } from './panels';
 import { retries, turnsBack } from './turns';
 import { ic } from './glyphs';
 import { renderVerdict, lastDay } from './verdict';
+import { renderStudyCard } from './study';
 import { renderMedalsEnd } from './medals';
 import { renderBestUnit } from './service';
 import { commanderCard, optionsLine, renderSetupExtras } from './options';
@@ -335,6 +336,7 @@ export function renderGameOver(ui: UI): string {
     <h2>${title}</h2>
     <p>Germany finished on <b>${pts(sc.total)}</b>. Germany needed ${pts(S.germanVictoryAt)} or more to win; the Allies needed ${pts(S.alliedVictoryAt)} or less. <span class="muted small">${marksNote(world, game)}</span></p>
     ${renderChallengeEnd(ui)}
+    ${renderStudyCard(ui)}
     ${renderVerdict(ui)}
     ${renderMedalsEnd(ui)}
     ${game.ai ? renderBestUnit(game, me) : (['german', 'allied'] as Side[]).map((sd) => renderBestUnit(game, sd, `Best ${sd === 'german' ? 'German' : 'Allied'} unit`)).join('')}
