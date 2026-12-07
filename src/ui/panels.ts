@@ -746,7 +746,7 @@ export function renderSince(ui: UI): string {
   if (s.lesson && !(s as { noted?: boolean }).noted) { noteLessonShown(s.lesson); (s as { noted?: boolean }).noted = true; }
   const steps = buildReplay(world, game, s.side, rep.logFrom, rep.moves, visibleIds(ui), rep.snap);
   return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ` · ${s.toDate}`}</div>
-    <div class="since-score"><b>${scoreWord}${change}</b>${tone ? ` <span class="fy ${tone}">${tone === 'good' ? 'good' : 'bad'} for you</span>` : ''}<div class="small muted">in the enemy's turn · ${need}</div></div>
+    <div class="since-score"><b>${scoreWord}${change}</b>${tone ? ` <span class="fy ${tone}">${tone === 'good' ? 'good' : 'bad'} for you</span>` : ''}${isGuided(ui) ? '' : `<div class="small muted">in the enemy's turn · ${need}</div>`}</div>
     <ol class="since-lines">${s.lines.map((l) => `<li class="${l.tone}">${l.n ? `<span class="pin-n ${l.tone}">${l.n}</span>` : '<span class="pin-n none">·</span>'}<div><b>${l.title}</b>${l.text ? ` · ${glossify(l.text)}` : ''}</div>${l.cost ? `<span class="cost-n ${l.cost < 0 ? 'bad' : 'good'}">${fmtPts(l.cost)}</span>` : ''}</li>`).join('')}</ol>
     ${s.extra.length ? `<div class="small muted">Also: ${s.extra.join('; ')}.</div>` : ''}
     ${s.lesson ? `<div class="lesson">💡 <b>Lesson:</b> ${LESSON_TEXT[s.lesson]} <span class="muted">(This fades once you have avoided it twice.)</span></div>` : ''}

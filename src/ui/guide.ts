@@ -238,7 +238,8 @@ export function placeGuide(ui: UI, shake = false) {
     const [a, c] = b.mark.bridge.split('|').map((k) => hexCenter(ui, k));
     if (a && c) o.push(`<div class="gd-x" style="left:${(a[0] + c[0]) / 2 - 14}px;top:${(a[1] + c[1]) / 2 - 14}px" title="Blown bridge">✕</div>`);
   }
-  o.push(bubbleHtml(ui, say, b.btn && b.wait !== 'since:ok' ? b.btn : b.wait === 'since:ok' ? (b.btn ?? 'Got it') : '', shake));
+  // On the Since beat the card's own Got it (or any tap on the card) moves on, so the bubble has no second button.
+  o.push(bubbleHtml(ui, say, b.wait === 'since:ok' ? '' : b.btn ?? '', shake));
   layer.innerHTML = o.join('');
   // Place the bubble beside the spot, inside the window, with its tail pointing at it.
   const bub = layer.querySelector('.gd-bubble') as HTMLElement | null;
