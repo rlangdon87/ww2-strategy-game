@@ -1,5 +1,5 @@
 {
-  "_readme": "Standard start: autumn 1939, Poland already divided under the Nazi-Soviet Pact. Forces are army groups (strength points), air fleets and naval fleets at game scale. Placeholder numbers for sim tuning, not final values.",
+  "_readme": "Standard start: autumn 1939, Poland already divided under the Nazi-Soviet Pact. Forces are army groups (strength points), air fleets and naval fleets at game scale. Tuned by AI-vs-AI sims; see src/v2/BALANCE.md.",
   "id": "europe-1939",
   "name": "Europe, September 1939",
   "initiative": "axis",
@@ -10,43 +10,20 @@
       "will": null,
       "tradeWith": ["romania", "ussr", "sweden"]
     },
-    "uk": {
-      "capital": "southeast_england",
-      "mobilisation": "war",
-      "will": 7,
-      "capitalLostWill": 3
-    },
-    "france": {
-      "capital": "paris",
-      "mobilisation": "war",
-      "will": 5,
-      "capitalLostWill": 3
-    },
-    "italy": {
-      "capital": "central_italy",
-      "mobilisation": "peace",
-      "will": null,
-      "tradeWith": ["romania"]
-    },
-    "ussr": {
-      "capital": "moscow",
-      "mobilisation": "war",
-      "will": null,
-      "capitalLostWill": 2
-    }
+    "uk": {"capital": "southeast_england", "mobilisation": "war", "will": 7, "capitalLostWill": 3},
+    "france": {"capital": "paris", "mobilisation": "war", "will": 5, "capitalLostWill": 3},
+    "italy": {"capital": "central_italy", "mobilisation": "peace", "will": null, "tradeWith": ["romania"]},
+    "ussr": {"capital": "moscow", "mobilisation": "war", "will": null, "capitalLostWill": 2}
   },
-  "nationStatus": {
-    "poland": "conquered"
-  },
-  "control": {
-    "west_poland": "germany",
-    "warsaw": "germany",
-    "south_poland": "germany",
-    "east_poland": "ussr"
-  },
-  "forts": { "south_germany": 1 },
-  "flags": {
-    "pact": true
+  "nationStatus": {"poland": "conquered"},
+  "control": {"west_poland": "germany", "warsaw": "germany", "south_poland": "germany", "east_poland": "ussr"},
+  "forts": {"south_germany": 1},
+  "flags": {"pact": true},
+  "willHits": {
+    "_readme": "Will a nation loses when the enemy takes these regions: the Meuse crossings and Belgium for France (design doc).",
+    "france_north": {"france": 1},
+    "france_east": {"france": 1},
+    "belgium": {"france": 1}
   },
   "surrender": {
     "france": {
@@ -115,10 +92,7 @@
     "sweden": 1
   },
   "resources": {
-    "oil": {
-      "needs": ["germany", "italy"],
-      "regions": ["romania", "caucasus"]
-    },
+    "oil": {"needs": ["germany", "italy"], "regions": ["romania", "caucasus"]},
     "iron": {
       "needs": ["germany"],
       "regions": ["north_sweden"],
@@ -131,48 +105,110 @@
       "id": "italy-joins",
       "text": "Italy declares war on France and Britain.",
       "from": "1940-summer",
-      "if": {
-        "anyOf": [
-          {
-            "willAtMost": {
-              "france": 3
-            }
-          },
-          {
-            "status": {
-              "france": "surrendered"
-            }
-          }
-        ]
-      },
-      "then": {
-        "join": {
-          "italy": "axis"
-        },
-        "mobilise": {
-          "italy": "war"
-        }
-      }
+      "if": {"anyOf": [{"willAtMost": {"france": 3}}, {"status": {"france": "surrendered"}}]},
+      "then": {"join": {"italy": "axis"}, "mobilise": {"italy": "war"}}
+    },
+    {
+      "id": "soviet-baltics",
+      "text": "Under the pact, the Soviet Union occupies the Baltic states.",
+      "from": "1940-summer",
+      "if": {"flags": {"pact": true}, "alignment": {"ussr": "neutral", "baltic_states": "neutral"}},
+      "then": {"control": {"baltic_states": "ussr"}}
+    },
+    {
+      "id": "danube-joins",
+      "text": "With France beaten, Hungary and Romania sign the Tripartite Pact and join the Axis.",
+      "from": "1940-autumn",
+      "if": {"status": {"france": "surrendered"}, "alignment": {"hungary": "neutral", "romania": "neutral"}},
+      "then": {"join": {"hungary": "axis", "romania": "axis"}}
+    },
+    {
+      "id": "bulgaria-joins",
+      "text": "Bulgaria joins the Axis and lets German armies through to Greece.",
+      "from": "1941-spring",
+      "if": {"status": {"france": "surrendered"}, "alignment": {"bulgaria": "neutral"}},
+      "then": {"join": {"bulgaria": "axis"}}
+    },
+    {
+      "id": "finland-joins",
+      "text": "Finland joins the war on the Soviet Union to win back what it lost in the Winter War.",
+      "if": {"alignment": {"ussr": "allies", "finland": "neutral"}},
+      "then": {"join": {"finland": "axis"}}
+    },
+    {
+      "id": "soviet-total-war",
+      "text": "The Soviet Union moves its factories east and goes over to total war.",
+      "if": {"alignment": {"ussr": "allies"}},
+      "then": {"mobilise": {"ussr": "total"}}
     }
   ],
   "ai": {
-    "noAttacksBefore": { "france": "1940-spring", "uk": "1940-spring" },
+    "noAttacksBefore": {"germany": "1940-spring", "france": "1940-spring", "uk": "1940-spring"},
     "neutralTargets": {
       "germany": [
         {
           "from": "1940-spring",
           "nations": ["belgium", "netherlands", "luxembourg", "denmark", "norway"]
         },
-        {
-          "from": "1941-spring",
-          "nations": ["yugoslavia", "greece"]
-        },
-        {
-          "from": "1941-summer",
-          "nations": ["ussr"]
-        }
+        {"from": "1941-spring", "nations": ["yugoslavia", "greece"]},
+        {"from": "1941-summer", "nations": ["ussr"]}
       ]
+    },
+    "goals": {
+      "germany": [
+        {
+          "from": "1940-spring",
+          "to": "1941-spring",
+          "nations": ["france", "belgium", "netherlands", "luxembourg", "uk"],
+          "weight": 3
+        },
+        {"from": "1941-summer", "nations": ["ussr"], "weight": 2.5}
+      ],
+      "italy": [{"nations": ["uk", "greece", "yugoslavia"], "weight": 1.5}],
+      "uk": [{"nations": ["italy"], "weight": 1.5}],
+      "ussr": [{"nations": ["germany", "finland", "romania", "hungary"], "weight": 1.5}]
     }
   },
-  "historicalAxisRegions1941": ["rhineland", "north_germany", "berlin", "south_germany", "silesia", "east_prussia", "austria", "bohemia", "west_poland", "warsaw", "south_poland", "east_poland", "france_north", "paris", "france_west", "belgium", "netherlands", "luxembourg", "denmark", "south_norway", "north_norway", "north_italy", "central_italy", "south_italy", "sicily", "albania", "libya", "yugoslavia", "greece", "crete", "slovakia", "hungary", "romania", "bulgaria", "finland", "baltic_states", "byelorussia", "kiev", "odessa"]
+  "historicalAxisRegions1941": [
+    "rhineland",
+    "north_germany",
+    "berlin",
+    "south_germany",
+    "silesia",
+    "east_prussia",
+    "austria",
+    "bohemia",
+    "west_poland",
+    "warsaw",
+    "south_poland",
+    "east_poland",
+    "france_north",
+    "paris",
+    "france_west",
+    "france_east",
+    "belgium",
+    "netherlands",
+    "luxembourg",
+    "denmark",
+    "south_norway",
+    "north_norway",
+    "north_italy",
+    "central_italy",
+    "south_italy",
+    "sicily",
+    "albania",
+    "libya",
+    "yugoslavia",
+    "greece",
+    "crete",
+    "slovakia",
+    "hungary",
+    "romania",
+    "bulgaria",
+    "finland",
+    "baltic_states",
+    "byelorussia",
+    "kiev",
+    "odessa"
+  ]
 }

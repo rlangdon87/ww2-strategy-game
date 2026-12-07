@@ -13,6 +13,9 @@ export interface EventCondition {
   willAtMost?: Record<string, number>;
   status?: Record<string, 'active' | 'surrendered' | 'conquered'>;
   controls?: Record<string, string>;
+  /** Nation id -> 'axis' | 'allies' | 'neutral'. */
+  alignment?: Record<string, string>;
+  flags?: Record<string, boolean>;
   anyOf?: EventCondition[];
 }
 
@@ -27,6 +30,8 @@ export interface CampaignEvent {
     mobilise?: Record<string, string>;
     will?: Record<string, number>;
     flags?: Record<string, boolean>;
+    /** Region id -> nation that takes it over without a fight (e.g. the Soviet Union and the Baltic states). */
+    control?: Record<string, string>;
   };
 }
 
@@ -41,6 +46,8 @@ export interface Scenario {
   /** Fort levels that differ from the map's fortress flag (e.g. the Westwall in the south). */
   forts?: Record<string, number>;
   flags?: Record<string, boolean>;
+  /** Will lost by a nation when the enemy takes a key region (region -> nation -> points), e.g. the Meuse crossings. */
+  willHits?: Record<string, Record<string, number>>;
   /** What happens to regions when a nation surrenders. */
   surrender?: Record<string, { occupy: string[]; text: string }>;
   /** [nation, kind, strength, location] */
@@ -56,6 +63,8 @@ export interface Scenario {
     neutralTargets: Record<string, { from: string; nations: string[] }[]>;
     /** Doctrine: AI nations that sit tight until a season (the Phoney War). */
     noAttacksBefore?: Record<string, string>;
+    /** War aims: targets held by these nations are worth `weight` times more to the attacker, from a season on. */
+    goals?: Record<string, { from?: string; to?: string; nations: string[]; weight: number }[]>;
   };
   historicalAxisRegions1941: string[];
 }

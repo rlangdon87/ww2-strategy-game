@@ -224,7 +224,7 @@ function rollCallNow(world: World, game: GameState, side: Side, seen: Set<string
         } else reason = !t.exploits ? 'only tanks and motorised units move in Exploit' : u.hasAttacked && !u.advanced ? 'attacked this turn, so no Exploit move' : 'finished moving';
       } else if (phase === 'move') {
         if (!can) reason = u.moved ? 'moved' : 'can\'t move this turn';
-        else if (t.hq) reason = 'headquarters: keep it about 3 hexes behind the tanks to feed supply';
+        else if (t.hq) reason = 'headquarters: select it, then move it to the gold flag (best spot)';
         else {
           const r = t.attackPerStep ? reachSummary(world, game, u, seen) : {};
           reason = r.foe ? `can reach ${r.foe.name} to attack it` : r.river ? `can't reach an attack: the ${r.river} has no bridge.${side === 'german' ? pontoonNote(world, game, side) : ''}` : near <= 8 ? 'no enemy in reach this turn: move up toward the front' : 'quiet sector: bring it up or keep it back';
@@ -344,6 +344,7 @@ export interface SinceSnap {
   side: Side; turn: number; total: number;
   units: { id: string; name: string; type: string; hex: Hex; steps: number; alone: boolean; inSupply: boolean }[];
   owners: Record<string, Side>;
+  disrupted?: string[]; // your units already disrupted by an enemy order when your turn ended
   rows: ScoreRowT[];
 }
 export interface SinceLine { kind: string; title: string; text: string; cost: number; hex?: Hex; tone: 'bad' | 'good' | 'watch' | 'info'; n?: number }
@@ -358,6 +359,7 @@ export function snapSince(world: World, game: GameState, side: Side, rows: Score
     units: liveUnits(game, side).map((u) => ({ id: u.id, name: u.name, type: u.type, hex: [...u.hex] as Hex, steps: u.steps, inSupply: u.inSupply,
       alone: !liveUnits(game, side).some((f) => f.id !== u.id && distance(f.hex, u.hex) === 1 && !world.rules.unitTypes[f.type].hq) })),
     owners: { ...game.owners },
+    disrupted: game.effects.filter((e) => e.kind === 'disrupt' && e.owner !== side && e.unitId).map((e) => e.unitId!),
   };
 }
 
@@ -403,6 +405,36 @@ export function buildSince(world: World, game: GameState, snap: SinceSnap, rowsA
       title: gone ? `${s.name} destroyed` : lostSteps ? `${s.name} lost ${plural(lostSteps, 'step')}` : `${s.name} pushed back`,
       text: causes.length ? `${causes.join('. ')}.` : '', cost: share, hex: gone ? s.hex : u!.hex, tone: 'bad',
     });
+  }
+  // Your units hit by an enemy order that took no step (an air strike that disrupted them): half strength today.
+  for (const e of game.effects) {
+    if (e.kind !== 'disrupt' || e.owner !== them || !e.unitId || snap.disrupted?.includes(e.unitId)) continue;
+    const u = game.units.find((x) => x.id === e.unitId && x.onMap && x.side === side);
+    if (!u || lines.some((l) => l.hex && sameHex(l.hex, u.hex) && (l.kind === 'hit' || l.kind === 'destroyed'))) continue;
+    const said = logs.find((t) => t.startsWith('Order: ') && t.includes(` on ${u.name}`));
+    const order = said ? said.slice(7, said.indexOf(' on ')) : e.name || 'Air strike';
+    lines.push({ kind: 'disrupted', title: `${order} on ${u.name}`, text: 'half strength today', cost: 0, hex: u.hex, tone: 'bad' });
+  }
+  // Enemy attacks on your units that failed: the unit kept its hex and its strength. They carry the points
+  // the enemy lost doing it, in place of a general "they lost strength" line.
+  const failed: SinceLine[] = [];
+  for (const sU of snap.units) {
+    const u = game.units.find((x) => x.id === sU.id && x.onMap && x.steps > 0);
+    if (!u || u.steps < sU.steps || !sameHex(u.hex, sU.hex)) continue;
+    const place = placeAt(world, u.hex);
+    // The log names the defender, or for a town just the town ("Sedan holds: ... thrown back").
+    const hit = game.log.slice(logFrom).some((l) => l.side === them && /Roll: \d/.test(l.text) && !/^Probe/.test(l.text)
+      && (l.text.includes(sU.name) || (!!place && l.text.startsWith(`${place.name} holds`))));
+    if (!hit) continue;
+    const ours = place && game.owners[hexKey(place.hex!)] === side;
+    const counter = ours && (game.captured?.[hexKey(place!.hex!)] ?? -9) >= game.turn - 1;
+    failed.push({ kind: 'held', title: `${counter ? 'Counterattack' : 'Attack'} on ${place?.name ?? u.name}`, text: 'beaten off', cost: 0, hex: u.hex, tone: 'good' });
+  }
+  if (failed.length) {
+    const theirSteps = side === 'german' ? 'steps:a' : 'steps:g';
+    failed[0].cost = forMe(side, d(theirSteps));
+    accounted.add(theirSteps);
+    lines.push(...failed);
   }
   // Places that changed hands.
   for (const p of world.scenario.places) {

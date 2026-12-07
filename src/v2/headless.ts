@@ -1,5 +1,5 @@
 // Runs whole campaigns with no UI: for tests, balance sims and auto-play.
-import { planOrders } from './ai';
+import { planNeutralOrders, planOrders } from './ai';
 import { initialState } from './setup';
 import { runSeason, type World } from './season';
 import type { CampaignState, Side, SideOrders } from './types';
@@ -21,7 +21,7 @@ export function playCampaign(world: World, opts: HeadlessOptions = {}): Campaign
   const allies = opts.allies ?? planOrders;
   const limit = opts.maxSeasons ?? world.rules.campaign.turns;
   for (let i = 0; i < limit && !state.over; i++) {
-    state = runSeason(world, state, { axis: axis(world, state, 'axis'), allies: allies(world, state, 'allies') });
+    state = runSeason(world, state, { axis: axis(world, state, 'axis'), allies: allies(world, state, 'allies'), neutral: planNeutralOrders(world, state) });
   }
   return state;
 }
