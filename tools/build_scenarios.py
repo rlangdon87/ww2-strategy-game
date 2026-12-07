@@ -293,12 +293,12 @@ ADVICE = {
     "g2": ("General Franz Halder, Chief of the General Staff", [
         A(1, 2, "Mass the panzers north of Namur. Schwerpunkt is free there: put it where the Belgians are weakest."),
         A(3, 6, "Brussels or Antwerp by 28 May: either one opens Belgium. Hit them before the French dig in on the Dyle."),
-        A(7, 8, "With Brussels taken, swing west on Lille and the coast at Dunkirk. Keep a corps watching your southern flank."),  # history: please check
+        A(7, 8, "With Brussels or Antwerp taken, swing west on Lille and the coast at Dunkirk: the Channel coast was always this plan's goal. Keep a corps watching your southern flank."),
         A(9, 15, "Now drive on Paris. The Somme and the Aisne are the last lines."),
     ]),
     "g3": ("General Gerd von Rundstedt, Army Group A", [
         A(1, 1, "Two blows: XIX Panzer at Sedan, the rest in Belgium. Use the free Schwerpunkt where the line looks thinnest."),
-        A(2, 7, "Hold Sedan and Brussels together at the end of any turn up to 28 May. Whichever door opens wider, send the reserves through it."),  # history: please check
+        A(2, 7, "Hold Sedan and Brussels together at the end of any turn by 28 May. Whichever door opens wider, send the reserves through it."),
         A(8, 9, "Join the two thrusts. Any Allied units caught between them can be cut off and made to surrender."),
         A(10, 15, "Finish the north, then go for Paris before 12 June."),
     ]),
@@ -669,26 +669,26 @@ quick["history"] = {
 
 # ---------- round 11d: what-if dials and enemy commanders ----------
 # What-ifs are off by default; the player turns them on at the start (newGame options.whatIfs). Each changes the
-# opening through the plan effects interpreter. side: the side it helps. Texts are placeholders.  # history: please check
+# opening through the plan effects interpreter. side: the side it helps. Texts: history pass 4 (each says what really happened, then the change).
 # Sim numbers: the average score change (+ is better for Germany) against the same games without it, AI v AI Normal,
 # round 11d data (campaign: matchups 4, 36 games; quick: matchups 40, 160 games). A changed opening changes the whole
 # game, so a campaign figure is only good to about +-9 points; the quick battle's to about +-1.
 DCRS = ["a-1dcr", "a-2dcr", "a-3dcr", "a-4dcr"]
-WHATIF_GROUNDED = {"id": "grounded", "name": "Fog over the Meuse", "side": AL,
-                   "text": "Low cloud on the first day: no Stuka strikes, paratroops or Luftwaffe cover on turn 1.",  # history: please check
+WHATIF_GROUNDED = {"id": "grounded", "name": "The weather breaks on 10 May", "side": AL,
+                   "text": "10 May dawned clear after months of waiting for good weather. Here low cloud grounds the Luftwaffe: no Stuka strike, Paratroopers or Fighter umbrella on turn 1.",
                    "effects": [{"kind": "blockOrder", "id": i, "side": DE, "from": 1, "to": 1} for i in ("stuka", "paras", "luftwaffe-cover")]}
 WHATIF_B1 = {"id": "b1-fuelled", "name": "The B1 bis are fuelled", "side": AL,
-             "text": "The heavy tanks of the DCRs have their fuel trucks with them: they lose Fuel-hungry.",  # history: please check
+             "text": "At Flavion on 15 May the 1re DCR was caught refuelling and lost most of its tanks. Here the fuel trucks keep up: all four DCRs lose Fuel-hungry.",
              "effects": [{"kind": "traits", "filter": {"side": AL, "ids": DCRS}, "remove": ["fuelHungry"]}]}
 campaign["whatIfs"] = [
     # sim: score change +7.3 (36 games; every game changed)
     {"id": "georges-reserve", "name": "Gamelin listens to Georges", "side": AL,
-     "text": "A real reserve: the 2e and 4e DCR and the 6th Army arrive a turn earlier, and Rail reserves costs 1 less on turns 1 to 5.",  # history: please check
+     "text": "Georges wanted the 7th Army back as a reserve. Here he gets one: the 2e and 4e DCR and the 6th Army arrive a turn early; Rail reserves costs 1 less on turns 1 to 5.",
      "effects": [{"kind": "arrival", "ids": ["a-2dcr", "a-4dcr", "a-6a", "a-6a-vii"], "delta": -1},
                  {"kind": "orderCost", "id": "rail", "side": AL, "delta": -1, "from": 1, "to": 5}]},
     # sim: score change -2.0 (36 games; every game changed)
     {"id": "belgium-early", "name": "Belgium lets the French in early", "side": AL,
-     "text": "Brussels drops its neutrality in time: the Belgian army is dug in on turns 1 and 2, and Allied infantry moves 1 further on those turns.",  # history: please check
+     "text": "Belgium let the Allies in only once Germany invaded. Here it asks them in early: the Belgians dig in on turns 1 and 2, and Allied infantry moves 1 hex further then.",
      "effects": [{"kind": "dig", "filter": {"side": AL, "nation": "be"}, "from": 1, "to": 2},
                  {"kind": "moveBonus", "filter": {"side": AL, "foot": True}, "amount": 1, "from": 1, "to": 2}]},
     # sim: score change +8.1 (36 games; every game changed)
@@ -697,44 +697,44 @@ campaign["whatIfs"] = [
     WHATIF_B1,
     # sim: score change +4.2 (36 games; 21 changed)
     {"id": "no-halt", "name": "No halt orders", "side": DE,
-     "text": "Hitler trusts his generals: the two halt-order turning points never come up.",  # history: please check
+     "text": "Kleist halted Guderian on 17 May, and Rundstedt, backed by Hitler, halted the panzers before Dunkirk on 24 May. Here neither halt-order turning point comes up.",
      "effects": [{"kind": "skipCards", "ids": ["halt1", "haltorder"]}]},
     # sim: score change +1.9 (36 games; every game changed)
-    {"id": "okh-reserves", "name": "OKH releases its reserves at once", "side": DE,
-     "text": "XL and XLIV Corps and the SS-Totenkopf Division arrive a turn earlier.",  # history: please check
+    {"id": "okh-reserves", "name": "The reserves go in at once", "side": DE,
+     "text": "The reserves went in over the first two weeks. Here they go at once: XL Corps, XLIV Corps and the SS-Totenkopf Division arrive a turn early.",
      "effects": [{"kind": "arrival", "ids": ["g-xl", "g-xliv", "g-xxxix"], "delta": -1}]},
 ]
 # The quick battle is short, so its dials are a little stronger than the campaign's.
 quick["whatIfs"] = [
     # sim: score change +0.0 (160 games; 124 changed)
     {"id": "grounded", "name": "Fog over the Meuse", "side": AL,
-     "text": "Two days of low cloud: no Stuka strikes or Luftwaffe cover on turns 1 and 2.",  # history: please check
+     "text": "On the real 13 May the sky over Sedan was clear. Here low cloud hangs over the Meuse: no Stuka strike or Fighter umbrella on turns 1 and 2.",
      "effects": [{"kind": "blockOrder", "id": i, "side": DE, "from": 1, "to": 2} for i in ("stuka", "luftwaffe-cover")]},
     # sim: score change -0.9 (160 games; 116 changed)
     {"id": "b1-fuelled", "name": "The B1 bis are fuelled", "side": AL,
-     "text": "The 2e and 3e DCR come up complete, with their fuel trucks: full strength, and they lose Fuel-hungry.",  # history: please check
+     "text": "The 2e DCR was scattered off its trains and the 3e DCR stalled refuelling on 14 May. Here both come up complete: full strength, and they lose Fuel-hungry.",
      "effects": [{"kind": "traits", "filter": {"side": AL, "ids": DCRS}, "remove": ["fuelHungry"]},
                  {"kind": "steps", "filter": {"side": AL, "ids": ["a-3dcr"]}, "delta": 1},
                  {"kind": "later", "delay": 1, "effects": [{"kind": "steps", "filter": {"side": AL, "ids": ["a-2dcr"]}, "delta": 1}]}]},
     # sim: score change +0.1 (160 games; 65 changed)
     {"id": "bridging-ready", "name": "The bridging columns are up front", "side": DE,
-     "text": "Kleist's bridging trains got through the Ardennes jams: Pontoon bridge is free on turns 1 and 2.",  # history: please check
+     "text": "The first tank bridge at Sedan was ready only on the night of 13 May. Here the bridging columns are up early: Pontoon bridge is free on turns 1 and 2.",
      "effects": [{"kind": "freeOrder", "id": "pontoon", "side": DE, "from": 1, "to": 2}]},
 ]
 # Commanders: the computer plays the side in its commander's style (knobs in src/engine/commanders.ts). The first of
-# each list is the default, with neutral knobs: the computer as it was. Texts are placeholders.  # history: please check
+# each list is the default, with neutral knobs: the computer as it was. Texts: history pass 4.
 CMD_RUNDSTEDT = {"id": "rundstedt", "name": "Gerd von Rundstedt", "style": "methodical",
-                 "blurb": "Methodical: picks one point of main effort and masses there before he attacks.",  # history: please check
-                 "signature": {"name": "Schwerpunkt", "text": "The attack he massed for goes in with everything behind it."}}  # history: please check
+                 "blurb": "Army Group A. Methodical and wary of his open flank: he picks one point of main effort and masses there before he attacks.",
+                 "signature": {"name": "Schwerpunkt", "text": "The attack he massed for goes in with everything behind it."}}
 CMD_GUDERIAN = {"id": "guderian", "name": "Heinz Guderian", "style": "bold",
-                "blurb": "Fast and bold: takes risks, prefers hasty attacks and outruns his supply.",  # history: please check
-                "signature": {"name": "Drive on", "text": "Once over the Meuse, his panzers drive on past their orders: +1 movement for one turn."}}  # history: please check
+                "blurb": "\"Fast Heinz\" of XIX Panzer Corps, here with the whole front: takes risks, prefers hasty attacks and will outrun his supply.",
+                "signature": {"name": "Reconnaissance in force", "text": "Once over the Meuse he drives on past his orders, as on 17 May: German tanks and motorised units get +1 movement for one turn."}}
 CMD_GAMELIN = {"id": "gamelin", "name": "Maurice Gamelin", "style": "rigid",
-               "blurb": "Slow to react and rigid: he waits to be sure of the German axis, then holds every line.",  # history: please check
-               "signature": {"name": "Conquer or die", "text": "When the breach is plain, the reserves go to it and the line is told to hold to the last."}}  # history: please check
+               "blurb": "Runs the war from the fortress of Vincennes, far from the front: slow to be sure of the German axis, then holds every line.",
+               "signature": {"name": "Conquer or die", "text": "His order of 17 May: a unit that cannot advance must die where it stands. Once the breach is plain, the reserves go to it and the line holds."}}
 CMD_GEORGES = {"id": "georges", "name": "Alphonse Georges", "style": "counterpuncher",
-               "blurb": "Counterpuncher: throws his armour at any panzer that runs ahead of its support.",  # history: please check
-               "signature": {"name": "Counterstroke", "text": "A panzer unit runs ahead of its support: Counterattack is free that turn."}}  # history: please check
+               "blurb": "Gamelin's commander of the North-East Front, here with a free hand: he throws his armour at any panzer that runs ahead of its support.",
+               "signature": {"name": "Counterstroke", "text": "A panzer unit runs ahead of its support: Counterattack is free that turn."}}
 for _scn in (campaign, quick):
     _scn["sides"]["german"]["commander"] = CMD_RUNDSTEDT
     _scn["sides"]["allied"]["commander"] = CMD_GAMELIN

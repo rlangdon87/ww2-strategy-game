@@ -164,9 +164,10 @@ describe('enemy commanders', () => {
     const tagged = g.log.filter((l) => l.tag === 'signature');
     expect(tagged).toHaveLength(1);
     expect(tagged[0]).toMatchObject({ side: 'german', commander: 'guderian', turn: 2 });
-    expect(tagged[0].text).toContain('Drive on');
+    const sig = campaign.scenario.commanders!.german!.find((c) => c.id === 'guderian')!.signature.name;
+    expect(tagged[0].text).toContain(sig);
     expect(g.signatures).toEqual([{ side: 'german', commander: 'guderian', turn: 2 }]);
-    expect(g.mods!.some((m) => m.kind === 'moveBonus' && m.label === 'Drive on' && m.from === 2 && m.to === 2)).toBe(true);
+    expect(g.mods!.some((m) => m.kind === 'moveBonus' && m.label === sig && m.from === 2 && m.to === 2)).toBe(true);
     // Once per game.
     runAiTurn(campaign, g);
     runAiTurn(campaign, g);
