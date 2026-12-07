@@ -7,7 +7,8 @@ import mapJson from '../src/data/france-1940-map.json';
 import campaignJson from '../src/data/france-1940.json';
 import { type Hex, distance, neighbors } from '../src/engine/hex';
 import { WIPED_OUT_WORD, knownForecast } from '../src/engine/combat';
-import { advanceAfterCombat, attack, newGame, pursueAfterCombat, pursuitHexes } from '../src/engine/game';
+import { advanceAfterCombat, attack, endPursuit, newGame, nextPhase, pursueAfterCombat, pursuitHexes } from '../src/engine/game';
+import { unitMaxMoves } from '../src/engine/movement';
 import { playInitiative } from '../src/engine/initiatives';
 import { setReserve } from '../src/engine/reserves';
 import { knownChance } from '../src/engine/rng';
@@ -134,6 +135,19 @@ describe('known results: reserves and recon', () => {
     expect(u.movesLeft).toBe(moves);
   });
 
+  it('a reserve set in the Orders phase and released in the Move phase gets a full move', () => {
+    const s = newGame(W, 5, undefined, undefined, KNOWN);
+    expect(s.phase).toBe('command');
+    const u = s.units.find((x) => x.side === s.side && x.onMap && W.rules.unitTypes[x.type].movement > 0 && !setReserveBlocked(s, x))!;
+    expect(setReserve(W, s, u.id, true)).toBe(true);
+    nextPhase(W, s);
+    expect(s.phase).toBe('move');
+    expect(u.movesLeft).toBe(0);
+    expect(setReserve(W, s, u.id, false)).toBe(true);
+    expect(u.movesLeft).toBe(unitMaxMoves(W, u, s));
+    expect(u.movesLeft).toBeGreaterThan(0);
+  });
+
   it('air recon is flagged as a reveal, so the screens can block Undo', () => {
     const s = newGame(W, 5, undefined, undefined, KNOWN);
     const hex = s.units.find((u) => u.side === 'allied' && u.onMap && s.units.some((g) => g.side === 'german' && g.onMap && distance(g.hex, u.hex) <= 2))!.hex;
@@ -159,6 +173,9 @@ describe('known results: pursuit goes onwards only, in the attack phase', () => 
       expect(pursuitHexes(W, s, att[0].id)).toEqual([]);
       s.phase = 'combat';
       expect(pursueAfterCombat(W, s, att[0].id, hexes[0])).toBe(true);
+      endPursuit(s);
+      expect(pursuitHexes(W, s, att[0].id)).toEqual([]);
+      expect(s.pursuit).toBeUndefined();
       return;
     }
     throw new Error('no Broken result with pursuit');

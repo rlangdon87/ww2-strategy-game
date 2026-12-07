@@ -32,6 +32,11 @@ export interface Theatre {
   scaleLimits: [number, number];
   /** Defender's will moves the armistice line by pointsPerWill per point from baseline, within range. */
   will: { nation: string; baseline: number; pointsPerWill: number; range: [number, number] };
+  /**
+   * Share of the points of cities the attacker already holds when the battle starts that count toward its score (the
+   * battle's score only counts cities taken during it). Lowers every score line by that many points.
+   */
+  bankedShare?: number;
   /** Computer settings per battle side for computer-played battles and the outcome tables. */
   computer: Record<BattleSide, 'easy' | 'normal' | 'hard'>;
   oilShort?: { mechMove: number };
