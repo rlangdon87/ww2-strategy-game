@@ -15,7 +15,7 @@ import type { Scenario } from './scenario';
 import { applyEventOutcome, changeWill, conditionMet } from './events';
 import { politicsSeasonEnd, surpriseDefence } from './politics';
 import { hashRandom } from './random';
-import { cardsOnOffer, economySeasonEnd, economySeasonStart, majorSpent, playCard, type CardOffer } from './cards';
+import { cardsOnOffer, cardsToPlay, economySeasonEnd, economySeasonStart, majorSpent, playCard, type CardOffer } from './cards';
 import type {
   Alignment, Attack, BattleOutcome, BattleReport, BattleRequest, CampaignState, Move, ResultBand, SeasonReport, Side, SideOrders, StrategicMap, Unit,
 } from './types';
@@ -130,19 +130,14 @@ class SeasonContext {
     }
   }
 
+  /** One answered card a side; every other card goes as history did when its window closes. */
   private playCards(offers: CardOffer[], orders: Orders): void {
-    const offered = new Set(offers.map((o) => o.card.id));
-    for (const side of ['axis', 'allies'] as Side[]) {
-      for (const id of Object.keys(orders[side]?.cards ?? {})) {
-        if (!offered.has(id) || offers.find((o) => o.card.id === id)!.side !== side) this.reject(`card ${id}: not dealt to you this season`);
-      }
-    }
-    for (const { card, side } of offers) {
+    const { plays, refused } = cardsToPlay(offers, { axis: orders.axis?.cards, allies: orders.allies?.cards });
+    for (const r of refused) this.reject(r);
+    for (const { offer: { card }, option, chosen } of plays) {
       if (this.state.nations[card.nation].status !== 'active') continue;
-      const picked = orders[side]?.cards?.[card.id];
-      const option = picked && picked in card.options ? picked : card.default;
       this.report.events.push(playCard(this.world, this.state, card, option));
-      (this.report.cards ??= []).push({ card: card.id, nation: card.nation, option });
+      (this.report.cards ??= []).push({ card: card.id, nation: card.nation, option, ...(chosen ? { chosen } : {}) });
     }
   }
 
