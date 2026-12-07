@@ -1,0 +1,73 @@
+name: v2 battle outcome table
+# Builds the wider war's auto-resolve table: plays the France battle computer against computer over the grid in
+# tools/v2/battle-table.json (about 4,000 battles at ~15 s each) on 12 machines, 4 at a time, then merges them.
+# Starts when tools/v2/battle-table.json changes on any branch, or by hand (Actions tab > Run workflow).
+# The merged table is printed gzip+base64 between TABLE-BEGIN and TABLE-END in the merge job's log, for cloud
+# sessions that can't download artifacts: node tools/v2/fetch-table.mjs <run id> <out file>.
+on:
+  push:
+    paths:
+      - tools/v2/battle-table.json
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: v2-battle-table-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      matrix:
+        machine: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Play this machine's battles, four at a time
+        run: |
+          mkdir -p parts
+          pids=()
+          for j in 0 1 2 3; do
+            p=$(( ${{ matrix.machine }} * 4 + j ))
+            npx vite-node tools/v2/battle-table.ts -- --part "$p/48" --out "parts/p$p.json" &
+            pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: table-part-${{ matrix.machine }}
+          path: parts/
+          retention-days: 7
+
+  merge:
+    needs: play
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: table-part-*
+          path: parts/
+          merge-multiple: true
+      - name: Merge the parts into one table
+        run: npx vite-node tools/v2/battle-table.ts -- --merge parts --out battle-outcomes.json
+      - name: Print the table for cloud sessions
+        run: |
+          echo "TABLE-BEGIN"
+          gzip -9c battle-outcomes.json | base64 -w 76
+          echo "TABLE-END"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: battle-outcomes
+          path: battle-outcomes.json
+          retention-days: 30
