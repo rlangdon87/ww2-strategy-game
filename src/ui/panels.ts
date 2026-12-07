@@ -14,7 +14,7 @@ import {
 } from '../engine/world';
 import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
-import { SCENARIOS, hasGuided } from './scenarios';
+import { SCENARIOS, hasGuided, hasGuidedAllies } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
 import { PAD, PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, marks, marksNote, viewer, visibleIds, isPhone, isKnownGame } from './core';
@@ -279,6 +279,7 @@ export function renderTopBar(ui: UI): string {
         ${turnsMenu(ui)}
         <button data-action="howto">How to play</button>
         ${hasGuided() ? '<button data-action="tutorial">Play the guided battle</button>' : ''}
+        ${hasGuidedAllies() ? '<button data-action="tutorial-allies">Guided battle: the Allies</button>' : ''}
         <button data-action="cabinet">Medals</button>
         <button data-action="log">${ui.log ? 'Hide' : 'Show'} battle log</button>
         <button data-action="supply">${ui.showSupply ? 'Hide' : 'Show'} supply</button>

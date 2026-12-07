@@ -13,7 +13,7 @@ import {
 } from '../engine/world';
 import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
-import { SCENARIOS } from './scenarios';
+import { SCENARIOS, hasGuidedAllies } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
 import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, marks, marksNote, goalOf, viewer, visibleIds } from './core';
@@ -33,6 +33,7 @@ export function renderStart(ui: UI, overlay: boolean): string {
     <p class="muted">A turn-based strategy game on a real map of 1940. Command either side against the computer, or play a friend on one screen.</p>
     ${renderInvite(ui)}
     <button class="tut" data-action="tutorial"><b>New here? Play the guided first battle</b><span>A coach walks you through your first turn at Sedan, as Germany against an easy computer. About 5 minutes.</span></button>
+    ${hasGuidedAllies() ? '<button class="link tut-2" data-action="tutorial-allies">Second lesson: hold Gembloux as the Allies (5 minutes) ▸</button>' : ''}
     <div class="scn-grid">${SCENARIOS.filter((s) => !s.hidden).map((s) => `<button class="scn ${ui.pick.scn === s.id ? 'on' : ''}" data-action="pick" data-scn="${s.id}"><b>${s.title}</b><span>${s.blurb}</span><span class="muted">${s.length}</span></button>`).join('')}</div>
     ${ui.pick.scn ? `<div class="setup">
       <div><div class="card-h">Your side</div><div class="seg">

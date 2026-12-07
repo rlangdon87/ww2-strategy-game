@@ -418,17 +418,24 @@ export function buildSince(world: World, game: GameState, snap: SinceSnap, rowsA
   // Enemy attacks on your units that failed: the unit kept its hex and its strength. They carry the points
   // the enemy lost doing it, in place of a general "they lost strength" line.
   const failed: SinceLine[] = [];
+  const joined = new Set(game.log.slice(logFrom).filter((l) => l.tag === 'reserve' && l.side === them).map((l) => l.reserve?.unitId));
   for (const sU of snap.units) {
     const u = game.units.find((x) => x.id === sU.id && x.onMap && x.steps > 0);
     if (!u || u.steps < sU.steps || !sameHex(u.hex, sU.hex)) continue;
+    if (joined.has(sU.id)) continue; // a reserve that joined: the line about the unit it backed up says so
     const place = placeAt(world, u.hex);
     // The log names the defender, or for a town just the town ("Sedan holds: ... thrown back").
-    const hit = game.log.slice(logFrom).some((l) => l.side === them && /Roll: \d/.test(l.text) && !/^Probe/.test(l.text)
+    // Dice games log the roll; known-results games say "Known result" instead (both count).
+    const hit = game.log.slice(logFrom).some((l) => l.side === them && /Roll: \d|Known result/.test(l.text) && !/^Probe/.test(l.text)
       && (l.text.includes(sU.name) || (!!place && l.text.startsWith(`${place.name} holds`))));
     if (!hit) continue;
     const ours = place && game.owners[hexKey(place.hex!)] === side;
     const counter = ours && (game.captured?.[hexKey(place!.hex!)] ?? -9) >= game.turn - 1;
-    failed.push({ kind: 'held', title: `${counter ? 'Counterattack' : 'Attack'} on ${place?.name ?? u.name}`, text: 'beaten off', cost: 0, hex: u.hex, tone: 'good' });
+    // Your hidden reserve joined this defence: its own line (the moment the reserve pays off).
+    const res = game.log.slice(logFrom).find((l) => l.tag === 'reserve' && l.side === them && l.reserve?.defenderId === sU.id);
+    const rName = res ? game.units.find((x) => x.id === res.reserve!.unitId)?.name : undefined;
+    if (rName) failed.push({ kind: 'reserve', title: 'Your hidden reserve joined', text: `${rName} backed up ${sU.name}: the attack${place ? ` on ${place.name}` : ''} was beaten off`, cost: 0, hex: u.hex, tone: 'good' });
+    else failed.push({ kind: 'held', title: `${counter ? 'Counterattack' : 'Attack'} on ${place?.name ?? u.name}`, text: 'beaten off', cost: 0, hex: u.hex, tone: 'good' });
   }
   if (failed.length) {
     const theirSteps = side === 'german' ? 'steps:a' : 'steps:g';
@@ -466,13 +473,15 @@ export function buildSince(world: World, game: GameState, snap: SinceSnap, rowsA
   // What threatens you next turn: a unit alone, or an empty city of yours the enemy can walk into.
   const watch: SinceLine[] = [];
   const seen = visibleEnemies(world, game, side);
-  const ex = exposedUnits(world, game, side, seen)[0];
+  // Guided battles: the coach says what to do next, so no warnings take a line from what happened.
+  const guided = !!(world.scenario as { guided?: boolean }).guided;
+  const ex = guided ? undefined : exposedUnits(world, game, side, seen)[0];
   if (ex) {
     const help = helpersFor(world, game, ex.unit.hex, side);
     watch.push({ kind: 'watch', title: 'Watch out', text: `${exposureText(world, ex)}${help.length ? ` ${help[0].name} can reach it this turn.` : ' Pull it back, or bring a friend beside it.'}`, cost: 0, hex: ex.unit.hex, tone: 'watch' });
   }
   for (const p of world.scenario.places) {
-    if (watch.length >= 2 || game.owners[hexKey(p.hex!)] !== side || unitAt(game, p.hex!)) continue;
+    if (guided || watch.length >= 2 || game.owners[hexKey(p.hex!)] !== side || unitAt(game, p.hex!)) continue;
     const t = threatsTo(world, game, p.hex!, side, seen);
     if (t.length) { watch.push({ kind: 'watch', title: 'Watch out', text: `${p.name} has nobody in it and ${plural(t.length, `${enemyName} unit`)} can walk in next turn (${fmtPts(-p.vp)} for you).`, cost: 0, hex: p.hex!, tone: 'watch' }); break; }
   }
@@ -518,6 +527,14 @@ export function buildReplay(world: World, game: GameState, side: Side, logFrom: 
   }
   game.log.slice(logFrom).forEach((l, i) => {
     if (l.side === side) return;
+    // Your hidden reserve joining a defence is its own step: an arrow from where it waited to the hex it backed up.
+    if (l.tag === 'reserve' && l.reserve) {
+      const r = game.units.find((x) => x.id === l.reserve!.unitId), d = game.units.find((x) => x.id === l.reserve!.defenderId);
+      if (r?.side === side) {
+        steps.push({ hex: [...l.reserve.at] as Hex, from: [...l.reserve.from] as Hex, at: i, title: 'Hidden reserve revealed', caption: `${r.name} joins the defence of ${d?.name ?? 'your unit'} ${atTown(world, l.reserve.at)}. The enemy did not know it was there.` });
+        return;
+      }
+    }
     const who = mineNames.find((n) => l.text.includes(n.name));
     if (!who) return;
     const u = game.units.find((x) => x.name === who.name && x.side === side);

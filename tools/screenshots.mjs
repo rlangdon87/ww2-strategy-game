@@ -277,6 +277,23 @@ await session('pursuit', desktop, [
   }],
 ]);
 
+// Click check for the second lesson (round 11.3): the start screen's link opens the Allied guided battle on its
+// opening card, and the coach is the French general.
+await session('allied-lesson', desktop, [
+  ['01-opening', async (page) => {
+    await page.click('.start [data-action="tutorial-allies"]', { timeout: 5000 });
+    await page.waitForTimeout(600);
+    const title = await page.locator('.gd-card .gd-title').textContent({ timeout: 5000 }).catch(() => '');
+    if (!/Hold the Dyle line/.test(title || '')) errors.push(`allied-lesson: the start screen link opened "${title}", not the Allied lesson`);
+  }],
+  ['02-coach', async (page) => {
+    await page.click('.gd-card .gd-btn', { timeout: 5000 });
+    await page.waitForTimeout(400);
+    const who = await page.locator('.gd-bubble .gd-who').textContent({ timeout: 5000 }).catch(() => '');
+    if (!/Blanchard/.test(who || '')) errors.push(`allied-lesson: the Allied coach is "${who}", not Blanchard`);
+  }],
+]);
+
 await browser.close();
 console.log(`screenshots saved to ${out}`);
 // The word-budget table: on the run's summary page when run in GitHub Actions, and in words.md beside the shots.

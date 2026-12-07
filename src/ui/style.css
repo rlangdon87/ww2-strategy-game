@@ -1300,3 +1300,6 @@ svg.ic.gold { color: var(--accent); }
   .right-col { max-height: calc(100vh - 136px); }
 }
 @media (max-width: 600px), (max-height: 500px) and (orientation: landscape) { .res-pill { top: 6px; font-size: 11px; } .res-pill .muted { display: none; } }
+
+/* The second guided lesson, under "New here?" on the start screen. */
+.start .tut-2 { display: block; margin: -4px 0 10px; font-size: 13px; }

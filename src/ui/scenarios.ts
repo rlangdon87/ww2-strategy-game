@@ -22,6 +22,11 @@ export interface ScenarioEntry {
 const guidedFiles = import.meta.glob('../data/first-battle-1940.json', { eager: true, import: 'default' }) as Record<string, unknown>;
 const firstJson = Object.values(guidedFiles)[0];
 export const GUIDED_ID = 'first-battle-1940';
+// The second guided battle, played as the Allies (history thread's data, 2026-12-07).
+const alliedFiles = import.meta.glob('../data/guided-gembloux-1940.json', { eager: true, import: 'default' }) as Record<string, unknown>;
+const alliedJson = Object.values(alliedFiles)[0];
+export const GUIDED_ALLIES_ID = 'guided-gembloux-1940';
+export const hasGuidedAllies = (): boolean => !!alliedJson;
 
 const rules = rulesJson as unknown as Rules;
 const map = mapJson as unknown as MapData;
@@ -52,6 +57,15 @@ export const SCENARIOS: ScenarioEntry[] = [
     hidden: true,
     make: () => makeWorld(rules, firstJson as Scenario, map),
   }] : []),
+  ...(alliedJson ? [{
+    id: GUIDED_ALLIES_ID,
+    title: 'Guided battle: the Allies',
+    blurb: 'Hold Gembloux and the Dyle, 14-15 May 1940.',
+    length: '2 turns · about 5 minutes',
+    zoom: 7,
+    hidden: true,
+    make: () => makeWorld(rules, alliedJson as Scenario, map),
+  }] : []),
 ];
 
 // The guided first battle can be played: its data is in this build, and the engine sets it up as written
@@ -73,5 +87,5 @@ export function hasGuided(): boolean {
 }
 
 // A battle's scenario data without building its world (start-screen options: commanders, what-ifs).
-const DATA: Record<string, Scenario> = { 'sedan-1940': quickJson as unknown as Scenario, 'france-1940': campaignJson as unknown as Scenario, ...(firstJson ? { [GUIDED_ID]: firstJson as Scenario } : {}) };
+const DATA: Record<string, Scenario> = { 'sedan-1940': quickJson as unknown as Scenario, 'france-1940': campaignJson as unknown as Scenario, ...(firstJson ? { [GUIDED_ID]: firstJson as Scenario } : {}), ...(alliedJson ? { [GUIDED_ALLIES_ID]: alliedJson as Scenario } : {}) };
 export const scenarioData = (id: string): Scenario | undefined => DATA[id];

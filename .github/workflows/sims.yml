@@ -51,6 +51,9 @@ jobs:
           SIM_DIR=sims/matchups-campaign node tools/sims.mjs matchups "$CAMPAIGN" campaign
           SIM_DIR=sims/audit-quick       node tools/sims.mjs audit "$AUDIT_QUICK" quick
           SIM_DIR=sims/audit-campaign    node tools/sims.mjs audit "$AUDIT_CAMPAIGN" campaign
+          # Known results (the default mode since round 11.1): the dated-goal audit again, for the pace gates.
+          COMBAT=known SIM_DIR=sims/audit-quick-known    node tools/sims.mjs audit "$AUDIT_QUICK" quick
+          COMBAT=known SIM_DIR=sims/audit-campaign-known node tools/sims.mjs audit "$AUDIT_CAMPAIGN" campaign
       - uses: actions/upload-artifact@v4
         with:
           name: sims-shard-${{ matrix.shard }}
@@ -84,7 +87,24 @@ jobs:
               MERGE_ONLY=1 SIM_DIR="sims/$1-$2" OUT="sims/$1-$2.txt" node tools/sims.mjs "$1" "$3" "$2" | grep -v '^('
               echo '```'
             done
+            for s in "audit quick $AUDIT_QUICK" "audit campaign $AUDIT_CAMPAIGN"; do
+              set -- $s
+              echo "### $1, $2, known results ($3 games per pairing)"
+              echo '```'
+              COMBAT=known MERGE_ONLY=1 SIM_DIR="sims/$1-$2-known" OUT="sims/$1-$2-known.txt" node tools/sims.mjs "$1" "$3" "$2" | grep -v '^('
+              echo '```'
+            done
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Pace gates (known results)
+        run: |
+          {
+            echo "### Pace gates"
+            echo '```'
+            node tools/pace-gate.mjs quick=sims/audit-quick-known.txt campaign=sims/audit-campaign-known.txt; code=$?
+            echo '```'
+            exit $code
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit ${PIPESTATUS[0]}
       - uses: actions/upload-artifact@v4
         with:
           name: sims-report
@@ -110,6 +130,14 @@ jobs:
           npx vite preview --port 4173 --strictPort &
           npx --yes wait-on@8 -t 60000 http://localhost:4173/
           node tools/screenshots.mjs screenshots
+      # Both guided battles played through the real coach, beat by beat. Fails on a stuck beat or a page error.
+      - name: Play the guided battles
+        if: always()
+        run: |
+          npx vite preview --port 4174 --strictPort &
+          npx --yes wait-on@8 -t 60000 http://localhost:4174/
+          URL=http://localhost:4174/ node tools/guide-walk.mjs screenshots/guide-first
+          URL=http://localhost:4174/ LESSON=allies node tools/guide-walk.mjs screenshots/guide-allies
       - uses: actions/upload-artifact@v4
         if: always()
         with:
