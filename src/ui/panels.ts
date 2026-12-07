@@ -25,14 +25,14 @@ import {
 import { sinceLive } from './overlay';
 import { animateTug, noteTug, renderAdvice, renderAimStrip, renderGoal, renderTug } from './aim';
 import { renderOrdersHand } from './orders';
-import { renderPlanner, renderResult } from './combat-ui';
+import { renderPlanner, renderResult, shortName, typeIcon } from './combat-ui';
 import { drawFocus } from './focus';
 import { firstUseTurn, ic } from './glyphs';
 import { cueFrame, getVolume, isMuted } from './sfx';
 export { townName };
 import { mouse, placeStatus } from './input';
 import { INTENT } from '../engine/arrows';
-import { danger, earlyOpen, hqNote, movesNote, reachMark, renderEurope, renderMap, unitBadges } from './map';
+import { danger, earlyOpen, movesNote, reachMark, renderEurope, renderMap, unitBadges } from './map';
 import { objText, renderBriefing, renderCard, renderGameOver, renderHandoff, renderHowTo, renderPlanPick, renderReport, renderStart } from './screens';
 export { renderReport };
 // ---------- guided first battle ----------
@@ -54,8 +54,8 @@ export const COACH: CoachStep[] = [
     text: 'If the defender retreated you can advance into its hex: the result card says if your unit would be alone there. Make more attacks if the planner says <b>Good attack</b> (2:1 or better), then press <b>Next: Exploit</b>.' },
   { title: 'Step 7: Exploit', done: (g) => g.phase === 'command' && g.turn > 1,
     text: 'Tanks and motorised units that did not attack (or that advanced into a gap) can move again at half speed, to grab ground or close gaps. Watch your supply: units cut off from your lines get weaker. When you are done, press <b>End turn</b>.' },
-  { title: 'Supply: keep your army fed', manual: true,
-    text: 'Click any of your units: a <b>green dashed line</b> shows where its supply comes from. Supply starts at your map edge and reaches 14 steps (enemy-held ground counts double); a city you have held for a turn, or a headquarters (flag counter), restarts the count. Enemy units, and empty hexes next to them, break the line. A unit cut off gets a <b>red dot</b>: half strength, and it loses strength after 2 turns. So move your HQs up behind the tanks and keep infantry on the road behind them. A <b>purple dot</b> means a unit is in danger of being destroyed next turn.' },
+  { title: 'Supply: keep your army fed', manual: true, spot: 'g-hq-kleist',
+    text: 'Click your <b>headquarters</b> (the glowing flag counter). The <b>green line</b> shows how far supply reaches; units beyond it get a <b>red dot</b>: half strength, and they lose strength after 2 turns. In the Move step, hover a gold hex: a <b>gold dashed line</b> shows where supply would reach if the HQ moved there. The <b>gold flag</b> marks the best spot, and <b>red hatching</b> is where the enemy can strike next turn. Each HQ also guards 1 command point: lose it and that point cracks.' },
   { title: 'You are on your own now', manual: true,
     text: 'The <b>Since your last turn</b> card shows what the French did and what it cost you, with numbered pins on the map. The strip at the top always shows your aim. A <b>purple dot</b> on a unit means it could be destroyed next turn: pull it back or put a friend beside it. Keep a unit in every city you take, or the French walk back in. You need the score at the target shown at the top when turn 5 ends, and cities can be retaken, so hold what you take. Hover over anything for details, click the score for a breakdown, and open How to play any time. Play this battle to the end, or start a fresh one from Menu, New game. Good luck!' },
 ];
@@ -77,6 +77,9 @@ export function renderCoach(ui: UI): string {
     ${step.manual ? `<button class="primary" data-action="${last ? 'skip-tutorial' : 'tutorial-next'}">${last ? 'Finish' : 'Next'}</button>` : ''}</div>`;
 }
 
+// Box select works where group moves do: your Move and Exploit steps.
+const boxable = (ui: UI) => { const g = ui.game; return !!g && !g.gameOver && g.side === viewer(g) && (g.phase === 'move' || g.phase === 'exploit') && !ui.replay; };
+
 // ---------- rendering ----------
 export function render(ui: UI) {
   const wrapBefore = ui.root.querySelector('.mapwrap') as HTMLElement | null;
@@ -92,11 +95,11 @@ export function render(ui: UI) {
   ui.root.innerHTML = `
     ${renderTopBar(ui)}
     <main class="stage ${ui.panels || (game?.phase === 'command' && game.side === viewer(game)) ? '' : 'nopanels'}">
-      <div class="mapwrap">${renderMap(ui)}</div>
+      <div class="mapwrap${ui.boxMode ? ' boxing' : ''}">${renderMap(ui)}</div>
       ${renderAimStrip(ui)}
       <div class="left-col dock">${renderDock(ui)}</div>
       <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderResult(ui) : ''}${ui.target ? renderPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
-      <div class="zoom"><button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
+      <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
       ${ui.key ? renderKey(ui) : '<button class="key-toggle" data-action="key">Key</button>'}
       <div class="status" id="status"></div>
       ${ui.toast ? `<div class="toast">${ui.toast}</div>` : ''}
@@ -400,11 +403,13 @@ export function renderActionBar(ui: UI): string {
     // The unit plate: four short lines in a fixed spot above the bottom bar, never over the map's gold hexes.
     const worn = wornOut(world, sel) ? '⚠ Worn out: attack ×0.75 until a quiet turn in supply' : '';
     const extra = worn || (sel.garrison ? "Garrison: holds ground, can't attack" : '') || (sel.wear ? `Wear ${sel.wear} of ${world.rules.tactics?.wearLimit ?? 3}: a quiet turn in supply refits it` : '');
-    const note = extra || (!sel.inSupply ? '' : fx.filter(Boolean)[0] ?? (far && !(mineSel && game.phase === 'move') ? "Can't reach an enemy this turn" : hqNote(world, sel) ? 'Headquarters: a moving supply depot' : ''));
+    const note = extra || (!sel.inSupply ? '' : fx.filter(Boolean)[0] ?? (far && !(mineSel && game.phase === 'move') ? "Can't reach an enemy this turn" : ''));
     // The roll call's reason for this unit, its traits with what they do, and why an order is unavailable.
     const rcEntry = mineSel && !game.gameOver ? rollCall(world, game, sel.side, visibleIds(ui), ui.hold, sel.id).operations[0].entries.find((e) => e.unit.id === sel.id) : undefined;
     const known = traitsKnown(game, viewer(game), sel);
-    const traits = known ? (sel.traits ?? []).map((t) => `<div class="uc-trait">${TRAIT_TEXT[t].icon} <b>${TRAIT_TEXT[t].name}</b>: ${TRAIT_SHORT[t]}</div>`).join('') : '<div class="uc-trait muted">Traits unknown: probe it, attack it, or stay beside it for a turn.</div>';
+    const hqLines = type.hq ? `<div class="uc-hq">${ic('supply', 14)}${sel.inSupply ? 'Restarts supply here' : 'Cut off: restarts no supply'}</div>
+      <div class="uc-hq${sel.inSupply ? '' : ' lost'}">${ic(sel.inSupply ? 'hqPip' : 'crackedPip', 14)}${sel.inSupply ? 'Guards 1 command point' : '1 command point lost each turn'}</div>` : '';
+    const traits = type.hq ? hqLines : known ? (sel.traits ?? []).map((t) => `<div class="uc-trait">${TRAIT_TEXT[t].icon} <b>${TRAIT_TEXT[t].name}</b>: ${TRAIT_SHORT[t]}</div>`).join('') : '<div class="uc-trait muted">Traits unknown: probe it, attack it, or stay beside it for a turn.</div>';
     const off: string[] = [];
     if (mineSel && type.attackPerStep > 0 && !type.hq && type.movement > 0 && !canStandFast(sel)) off.push(sel.garrison ? "Stand fast: garrisons can't" : "Stand fast: green troops can't");
     if (mineSel && game.phase === 'combat' && type.attackPerStep > 0 && sel.steps < 2) off.push('Probe: needs 2 or more steps');
@@ -425,7 +430,7 @@ export function renderActionBar(ui: UI): string {
     text = `${INTENT[ui.arrowMode].text} The units carry the order out every turn until they arrive or you cancel it.`;
   } else if (ui.group.size) {
     title = `${ui.group.size} unit${ui.group.size > 1 ? 's' : ''} selected`;
-    text = 'Gold hexes show where at least one of them can go. Click a hex and they all head there together, leaders in front. Or press Hold the line: units in cities, dug in or already at the front stay put, and the rest move up behind the line without crossing rivers toward the enemy. Shift-click a unit to add or remove it.';
+    text = 'Click a gold hex: they all head there together, leaders in front.';
   } else {
     const p = PHASES.find((x) => x.id === game.phase)!;
     title = `${p.label}: ${dateOf(world, game.turn)}`;
@@ -454,7 +459,7 @@ export function renderActionBar(ui: UI): string {
   if ((game.phase === 'move' || game.phase === 'exploit') && !sel && !ui.group.size && live) { const n = quietUnits(world, game).length; if (n) extras.push(`<button class="ghost-btn" data-action="auto" title="The computer brings up your infantry that is more than 2 hexes behind the front and spreads it along the line. Tanks and headquarters are left to you. You can undo it.">Bring up ${n} rear unit${n > 1 ? 's' : ''}</button>`); }
   const primaryText = ui.confirmSkip === 'idle' ? 'Finish moving' : ui.confirmSkip === 'cp' ? 'Continue anyway' : ui.confirmSkip ? (game.phase === 'combat' ? 'Skip attacking' : 'Skip moving') : nextLabel(game);
   return `<div class="actionbar">
-    ${icon}<div class="ab-text"><div class="ab-title">${title}</div>${ui.notice || text ? `<div class="ab-sub" title="${(`${ui.notice ?? ''} ${text}`).replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}">${ui.notice ? `<b>${ui.notice}</b> ` : ''}${text}</div>` : ''}</div>
+    ${icon}<div class="ab-text"><div class="ab-title">${title}</div>${ui.notice || text ? `<div class="ab-sub" title="${(`${ui.notice ?? ''} ${text}`).replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}">${ui.notice ? `<b>${ui.notice}</b> ` : ''}<span data-budget="12" data-panel="bar">${text}</span></div>` : ''}</div>
     <div class="ab-extras"><span class="ab-inline">${extras.join('')}</span><span class="more-wrap" hidden><button class="ghost-btn" data-action="more" aria-expanded="${ui.moreOpen ? 'true' : 'false'}">More ▾</button><span class="more-menu" ${ui.moreOpen ? '' : 'hidden'}></span></span></div>
     ${ui.undo.length ? `<button data-action="undo" title="${ui.undoWhat?.[ui.undo.length - 1] ? `Undo: ${ui.undoWhat[ui.undo.length - 1]}` : 'Undo the last action'}">Undo</button>` : ''}
     <button class="primary ${game.phase === 'exploit' && !ui.confirmSkip ? 'end-turn' : ''}" data-action="next" title="${game.phase === 'exploit' ? 'End your turn: the enemy moves next' : 'Go on to the next step of your turn'}">${primaryText}</button>
@@ -488,32 +493,42 @@ export function renderArrows(ui: UI): string {
   }).join('') + `<div class="small muted">Arrows move at the start of each movement phase. Bold: ${INTENT.bold.text} Cautious: ${INTENT.cautious.text}</div>`);
 }
 
+// The bottom bar's one short instruction, plus status chips: units still to act, in danger, out of supply.
+// When nothing can reach or attack the enemy, a "stuck" chip says why in a few words; tap it for the full reason.
 export function hint(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   const mine = liveUnits(game, viewer(game));
   const seen = visibleIds(ui);
+  const chip = (cls: string, icon: string, label: string, tip: string, action = '') => `<span class="ab-chip ${cls}"${action ? ` data-action="${action}" role="button" tabindex="0"` : ''} title="${tip.replace(/<[^>]+>/g, '').replace(/"/g, '&quot;')}">${ic(icon, 12)}${label}</span>`;
   if (game.phase === 'command') {
-    const cp = game.commandPoints[viewer(game)];
-    // A one-time line in the first turns of a first battle: how much time a turn covers.
     const days = daysPerTurn(world);
     let once = '';
-    try { if (days && localStorage.getItem('ww2-days-seen') !== '1') { if (game.turn >= 3) localStorage.setItem('ww2-days-seen', '1'); else once = ` Each turn covers about ${days} days.`; } } catch { /* blocked */ }
-    return glossify(`Spend ${gl('command points', 'cp')} on orders, or save them. You have ${cp}.${once}`);
+    try { if (days && localStorage.getItem('ww2-days-seen') !== '1') { if (game.turn >= 3) localStorage.setItem('ww2-days-seen', '1'); else once = ` ${chip('', 'clock', `${days} days a turn`, `Each turn covers about ${days} days.`)}`; } } catch { /* blocked */ }
+    return `Play an order, or save ${gl('points', 'cp')}.${once}`;
   }
-  // Stuck: say why nothing can reach or attack the enemy, and what fixes it.
   const stuck = game.side === viewer(game) && (game.phase === 'move' || game.phase === 'combat') ? stuckReason(world, game, viewer(game), seen) : '';
+  const stuckChip = stuck ? chip('bad stuck', 'wall', stuckShort(stuck), stuck, 'stuck-why') : '';
   if (game.phase === 'move' || game.phase === 'exploit') {
     const rc = rollCall(world, game, viewer(game), seen, ui.hold, false);
     const n = rc.toAct.length;
     const risk = mine.filter((u) => danger(world, game, u)).length;
     const cut = mine.filter((u) => !u.inSupply).length;
-    const warn = `${risk ? ` ⚠ ${risk} unit${risk > 1 ? 's are' : ' is'} in danger (purple ${game.phase === 'exploit' ? 'ring' : 'dot'}).` : ''}${cut ? ` ⚠ ${cut} unit${cut > 1 ? 's are' : ' is'} out of supply (red dot): click one to see why.` : ''}`;
-    const base = stuck ? `<b class="stuck">${stuck}</b>` : PHASES.find((p) => p.id === game.phase)!.help;
-    return glossify(`${base} ${n ? `${n} unit${n > 1 ? 's' : ''} still to act (Tab: next unit).` : 'All your units have acted.'}${warn}`);
+    const say = game.phase === 'move' ? 'Click a unit, then a gold hex.' : 'Tanks that did not attack move again.';
+    return `${stuckChip || say} ${n ? chip('act', 'advance', `${n} to act`, `${n} unit${n > 1 ? 's' : ''} still to act. Tab: next unit.`) : chip('good', 'check', 'all acted', 'All your units have acted.')}${risk ? chip('bad', 'warn', `${risk}`, `${risk} unit${risk > 1 ? 's are' : ' is'} in danger (purple ${game.phase === 'exploit' ? 'ring' : 'dot'})`) : ''}${cut ? chip('bad', 'cut', `${cut}`, `${cut} unit${cut > 1 ? 's are' : ' is'} out of supply (red dot): click one to see why`) : ''}`;
   }
-  if (stuck) return glossify(`<b class="stuck">${stuck}</b>`);
+  if (stuckChip) return stuckChip;
   const t = liveUnits(game, enemyOf(viewer(game))).filter((e) => seen.has(e.id) && eligibleAttackers(world, game, e).length).length;
-  return glossify(t ? `${PHASES[2].help} ${t} enemy unit${t > 1 ? 's are' : ' is'} in reach.` : 'No enemy units are in reach.');
+  return t ? `Click a red-outlined enemy to attack. ${chip('act', 'sword', `${t} in reach`, `${t} enemy unit${t > 1 ? 's are' : ' is'} in reach`)}` : 'No enemy units are in reach.';
+}
+
+// The stuck reason in a few words (the full sentence is the chip's tooltip, and shows on tap).
+function stuckShort(long: string): string {
+  const river = long.match(/(?:cross|attack across) the (.+?) without a bridge/);
+  if (river) return `no bridge over the ${river[1]}`;
+  if (/too far/.test(long)) return 'enemy too far: move up';
+  if (/none of your units is next to an enemy/.test(long)) return 'nobody next to the enemy';
+  if (/has attacked or is preparing/.test(long)) return 'all attacks done';
+  return 'no attack possible';
 }
 
 export function renderStatus(ui: UI) {
@@ -717,22 +732,32 @@ export function renderRollCall(ui: UI): string {
   const me = viewer(game);
   const rc = rollCall(world, game, me, visibleIds(ui), ui.hold);
   const phase = PHASES.find((p) => p.id === game.phase)!;
-  const mark = { act: '▸', hold: '✋', done: '✓', idle: '·' };
-  const row = (e: (typeof rc.operations)[number]['entries'][number]) => `<div class="rc-row ${e.status} ${e.warn ? 'warn' : ''} ${ui.selected === e.unit.id ? 'sel' : ''}">
-      <button class="rc-mark" data-action="focus-unit" data-unit="${e.unit.id}" title="Show ${e.unit.name} on the map">${mark[e.status]}</button>
-      <div class="rc-text" data-action="focus-unit" data-unit="${e.unit.id}"><b>${e.label.split(' · ')[0]}</b> <span class="muted">· ${e.label.split(' · ')[1]}</span><div class="rc-why">${e.reason}</div></div>
-      ${e.status === 'act' || e.status === 'hold' ? `<button class="link" data-action="hold" data-unit="${e.unit.id}" title="${e.status === 'hold' ? 'Let it count as still to act' : 'Count it as done until it moves, so nothing nags about it'}">${e.status === 'hold' ? 'Unhold' : 'Hold'}</button>` : ''}</div>`;
+  // One line per unit: its icon and short name, then a status icon (to act, alone or cut off, held, done).
+  // The reason shows on hover, and under the row for the selected unit.
+  const status = (e: (typeof rc.operations)[number]['entries'][number]) => {
+    if (e.warn && (e.status === 'act' || e.status === 'hold')) return ic(e.unit.inSupply ? 'warn' : 'cut', 14, 'st-warn', e.unit.inSupply ? 'alone: enemy can reach it' : 'out of supply');
+    return { act: ic('advance', 14, 'st-act', 'still to act'), hold: ic('hand', 14, 'st-hold', 'held'), done: ic('check', 14, 'st-done', 'done'), idle: '<span class="st-idle">·</span>' }[e.status];
+  };
+  const row = (e: (typeof rc.operations)[number]['entries'][number]) => {
+    const sel = ui.selected === e.unit.id;
+    const why = `${e.unit.name}: ${e.reason}`.replace(/"/g, '&quot;');
+    return `<div class="rc-row ${e.status} ${e.warn ? 'warn' : ''} ${sel ? 'sel' : ''} ${ui.group.has(e.unit.id) ? 'ingroup' : ''}" data-hl="units:${e.unit.id}" title="${why}">
+      <button class="rc-unit" data-action="focus-unit" data-unit="${e.unit.id}">${typeIcon(e.unit.type, 15)}<b>${shortName(e.unit.name)}</b></button>
+      <span class="rc-st">${status(e)}</span>
+      ${e.status === 'act' || e.status === 'hold' ? `<button class="rc-hold ${e.status === 'hold' ? 'on' : ''}" data-action="hold" data-unit="${e.unit.id}" aria-label="${e.status === 'hold' ? 'Unhold' : 'Hold'}" title="${e.status === 'hold' ? 'Held: counts as done until it moves. Tap to let it count as still to act.' : 'Hold: count it as done until it moves, so nothing nags about it'}">${ic('hand', 13)}</button>` : '<span></span>'}
+      ${sel && e.reason ? `<div class="rc-why">${e.reason}</div>` : ''}</div>`;
+  };
   const ops = rc.operations.map((op) => {
     const active = op.entries.filter((e) => e.status === 'act' || e.status === 'hold');
     const rest = op.entries.filter((e) => e.status === 'done' || e.status === 'idle');
     return `<div class="rc-op">${rc.operations.length > 1 ? `<div class="rc-op-h">${op.name}</div>` : ''}${active.map(row).join('')}
-      ${rest.length ? `<details class="rc-rest" ${active.length ? '' : 'open'}><summary class="small muted">${rest.length} done or waiting</summary>${rest.map(row).join('')}</details>` : ''}</div>`;
+      ${rest.length ? `<details class="rc-rest" ${active.length ? '' : 'open'}><summary class="small muted">${ic('check', 12)} ${rest.length} done</summary>${rest.map(row).join('')}</details>` : ''}</div>`;
   }).join('');
-  return `<div class="card rollcall"><div class="card-h">Roll call · ${phase.label} · ${dateOf(world, game.turn)}</div>
-    <div class="rc-sum">${game.phase === 'command' ? 'Units act from the Move step.' : `<b>${rc.toAct.length} of ${rc.total} units</b> still to act`}</div>
+  return `<div class="card rollcall" data-budget="50" data-panel="rollcall"><div class="card-h">Roll call <span class="muted">${phase.label} · ${dateOf(world, game.turn)}</span>${game.phase === 'command' ? '' : `<span class="rc-count" title="${rc.toAct.length} of ${rc.total} units still to act">${ic('advance', 12)}${rc.toAct.length}/${rc.total}</span>`}</div>
+    ${game.phase === 'command' ? '<div class="rc-sum muted">Units act from the Move step.</div>' : ''}
+    ${ui.group.size ? `<div class="rc-group">${ic('boxSelect', 14)}<b>${ui.group.size} selected</b><button class="link" data-action="group-clear">Clear</button></div>` : ''}
     ${ops}
-    ${rc.toAct.length ? '<div class="row"><button class="primary" data-action="next-unit">Next unit ▸ <span class="kbd">Tab</span></button></div>' : ''}
-    <div class="small muted">Hold: the unit counts as done until it moves, so the end-of-turn check skips it.</div></div>`;
+    ${rc.toAct.length ? '<div class="row"><button class="primary" data-action="next-unit">Next unit ▸ <span class="kbd">Tab</span></button></div>' : ''}</div>`;
 }
 
 // Objectives of yours that fall due at the end of this turn and are not held right now.

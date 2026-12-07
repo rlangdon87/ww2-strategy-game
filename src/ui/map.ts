@@ -17,6 +17,7 @@ import { type Look, type UnitView, artNation, artType, labelBelow, lookFor, look
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
+import { renderHqLayer } from './hq';
 import { EUROPE, PAD, UI, dateOf, geo, hexPoints, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { COACH } from './panels';
 import { renderClarityLayer } from './overlay';
@@ -417,6 +418,7 @@ export function renderMap(ui: UI): string {
     }
   }
   // Hover-to-map highlights (focus.ts) draw here, on top of everything, without redrawing the map.
+  o.push(renderHqLayer(ui, sel));
   o.push('<g id="hl-layer" pointer-events="none"></g>');
   o.push('</svg>');
   return o.join('');

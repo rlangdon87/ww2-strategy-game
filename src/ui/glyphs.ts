@@ -35,6 +35,10 @@ export const GLYPH: Record<string, string> = {
   fort: '<path d="M4 20V9h3v2.5h2.5V9h5v2.5H17V9h3v11z" fill="currentColor"/>',
   hand: '<path d="M8 21v-9.5L5.5 9a1.6 1.6 0 012.3-2.2L9 8V4.5a1.5 1.5 0 013 0V3.5a1.5 1.5 0 013 0v1a1.5 1.5 0 013 0V15a6 6 0 01-6 6z" fill="currentColor"/>',
   pip: '<path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="currentColor"/>',
+  // A command-point pip guarded by a headquarters (small flag on it), and the same pip cracked when that HQ is lost.
+  boxSelect: '<rect x="3" y="3" width="15" height="15" rx="1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.2"/><path d="M13 12l8 3-3.4 1.3 2.6 3.4-1.6 1.2-2.6-3.4L14 20z" fill="currentColor"/>',
+  hqPip: '<path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="currentColor"/><path d="M9.5 17V7.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M10 7.5h5.5l-1.4 2 1.4 2H10z" fill="#fff"/>',
+  crackedPip: '<path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12.5 3l-2.5 6 3.5 3-3 4.5 1 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
   wall: '<path d="M2 7h20v4H2zM2 13h20v4H2zM2 19h20v2H2zM2 3h20v2H2z" fill="currentColor"/>',
   supply: '<rect x="3" y="8" width="13" height="9" rx="1.5" fill="currentColor"/><path d="M16 11h3.5l2.5 3v3h-6z" fill="currentColor"/><circle cx="7" cy="19" r="2" fill="currentColor"/><circle cx="18" cy="19" r="2" fill="currentColor"/><path d="M6 5h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
 };
@@ -61,15 +65,20 @@ function store() {
 }
 // Called once per render with the turn's key (scenario|turn|side), so sightings count per turn, not per redraw.
 export function firstUseTurn(key: string) { fuTurn = key; }
-export function firstUse(key: string, word: string): string {
+// Whether the word still shows for this glyph (counts one sighting per turn). For labels drawn inside the map's SVG.
+export function firstUseOn(key: string): boolean {
   const s = store();
   const e = s[key] ?? { n: 0, last: '' };
-  if (e.n >= 3) return '';
+  if (e.n >= 3) return false;
   if (fuTurn && e.last !== fuTurn) {
     e.n += 1; e.last = fuTurn; s[key] = e;
     try { localStorage.setItem(FU_KEY, JSON.stringify(s)); } catch { /* blocked */ }
   }
-  return `<span class="fu${e.n >= 3 ? ' fading' : ''}">${word}</span>`;
+  return true;
+}
+export function firstUse(key: string, word: string): string {
+  if (!firstUseOn(key)) return '';
+  return `<span class="fu${(store()[key]?.n ?? 0) >= 3 ? ' fading' : ''}">${word}</span>`;
 }
 // For tests and the How to play "show labels again" link.
 export function resetFirstUse() { fuStore = {}; try { localStorage.removeItem(FU_KEY); } catch { /* blocked */ } }

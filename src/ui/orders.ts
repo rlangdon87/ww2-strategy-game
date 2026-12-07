@@ -5,6 +5,7 @@ import { availableInitiatives, orderCost } from '../engine/game';
 import type { GameState, Initiative } from '../engine/types';
 import { type UI, dateOf, sideName, viewer } from './core';
 import { ic } from './glyphs';
+import { hqPips } from './hq';
 import { orderIcon } from './focus';
 
 const frac = (x: number) => (x === 0.5 ? '½' : Math.abs(x - 1 / 3) < 0.02 ? '⅓' : Math.abs(x - 2 / 3) < 0.02 ? '⅔' : x === 0.25 ? '¼' : `${Math.round(x * 100)}%`);
@@ -71,7 +72,7 @@ export function renderOrdersHand(ui: UI): string {
   }).join('');
   const pinned = pinId ? list.find((x) => x.initiative.id === pinId) : undefined;
   return `<div class="card orders" data-budget="45" data-panel="orders">
-    <div class="card-h">Orders <span class="cp" title="Command points: ${cp} of ${world.rules.command.maxBanked}. Unspent points carry over.">${Array.from({ length: world.rules.command.maxBanked }, (_, k) => ic('pip', 13, k < cp ? 'on' : '')).join('')}</span></div>
+    <div class="card-h">Orders <span class="cp" title="Command points: ${cp} of ${world.rules.command.maxBanked}. Unspent points carry over.">${Array.from({ length: world.rules.command.maxBanked }, (_, k) => ic('pip', 13, k < cp ? 'on' : '')).join('')}</span>${hqPips(ui, viewer(game))}</div>
     <div class="ohand">${tiles}</div>
     ${pinned ? pinnedCard(ui, pinned.initiative, pinned.canPlay, pinned.reason) : ''}
   </div>`;

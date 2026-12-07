@@ -11,6 +11,7 @@ import { planOf } from '../engine/plans';
 import { type World, edgeKey, enemyOf, liveUnits, placeAt, terrainAt, unbridgedRiver, unitAt } from '../engine/world';
 import { type UI, geo, hexPoints, viewer, visibleIds } from './core';
 import { mapGlyph } from './glyphs';
+import { hqMoveSvg } from './hq';
 
 // ---------- what a highlight shows ----------
 export interface FocusStep { n: number; icon: string; label: string; hexes: Hex[]; units: string[]; ini?: string; enemy?: string }
@@ -23,6 +24,7 @@ export interface Focus {
   rings: { hex: Hex; r: number; kind: 'focus' | 'cover' }[]; // Schwerpunkt ring, fighter cover circle
   dim: boolean;
   odds?: { at: Hex; label: string; faces: string[]; joiners: string[] };
+  extra?: string; // ready-made SVG (the HQ's supply line if moved)
 }
 const empty = (): Focus => ({ targets: [], units: [], steps: [], marks: [], edges: [], rings: [], dim: false });
 
@@ -274,6 +276,13 @@ export function focusFor(ui: UI, key: string): Focus | null {
     f.units = r.joiners;
     return f;
   }
+  if (kind === 'hqmove') {
+    const [id, at] = rest.split('@');
+    const hq = game.units.find((u) => u.id === id && u.onMap);
+    if (!hq || !at) return null;
+    f.extra = hqMoveSvg(ui, hq, at.split(',').map(Number) as Hex);
+    return f;
+  }
   if (kind === 'units') {
     f.units = rest.split(',').filter(Boolean);
     f.targets = f.units.map((id) => game.units.find((u) => u.id === id)?.hex).filter((h): h is Hex => !!h);
@@ -346,6 +355,7 @@ export function drawFocus(ui: UI): void {
   const key = activeKey(ui);
   const f = key ? focusFor(ui, key) : null;
   layer.innerHTML = f ? focusSvg(ui, f) : '';
+  ui.root.querySelector('.hq-layer')?.classList.toggle('moving', !!key?.startsWith('hqmove:'));
   ui.root.querySelectorAll('[data-hl].hl-on').forEach((el) => el.classList.remove('hl-on'));
   if (key) ui.root.querySelectorAll(`[data-hl="${CSS.escape(key)}"]`).forEach((el) => el.classList.add('hl-on'));
   if (ui.hlPin) ui.root.querySelectorAll(`[data-hl="${CSS.escape(ui.hlPin)}"]`).forEach((el) => el.classList.add('hl-pin'));
@@ -357,6 +367,7 @@ export function focusSvg(ui: UI, f: Focus): string {
   const at = (h: Hex) => g.center(h);
   const o: string[] = [];
   const unitHex = (id: string) => game.units.find((u) => u.id === id && u.onMap)?.hex;
+  if (f.extra) o.push(f.extra);
   if (f.dim) {
     const holes = [...f.targets, ...f.units.map(unitHex).filter((h): h is Hex => !!h)]
       .map((h) => { const [x, y] = at(h); return `<polygon points="${hexPoints(x, y, g.R * 1.05)}" fill="black"/>`; }).join('');
