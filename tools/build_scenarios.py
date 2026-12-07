@@ -566,7 +566,7 @@ campaign = {
     ],
     "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 40, "germanDecisiveAt": 65, "alliedVictoryAt": 8, "alliedDecisiveAt": -22,
                 # Known results and hidden reserves (options.combat 'known'): marks retuned by sim (engine-combat).
-                "known": {"germanVictoryAt": 47, "germanDecisiveAt": 72, "alliedVictoryAt": 15, "alliedDecisiveAt": -15},
+                "known": {"germanVictoryAt": 47, "germanDecisiveAt": 72, "alliedVictoryAt": -5, "alliedDecisiveAt": -35},
                 "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw. In games with known results, scoring.known replaces the marks."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15
