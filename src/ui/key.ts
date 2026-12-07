@@ -7,6 +7,7 @@ import type { UI } from './core';
 import { hexPoints, sideColor } from './core';
 import { BADGES, outhatchDef } from './map';
 import { dangerPatternDef } from './danger';
+import { SKETCH_WORDS, digSwatch, goalSwatch, sketchDefs, sketchSwatch } from './plan-sketch';
 
 export interface KeyRow {
   id: string;
@@ -33,7 +34,7 @@ export const keyDefs = (): string => `<defs>${dangerPatternDef(2, 'k-dz')}${outh
   <marker id="k-red" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c62828"/></marker>
   <marker id="k-blue" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5bc0eb"/></marker>
   <marker id="k-vb" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b21b6"/></marker>
-  <marker id="k-vc" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker></defs>`;
+  <marker id="k-vc" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker></defs>${sketchDefs('k-plan')}`;
 
 export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
   const world = ui.world;
@@ -86,6 +87,12 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
       { id: 'preparing', label: 'Preparing an attack', marks: [], on: badgeOn(BADGES.preparing), swatch: ground + dot(BADGES.preparing) },
       { id: 'pontoon-preview', label: 'Pontoon can go here', marks: ['pontoon-preview'], on: /class="pontoon-preview"/, swatch: ground + edge('river') + '<line class="pontoon-preview" x1="-2.6" y1="1.5" x2="2.6" y2="-1.5"/>' },
       { id: 'focus', label: 'Main effort', marks: ['focus'], on: /class="focus"/, swatch: ground + '<g class="focus"><circle cx="0" cy="0" r="5"/></g>' },
+      // Round 11.11: the opening plan, drawn on the map while you pick it (plan-sketch.ts).
+      { id: 'plan-axis', label: SKETCH_WORDS.axis, marks: ['plan-arrow', 'plan-halo'], on: /class="plan-arrow axis"/, swatch: ground + sketchSwatch('axis', 'k-plan') },
+      { id: 'plan-route', label: SKETCH_WORDS.route, marks: [], on: /class="plan-arrow route"/, swatch: ground + sketchSwatch('route', 'k-plan') },
+      { id: 'plan-move', label: SKETCH_WORDS.move, marks: ['plan-from'], on: /class="plan-arrow move"/, swatch: ground + sketchSwatch('move', 'k-plan') },
+      { id: 'plan-goal', label: SKETCH_WORDS.goal, marks: ['plan-goal', 'plan-flag', 'plan-tag'], on: /class="plan-goal"/, swatch: ground + goalSwatch() },
+      { id: 'plan-dig', label: SKETCH_WORDS.dig, marks: ['plan-dig'], on: /class="plan-dig"/, swatch: ground + digSwatch() },
     ] },
     { id: 'ink', name: 'Ink', rule: 'the ground', color: '#1f3b57', rows: [
       { id: 'river', label: 'River', marks: ['river'], on: /class="river"/, swatch: ground + edge('river') },
@@ -117,7 +124,7 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
 // be a Key row's mark or listed here.
 export const NOT_MARKS: Record<string, string> = Object.fromEntries(Object.entries({
   'labels and art': 'hex deco city ctag tag tag-b tag-bt tag-strike when ctx-city ctx-frame ctx-label eu-city eu-front eu-here eu-label fu-map hq-label cut-fu cut-n art unit plates uplate ua-body ua-name ua-num ua-edge ua-badge pchip pfull',
-  'layer groups': 'danger-layer supply-layer hq-layer kn-top',
+  'layer groups': 'danger-layer supply-layer hq-layer kn-top plan-layer plan-sketch',
   'hover, replay and pointers': 'hl-arrow hl-cover hl-dim hl-edge hl-glow hl-link hl-mark hl-ring hl-step hl-target hl-target-c odds-badge known-pill luck-pill slice replay-from replay-move replay-ring show-hex vacated pin',
   'words on the map': 'hq-tick hq-warn',
 }).flatMap(([why, list]) => list.split(' ').map((c) => [c, why])));

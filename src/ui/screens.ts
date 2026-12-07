@@ -25,6 +25,7 @@ import { renderVerdict } from './verdict';
 import { renderMedalsEnd } from './medals';
 import { renderBestUnit } from './service';
 import { commanderCard, optionsLine, renderSetupExtras } from './options';
+import { planSketch, sketchLegend } from './plan-sketch';
 import { challengeBrief, challengeButton, challengeLinkRow, renderChallengeEnd, renderInvite } from './challenge';
 // ---------- overlays ----------
 export function renderStart(ui: UI, overlay: boolean): string {
@@ -75,29 +76,50 @@ export function objText(world: World, o: Objective): string {
   return `"${o.label}": ${objVerb(o)} ${list}${o.supplied ? ' with a unit in supply' : ''} ${when}${o.maxPocketed ? `, losing no more than ${o.maxPocketed.count} French or British unit in a pocket` : ''}: +${o.points} point${o.points > 1 ? 's' : ''}.`;
 }
 
-// Before turn 1: pick your secret opening plan.
+// Before turn 1: pick your secret opening plan. A side panel, so the map stays in sight: point at a plan and its
+// arrows, goal and key moves are drawn on the map (plan-sketch.ts); pick it to review it there before you start.
 export function renderPlanPick(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   const me = humanSide(game);
   const plans = world.scenario.plans?.[me] ?? [];
-  return `<div class="overlay"><div class="dialog wide plans">
-    <span class="side-chip" style="--side:${sideColor(world, me)}">You command ${sideName(world, me)} · ${dateOf(world, 1)}</span>
+  const look = ui.planLook ? plans.find((p) => p.id === ui.planLook) : undefined;
+  const chip = `<span class="side-chip" style="--side:${sideColor(world, me)}">You command ${sideName(world, me)} · ${dateOf(world, 1)}</span>`;
+  if (look) {
+    const s = planSketch(world, game, look, me);
+    return `<div class="overlay plan-side"><div class="dialog plans side review" data-plan-look="${look.id}">
+      ${chip}
+      <button class="link plan-back-top" data-action="plan-back">‹ All plans</button>
+      <h2>${look.name}${look.historical ? ' <span class="badge">1940</span>' : ''}</h2>
+      <p>${look.blurb}</p>
+      ${sketchLegend(s)}
+      <div class="plan-facts">
+        <span class="pl"><i>You get</i> ${look.gain}</span>
+        <span class="pl"><i>You give up</i> ${look.give}</span>
+        <span class="pl"><i>Watch for</i> ${look.watch}</span>
+        <span class="pl goal"><i>Secret goal</i> ${objText(world, look.objective)}</span>
+        ${look.advisor ? `<span class="pl"><i>Advice from</i> ${look.advisor}</span>` : ''}
+      </div>
+      ${look.history ? `<p class="small muted">${look.history}</p>` : ''}
+      <div class="plan-go"><button class="primary" data-action="confirm-plan" data-plan="${look.id}">Start with this plan</button><button data-action="plan-back">Back to the plans</button></div>
+    </div></div>`;
+  }
+  return `<div class="overlay plan-side"><div class="dialog plans side">
+    ${chip}
     <h2>${world.scenario.name}</h2>
-    <p>${world.scenario.description}</p>
-    <p><b>Your goal:</b> ${goalOf(world, game, me)}</p>
-    <p class="muted small">The computer commands ${game.ai?.side === 'allied' ? 'the ' : ''}${sideName(world, enemyOf(me))} (${game.ai?.difficulty ?? 'normal'}).${game.ai?.side === world.scenario.firstSide ? ' It moves first.' : ''} Each turn: Orders, then Move, Attack and Exploit. <button class="link" data-action="howto">How to play</button></p>
-    ${commanderCard(world, game)}${optionsLine(world, game)}
+    <p class="small">${world.scenario.description}</p>
+    <p class="small"><b>Your goal:</b> ${goalOf(world, game, me)}</p>
     <h3>Pick your secret opening plan</h3>
-    <p class="muted">The enemy picks one too, without seeing yours${game.ai?.difficulty === 'easy' ? ' (on Easy the computer always plays what happened in 1940)' : ''}. Each plan gives a small advantage, has a weak spot, and adds a secret goal worth points. No plan beats every other.</p>
-    <div class="plan-grid">${plans.map((p) => `<button class="plan" data-action="pick-plan" data-plan="${p.id}" title="${p.history ?? ''}">
+    <p class="muted small">The enemy picks one too, without seeing yours${game.ai?.difficulty === 'easy' ? ' (on Easy the computer always plays what happened in 1940)' : ''}. Each plan gives a small advantage, has a weak spot, and adds a secret goal worth points. <b class="plan-hint"><span class="on-hover">Point at a plan to see it on the map.</span><span class="on-touch">Tap a plan to see it on the map.</span></b></p>
+    <div class="plan-grid">${plans.map((p) => `<button class="plan" data-action="pick-plan" data-plan="${p.id}" data-hl="plan:${p.id}">
       <b>${p.name}${p.historical ? ' <span class="badge">1940</span>' : ''}</b>
       <span>${p.blurb}</span>
       <span class="pl"><i>You get</i> ${p.gain}</span>
       <span class="pl"><i>You give up</i> ${p.give}</span>
-      <span class="pl"><i>Watch for</i> ${p.watch}</span>
       <span class="pl goal"><i>Secret goal</i> ${objText(world, p.objective)}</span>
-      ${p.advisor ? `<span class="pl"><i>Advice from</i> ${p.advisor}</span>` : ''}
+      <span class="plan-more">See it on the map ›</span>
     </button>`).join('')}</div>
+    <p class="muted small plan-foe">The computer commands ${game.ai?.side === 'allied' ? 'the ' : ''}${sideName(world, enemyOf(me))} (${game.ai?.difficulty ?? 'normal'}).${game.ai?.side === world.scenario.firstSide ? ' It moves first.' : ''} Each turn: Orders, then Move, Attack and Exploit. <button class="link" data-action="howto">How to play</button></p>
+    ${commanderCard(world, game)}${optionsLine(world, game)}
   </div></div>`;
 }
 

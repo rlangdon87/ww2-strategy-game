@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Takes a standard set of screenshots of the built game, for reviewers and for every pull request.
 //   npm run build && npx vite preview --port 4173 &   then   node tools/screenshots.mjs [outDir]
-// Env: URL (default http://localhost:4173/), CHROME (a Chrome binary, if Playwright's own browser is not installed).
+// Env: URL (default http://localhost:4173/), CHROME (a Chrome binary, if Playwright's own browser is not installed),
+// ONLY (comma-separated session names to run, for a quick local check).
 // Each step is tried on its own; a step that fails is noted and the rest still run, so a UI change never blocks a PR.
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,6 +38,7 @@ async function countWords(page, where) {
 
 // `viewport` is a size, or { device: 'iPhone 13' } to emulate a phone (touch, mobile viewport).
 async function session(name, viewport, steps) {
+  if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) return; // ONLY=key,cover: just those sessions
   const ctx = viewport.device ? await browser.newContext({ ...devices[viewport.device], deviceScaleFactor: 1 }) : null;
   const page = ctx ? await ctx.newPage() : await browser.newPage({ viewport, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
@@ -74,7 +76,9 @@ const startBattle = (scn, side) => async (page) => {
   await page.click('[data-action="begin"]', { timeout: 5000 });
 };
 const pickPlan = async (page) => {
+  // Round 11.11: a plan is reviewed on the map first; Start with this plan begins the battle.
   await page.locator('[data-action="pick-plan"]').first().click({ timeout: 5000 });
+  await page.click('[data-action="confirm-plan"]', { timeout: 5000 });
   await closeOverlays(page);
 };
 
@@ -436,6 +440,68 @@ await session('key', desktop, [
     await page.mouse.move(5, 400);
     await page.waitForTimeout(800);
     if (!(await page.locator('.key .kr[data-key-row="nosup"]').count())) errors.push('key: supply is shown but the Key does not list "Outside your supply"');
+  }],
+]);
+
+// Click check for the battle plan on the map (round 11.11): pointing at an opening plan draws its arrows and goal on
+// the map, beside the panel, never under it; picking it opens a review with the plan drawn into the map (the Key lists
+// its marks); Back and Escape return to the plans; Start with this plan begins the battle.
+const planSketchReport = (tag) => async (page) => page.evaluate((tag) => {
+  const panel = document.querySelector('.dialog.plans.side')?.getBoundingClientRect();
+  const arrows = [...document.querySelectorAll('.plan-sketch .plan-arrow, .plan-sketch .plan-goal')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+  const out = [];
+  if (!arrows.length) out.push(`${tag}: no plan drawn on the map`);
+  if (panel) for (const r of arrows) if (r.left + 2 < panel.right && r.top < panel.bottom) { out.push(`${tag}: part of the plan is drawn under the panel`); break; }
+  return out;
+}, tag);
+await session('plan-sketch', desktop, [
+  ['01-list', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to read which plan the battle starts with
+    await startBattle('france-1940', 'german')(page);
+    if (!(await page.locator('.dialog.plans.side').count())) errors.push('plan-sketch: the plans are not in a side panel');
+    if (await page.locator('.actionbar:visible').count()) errors.push('plan-sketch: the turn\'s buttons show while plans are picked');
+  }],
+  ['02-hover', async (page) => {
+    await page.locator('[data-action="pick-plan"]').first().hover({ timeout: 5000 });
+    await page.waitForTimeout(300);
+    if (!(await page.locator('#hl-layer .plan-arrow').count())) errors.push('plan-sketch: pointing at a plan draws no arrows on the map');
+    errors.push(...await planSketchReport('plan-sketch hover')(page));
+    await page.locator('[data-action="pick-plan"]').nth(1).hover({ timeout: 5000 });
+    await page.waitForTimeout(300);
+    const goals = await page.locator('#hl-layer .plan-tag text').allTextContents();
+    if (!goals.some((t) => /Belgium/.test(t))) errors.push(`plan-sketch: pointing at the second plan does not show its goal (${goals.join(', ')})`);
+  }],
+  ['03-review', async (page) => {
+    await page.locator('[data-action="pick-plan"]').nth(2).click({ timeout: 5000 });
+    await page.mouse.move(1000, 880);
+    await page.waitForTimeout(300);
+    if (!(await page.locator('.dialog.plans.review [data-action="confirm-plan"]').count())) errors.push('plan-sketch: picking a plan does not open the review');
+    if (!(await page.locator('svg.map .plan-layer .plan-arrow').count())) errors.push('plan-sketch: the plan under review is not drawn on the map');
+    errors.push(...await planSketchReport('plan-sketch review')(page));
+    await page.click('.key-toggle', { timeout: 5000 });
+    const rows = await page.locator('.key .kr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key-row')));
+    for (const r of ['plan-route', 'plan-move', 'plan-goal']) if (!rows.includes(r)) errors.push(`plan-sketch: the Key does not list "${r}" while a plan is reviewed (rows: ${rows.join(', ')})`);
+    await page.click('[data-action="key"]', { timeout: 5000 }).catch(() => {});
+  }],
+  ['04-back', async (page) => {
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    if (await page.locator('.dialog.plans.review').count()) errors.push('plan-sketch: Escape does not go back to the plans');
+    await page.locator('[data-action="pick-plan"]').first().click({ timeout: 5000 });
+    await page.locator('.plan-go [data-action="plan-back"]').click({ timeout: 5000 });
+    if (await page.locator('.dialog.plans.review').count()) errors.push('plan-sketch: Back to the plans does not go back');
+  }],
+  ['05-start', async (page) => {
+    await page.locator('[data-action="pick-plan"]').first().click({ timeout: 5000 });
+    await page.click('[data-action="confirm-plan"]', { timeout: 5000 });
+    await page.waitForTimeout(300);
+    if (await page.locator('.dialog.plans').count()) errors.push('plan-sketch: Start with this plan does not start the battle');
+    if (await page.locator('.planning').count()) errors.push('plan-sketch: the map stays set aside after the battle starts');
+    const plan = await page.evaluate(() => window.__ww2?.ui.game.plans?.german ?? null);
+    if (plan !== 'g1') errors.push(`plan-sketch: started with ${plan}, not the plan reviewed (g1)`);
+    await closeOverlays(page);
+    // The goal tab, not France's long Orders hand (its word budget is the desktop session's to report).
+    await page.click('.dock-tab[data-card="goal"]', { timeout: 3000 }).catch(() => {});
   }],
 ]);
 
