@@ -1,0 +1,157 @@
+{
+ "id": "bibliography-1940",
+ "title": "Further reading",
+ "intro": "The Battle of France is one of the most written-about campaigns of the war. These are the books this game leans on for its dates, units, places and events. Where historians disagree, the game follows the most recent research.",
+ "topics": [
+  {
+   "id": "campaign",
+   "name": "The whole campaign"
+  },
+  {
+   "id": "sedan",
+   "name": "The Meuse and Sedan"
+  },
+  {
+   "id": "north",
+   "name": "Belgium, the Netherlands and the Dyle"
+  },
+  {
+   "id": "dunkirk",
+   "name": "The Channel and Dunkirk"
+  },
+  {
+   "id": "command",
+   "name": "Commanders in their own words, and the high commands"
+  }
+ ],
+ "entries": [
+  {
+   "author": "Karl-Heinz Frieser",
+   "title": "The Blitzkrieg Legend: The 1940 Campaign in the West",
+   "publisher": "Naval Institute Press",
+   "year": 2005,
+   "note": "The modern standard account, from the German archives. The game's panzer timetable, the Sedan crossing and the halt order follow it. German edition: Blitzkrieg-Legende (1995).",
+   "topic": "campaign"
+  },
+  {
+   "author": "Julian Jackson",
+   "title": "The Fall of France: The Nazi Invasion of 1940",
+   "publisher": "Oxford University Press",
+   "year": 2003,
+   "note": "A short, clear history of why France fell, from the battlefield to Paris and the armistice. The Paris open city card follows it.",
+   "topic": "campaign"
+  },
+  {
+   "author": "Ernest R. May",
+   "title": "Strange Victory: Hitler's Conquest of France",
+   "publisher": "Hill and Wang",
+   "year": 2000,
+   "note": "How the Allies, who had more tanks and guns, were outguessed. Plan D, the Breda variant and the Allied intelligence picture follow it.",
+   "topic": "campaign"
+  },
+  {
+   "author": "Alistair Horne",
+   "title": "To Lose a Battle: France 1940",
+   "publisher": "Macmillan",
+   "year": 1969,
+   "note": "The classic narrative, still the most readable. Good on Sedan, Montherm\u00e9 and the mood in Paris.",
+   "topic": "campaign"
+  },
+  {
+   "author": "Robert A. Doughty",
+   "title": "The Breaking Point: Sedan and the Fall of France, 1940",
+   "publisher": "Archon Books",
+   "year": 1990,
+   "note": "The battle at Sedan hour by hour: the 55e DI, X Corps, and Lafontaine's counterattack toward Bulson on 14 May. The quick battle and the first lesson are built on it.",
+   "topic": "sedan"
+  },
+  {
+   "author": "Jeffery A. Gunsburg",
+   "title": "The Battle of Gembloux, 14-15 May 1940: The 'Blitzkrieg' Checked",
+   "publisher": "The Journal of Military History, vol. 64, no. 1",
+   "year": 2000,
+   "note": "How the French 1st Army and the Moroccan Division stopped the panzers on the Dyle line. The Allied lesson at Gembloux is built on it.",
+   "topic": "north"
+  },
+  {
+   "author": "Jeffery A. Gunsburg",
+   "title": "Divided and Conquered: The French High Command and the Defeat of the West, 1940",
+   "publisher": "Greenwood Press",
+   "year": 1979,
+   "note": "The French side of the campaign in Belgium, and why the Allied armies could not work together.",
+   "topic": "command"
+  },
+  {
+   "author": "L. de Jong",
+   "title": "Het Koninkrijk der Nederlanden in de Tweede Wereldoorlog, deel 3: Mei '40",
+   "publisher": "Staatsuitgeverij",
+   "year": 1970,
+   "note": "The Dutch official history of the five days in May: the paratroopers, the Moerdijk bridges, Rotterdam and the surrender. In Dutch.",
+   "topic": "north"
+  },
+  {
+   "author": "Brian Bond",
+   "title": "France and Belgium, 1939-1940",
+   "publisher": "Davis-Poynter",
+   "year": 1975,
+   "note": "The Allied coalition, the Belgian army and King Leopold's surrender on 28 May.",
+   "topic": "north"
+  },
+  {
+   "author": "L. F. Ellis",
+   "title": "The War in France and Flanders, 1939-1940",
+   "publisher": "HMSO",
+   "year": 1953,
+   "note": "The British official history. The BEF's corps and divisions, Arras, Calais and Dunkirk follow it.",
+   "topic": "dunkirk"
+  },
+  {
+   "author": "Walter Lord",
+   "title": "The Miracle of Dunkirk",
+   "publisher": "Viking",
+   "year": 1982,
+   "note": "The evacuation from 26 May to 4 June, and the 338,226 men brought home.",
+   "topic": "dunkirk"
+  },
+  {
+   "author": "Hugh Sebag-Montefiore",
+   "title": "Dunkirk: Fight to the Last Man",
+   "publisher": "Viking",
+   "year": 2006,
+   "note": "The fighting that kept the corridor to Dunkirk open, including Arras and the defence of Calais.",
+   "topic": "dunkirk"
+  },
+  {
+   "author": "Heinz Guderian",
+   "title": "Panzer Leader",
+   "publisher": "Michael Joseph",
+   "year": 1952,
+   "note": "Guderian's own story of the drive from Sedan to the sea. Vivid, but written to make him look good; read it beside Frieser.",
+   "topic": "command"
+  },
+  {
+   "author": "B. H. Liddell Hart (ed.)",
+   "title": "The Rommel Papers",
+   "publisher": "Collins",
+   "year": 1953,
+   "note": "Rommel's account of the 7th Panzer Division at Dinant, Arras and the Channel coast.",
+   "topic": "command"
+  },
+  {
+   "author": "Martin S. Alexander",
+   "title": "The Republic in Danger: General Maurice Gamelin and the Politics of French Defence, 1933-1940",
+   "publisher": "Cambridge University Press",
+   "year": 1992,
+   "note": "Gamelin, the French high command, and the plans they made before the battle.",
+   "topic": "command"
+  },
+  {
+   "author": "Peter D. Cornwell",
+   "title": "The Battle of France Then and Now",
+   "publisher": "After the Battle",
+   "year": 2007,
+   "note": "The air war day by day, with every loss listed. The game's air strikes, Dowding's fighters and Rotterdam card lean on it.",
+   "topic": "campaign"
+  }
+ ]
+}

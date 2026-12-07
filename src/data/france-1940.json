@@ -228,6 +228,11 @@
     6.3,
     52.1
    ],
+   "divisions": [
+    "207th Infantry Division",
+    "227th Infantry Division",
+    "Leibstandarte SS Adolf Hitler (regiment)"
+   ],
    "nation": "de"
   },
   {
@@ -239,6 +244,11 @@
    "at": [
     6.05,
     51.75
+   ],
+   "divisions": [
+    "254th Infantry Division",
+    "256th Infantry Division",
+    "SS-Verf\u00fcgungsdivision"
    ],
    "nation": "de"
   },
@@ -277,6 +287,10 @@
     6.2,
     51.2
    ],
+   "divisions": [
+    "15th Infantry Division",
+    "205th Infantry Division"
+   ],
    "nation": "de"
   },
   {
@@ -300,6 +314,10 @@
    "at": [
     6.25,
     50.95
+   ],
+   "divisions": [
+    "3rd Panzer Division",
+    "4th Panzer Division"
    ],
    "nation": "de"
   },
@@ -325,6 +343,12 @@
     6.45,
     50.62
    ],
+   "divisions": [
+    "8th Infantry Division",
+    "28th Infantry Division",
+    "87th Infantry Division",
+    "267th Infantry Division"
+   ],
    "nation": "de"
   },
   {
@@ -348,6 +372,10 @@
    "at": [
     6.25,
     50.35
+   ],
+   "divisions": [
+    "5th Panzer Division",
+    "7th Panzer Division (Rommel)"
    ],
    "nation": "de"
   },
@@ -373,6 +401,11 @@
     6.62,
     50.15
    ],
+   "divisions": [
+    "3rd Infantry Division",
+    "23rd Infantry Division",
+    "52nd Infantry Division"
+   ],
    "nation": "de"
   },
   {
@@ -384,6 +417,10 @@
    "at": [
     6.3,
     50.06
+   ],
+   "divisions": [
+    "6th Panzer Division",
+    "8th Panzer Division"
    ],
    "nation": "de"
   },
@@ -397,6 +434,12 @@
     6.48,
     50.0
    ],
+   "divisions": [
+    "5th Infantry Division",
+    "21st Infantry Division",
+    "25th Infantry Division",
+    "1st Mountain Division"
+   ],
    "nation": "de"
   },
   {
@@ -408,6 +451,12 @@
    "at": [
     6.2,
     49.86
+   ],
+   "divisions": [
+    "1st Panzer Division",
+    "2nd Panzer Division",
+    "10th Panzer Division",
+    "Grossdeutschland Infantry Regiment"
    ],
    "nation": "de"
   },
@@ -421,6 +470,11 @@
     6.58,
     49.92
    ],
+   "divisions": [
+    "2nd Motorised Division",
+    "13th Motorised Division",
+    "29th Motorised Division"
+   ],
    "nation": "de"
   },
   {
@@ -433,6 +487,10 @@
     6.45,
     49.8
    ],
+   "divisions": [
+    "16th Infantry Division",
+    "24th Infantry Division"
+   ],
    "nation": "de"
   },
   {
@@ -444,6 +502,10 @@
    "at": [
     6.4,
     49.6
+   ],
+   "divisions": [
+    "36th Infantry Division",
+    "68th Infantry Division"
    ],
    "nation": "de"
   },
@@ -468,6 +530,12 @@
    "at": [
     6.68,
     49.3
+   ],
+   "divisions": [
+    "26th Infantry Division",
+    "34th Infantry Division",
+    "58th Infantry Division",
+    "76th Infantry Division"
    ],
    "nation": "de"
   },
@@ -556,6 +624,10 @@
     4.5,
     52.02
    ],
+   "divisions": [
+    "1st Division",
+    "3rd Division"
+   ],
    "nation": "nl"
   },
   {
@@ -568,6 +640,10 @@
     5.55,
     52.08
    ],
+   "divisions": [
+    "2nd Division",
+    "4th Division"
+   ],
    "nation": "nl"
   },
   {
@@ -579,6 +655,10 @@
    "at": [
     5.58,
     51.95
+   ],
+   "divisions": [
+    "7th Division",
+    "8th Division"
    ],
    "nation": "nl"
   },
@@ -593,6 +673,10 @@
     51.55
    ],
    "steps": 2,
+   "divisions": [
+    "5th Division",
+    "6th Division"
+   ],
    "nation": "nl"
   },
   {
@@ -629,6 +713,10 @@
     5.55,
     51.0
    ],
+   "divisions": [
+    "4th Infantry Division",
+    "7th Infantry Division"
+   ],
    "nation": "be"
   },
   {
@@ -640,6 +728,10 @@
    "at": [
     5.2,
     51.1
+   ],
+   "divisions": [
+    "6th Infantry Division",
+    "9th Infantry Division"
    ],
    "nation": "be"
   },
@@ -653,6 +745,10 @@
     5.4,
     50.72
    ],
+   "divisions": [
+    "2nd Infantry Division",
+    "3rd Infantry Division"
+   ],
    "nation": "be"
   },
   {
@@ -664,6 +760,10 @@
    "at": [
     5.0,
     50.92
+   ],
+   "divisions": [
+    "13th Infantry Division",
+    "17th Infantry Division"
    ],
    "nation": "be"
   },
@@ -677,6 +777,10 @@
     4.8,
     51.25
    ],
+   "divisions": [
+    "5th Infantry Division",
+    "10th Infantry Division"
+   ],
    "nation": "be"
   },
   {
@@ -689,6 +793,11 @@
     4.55,
     51.1
    ],
+   "divisions": [
+    "12th Infantry Division",
+    "15th Infantry Division",
+    "18th Infantry Division"
+   ],
    "nation": "be"
   },
   {
@@ -700,6 +809,10 @@
    "at": [
     5.1,
     50.38
+   ],
+   "divisions": [
+    "8th Infantry Division",
+    "2nd Chasseurs Ardennais Division"
    ],
    "nation": "be"
   },
@@ -714,6 +827,11 @@
     50.95
    ],
    "steps": 2,
+   "divisions": [
+    "2nd Cavalry Division",
+    "1st Infantry Division",
+    "14th Infantry Division"
+   ],
    "nation": "be"
   },
   {
@@ -727,6 +845,10 @@
     50.12
    ],
    "steps": 1,
+   "divisions": [
+    "1st Chasseurs Ardennais Division",
+    "1st Cavalry Division"
+   ],
    "nation": "be"
   },
   {
@@ -772,6 +894,11 @@
     2.45,
     50.78
    ],
+   "divisions": [
+    "9e DIM",
+    "60e DI",
+    "68e DI"
+   ],
    "nation": "fr"
   },
   {
@@ -783,6 +910,11 @@
    "at": [
     3.15,
     50.6
+   ],
+   "divisions": [
+    "1st Division (Alexander)",
+    "2nd Division",
+    "48th (South Midland) Division"
    ],
    "nation": "uk"
   },
@@ -796,6 +928,11 @@
     3.28,
     50.52
    ],
+   "divisions": [
+    "3rd Division (Montgomery)",
+    "4th Division",
+    "50th (Northumbrian) Division"
+   ],
    "nation": "uk"
   },
   {
@@ -807,6 +944,10 @@
    "at": [
     2.95,
     50.55
+   ],
+   "divisions": [
+    "42nd (East Lancashire) Division",
+    "44th (Home Counties) Division"
    ],
    "nation": "uk"
   },
@@ -828,6 +969,10 @@
     "tanks",
     "infantry"
    ],
+   "divisions": [
+    "2e DLM",
+    "3e DLM"
+   ],
    "nation": "fr"
   },
   {
@@ -839,6 +984,10 @@
    "at": [
     3.78,
     50.3
+   ],
+   "divisions": [
+    "2e DINA",
+    "1re DIM"
    ],
    "nation": "fr"
   },
@@ -852,6 +1001,10 @@
     3.95,
     50.22
    ],
+   "divisions": [
+    "Moroccan Division",
+    "15e DIM (Juin)"
+   ],
    "nation": "fr"
   },
   {
@@ -864,6 +1017,11 @@
     3.48,
     50.24
    ],
+   "divisions": [
+    "5e DINA",
+    "12e DIM",
+    "101e DIF"
+   ],
    "nation": "fr"
   },
   {
@@ -875,6 +1033,10 @@
    "at": [
     4.3,
     50.16
+   ],
+   "divisions": [
+    "5e DIM",
+    "4e DLC"
    ],
    "nation": "fr"
   },
@@ -891,6 +1053,11 @@
    "traits": [
     "brittle"
    ],
+   "divisions": [
+    "18e DI",
+    "22e DI",
+    "1re DLC"
+   ],
    "nation": "fr"
   },
   {
@@ -902,6 +1069,10 @@
    "at": [
     4.66,
     49.86
+   ],
+   "divisions": [
+    "61e DI",
+    "102e DIF"
    ],
    "nation": "fr"
   },
@@ -918,6 +1089,11 @@
    "traits": [
     "brittle"
    ],
+   "divisions": [
+    "55e DI",
+    "71e DI",
+    "3e DINA"
+   ],
    "nation": "fr"
   },
   {
@@ -929,6 +1105,11 @@
    "at": [
     5.22,
     49.58
+   ],
+   "divisions": [
+    "41e DI",
+    "1re DIC",
+    "3e DIC"
    ],
    "nation": "fr"
   },
@@ -990,6 +1171,9 @@
     5.95,
     49.33
    ],
+   "divisions": [
+    "51e DI"
+   ],
    "nation": "fr"
   },
   {
@@ -1001,6 +1185,10 @@
    "at": [
     6.35,
     49.1
+   ],
+   "divisions": [
+    "20e DI",
+    "58e DI"
    ],
    "nation": "fr"
   },
@@ -1014,6 +1202,10 @@
     5.8,
     49.18
    ],
+   "divisions": [
+    "26e DI",
+    "42e DI"
+   ],
    "nation": "fr"
   },
   {
@@ -1025,6 +1217,10 @@
    "at": [
     6.62,
     48.9
+   ],
+   "divisions": [
+    "52e DI",
+    "82e DIA"
    ],
    "nation": "fr"
   },

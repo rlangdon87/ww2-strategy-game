@@ -114,6 +114,10 @@
     4.85,
     49.92
    ],
+   "divisions": [
+    "6th Panzer Division",
+    "8th Panzer Division"
+   ],
    "nation": "de"
   },
   {
@@ -125,6 +129,12 @@
    "at": [
     5.2,
     50.05
+   ],
+   "divisions": [
+    "5th Infantry Division",
+    "21st Infantry Division",
+    "25th Infantry Division",
+    "1st Mountain Division"
    ],
    "nation": "de"
   },
@@ -138,6 +148,12 @@
     5.1,
     49.74
    ],
+   "divisions": [
+    "1st Panzer Division",
+    "2nd Panzer Division",
+    "10th Panzer Division",
+    "Grossdeutschland Infantry Regiment"
+   ],
    "nation": "de"
   },
   {
@@ -150,6 +166,11 @@
     5.45,
     49.8
    ],
+   "divisions": [
+    "2nd Motorised Division",
+    "13th Motorised Division",
+    "29th Motorised Division"
+   ],
    "nation": "de"
   },
   {
@@ -161,6 +182,10 @@
    "at": [
     5.4,
     49.95
+   ],
+   "divisions": [
+    "16th Infantry Division",
+    "24th Infantry Division"
    ],
    "nation": "de"
   },
@@ -176,6 +201,11 @@
    ],
    "traits": [
     "brittle"
+   ],
+   "divisions": [
+    "18e DI",
+    "22e DI",
+    "1re DLC"
    ],
    "nation": "fr"
   },
@@ -204,6 +234,10 @@
    "traits": [
     "brittle"
    ],
+   "divisions": [
+    "71e DI",
+    "3e DINA"
+   ],
    "nation": "fr"
   },
   {
@@ -215,6 +249,11 @@
    "at": [
     5.22,
     49.58
+   ],
+   "divisions": [
+    "41e DI",
+    "1re DIC",
+    "3e DIC"
    ],
    "nation": "fr"
   },
