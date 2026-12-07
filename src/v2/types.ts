@@ -145,6 +145,9 @@ export interface PoliticsState {
   why: Record<string, string>;
   /** Nation -> the season armies on its border last pulled it (at most once a year). */
   pressed: Record<string, number>;
+  /** Stalin's trust in the pact: pips left, what last moved it, and the burns already spent (with `deliveries:<turn>`
+   *  for each year of on-time deliveries that softened one). */
+  trust?: { pips: number; why: string; burned: string[] };
 }
 
 export type CardOptionId = 'a' | 'b';
