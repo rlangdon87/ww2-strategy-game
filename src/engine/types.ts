@@ -371,7 +371,7 @@ export interface LogEntry {
   turn: number;
   side: Side;
   text: string;
-  tag?: 'signature' | 'reserve'; // round 11d: the computer commander's signature move fired (text names it); 'reserve': a hidden reserve joined a defence
+  tag?: 'signature' | 'reserve' | 'hq'; // round 11d: the computer commander's signature move fired (text names it); 'reserve': a hidden reserve joined a defence
   // With tag 'reserve': which reserve joined which defence, from where. hidden: the attacker had not spotted it.
   reserve?: { unitId: string; defenderId: string; from: Hex; at: Hex; hidden: boolean };
   commander?: string; // with tag 'signature': the commander's id
@@ -440,6 +440,7 @@ export interface GameState {
   options?: GameOptions;
   seed?: number; // the game's seed: with it, luck comes from separate per-side streams (see rng.ts). Older saves have none.
   rngCount?: Record<string, number>; // draws taken so far from each stream ("german:combat" ...)
+  hqDown?: string[]; // headquarters whose loss (destroyed or cut off) has been announced, so it is said once
   knownAcc?: Record<string, number>; // known results: running chance totals per side and kind (rng.ts knownChance)
   luckStreak?: Partial<Record<Side, number>>; // steady luck: good-odds attacks in a row that failed
   ordersUsed?: Record<string, number>; // initiative id -> times played this game

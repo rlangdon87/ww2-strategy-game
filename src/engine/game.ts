@@ -102,6 +102,26 @@ function log(state: GameState, text: string): void {
   state.log.push({ turn: state.turn, side: state.side, text });
 }
 
+// Round 13 staff officer: losing a headquarters has a stated cost. Each one destroyed or cut off costs its side a
+// command point every turn (commandIncome); say so once when it happens, and again when a cut-off one is back.
+function noteHeadquarters(world: World, state: GameState): void {
+  const down = (state.hqDown ??= []);
+  for (const u of state.units) {
+    if (!world.rules.unitTypes[u.type].hq || u.arrivesTurn > state.turn) continue;
+    const lost = !u.onMap || u.steps <= 0 || !u.inSupply;
+    const side = world.scenario.sides[u.side].name;
+    if (lost && !down.includes(u.id)) {
+      down.push(u.id);
+      const pts = commandIncome(world, state, u.side).points;
+      state.log.push({ turn: state.turn, side: state.side, tag: 'hq',
+        text: `${u.name} is ${!u.onMap || u.steps <= 0 ? 'destroyed' : 'cut off'}: ${side} gets 1 fewer command point each turn while it is gone (${pts} a turn now).` });
+    } else if (!lost && down.includes(u.id)) {
+      state.hqDown = down.filter((id) => id !== u.id);
+      state.log.push({ turn: state.turn, side: state.side, tag: 'hq', text: `${u.name} is back in supply: ${side} gets its command point back.` });
+    }
+  }
+}
+
 function nearestFreeHex(world: World, state: GameState, hex: Hex): Hex | null {
   if (!unitAt(state, hex)) return hex;
   const seen = new Set([hexKey(hex)]);
@@ -479,6 +499,7 @@ export function endTurn(world: World, state: GameState): void {
     }
   }
   markReserves(world, state);
+  noteHeadquarters(world, state);
   checkSurrenders(world, state);
   if (state.side === 'german') {
     // Tempo: objectives taken ahead of schedule pay a bonus that is kept even if the place is lost later.

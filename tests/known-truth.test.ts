@@ -236,3 +236,21 @@ describe('Army Group C waits', () => {
     expect((mod as { to: number }).to).toBe(11);
   });
 });
+
+describe('losing a headquarters is announced with its cost (round 13 staff officer)', () => {
+  it('says once that the side loses a command point a turn', async () => {
+    const { endTurn, commandIncome } = await import('../src/engine/game');
+    const s = newGame(W, 3, undefined, undefined, KNOWN);
+    const hq = s.units.find((u) => u.side === 'german' && u.onMap && W.rules.unitTypes[u.type].hq)!;
+    const before = commandIncome(W, s, 'german').points;
+    hq.steps = 0; hq.onMap = false;
+    endTurn(W, s);
+    const lines = s.log.filter((l) => l.tag === 'hq');
+    expect(lines).toHaveLength(1);
+    expect(lines[0].text).toContain(hq.name);
+    expect(lines[0].text).toContain('1 fewer command point');
+    expect(commandIncome(W, s, 'german').points).toBe(Math.max(1, before - 1));
+    endTurn(W, s);
+    expect(s.log.filter((l) => l.tag === 'hq')).toHaveLength(1);
+  });
+});
