@@ -22,7 +22,7 @@ export const EUROPE = europeJson as { bounds: number[]; land: string; borders: s
 export const SAVE_KEY = 'ww2-save-v2';
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 10.7';
+export const GAME_VERSION = 'Round 10.7.1';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;

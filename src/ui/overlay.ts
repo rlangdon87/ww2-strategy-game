@@ -15,6 +15,14 @@ export function sinceLive(ui: UI): boolean {
 
 const short = (name: string) => name.replace(/ (Corps|Division|Panzer Corps)$/, (m) => (m === ' Panzer Corps' ? ' Panzer' : ''));
 
+// Where the "was here" ghosts sit (square and words), so city labels keep clear of them.
+export function ghostBoxes(ui: UI): { x0: number; x1: number; y0: number; y1: number }[] {
+  const s = report(ui)?.since;
+  if (!ui.world || !sinceLive(ui) || !s || ui.replay) return [];
+  const g = geo(ui.world), c = g.km * 0.74;
+  return s.ghosts.map((gh) => { const [x, y] = g.center(gh.hex); const tw = `${short(gh.name)} was here`.length * 2.3 * 0.58; return { x0: x - c / 2, x1: x + c / 2 + 0.8 + tw, y0: y - c / 2, y1: y + c / 2 }; });
+}
+
 export function renderClarityLayer(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   const g = geo(world);

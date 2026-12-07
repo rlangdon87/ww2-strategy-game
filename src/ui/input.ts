@@ -535,6 +535,21 @@ export function handleAction(ui: UI, action: string, el: Element) {
       ui.centerOn = u.hex;
       return;
     }
+    case 'tip': {
+      // The action bar's suggested move (tips.ts): pick the unit and keep its arrow lit, or open the attack.
+      if (!game || !world || game.side !== viewer(game) || game.gameOver) return;
+      const foe = game.units.find((x) => x.id === attr('foe') && x.onMap);
+      if (foe && game.phase === 'combat') {
+        const eligible = eligibleAttackers(world, game, foe);
+        if (eligible.length) { ui.target = foe.id; ui.attackers = new Set(eligible.map((u) => u.id)); ui.attackStyle = null; ui.lastOutcome = null; ui.centerOn = foe.hex; }
+        return;
+      }
+      const u = game.units.find((x) => x.id === attr('unit') && x.onMap);
+      if (!u) return;
+      ui.group.clear(); ui.target = null; ui.selected = u.id; ui.centerOn = u.hex;
+      ui.hlPin = attr('key') ?? null;
+      return;
+    }
     case 'focus-hex': { const h = attr('hex')?.split(',').map(Number) as Hex | undefined; if (h) { ui.centerOn = h; ui.showHex = h; } return; }
     case 'next-unit': if (game && world && game.side === viewer(game)) nextUnit(ui); return;
     case 'hold': {
@@ -934,6 +949,7 @@ export function clickHex(ui: UI, hex: Hex) {
     if (moveUnit(world, game, sel.id, hex)) {
       play(moveCue(world, sel.type));
       pushUndo(ui, before, `the move of ${sel.name}`);
+      if (ui.hlPin?.startsWith(`mv:${sel.id}@`)) ui.hlPin = null; // the suggested move is made (or changed)
       const moved = game.units.find((u) => u.id === sel.id)!;
       if (moved.movesLeft === 0) ui.selected = null;
       const warn = attackWarning(world, game, moved);

@@ -1,28 +1,29 @@
 // The Orders panel as a hand of picture tiles (round 10.5c, M1). Each tile: art, name, an effect pictogram and
 // its cost as gold dots. Hover a tile and the map shows where the order would act; tap pins it and opens a
 // one-line card with the button. The full rules text sits behind "full rules".
-import { availableInitiatives, orderCost } from '../engine/game';
+import { availableInitiatives, initiativeTargets, orderCost } from '../engine/game';
 import type { GameState, Initiative } from '../engine/types';
 import { type UI, dateOf, sideName, viewer } from './core';
 import { ic } from './glyphs';
 import { hqPips } from './hq';
 import { orderIcon } from './focus';
 
-const frac = (x: number) => (x === 0.5 ? '½' : Math.abs(x - 1 / 3) < 0.02 ? '⅓' : Math.abs(x - 2 / 3) < 0.02 ? '⅔' : x === 0.25 ? '¼' : `${Math.round(x * 100)}%`);
+// Chances as words a newcomer reads at a glance: "1 in 3", not ⅓.
+const frac = (x: number) => (x === 0.5 ? '1 in 2' : Math.abs(x - 1 / 3) < 0.02 ? '1 in 3' : Math.abs(x - 2 / 3) < 0.02 ? '2 in 3' : x === 0.25 ? '1 in 4' : `${Math.round(x * 100)}%`);
 
-// The pictogram line under a tile's name: icons and numbers, two or three words at most.
+// The line under a tile's name: one icon and a few plain words (the newcomer found ◎1 ⊘½ ⊠⅓ cryptic).
 export function effectLine(i: Initiative): string {
   switch (i.effect) {
-    case 'airStrike': return `${ic('aim', 12)}1 ${ic('sword', 12)}½${i.stepLossChance ? ` ${ic('die', 12)}${frac(i.stepLossChance)} −1` : ''}`;
-    case 'focus': return `${ic('pip', 12)}ring ${ic('die', 12)}odds +${i.bonus ?? 1}`;
-    case 'forcedMarch': return `${ic('tank', 12)}+${i.bonus ?? 2} moves`;
-    case 'paratroopers': return `${i.range ?? 3} hexes ${ic('flag', 12)}drop`;
-    case 'buildBridge': return `${ic('bridge', 12)}rivers · stays`;
-    case 'fighterCover': return `${ic('shield', 12)}${i.range ?? 3} hexes · ${frac(i.interceptChance ?? 0.5)}`;
-    case 'digIn': return `${ic('shield', 12)}odds −${i.bonus ?? 1}`;
-    case 'rail': return `${ic('train', 12)}${i.range ?? 8} hexes`;
-    case 'blowBridges': return `${ic('boom', 12)}bridges`;
-    case 'evacuate': return `${ic('ship', 12)}port`;
+    case 'airStrike': return `${ic('aim', 12)}1 enemy: odds +1, half attack${i.stepLossChance ? `, ${frac(i.stepLossChance)} loses a step` : ''}`;
+    case 'focus': return `${ic('star', 12)}one hex: odds +${i.bonus ?? 1}`;
+    case 'forcedMarch': return `${ic('tank', 12)}tanks +${i.bonus ?? 2} moves`;
+    case 'paratroopers': return `${ic('chute', 12)}drop up to ${i.range ?? 3} hexes away`;
+    case 'buildBridge': return `${ic('bridge', 12)}bridge for tanks, stays`;
+    case 'fighterCover': return `${ic('shield', 12)}guards ${i.range ?? 3} hexes, stops ${frac(i.interceptChance ?? 0.5)}`;
+    case 'digIn': return `${ic('shield', 12)}attacks on it: odds −${i.bonus ?? 1}`;
+    case 'rail': return `${ic('train', 12)}one unit, ${i.range ?? 8} hexes by rail`;
+    case 'blowBridges': return `${ic('boom', 12)}blow the bridges by a unit`;
+    case 'evacuate': return `${ic('ship', 12)}ship out from a port`;
     default: return '';
   }
 }
@@ -30,7 +31,7 @@ export function effectLine(i: Initiative): string {
 // One plain line on the pinned card.
 export function orderLine(i: Initiative): string {
   switch (i.effect) {
-    case 'airStrike': return `Hits one enemy you can see: half attack until your next turn${i.stepLossChance ? `, ${frac(i.stepLossChance)} chance it loses a step` : ''}.`;
+    case 'airStrike': return `Hits one enemy you can see. Until your next turn, attacks on it are 1 step better and it attacks at half strength${i.stepLossChance ? `; ${frac(i.stepLossChance)} times it also loses a step` : ''}.`;
     case 'focus': return `Your attacks on and beside one hex get odds ${i.bonus ?? 1} step better this turn.`;
     case 'forcedMarch': return `Tanks and motorised units get ${i.bonus ?? 2} extra moves this turn.`;
     case 'paratroopers': return `Drops an airborne unit on empty enemy ground within ${i.range ?? 3} hexes of your units.`;
@@ -42,6 +43,12 @@ export function orderLine(i: Initiative): string {
     case 'evacuate': return 'Ships take off your units in and beside a port you hold.';
     default: return i.description;
   }
+}
+
+// A price raised by recent use, said on the tile rather than only in a tooltip.
+function heatNote(game: GameState, i: Initiative): string {
+  const extra = orderCost(game, i) - i.cost;
+  return extra > 0 && (game.orderHeat?.[i.id]?.level ?? 0) > 0 ? `<span class="ot-heat">${ic('warn', 11)}+${extra}: used last turn</span>` : '';
 }
 
 // Cost as gold dots, or a FREE tag when the plan or a card made it free.
@@ -68,7 +75,7 @@ export function renderOrdersHand(ui: UI): string {
     const once = i.oncePerGame ? '<span class="ot-once">once</span>' : '';
     return `<button class="otile ${canPlay ? '' : 'off'} ${pinId === i.id ? 'pinned' : ''}" data-action="order-tile" data-ini="${i.id}" data-hl="order:${i.id}" title="${canPlay ? '' : `${reason}. `}${i.name}: ${orderLine(i).replace(/"/g, '&quot;')}">
       <span class="ot-art">${ic(orderIcon(i), 24)}</span>${costPips(game, i)}${once}
-      <b class="ot-name">${i.name}</b><span class="ot-fx">${effectLine(i)}</span></button>`;
+      <b class="ot-name">${i.name}</b><span class="ot-fx">${effectLine(i)}</span>${heatNote(game, i)}</button>`;
   }).join('');
   const pinned = pinId ? list.find((x) => x.initiative.id === pinId) : undefined;
   return `<div class="card orders" data-budget="45" data-panel="orders">
@@ -81,10 +88,11 @@ export function renderOrdersHand(ui: UI): string {
 function pinnedCard(ui: UI, i: Initiative, canPlay: boolean, reason?: string): string {
   const targeting = ui.targeting === i.id;
   const c = orderCost(ui.game!, i);
+  const noTargets = targeting && i.target !== 'none' && initiativeTargets(ui.world!, ui.game!, i).length === 0;
   return `<div class="ocard">
     <div class="oc-h">${ic(orderIcon(i), 16)} <b>${i.name}</b><span class="muted">${c ? `${c} pt` : 'free'}</span></div>
     <div class="small">${orderLine(i)}</div>
-    ${targeting ? `<div class="small hot-line">${ic('aim', 13)} Click a purple hex on the map</div>` : canPlay ? '' : `<div class="small warn-soft">${reason}</div>`}
+    ${targeting ? (noTargets ? `<div class="small warn-soft">${ic('warn', 13)} Nowhere to use it right now${i.effect === 'buildBridge' ? ': no unbridged river beside your units' : ''}.</div>` : `<div class="small hot-line">${ic('aim', 13)} Click a purple hex on the map</div>`) : canPlay ? '' : `<div class="small warn-soft">${ic('warn', 13)} ${reason}</div>`}
     <div class="row">${targeting ? '<button data-action="cancel-target">Cancel</button>' : canPlay ? `<button class="primary" data-action="play" data-ini="${i.id}">${i.target === 'none' ? 'Play' : 'Choose target'}</button>` : ''}
       <details class="full-rules"><summary class="small">full rules</summary><div class="small muted">${i.description}</div></details></div>
   </div>`;

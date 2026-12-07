@@ -27,9 +27,10 @@ import { canRestart, turnsBack } from './turns';
 import { advanceGuide, afterRender as afterGuide, isGuided, renderGuideEnd } from './guide';
 import { frontTurn } from './verdict';
 import { renderCabinet } from './medals';
-import { animateTug, noteTug, renderAdvice, renderAimStrip, renderGoal, renderTug } from './aim';
+import { animateTug, noteTug, projectText, renderAdvice, renderAimStrip, renderGoal, renderTug } from './aim';
 import { renderOrdersHand } from './orders';
 import { renderPlanner, renderResult, shortName, typeIcon } from './combat-ui';
+import { phaseTip, tipChip } from './tips';
 import { drawFocus } from './focus';
 import { firstUseTurn, ic } from './glyphs';
 import { type Bus, cueFrame, getBusVolume, getVolume, isMuted } from './sfx';
@@ -367,6 +368,7 @@ export function renderScore(ui: UI): string {
   return `<div class="card"><div class="card-h">Score ${sc.total >= 0 ? '+' : ''}${sc.total} <button class="link" data-action="score">close</button></div>
     <table class="obj">${scoreRows(world, game).map((r) => scoreRowHtml(r, viewer(game))).join('')}</table>
     <div class="small"><b>${pace}</b></div>
+    ${projectText(world, game, ui.trail) ? `<div class="small">${projectText(world, game, ui.trail)}</div>` : ''}
     <div class="small muted">Germany wins at +${s.germanVictoryAt} or more, the Allies at +${s.alliedVictoryAt} or less, counted after turn ${world.scenario.turns}.</div></div>`;
 }
 
@@ -560,12 +562,15 @@ export function hint(ui: UI): string {
     const n = rc.toAct.length;
     const risk = mine.filter((u) => danger(world, game, u)).length;
     const cut = mine.filter((u) => !u.inSupply).length;
-    const say = game.phase === 'move' ? 'Click a unit, then a gold hex.' : 'Tanks that did not attack move again.';
+    const tip = phaseTip(ui);
+    // From turn 2 a named move replaces the how-to line (turn 1 shows both).
+    const say = tip && game.turn > 1 ? tipChip(tip) : `${game.phase === 'move' ? 'Click a unit, then a gold hex.' : 'Tanks that did not attack move again.'}${tip ? ` ${tipChip(tip)}` : ''}`;
     return `${stuckChip || say} ${n ? chip('act', 'advance', `${n} to act`, `${n} unit${n > 1 ? 's' : ''} still to act. Tab: next unit.`) : chip('good', 'check', 'all acted', 'All your units have acted.')}${risk ? chip('bad', 'warn', `${risk}`, `${risk} unit${risk > 1 ? 's are' : ' is'} in danger (purple ${game.phase === 'exploit' ? 'ring' : 'dot'})`) : ''}${cut ? chip('bad', 'cut', `${cut}`, `${cut} unit${cut > 1 ? 's are' : ' is'} out of supply (red dot): click one to see why`) : ''}`;
   }
   if (stuckChip) return stuckChip;
   const t = liveUnits(game, enemyOf(viewer(game))).filter((e) => seen.has(e.id) && eligibleAttackers(world, game, e).length).length;
-  return t ? `Click a red-outlined enemy to attack. ${chip('act', 'sword', `${t} in reach`, `${t} enemy unit${t > 1 ? 's are' : ' is'} in reach`)}` : 'No enemy units are in reach.';
+  const best = t ? phaseTip(ui) : null;
+  return t ? `${best && game.turn > 1 ? tipChip(best, 'Best') : 'Click a red-outlined enemy to attack.'} ${chip('act', 'sword', `${t} in reach`, `${t} enemy unit${t > 1 ? 's are' : ' is'} in reach`)}${best && game.turn === 1 ? ` ${tipChip(best, 'Best')}` : ''}` : 'No enemy units are in reach.';
 }
 
 // The stuck reason in a few words (the full sentence is the chip's tooltip, and shows on tap).
@@ -752,7 +757,7 @@ export function renderSince(ui: UI): string {
   if (s.lesson && !(s as { noted?: boolean }).noted) { noteLessonShown(s.lesson); (s as { noted?: boolean }).noted = true; }
   const steps = buildReplay(world, game, s.side, rep.logFrom, rep.moves, visibleIds(ui), rep.snap);
   return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ` · ${s.toDate}`}</div>
-    <div class="since-score"><b>${scoreWord}${change}</b>${tone ? ` <span class="fy ${tone}">${tone === 'good' ? 'good' : 'bad'} for you</span>` : ''}${isGuided(ui) ? '' : `<div class="small muted">in the enemy's turn · ${need}</div>`}</div>
+    <div class="since-score"><b>${scoreWord}${change}</b>${tone ? ` <span class="fy ${tone}">${tone === 'good' ? 'good' : 'bad'} for you</span>` : ''}${isGuided(ui) ? '' : `<div class="small muted">in the enemy's turn · ${need}</div>`}${projectText(world, game, ui.trail) ? `<div class="small since-proj">${projectText(world, game, ui.trail)}</div>` : ''}</div>
     <ol class="since-lines">${s.lines.map((l) => `<li class="${l.tone}">${l.n ? `<span class="pin-n ${l.tone}">${l.n}</span>` : '<span class="pin-n none">·</span>'}<div><b>${l.title}</b>${l.text ? ` · ${glossify(l.text)}` : ''}</div>${l.cost ? `<span class="cost-n ${l.cost < 0 ? 'bad' : 'good'}">${fmtPts(l.cost)}</span>` : ''}</li>`).join('')}</ol>
     ${s.extra.length ? `<div class="small muted">Also: ${s.extra.join('; ')}.</div>` : ''}
     ${s.lesson ? `<div class="lesson">💡 <b>Lesson:</b> ${LESSON_TEXT[s.lesson]} <span class="muted">(This fades once you have avoided it twice.)</span></div>` : ''}
