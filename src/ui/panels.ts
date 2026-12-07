@@ -40,7 +40,8 @@ export { townName };
 import { mouse, placeStatus } from './input';
 import { INTENT } from '../engine/arrows';
 import { danger, earlyOpen, movesNote, reachMark, renderEurope, renderMap, unitBadges } from './map';
-import { objText, renderBriefing, renderCard, renderGameOver, renderHandoff, renderHowTo, renderPlanPick, renderReport, renderStart } from './screens';
+import { serviceLine } from './service';
+import { objMet, objPlaces, objText, objVerb, renderBriefing, renderCard, renderGameOver, renderHandoff, renderHowTo, renderPlanPick, renderReport, renderStart } from './screens';
 export { renderReport };
 // ---------- guided first battle ----------
 export interface CoachStep { title: string; text: string; done?: (g: GameState) => boolean; manual?: boolean; spot?: string }
@@ -198,15 +199,15 @@ export function aimOf(world: World, game: GameState, me: Side): Aim {
     return !!u && u.side === me && u.inSupply;
   };
   const missing = o.hold.filter((n) => !holds(n));
-  const ok = o.any ? missing.length < o.hold.length : !missing.length;
+  const ok = objMet(o, holds);
   // A place you own but need a unit in (in supply) says so.
   const why = (n: string) => { const p = world.scenario.places.find((x) => x.name === n); return p && game.owners[hexKey(p.hex!)] === me ? `${n} (needs a unit in it, in supply)` : n; };
-  const list = o.hold.length > 1 ? `${o.hold.slice(0, -1).join(', ')} ${o.any ? 'or' : '+'} ${o.hold[o.hold.length - 1]}` : o.hold[0];
-  const when = o.atEndOfTurn === 'end' ? 'at the end' : `on ${dateOf(world, o.atEndOfTurn)}`;
+  const list = objPlaces(o, '+');
+  const when = o.reach ? (o.atEndOfTurn === 'end' ? 'by the end' : `by ${dateOf(world, o.atEndOfTurn)}`) : o.atEndOfTurn === 'end' ? 'at the end' : `on ${dateOf(world, o.atEndOfTurn)}`;
   const left = typeof o.atEndOfTurn === 'number' ? o.atEndOfTurn - game.turn : world.scenario.turns - game.turn;
   // Not holding it yet is normal early on: only call it off track when the deadline is this turn or next.
   const status = o.done === 'won' ? 'done' : o.done === 'failed' ? 'missed' : ok ? 'on' : left <= 1 ? 'off' : 'due';
-  return { left, places: list, when: o.atEndOfTurn === 'end' ? 'end' : dateOf(world, o.atEndOfTurn), pts: fmtPts(o.points), label: o.label, goal: `hold ${list}${o.supplied ? ' (in supply)' : ''} ${when} (${fmtPts(o.points)})`, status, missing: o.any && ok ? [] : missing.map(why) };
+  return { left, places: list, when: o.atEndOfTurn === 'end' ? 'end' : dateOf(world, o.atEndOfTurn), pts: fmtPts(o.points), label: o.label, goal: `${objVerb(o)} ${list}${o.supplied ? ' (in supply)' : ''} ${when} (${fmtPts(o.points)})`, status, missing: (o.any || o.count) && ok ? [] : missing.map(why) };
 }
 
 // The unit card sits beside the selected counter: to its left, or to its right near the left edge.
@@ -480,6 +481,7 @@ export function renderActionBar(ui: UI): string {
       <div class="ucard-n"><span><b>${n.a}</b> attack</span><span><b>${n.d}</b> defence</span><span><b>${n.m}</b> moves <i>${movesNote(world, game, sel, n.m)}</i></span></div>
       ${rcEntry && rcEntry.reason ? `<div class="uc-reason ${rcEntry.warn ? 'warn' : ''}">${{ act: '▸', hold: '✋', done: '✓', idle: '·' }[rcEntry.status]} ${rcEntry.reason}</div>` : ''}
       ${traits}
+      ${serviceLine(game, sel, viewer(game))}
       ${off.length ? `<div class="uc-off muted">${off.join(' · ')}</div>` : ''}
       <div class="uc-line">${sel.inSupply ? `<span class="ok">In supply</span>${type.exploits && !type.hq ? '<span class="muted"> · needs bridges to cross rivers</span>' : ''}` : `<b class="warn">Out of supply</b>${sel.turnsCutOff ? `, cut off ${sel.turnsCutOff} turn${sel.turnsCutOff > 1 ? 's' : ''}` : ''}: half attack and moves`}</div>
       <div class="uc-hover muted" data-note="${note.replace(/"/g, '&quot;')}">${note}</div>`;
@@ -838,7 +840,7 @@ function dueNotHeld(world: World, game: GameState, me: Side) {
     if (o.side !== me || o.done || o.atEndOfTurn !== game.turn) continue;
     const held = (n: string) => { const p = world.scenario.places.find((x) => x.name === n); if (!p || game.owners[hexKey(p.hex!)] !== me) return false; if (!o.supplied) return true; const u = unitAt(game, p.hex!); return !!u && u.side === me && u.inSupply; };
     const missing = o.hold.filter((n) => !held(n));
-    if (o.any ? missing.length === o.hold.length : missing.length) out.push({ label: o.label, missing, points: o.points });
+    if (!objMet(o, held)) out.push({ label: o.label, missing, points: o.points });
   }
   return out;
 }

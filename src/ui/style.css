@@ -1081,6 +1081,46 @@ svg.ic.gold { color: var(--accent); }
 .achip.no { opacity: .8; }
 .ot-heat { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 700; color: #f5c542; }
 
+/* ---------- Round 10.9: steady luck, challenge a friend, service records ---------- */
+.vchip.steady { background: #6b4f0e; color: #fff3cf; }
+.ichip.steady { border-color: #a07a1c; color: #e8c66a; display: inline-flex; align-items: center; gap: 3px; }
+.face.steadied { background: repeating-linear-gradient(135deg, #fff7dc 0 4px, #fdeeb8 4px 8px); color: #7a5a06; }
+.face.steadied span { text-decoration: line-through; }
+.steady-why { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #e8c66a; margin: 4px 0; }
+#hl-layer .luck-pill.steady rect { stroke: #e0a526; stroke-width: .35; }
+.uc-service { font-size: 12px; color: #cbd5e1; margin-top: 3px; }
+.best-unit { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin: 10px 0; background: rgba(224, 165, 38, .06); }
+.best-unit .bu-medal { color: var(--accent); font-size: 20px; line-height: 1; }
+.best-unit .bu-h { font-size: 14px; }
+.invite { border: 1px solid #a07a1c; border-left: 4px solid var(--accent); border-radius: 10px; padding: 10px 14px; margin: 0 0 12px; background: rgba(224, 165, 38, .07); }
+.invite .card-h { justify-content: flex-start; gap: 6px; color: var(--accent); }
+.goal-vs { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #e8c66a; margin-top: 4px; }
+.brief-vs { border-left: 3px solid var(--accent); padding: 4px 10px; background: rgba(224, 165, 38, .07); border-radius: 0 8px 8px 0; }
+.invite p { margin: 6px 0; font-size: 14px; }
+.vs-card { --you: #d28e05; --friend: #338ced; border: 1px solid var(--line); border-left: 4px solid var(--muted); border-radius: 10px; padding: 12px 14px 10px; margin: 10px 0 14px; background: rgba(255, 255, 255, .03); }
+.vs-card.vs-won { border-left-color: var(--good); }
+.vs-card.vs-lost { border-left-color: var(--bad); }
+.vs-h { display: flex; gap: 10px; align-items: center; }
+.vs-head { font-size: 19px; font-weight: 700; line-height: 1.2; }
+.vs-scores { display: flex; gap: 12px; margin: 10px 0 4px; }
+.vs-s { display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; border-radius: 8px; background: rgba(255, 255, 255, .05); border-top: 3px solid var(--you); }
+.vs-s.friend { border-top: 3px dashed var(--friend); }
+.vs-s span { font-size: 12px; color: var(--muted); }
+.vs-s b { font-size: 20px; }
+.vs-s i { font-style: normal; font-size: 11px; color: var(--muted); }
+.vs-chart { width: 100%; height: auto; overflow: visible; display: block; margin: 6px 0 4px; }
+.vs-zero { stroke: var(--line); stroke-width: 1px; }
+.vs-line { fill: none; stroke-width: 2px; stroke-linejoin: round; }
+.vs-line.you { stroke: var(--you); }
+.vs-line.friend { stroke: var(--friend); stroke-dasharray: 6 4; }
+.vs-pt circle { stroke: var(--panel); stroke-width: 2px; }
+.vs-pt.you circle { fill: var(--you); }
+.vs-pt.friend circle { fill: var(--friend); }
+.vs-pt circle.hit { fill: transparent; stroke: none; }
+.vs-end { font-size: 12px; font-weight: 700; fill: var(--text); }
+.ch-link { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.ch-link input { font: inherit; font-size: 12px; color: var(--text); background: #111820; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; }
+
 /* ---------- Phone layout (fan feature S2): the map gets the screen ----------
    Top bar one line (date, turn, victory knob, Menu); panels behind one "Panels" chip that opens a bottom sheet
    (40% high, or 85% from its handle; a map tap closes it); 44 px map buttons; a 48 px main button. */

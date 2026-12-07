@@ -12,7 +12,7 @@ import { type World, edgeKey, enemyOf, liveUnits, placeAt, terrainAt, unbridgedR
 import { type UI, geo, hexPoints, viewer, visibleIds } from './core';
 import { mapGlyph } from './glyphs';
 import { hqMoveSvg } from './hq';
-import { FACE_WORD, luckOf } from './combat-ui';
+import { FACE_WORD, luckOf, steadyFor } from './combat-ui';
 
 // ---------- what a highlight shows ----------
 export interface FocusStep { n: number; icon: string; label: string; hexes: Hex[]; units: string[]; ini?: string; enemy?: string }
@@ -24,7 +24,7 @@ export interface Focus {
   edges: string[]; // river edges a pontoon would bridge (gold)
   rings: { hex: Hex; r: number; kind: 'focus' | 'cover' }[]; // Schwerpunkt ring, fighter cover circle
   dim: boolean;
-  odds?: { at: Hex; label: string; faces: string[]; joiners: string[] };
+  odds?: { at: Hex; label: string; faces: string[]; joiners: string[]; steady?: boolean };
   extra?: string; // ready-made SVG (the HQ's supply line if moved)
 }
 const empty = (): Focus => ({ targets: [], units: [], steps: [], marks: [], edges: [], rings: [], dim: false });
@@ -273,7 +273,7 @@ export function focusFor(ui: UI, key: string): Focus | null {
     if (!foe || !visibleIds(ui).has(foe.id)) return null;
     const r = oddsIfAllJoin(world, game, foe, me);
     if (!r) return null;
-    f.odds = { at: foe.hex, label: r.p.columnLabel, faces: r.p.faces, joiners: r.joiners };
+    f.odds = { at: foe.hex, label: r.p.columnLabel, faces: r.p.faces, joiners: r.joiners, steady: steadyFor(r.p, game, me).sure };
     f.units = r.joiners;
     return f;
   }
@@ -451,18 +451,19 @@ export function focusSvg(ui: UI, f: Focus): string {
       o.push(`<line class="hl-link" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`);
     }
     o.push(oddsBadge(x + g.R * 0.15, y - g.R * 1.05, g.R, f.odds.label, f.odds.faces));
-    o.push(luckPill(x + g.R * 0.15, y - g.R * 0.32, g.R, f.odds.faces));
+    o.push(luckPill(x + g.R * 0.15, y - g.R * 0.32, g.R, f.odds.faces, f.odds.steady));
   }
   if (o.length) o.unshift('<defs><marker id="hl-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e0a526"/></marker></defs>');
   return o.join('');
 }
 
 // Under the odds badge: the likely result and the worst case, in two or three words each.
-function luckPill(cx: number, cy: number, R: number, faces: string[]): string {
-  const l = luckOf(faces);
-  const text = `likely ${FACE_WORD[l.likely]}${l.worst !== l.likely ? ` · worst ${FACE_WORD[l.worst]}` : ''}`;
+function luckPill(cx: number, cy: number, R: number, faces: string[], steady = false): string {
+  // Steady luck covering this attack: no roll fails, so the worst case is the worst good result.
+  const l = luckOf(steady ? faces.filter((x) => x !== 'AL' && x !== 'NE') : faces);
+  const text = `${steady ? "can't fail · " : ''}likely ${FACE_WORD[l.likely]}${l.worst !== l.likely ? ` · worst ${FACE_WORD[l.worst]}` : ''}`;
   const w = R * (0.6 + text.length * 0.23), h = R * 0.56;
-  return `<g class="luck-pill ${l.worst === 'AL' ? 'risk' : ''}"><rect x="${(cx - w / 2).toFixed(2)}" y="${(cy - h / 2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(h / 2).toFixed(2)}"/><text x="${cx.toFixed(2)}" y="${(cy + R * 0.12).toFixed(2)}" style="font-size:${(R * 0.36).toFixed(2)}px">${text}</text></g>`;
+  return `<g class="luck-pill ${l.worst === 'AL' ? 'risk' : ''}${steady ? ' steady' : ''}"><rect x="${(cx - w / 2).toFixed(2)}" y="${(cy - h / 2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(h / 2).toFixed(2)}"/><text x="${cx.toFixed(2)}" y="${(cy + R * 0.12).toFixed(2)}" style="font-size:${(R * 0.36).toFixed(2)}px">${text}</text></g>`;
 }
 
 // A dark pill with a six-slice die ring (filled = a good roll, empty = nothing, thin red = you lose strength).
