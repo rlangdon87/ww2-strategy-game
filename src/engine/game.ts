@@ -5,8 +5,9 @@ import { reachableHexes, unitMaxMoves } from './movement';
 import { suppliedHexes, updateSupply } from './supply';
 import { coolOrders } from './initiatives';
 import type { AttackStyle, GameOptions, GameState, Side, Unit } from './types';
+import { unitStat } from './stats';
 import { revealContacts, wearAndRefit } from './tactics';
-import { type World, enemyOf, liveUnits, placeAt, terrainAt, unitAt } from './world';
+import { type World, enemyOf, liveUnits, placeAt, riverBetween, terrainAt, unitAt } from './world';
 
 // plans: each side's opening plan id, or 'auto' for the computer's pick. Missing: the historical plan.
 // options: start-screen options (steady luck defaults to on for Easy). The same seed, plans, options and player
@@ -51,6 +52,8 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
     bridgesBuilt: [],
     ai,
     seed,
+    ordersUsed: {},
+    unitStats: {},
     options: { ...options, steadyLuck: options?.steadyLuck ?? ai?.difficulty === 'easy' },
   };
   if (scenario.plans) {
@@ -198,9 +201,23 @@ function checkSurrenders(world: World, state: GameState): void {
   }
 }
 
+// ---------- unit service records (round 11b) ----------
+export { unitStat } from './stats';
+
+// Brings a game saved by an older version up to the current shape (missing optional fields filled in). Safe to call
+// on any game; returns the same object.
+export function upgradeState(state: GameState): GameState {
+  state.unitStats ??= {};
+  state.ordersUsed ??= {};
+  state.options ??= {};
+  return state;
+}
+
 function updateOwnership(world: World, state: GameState, u: Unit): void {
   const place = placeAt(world, u.hex);
   if (place && state.owners[hexKey(place.hex!)] !== u.side) {
+    const rec = unitStat(state, u.id);
+    if (!rec.cities.includes(place.name)) rec.cities.push(place.name);
     state.owners[hexKey(place.hex!)] = u.side;
     (state.captured ??= {})[hexKey(place.hex!)] = state.turn;
     const back = place.owner === u.side;
@@ -281,6 +298,7 @@ export function moveUnit(world: World, state: GameState, unitId: string, to: Hex
   const target = reachableHexes(world, state, u).get(hexKey(to));
   if (!target) return false;
   u.hexesMoved = (u.hexesMoved ?? 0) + distance(u.hex, to);
+  if (target.crossings) unitStat(state, u.id).crossings += target.crossings;
   delete u.preparing;
   u.hex = [...to] as Hex;
   u.movesLeft = Math.max(0, u.movesLeft - target.cost);
@@ -310,6 +328,7 @@ export function advanceAfterCombat(world: World, state: GameState, unitId: strin
   const u = state.units.find((x) => x.id === unitId);
   if (!u || u.side !== state.side || unitAt(state, hex) || distance(u.hex, hex) !== 1) return false;
   if (world.rules.unitTypes[u.type].movement === 0) return false;
+  if (riverBetween(world, u.hex, hex)) unitStat(state, u.id).crossings++;
   u.hex = [...hex] as Hex;
   u.moved = true;
   u.advanced = true;

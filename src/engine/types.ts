@@ -322,6 +322,11 @@ export interface LogEntry {
   text: string;
 }
 
+// A unit's service record (round 11b): attacks it took part in, how many hurt or moved the defender, the enemy steps
+// those attacks cost (each attacker is credited with the whole attack), its own steps lost in combat, the places it
+// captured (names, first capture each) and the rivers it crossed.
+export interface UnitStats { attacks: number; wins: number; stepsDealt: number; stepsLost: number; cities: string[]; crossings: number }
+
 // Game options chosen on the start screen (round 11b).
 export interface GameOptions {
   steadyLuck?: boolean; // a side's attack at 4+ good results in 6 can't fail twice running (default: on for Easy)
@@ -379,5 +384,6 @@ export interface GameState {
   rngCount?: Record<string, number>; // draws taken so far from each stream ("german:combat" ...)
   luckStreak?: Partial<Record<Side, number>>; // steady luck: good-odds attacks in a row that failed
   ordersUsed?: Record<string, number>; // initiative id -> times played this game
-  scriptRolls?: number[]; // indexes of scenario.script.rolls already used // one char per hex (row * cols + col): g german, a allied, - none
+  scriptRolls?: number[]; // indexes of scenario.script.rolls already used
+  unitStats?: Record<string, UnitStats>; // unit id -> its service record (older saves: missing, read as {}) // one char per hex (row * cols + col): g german, a allied, - none
 }

@@ -1,6 +1,7 @@
 import { type Hex, areAdjacent, hexKey, neighbors } from './hex';
 import { cannotAttack, columnMods, focusBonus } from './plans';
 import { drawRandom } from './rng';
+import { unitStat } from './stats';
 import type { AttackStyle, CombatResult, GameState, Side, Unit } from './types';
 import { type ArmsSlots, wornOut, armsSlots, canStandFast, closeTerrain, delayedAttacker, fuelSpent, hasFirePlan, hasTrait, orderKnown, preparedBy, reveal, shakeAround, tr, traitsKnown } from './tactics';
 import { distance } from './hex';
@@ -339,6 +340,7 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
   const T = tr(world);
   const raw: CombatResult = style === 'probe' ? T.probeTable[roll - 1] : world.rules.combat.table[preview.column][roll - 1];
   const startHex: Hex = [...defender.hex] as Hex;
+  const stepsBefore = new Map([...attackers, defender].map((u) => [u.id, u.onMap ? u.steps : 0]));
   for (const a of attackers) { a.hasAttacked = true; a.moved = true; delete a.preparing; }
   // The attack shows the defender's character and orders. A probe doesn't trigger the reserve.
   const reserve = style === 'probe' ? undefined : reserveFor(world, state, defender);
@@ -430,6 +432,17 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
   const text = [headline, why ? `Why: ${why}${after.length ? `; ${after.join('; ')}` : ''}.` : after.length ? `${after.join('; ')}.` : '', `${rollText}${style === 'probe' ? found : ''}`]
     .filter(Boolean).join(' ');
   recordBattle(state, attackers[0].side, style, preview.modifiers, roll);
+  // Service records: attacks, wins and steps dealt for each attacker; steps lost on both sides.
+  const lost = (u: Unit) => Math.max(0, stepsBefore.get(u.id)! - (u.onMap ? u.steps : 0));
+  const dealt = lost(defender);
+  for (const a of attackers) {
+    const rec = unitStat(state, a.id);
+    rec.attacks++;
+    if (result !== 'AL' && result !== 'NE') rec.wins++;
+    rec.stepsDealt += dealt;
+    rec.stepsLost += lost(a);
+  }
+  unitStat(state, defender.id).stepsLost += dealt;
   return { roll, result, preview, hexVacated: vacated, text: steadied ? `${text} Steady luck: the last good-odds attack failed, so this one couldn't.` : text, headline, why, style, ...(steadied ? { steadied } : {}), ...(scripted !== undefined ? { scripted: true } : {}) };
 }
 

@@ -5,8 +5,9 @@ import { suppliedHexes } from './supply';
 import { type World, enemyOf, enemyZone, liveUnits, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
 // Every hex a unit can reach this phase, with the movement points it would cost.
-export function reachableHexes(world: World, state: GameState, unit: Unit): Map<string, { hex: Hex; cost: number }> {
-  const result = new Map<string, { hex: Hex; cost: number }>();
+// crossings: river edges crossed on the cheapest route there (for the unit's service record).
+export function reachableHexes(world: World, state: GameState, unit: Unit): Map<string, { hex: Hex; cost: number; crossings?: number }> {
+  const result = new Map<string, { hex: Hex; cost: number; crossings?: number }>();
   const zone = enemyZone(world, state, unit.side);
   const budget = unit.movesLeft;
   // Rail reserves: before moving, the unit may go to any empty supplied hex away from the enemy.
@@ -29,11 +30,11 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
   const breakout = ((state.phase === 'exploit' && !!mv.exploitZocBreakout) || (state.phase === 'move' && !!mv.moveZocBreakout && quick)) && !!world.rules.unitTypes[unit.type].armour;
   const zoneCount = breakout ? enemyZoneCount(world, state, unit.side) : undefined;
   const best = new Map<string, number>([[startKey, 0]]);
-  const queue: { hex: Hex; cost: number }[] = [{ hex: unit.hex, cost: 0 }];
+  const queue: { hex: Hex; cost: number; rivers: number }[] = [{ hex: unit.hex, cost: 0, rivers: 0 }];
 
   while (queue.length) {
     queue.sort((a, b) => a.cost - b.cost);
-    const { hex, cost } = queue.shift()!;
+    const { hex, cost, rivers } = queue.shift()!;
     const key = hexKey(hex);
     // A unit that enters an enemy zone must stop there (unless it is breaking out through a thin screen).
     if (key !== startKey && zone.has(key) && !(zoneCount && (zoneCount.get(key) ?? 0) <= 1)) continue;
@@ -46,7 +47,8 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
       const t = terrainAt(world, next);
       if (t.impassable) continue;
       let stepCost = t.moveCost;
-      if (riverBetween(world, hex, next) && unbridgedRiver(world, state, hex, next)) {
+      const river = riverBetween(world, hex, next);
+      if (river && unbridgedRiver(world, state, hex, next)) {
         // Tanks and trucks need a bridge; infantry can cross in boats, slowly.
         if (world.rules.river.mechanizedNeedBridge && world.rules.unitTypes[unit.type].exploits) continue;
         stepCost += world.rules.river.crossCost;
@@ -59,8 +61,9 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
       if (!allowed) continue;
       if ((best.get(nextKey) ?? Infinity) <= total) continue;
       best.set(nextKey, total);
-      if (!occupant) result.set(nextKey, { hex: next, cost: Math.min(total, budget) });
-      queue.push({ hex: next, cost: total });
+      const crossed = rivers + (river ? 1 : 0);
+      if (!occupant) result.set(nextKey, { hex: next, cost: Math.min(total, budget), crossings: crossed });
+      queue.push({ hex: next, cost: total, rivers: crossed });
     }
   }
   return result;
