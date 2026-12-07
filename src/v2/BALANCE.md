@@ -20,6 +20,28 @@ Before, every campaign played out the same way. Now each one tells a different s
 June 1940 or hold into 1941, Barbarossa can stall at the border or reach Leningrad, and Libya changes hands in
 about a third of games.
 
+## Stalin's trust (politics step P2, December 2026)
+
+Stalin's trust in the pact is a fuse of three pips (`politics.trust` in `v2-start-1939.json`). It starts full. Each of
+these burns one pip, once, at the end of the season it happens: France beaten, German troops guarding Romania (the
+Guarantee Romania card), Molotov's price unanswered (a history event in autumn 1940 once France is beaten), armies
+gathered for the East (the Expand card), Bulgaria in the Axis, Yugoslavia signing the pact. A season in which Germany's
+deliveries are on time (the Deliveries card's first option, not suspended), the burn is spent without losing a pip.
+At one pip or none Stalin sends Germany 1 IP more a season, and the USSR defends at 75% strength in the season it is
+attacked instead of 50% (100% with no pips and the Warn Stalin flag, which the crisis cards will set).
+
+Starting at two pips, trust was at 0 when Germany attacked in 71% of campaigns: deliveries cover most of 1940, but
+the second year's card is often crowded out, so the 1941 burns all land. Starting full brings it into the target.
+
+| Measure (400 campaigns, seeds 1-400 / 401-800) | P1 | P2 | Target |
+| --- | --- | --- | --- |
+| Winner | Axis 37/37, Allies 44/42, draw 19/21 | Axis 36/35, Allies 44/42, draw 21/23 | each side 30-45% |
+| Trust when Germany attacks: 3 / 2 / 1 / 0 pips | | 18 / 11 / 28 / 44% and 19 / 9 / 24 / 48% | 0 pips in 20-50% |
+| Barbarossa in summer 1941 | 93% / 89% | 93% / 89% | over 85% |
+| Soviet regions taken (of 10); Moscow falls | 4.3; 13% | 4.2 / 4.4; 9% / 11% | about 5; Moscow holds |
+
+Card duels with the fuse in (300 seeds): Deliveries 44%, Guarantee Romania 51%, Stand down or expand 48%.
+
 ## Neutrals on a lean and the Balkan crises as history (politics step P1, December 2026)
 
 Spain, Turkey, Yugoslavia and Greece now lean between the sides (`politics` in `v2-start-1939.json`, `rules.politics`).
