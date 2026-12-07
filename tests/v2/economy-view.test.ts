@@ -46,7 +46,10 @@ function checkState(w: World, s: CampaignState): number {
   for (const id of activeMajors(s)) {
     for (const level of LEVELS) {
       const f = forecastIncome(w, s, id, level);
-      const view = { ...s, nations: { ...s.nations, [id]: { ...s.nations[id], mobilisation: level } } };
+      // A switch to total war pays half its gain in the first season (totalSince = this season).
+      const switching = level === 'total' && s.nations[id].mobilisation !== 'total';
+      const totalSince = switching ? s.turn : s.nations[id].totalSince;
+      const view = { ...s, nations: { ...s.nations, [id]: { ...s.nations[id], mobilisation: level, totalSince } } };
       expect(f.total, `${id} ${level} turn ${s.turn}`).toBe(incomeFor(view, w.map, w.rules, w.scenario, id).total);
       expect(f.lines.reduce((t, l) => t + l.value, 0), `${id} ${level} lines`).toBe(f.total);
       checks += 2;
@@ -105,20 +108,33 @@ describe.skipIf(!world)('economy view (E1)', () => {
     expect(forecastIncome(w, s, 'uk').lines.find((x) => x.id === 'imports')).toBeUndefined();
   });
 
-  it('shows the three mobilisation levels, and locks total war until a victory', () => {
+  it('shows the three mobilisation levels: no peace at war, total war ramps up and locks until a victory', () => {
     const s = clone(initialState(w.map, w.scenario, w.rules, 1));
+    const total = w.rules.mobilisation.total;
     const opts = mobilisationOptions(w, s, 'germany');
     expect(opts.map((o) => o.level)).toEqual(LEVELS);
     expect(opts.find((o) => o.current)!.change).toBe(0);
     expect(opts[0].total).toBeLessThan(opts[1].total);
     expect(opts[1].total).toBeLessThan(opts[2].total);
-    expect(opts[2].willCost).toBe(w.rules.mobilisation.total.willCost);
+    // Germany is at war: peace is gone.
+    expect(opts[0].allowed).toBe(false);
+    expect(opts[0].why).toContain('peace');
+    // Total war: half the gain in the first season, all of it after; resolve paid once on the switch.
+    expect(opts[2].later).toBeGreaterThan(opts[2].total);
+    expect(opts[2].total - opts[1].total).toBeLessThan(opts[2].later - opts[1].total);
+    expect(opts[2].willCostOnSwitch).toBe(total.willCostOnSwitch);
+    expect(opts[2].lostMajorExtraWill).toBe(total.lostMajorExtraWill);
+    expect(opts[1].willCostOnSwitch).toBe(0);
+    // Italy is neutral: every level is open.
+    expect(mobilisationOptions(w, s, 'italy').every((o) => o.allowed)).toBe(true);
     s.nations.germany.mobilisation = 'total';
+    s.nations.germany.totalSince = 1;
     s.flags['won:germany'] = false;
     const locked = mobilisationOptions(w, s, 'germany');
     expect(locked.filter((o) => !o.allowed).map((o) => o.level)).toEqual(['peace', 'war']);
+    expect(locked[2].willCostOnSwitch).toBe(0);
     s.flags['won:germany'] = true;
-    expect(mobilisationOptions(w, s, 'germany').every((o) => o.allowed)).toBe(true);
+    expect(mobilisationOptions(w, s, 'germany').filter((o) => !o.allowed).map((o) => o.level)).toEqual(['peace']);
   });
 
   it('puts the Axis far behind 1941 at the start, with ten seasons to go', () => {
@@ -146,7 +162,7 @@ describe.skipIf(!world)('economy view (E1)', () => {
           forecast[id] = forecastIncome(w, s, id, orders[side]?.mobilisation?.[id]).total;
         }
         // Cards played this season change it too: the card preview says by how much.
-        for (const { card, side } of cardsOnOffer(s)) {
+        for (const { card, side } of cardsOnOffer(w, s)) {
           const picked = orders[side]?.cards?.[card.id] ?? card.default;
           for (const [id, d] of Object.entries(previewCard(w, s, card.id).find((p) => p.option === picked)!.income)) forecast[id] += d;
         }

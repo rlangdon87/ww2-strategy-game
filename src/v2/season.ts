@@ -13,9 +13,9 @@ import { suppliedRegions } from './supply';
 import type { Rules } from './rules';
 import type { Scenario } from './scenario';
 import { applyEventOutcome, changeWill, conditionMet } from './events';
-import { cardsOnOffer, economySeasonStart, playCard, stepOccupation, type CardOffer } from './cards';
+import { cardsOnOffer, economySeasonEnd, economySeasonStart, majorSpent, playCard, type CardOffer } from './cards';
 import type {
-  Alignment, Attack, BattleOutcome, BattleReport, BattleRequest, CampaignState, Move, SeasonReport, Side, SideOrders, StrategicMap, Unit,
+  Alignment, Attack, BattleOutcome, BattleReport, BattleRequest, CampaignState, Move, ResultBand, SeasonReport, Side, SideOrders, StrategicMap, Unit,
 } from './types';
 
 export interface World {
@@ -66,7 +66,7 @@ class SeasonContext {
   run(orders: Orders): void {
     const { scenario } = this.world;
     // Cards are dealt on the state the players saw when they wrote their orders, before this season's events.
-    const offers = cardsOnOffer(this.state);
+    const offers = cardsOnOffer(this.world, this.state);
     this.fireEvents();
     this.report.events.push(...economySeasonStart(this.world, this.state));
     for (const side of ['axis', 'allies'] as Side[]) this.setMobilisation(side, orders[side]?.mobilisation);
@@ -81,7 +81,7 @@ class SeasonContext {
       this.attackAll(side, orders[side]?.attacks ?? []);
     }
     this.resolve();
-    stepOccupation(this.state);
+    this.report.events.push(...economySeasonEnd(this.world, this.state));
     this.state.reports.push(this.report);
     if (!this.state.over) this.state.turn += 1;
   }
@@ -107,9 +107,17 @@ class SeasonContext {
     for (const [id, level] of Object.entries(wanted ?? {})) {
       const n = this.state.nations[id];
       if (!n?.major || sideOf(this.state, id) !== side) { this.reject(`${id}: not yours to mobilise`); continue; }
-      if (!canChangeMobilisation(n.mobilisation, level, !!this.state.flags[`won:${id}`])) {
-        this.reject(`${n.name} can only step down from total war after a victory`);
+      if (!canChangeMobilisation(n.mobilisation, level, !!this.state.flags[`won:${id}`], n.alignment !== 'neutral')) {
+        this.reject(level === 'peace' ? `${n.name} is at war: peace is no longer a choice` : `${n.name} can only step down from total war after a victory`);
         continue;
+      }
+      if (level !== n.mobilisation) {
+        const cost = this.world.rules.mobilisation[level].willCostOnSwitch;
+        if (cost && level === 'total') {
+          this.changeWill(id, -cost);
+          this.report.events.push(`${n.name} goes over to total war.`);
+        }
+        if (level === 'total') n.totalSince = this.state.turn;
       }
       n.mobilisation = level;
     }
@@ -190,6 +198,8 @@ class SeasonContext {
       let major = a.major;
       if (major && majorsLeft <= 0) { this.reject(`major offensive on ${a.target}: no major offensives left, fought as a minor attack`); major = false; }
       const lead = a.units.map((id) => unitById(this.state, id)).find((u) => this.ownsUnit(side, u));
+      const spent = major && lead ? majorSpent(this.state, lead.nation) : undefined;
+      if (spent) { this.reject(`major offensive on ${a.target}: ${spent}, fought as a minor attack`); major = false; }
       if (major && lead && this.state.bans.some((b) => b.nation === lead.nation && b.region === a.target && b.untilTurn >= this.state.turn)) {
         this.reject(`major offensive on ${a.target}: not allowed after last season's defeat, fought as a minor attack`);
         major = false;
@@ -278,11 +288,7 @@ class SeasonContext {
       this.won.add(defenderNation);
       if (band === 'decisiveLoss' && a.major) s.bans.push({ nation: attackerNation, region: a.target, untilTurn: s.turn + 1 });
     }
-    if (a.major) {
-      const w = rules.combat.willLoss[band];
-      if (w.attacker) this.changeWill(attackerNation, -w.attacker);
-      if (w.defender) this.changeWill(defenderNation, -w.defender);
-    }
+    if (a.major) this.majorWill(attackerNation, defenderNation, band);
     this.report.battles.push(report);
     return true;
   }
@@ -346,9 +352,7 @@ class SeasonContext {
       report.notes.push(`${s.nations[n].name} divisions surrender in pockets`);
       this.changeWill(n, -w);
     }
-    const w = rules.combat.willLoss[out.band];
-    if (w.attacker) this.changeWill(attackerNation, -w.attacker);
-    if (w.defender) this.changeWill(defenderNation, -w.defender);
+    this.majorWill(attackerNation, defenderNation, out.band);
     if (out.band === 'decisiveLoss') s.bans.push({ nation: attackerNation, region: a.target, untilTurn: s.turn + 1 });
     for (const n of out.surrendered) {
       if (s.nations[n]?.status !== 'active') continue;
@@ -507,6 +511,18 @@ class SeasonContext {
   }
 
   // ---------- helpers ----------
+
+  /** Will lost to a Major offensive: by the result band, plus the total-war surcharge for the side that lost it. */
+  private majorWill(attackerNation: string, defenderNation: string, band: ResultBand): void {
+    const { rules } = this.world;
+    const w = rules.combat.willLoss[band];
+    const loser = isWin(band) ? defenderNation : attackerNation;
+    const extra = (n: string) => (n === loser && this.state.nations[n]?.mobilisation === 'total' ? rules.mobilisation.total.lostMajorExtraWill ?? 0 : 0);
+    const att = w.attacker + extra(attackerNation);
+    const def = w.defender + extra(defenderNation);
+    if (att) this.changeWill(attackerNation, -att);
+    if (def) this.changeWill(defenderNation, -def);
+  }
 
   private changeWill(id: string, delta: number): void {
     changeWill(this.state, id, delta);
