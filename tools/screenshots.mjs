@@ -815,8 +815,9 @@ await session('round13', desktop, [
       await b.click({ timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(300);
     }
-    for (let i = 0; i < 10 && !(await page.locator('.overlay.solid').count()); i++) {
-      await page.locator('[data-action="next"]:visible, [data-action="end-anyway"]:visible').first().click({ timeout: 3000 }).catch(() => {});
+    // Through the first player's turn: Next (pressed again when it asks to confirm), plus any card or note on the way.
+    for (let i = 0; i < 30 && !(await page.locator('.overlay.solid').count()); i++) {
+      await page.locator('[data-action="card-pick"]:visible, [data-action="end-anyway"]:visible, [data-action="next"]:visible, [data-action="close-overlay"]:visible, [data-action="since-ok"]:visible').first().click({ timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(500);
     }
     if (!(await page.locator('.overlay.solid').count())) { errors.push('round13: no pass-the-device cover after the first player ends the turn'); return; }
