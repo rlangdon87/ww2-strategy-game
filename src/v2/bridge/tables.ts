@@ -199,7 +199,8 @@ export function tableBattles(tables: Record<string, OutcomeTable>, templates: Te
     if (!th || !table?.cells.length) return null;
     const { cell, units, steps } = tableOdds(world, state, req, th, table, templates);
     const rows = rowsAfterSedan(cell, opts.sedanGrade?.(state, req));
-    const pick = battleSeed(state.seed, `auto:${state.turn}:${req.target}`) / 2147483647;
+    // battleSeed can be negative (a valid battle seed); read it as unsigned for a draw in [0, 1).
+    const pick = (battleSeed(state.seed, `auto:${state.turn}:${req.target}`) >>> 0) / 4294967296;
     const row = rows[Math.min(rows.length - 1, Math.floor(pick * rows.length))];
     return outcomeFromRow(world, state, th, req, table, cell, row, units, steps);
   };

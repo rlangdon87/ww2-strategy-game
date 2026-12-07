@@ -1,7 +1,8 @@
 // Auto-resolve from outcome tables: grid cells, the nearest cell, rows back into campaign terms, the Sedan option.
-// Uses a small hand-made table so it doesn't depend on the generated data.
+// Uses a small hand-made table so it doesn't depend on the generated data; the last test checks the generated one.
 import { describe, expect, it } from 'vitest';
 import { battleTemplates } from '../../src/v2/bridge/battles';
+import { outcomeTables } from '../../src/v2/bridge/outcomes';
 import { situationFor } from '../../src/v2/bridge/setup';
 import { cellSituation, cellOdds, nearestCell, outcomeFromRow, rowsAfterSedan, situationFeatures, tableBattles, type OutcomeTable, type TableCell } from '../../src/v2/bridge/tables';
 import { theatres } from '../../src/v2/bridge/theatres';
@@ -108,5 +109,25 @@ describe('a table row back on the Europe map', () => {
     // Same campaign seed, same draw.
     const s2 = runSeason(w, s0, { axis: { attacks: [{ from: 'rhineland', target: 'france_east', units: ['g1'], major: true }] } });
     expect(s2.reports[0].battles.find((x) => x.target === 'france_east')!.band).toBe(b.band);
+  });
+
+  it('draws a battle for every campaign seed (some battle seeds are negative)', () => {
+    const resolve = tableBattles({ [th.id]: table }, templates);
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = { ...staged(), seed };
+      expect(resolve(world, s, req)?.source).toBe('table');
+    }
+  });
+
+  it('the generated France table is complete and its odds rise with German strength', () => {
+    const real = outcomeTables['france-1940'];
+    expect(real.cells.length).toBe(real.grid.ratio.length * real.grid.lowCountries.length * real.grid.will.length * real.grid.air.length);
+    expect(real.cells.every((c) => c.rows.length === real.perCell)).toBe(true);
+    const winShare = (ratio: number) => {
+      const rows = real.cells.filter((c) => c.ratio === ratio).flatMap((c) => c.rows);
+      return rows.filter((r) => r[0] <= 1).length / rows.length;
+    };
+    const ratios = real.grid.ratio;
+    expect(winShare(ratios[ratios.length - 1])).toBeGreaterThan(winShare(ratios[0]) + 0.2);
   });
 });
