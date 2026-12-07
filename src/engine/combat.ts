@@ -622,3 +622,99 @@ export function forecastCombat(world: World, attackers: Unit[], defender: Unit, 
   const preview = previewCombat(world, attackers, defender, state, opts);
   return { ...forecastFromPreview(preview, state, attackers[0]?.side, defender.steps), preview };
 }
+
+// ---------- known results: the forecast for the attack planner ----------
+// The result word for each result, as the bar shows it.
+export const KNOWN_WORD: Record<CombatResult, string> = {
+  AL: 'Thrown back', NE: 'Stalled', DR: 'Pushed back', DL: 'Holds with a loss', DLR: 'Pushed back with a loss', DL2: 'Holds, loses two steps', DB: 'Broken',
+};
+
+export interface KnownForecast {
+  result: CombatResult; // the one result for everything the viewer can see (Stand fast applied if it is known)
+  word: string; // KNOWN_WORD[result]
+  outcome: AttackOutcome; // take the hex / hurt the defender / fail
+  attack: number;
+  defense: number;
+  column: number; // odds column after shifts (clamped), and its label
+  columnLabel: string;
+  half: 0 | 1; // lower or upper half of the band
+  // The next better result and how much more attack strength reaches it (shifts as they are now); undefined at the top.
+  next?: { result: CombatResult; word: string; moreAttack: number };
+  pursuit: number; // extra hexes the advancing unit may pursue (Broken with surplus strength)
+  // Everything hidden from the viewer (a hidden reserve, unknown traits, an unknown defence order) as a range.
+  range: { worst: CombatResult; best: CombatResult; worstOutcome: AttackOutcome; bestOutcome: AttackOutcome };
+  reserve: {
+    status: 'seen' | 'maybe' | 'none'; // on the bar (spotted or own), possible but hidden, or none possible
+    unitId?: string; // the reserve on the bar ('seen')
+    candidates: string[]; // 'maybe': enemy units within reach that might be the reserve (map rings)
+    shift: [number, number]; // odds steps a reserve here would cost: always a range, never the exact figure
+    ifJoins?: { result: CombatResult; word: string; outcome: AttackOutcome }; // 'maybe': the worst result if one joins
+    flips: boolean; // 'maybe': a hidden reserve would change the outcome (take/hurt/fail)
+  };
+  hidden: string[]; // one line each, as previewCombat
+  chunks: Modifier[]; // the three biggest named shifts, biggest first (the rest stay in preview.modifiers)
+  preview: CombatPreview;
+}
+
+// The planner's forecast for an attack in a known-results game, as the viewer (default: the attackers' side) sees it.
+// Pure: reads state, changes nothing. Returns undefined in dice games (use forecastCombat there).
+export function knownForecast(world: World, attackers: Unit[], defender: Unit, state: GameState, opts: StyleOpts = {}): KnownForecast | undefined {
+  if (!isKnown(state) || !attackers.length) return undefined;
+  const viewer = opts.viewer ?? attackers[0].side;
+  const preview = previewCombat(world, attackers, defender, state, { ...opts, viewer });
+  const k = preview.known!;
+  const K = knownRules(world), T = tr(world);
+  const cols = world.rules.combat.columns;
+  const rank = (r: CombatResult) => RESULT_RANK.indexOf(r);
+  const result = preview.faces[0];
+  const shift = Math.floor(k.step / 2) - preview.baseColumn;
+  const at = (col: number, half: 0 | 1): CombatResult => K.table[Math.max(0, Math.min(cols.length - 1, col))][half];
+  const sf = (r: CombatResult) => (preview.standFast ? standFastResult(r) : r);
+  // Next zone: walk the band edges above the current ratio until the result improves.
+  let next: KnownForecast['next'];
+  if (preview.style !== 'probe') {
+    const edges: number[] = [];
+    cols.forEach((c, i) => { edges.push(c.minRatio); if (i < cols.length - 1) edges.push((c.minRatio + cols[i + 1].minRatio) / 2); });
+    const ratio = preview.attack / preview.defense;
+    for (const e of edges.filter((x) => x > ratio + 1e-9).sort((a, b) => a - b)) {
+      let base = 0;
+      cols.forEach((c, i) => { if (e >= c.minRatio) base = i; });
+      const half: 0 | 1 = base >= cols.length - 1 ? 1 : (e - cols[base].minRatio) / (cols[base + 1].minRatio - cols[base].minRatio) < 0.5 ? 0 : 1;
+      const r = sf(at(base + shift, half));
+      if (rank(r) > rank(result)) { next = { result: r, word: KNOWN_WORD[r], moreAttack: Math.max(0.1, Math.ceil((e * preview.defense - preview.attack) * 10) / 10) }; break; }
+    }
+  }
+  // The range over what is hidden: a reserve (the biggest it could be), thick armour, Stand fast.
+  const risk = reserveRisk(world, state, defender, viewer);
+  const shifts = risk.candidates.map((u) => reserveShiftOf(world, u));
+  const rMax = risk.status === 'maybe' ? Math.max(K.reserveShift, ...shifts) : 0;
+  const traitsHidden = preview.hidden.includes(HIDDEN_TRAITS) && preview.style === 'hasty' ? T.thickArmourShift : 0;
+  const orderHidden = preview.hidden.includes(HIDDEN_ORDER) && !(preview.arms.tanks && preview.arms.infantry && preview.arms.support);
+  const col = Math.floor(k.step / 2);
+  let worst = preview.style === 'probe' ? result : at(col - traitsHidden, k.half);
+  if (rMax && !(worst === 'AL' || worst === 'NE')) worst = at(col - traitsHidden - rMax, k.half);
+  if (orderHidden) worst = standFastResult(worst);
+  worst = sf(worst);
+  if (rank(worst) > rank(result)) worst = result;
+  let ifJoins: KnownForecast['reserve']['ifJoins'];
+  if (risk.status === 'maybe' && preview.style !== 'probe' && !(result === 'AL' || result === 'NE')) {
+    const r = sf(at(col - rMax, k.half));
+    ifJoins = { result: r, word: KNOWN_WORD[r], outcome: outcomeOf(r, defender.steps) };
+  }
+  const outcome = outcomeOf(result, defender.steps);
+  const chunks = preview.modifiers.filter((m) => m.shift !== 0 && m.kind !== 'cap')
+    .sort((a, b) => Math.abs(b.shift) - Math.abs(a.shift) || Number(b.chosen) - Number(a.chosen)).slice(0, 3);
+  return {
+    result, word: KNOWN_WORD[result], outcome, attack: preview.attack, defense: preview.defense, column: preview.column, columnLabel: preview.columnLabel,
+    half: k.half, next, pursuit: k.pursuit,
+    range: { worst, best: result, worstOutcome: outcomeOf(worst, defender.steps), bestOutcome: outcome },
+    reserve: {
+      status: k.reserve, ...(k.reserve === 'seen' && risk.unit ? { unitId: risk.unit.id } : {}),
+      candidates: risk.status === 'maybe' ? risk.candidates.map((u) => u.id) : [],
+      shift: [K.reserveShift, K.bigReserveShift],
+      ...(ifJoins ? { ifJoins } : {}),
+      flips: !!ifJoins && ifJoins.outcome !== outcome,
+    },
+    hidden: preview.hidden, chunks, preview,
+  };
+}

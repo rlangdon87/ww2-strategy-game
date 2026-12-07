@@ -3091,7 +3091,13 @@
   "germanDecisiveAt": 65,
   "alliedVictoryAt": 8,
   "alliedDecisiveAt": -22,
-  "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."
+  "known": {
+   "germanVictoryAt": 47,
+   "germanDecisiveAt": 72,
+   "alliedVictoryAt": 15,
+   "alliedDecisiveAt": -15
+  },
+  "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw. In games with known results, scoring.known replaces the marks."
  },
  "history": {
   "taken": {
