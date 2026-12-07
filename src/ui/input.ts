@@ -677,6 +677,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
     }
     case 'log': ui.log = !ui.log; return;
     case 'key': ui.key = !ui.key; return;
+    case 'key-all': ui.keyAll = !ui.keyAll; return;
     case 'score': ui.scoreOpen = !ui.scoreOpen; break;
     case 'europe': ui.europe = !ui.europe; break;
     case 'show-report': ui.dock = 'report'; ui.menu = false; break;

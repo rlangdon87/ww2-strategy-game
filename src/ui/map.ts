@@ -163,8 +163,8 @@ export function renderMap(ui: UI): string {
   }
   const o: string[] = [];
   o.push(`<svg class="map" width="${((g.width + 2 * PAD) * z).toFixed(0)}" height="${((g.height + 2 * PAD) * z).toFixed(0)}" viewBox="${-PAD} ${-PAD} ${(g.width + 2 * PAD).toFixed(1)} ${(g.height + 2 * PAD).toFixed(1)}" xmlns="http://www.w3.org/2000/svg">`);
-  o.push(`<defs><pattern id="outhatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="rgba(120,120,120,.10)"/><line x1="0" y1="0" x2="0" y2="6" stroke="rgba(90,90,90,.16)" stroke-width="1.6"/></pattern></defs>`);
- o.push(`<defs><marker id="arrow-bold" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1f2937"/></marker><marker id="arrow-cautious" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1d4ed8"/></marker></defs>`);
+  o.push(`<defs>${outhatchDef()}</defs>`);
+ o.push(`<defs><marker id="arrow-bold" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b21b6"/></marker><marker id="arrow-cautious" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker></defs>`);
   o.push(`<defs><marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b3261e"/></marker></defs>`);
   o.push(renderContext(g.width, g.height));
   o.push(`<rect width="${g.width}" height="${g.height}" fill="#b9d4df"/>`);
@@ -229,7 +229,7 @@ export function renderMap(ui: UI): string {
     const px = (-dy / L) * g.R * 0.5, py = (dx / L) * g.R * 0.5;
     o.push(`<line class="river" x1="${(mx + px).toFixed(2)}" y1="${(my + py).toFixed(2)}" x2="${(mx - px).toFixed(2)}" y2="${(my - py).toFixed(2)}"><title>${name}</title></line>`);
     const built = game.bridgesBuilt.includes(key), blown = game.bridgesBlown.includes(key), orig = world.bridges.has(key);
-    // With a tank or motorised unit selected, rivers it can't cross near it turn red.
+    // With a tank or motorised unit selected, rivers it can't cross near it turn dark ink (ground, not the enemy).
     if (selMech && !built && (!orig || blown) && (reach.has(hexKey(a)) || reach.has(hexKey(b)) || sameHex(a, sel!.hex) || sameHex(b, sel!.hex))) {
       o.push(`<line class="river-block" x1="${(mx + px).toFixed(2)}" y1="${(my + py).toFixed(2)}" x2="${(mx - px).toFixed(2)}" y2="${(my - py).toFixed(2)}"><title>${name}: no bridge, tanks and trucks can't cross or attack here</title></line>`);
     }
@@ -258,7 +258,7 @@ export function renderMap(ui: UI): string {
       o.push(`<line class="pontoon-preview" x1="${mx - dx * 0.3}" y1="${my - dy * 0.3}" x2="${mx + dx * 0.3}" y2="${my + dy * 0.3}" pointer-events="none"/>`);
     }
   }
-  // The selected unit's supply route: green back to where supply comes from, or red to where it breaks.
+  // The selected unit's supply route: green back to where supply comes from, or orange to where it breaks.
   if (sel && sel.side === viewer(game)) {
     const route = sel.inSupply ? { path: supplyPath(world, game, sel.side, sel.hex), block: undefined as Hex | undefined } : cutOffReason(world, game, sel.side, sel.hex);
     if (route.path.length > 1) {
@@ -275,7 +275,7 @@ export function renderMap(ui: UI): string {
     const [x, y] = g.center(e.hex);
     o.push(`<g class="focus" pointer-events="none"><circle cx="${x}" cy="${y}" r="${g.km * 1.6}"/></g>`);
   }
-  // Your arrow orders: a broad arrow from the units to their destination, dark ink for Bold, blue for Cautious.
+  // Your arrow orders: a broad violet arrow from the units to their destination, solid for Bold, dashed for Cautious.
   for (const a of game.arrows ?? []) {
     if (a.side !== viewer(game)) continue;
     const units = a.unitIds.map((id) => game.units.find((u) => u.id === id && u.onMap)).filter((u): u is Unit => !!u);
@@ -462,13 +462,16 @@ export function renderMap(ui: UI): string {
   return o.join('');
 }
 
+// Grey hatch: outside supply (and the ground beyond the battle box). The Key draws its swatch with the same pattern.
+export const outhatchDef = (id = 'outhatch'): string => `<pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="rgba(120,120,120,.10)"/><line x1="0" y1="0" x2="0" y2="6" stroke="rgba(90,90,90,.16)" stroke-width="1.6"/></pattern>`;
+
 export const BADGES = {
-  supply: { color: '#d9534f', text: 'Red dot: out of supply. Half attack and moves; loses a step after 2 turns cut off. Reopen a route to your map edge or a held city.' },
-  disrupt: { color: '#e0a526', text: 'Yellow dot: disrupted by an air strike. Half attack until its side\'s next turn, and easier to hit.' },
+  supply: { color: '#ef6c00', text: 'Orange dot: out of supply. Half attack and moves; loses a step after 2 turns cut off. Reopen a route to your map edge or a held city.' },
+  disrupt: { color: '#64748b', text: 'Grey dashed ring: disrupted by an air strike. Half attack until its side\'s next turn, and easier to hit.' },
   digIn: { color: '#8d6e4f', text: 'Brown dot: dug in. Harder to attack this turn.' },
   rail: { color: '#14b8a6', text: 'Teal dot: can move by rail this turn.' },
-  danger: { color: '#6a1b9a', text: 'Purple dot: in danger. Enemy units close by could attack it at bad odds next turn' },
-  exposed: { color: '#f08a24', text: 'Orange dot: out on a limb. No friendly unit within 2 hexes, so it is easy to surround and cut off. Bring infantry up or pull it back.' },
+  danger: { color: '#c62828', text: 'Red dot: in danger. Enemy units close by could attack it at bad odds next turn' },
+  exposed: { color: '#ef6c00', hollow: true, text: 'Hollow orange dot: out on a limb. No friendly unit within 2 hexes, so it is easy to surround and cut off. Bring infantry up or pull it back.' },
   shaken: { color: '#e83e8c', text: 'Pink dot: shaken. Panic has spread through these reservists: attacks on it are 1 step better until its next turn.' },
   standFast: { color: '#374151', text: 'Dark dot: ordered to stand fast. Retreats become step losses, and attackers can\'t advance into its hex. Full combined arms (tanks, infantry and support) ignores it.' },
   preparing: { color: '#7c3aed', text: 'Violet dot: preparing an attack. Next turn its attack on the marked hex is 1 step better and ignores thick armour, but it can\'t advance afterwards.' },

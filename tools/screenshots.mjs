@@ -404,6 +404,37 @@ await session('dice', desktop, [
   }],
 ]);
 
+// Click check for the Key (round 11.7, one map language): it lists the marks on the map now, each row's swatch drawn
+// with the map's own classes; "All marks" lists every row; the card never runs off a 1440x900 screen.
+await session('key', desktop, [
+  ['01-now', async (page) => {
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    await page.click('[data-action="next"]', { timeout: 5000 }); // the Move step: a selected unit shows where it can go
+    await page.locator('g.unit.mine').first().click({ timeout: 5000 });
+    await page.click('.key-toggle', { timeout: 5000 });
+    await page.mouse.move(5, 400);
+    const rows = await page.locator('.key .kr').evaluateAll((els) => els.map((e) => e.getAttribute('data-key-row')));
+    if (!rows.includes('move')) errors.push(`key: a unit is selected but the Key does not list "Can move here" (rows: ${rows.join(', ')})`);
+    if (await page.locator('.key .kr:not(.now)').count()) errors.push('key: the Key lists marks that are not on the map');
+  }],
+  ['02-all', async (page) => {
+    await page.click('[data-action="key-all"]', { timeout: 5000 });
+    const n = await page.locator('.key .kr').count();
+    if (n < 40) errors.push(`key: "All marks" shows only ${n} rows`);
+    const box = await page.locator('.key').boundingBox();
+    if (!box || box.y < 0 || box.y + box.height > 900 || box.x < 0 || box.x + box.width > 1440) errors.push(`key: the Key runs off a 1440x900 screen (${JSON.stringify(box)})`);
+  }],
+  ['03-supply', async (page) => {
+    await page.click('[data-action="key-all"]', { timeout: 5000 });
+    await page.keyboard.press('Escape');
+    await page.click('.zoom .sup-btn', { timeout: 5000 });
+    await page.mouse.move(5, 400);
+    await page.waitForTimeout(800);
+    if (!(await page.locator('.key .kr[data-key-row="nosup"]').count())) errors.push('key: supply is shown but the Key does not list "Outside your supply"');
+  }],
+]);
+
 // Click check for the cost against 1940 (round 11.5): the campaign's end screen folds it away under History's
 // verdict, and a click opens losses, surrenders and the Dunkirk evacuation beside 1940.
 await session('verdict-cost', desktop, [
