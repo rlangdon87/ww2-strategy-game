@@ -1,0 +1,47 @@
+name: Combat lab (design sims)
+# AI-vs-AI batches for the combat rethink design (tools/combat-lab), split over 12 machines. Design prototype only:
+# src/ is edited in memory by the bundler, never on disk. Run by hand (Actions tab > Run workflow, naming spec files)
+# or push a change to tools/combat-lab/specs/ci.txt. Not run on ordinary pull requests.
+# Each machine prints its results (tar.gz, base64) between CL-BEGIN and CL-END in its log;
+# node tools/combat-lab/fetch.mjs <run id> pulls them back.
+on:
+  workflow_dispatch:
+    inputs:
+      specs:
+        description: Spec files under tools/combat-lab/specs, space-separated (blank = the list in ci.txt)
+        default: ''
+  push:
+    paths:
+      - tools/combat-lab/specs/ci.txt
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Play this machine's share of the games
+        timeout-minutes: 80
+        env:
+          SPECS: ${{ inputs.specs }}
+        run: |
+          [ -n "$SPECS" ] || SPECS=$(cat tools/combat-lab/specs/ci.txt)
+          for s in $SPECS; do
+            SHARD=${{ matrix.shard }}/12 OUT="combat-lab-out/$(basename "$s" .json)-${{ matrix.shard }}.jsonl" node tools/combat-lab/run.mjs "tools/combat-lab/specs/$s"
+          done
+      - name: Print the results
+        if: always()
+        run: |
+          echo "CL-BEGIN"
+          tar czf - combat-lab-out | base64 -w 200
+          echo "CL-END"

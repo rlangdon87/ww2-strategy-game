@@ -1,0 +1,11 @@
+[
+  {"name": "dice", "scn": "quick", "mode": "dice", "n": 100},
+  {"name": "known", "scn": "quick", "mode": "known", "n": 100},
+  {"name": "known-fog", "scn": "quick", "mode": "known", "fog": true, "n": 100},
+  {"name": "known-res", "scn": "quick", "mode": "known", "fog": true, "n": 100, "flags": {"resCap": true, "resOnlyIfGive": true, "softCap": true}, "rules": [["combat.reserveRange", 2]]},
+  {"name": "fortune", "scn": "quick", "mode": "fortune", "n": 100, "trayG": 5, "trayA": 4},
+  {"name": "dice", "scn": "campaign", "mode": "dice", "n": 30},
+  {"name": "known", "scn": "campaign", "mode": "known", "n": 30},
+  {"name": "known-res", "scn": "campaign", "mode": "known", "fog": true, "n": 30, "flags": {"resCap": true, "resOnlyIfGive": true, "softCap": true}, "rules": [["combat.reserveRange", 2]]},
+  {"name": "fortune", "scn": "campaign", "mode": "fortune", "n": 30, "trayG": 7, "trayA": 6}
+]

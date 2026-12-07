@@ -1,0 +1,7 @@
+[
+  {"name": "dice", "scn": "quick", "mode": "dice", "n": 60},
+  {"name": "known", "scn": "quick", "mode": "known", "n": 60},
+  {"name": "known-fog", "scn": "quick", "mode": "known", "fog": true, "n": 60},
+  {"name": "known-fog-r2", "scn": "quick", "mode": "known", "fog": true, "n": 60, "rules": [["combat.reserveRange", 2]]},
+  {"name": "fortune", "scn": "quick", "mode": "fortune", "n": 60, "trayG": 5, "trayA": 4}
+]
