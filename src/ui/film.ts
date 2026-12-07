@@ -56,9 +56,12 @@ export function buildFilm(world: World, game: GameState, rep: Report, me: Side, 
   const was = new Map((snap?.units ?? []).map((u) => [u.id, u]));
   const log = game.log.slice(rep.logFrom);
   const evs: Ev[] = [];
+  // The engine numbers every move and attack in the order it made them (n, AI PR 104): play in that order. Reports
+  // saved before that carry only the screen's own log positions (at), so they keep the old ordering.
+  const byN = rep.moves.every((m) => m.n !== undefined) && (rep.attacks ?? []).every((a) => a.n !== undefined);
   for (const m of rep.moves) {
     if (!seen.has(m.unitId) || hexKey(m.from) === hexKey(m.to)) continue;
-    evs.push({ kind: 'move', at: m.at ?? 1e6, hex: m.to, id: m.unitId, from: m.from, to: m.to });
+    evs.push({ kind: 'move', at: byN ? m.n! : m.at ?? 1e6, hex: m.to, id: m.unitId, from: m.from, to: m.to });
   }
   // Attacks on your units, each at the log line that tells it (several on one unit: its lines in order).
   const used = new Set<number>();
@@ -66,10 +69,14 @@ export function buildFilm(world: World, game: GameState, rep: Report, me: Side, 
   for (const a of rep.attacks ?? []) {
     const d = game.units.find((u) => u.id === a.defender);
     if (!d || d.side !== me) continue;
-    const i = log.findIndex((l, k) => !used.has(k) && l.side !== me && l.text.includes(d.name));
-    if (i >= 0) used.add(i);
-    const after = Math.max(-1, ...evs.filter((e) => e.kind === 'move' && a.attackers.includes(e.id)).map((e) => e.at));
-    evs.push({ kind: 'atk', at: i >= 0 ? i : after + 0.25, hex: was.get(d.id)?.hex ?? d.hex, defender: d.id, attackers: a.attackers, last: false });
+    let at = a.n ?? 0;
+    if (!byN) {
+      const i = log.findIndex((l, k) => !used.has(k) && l.side !== me && l.text.includes(d.name));
+      if (i >= 0) used.add(i);
+      const after = Math.max(-1, ...evs.filter((e) => e.kind === 'move' && a.attackers.includes(e.id)).map((e) => e.at));
+      at = i >= 0 ? i : after + 0.25;
+    }
+    evs.push({ kind: 'atk', at, hex: was.get(d.id)?.hex ?? d.hex, defender: d.id, attackers: a.attackers, last: false });
     hits.set(d.id, (hits.get(d.id) ?? 0) + 1);
   }
   if (!evs.length) return null;
