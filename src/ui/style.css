@@ -70,7 +70,7 @@ svg.map { display: block; user-select: none; }
 .reach { fill: rgba(245, 197, 66, .12); stroke: #d99a00; stroke-width: .6; pointer-events: none; }
 .reach-dim { fill: rgba(40, 34, 24, .28); }
 .reach.grp { fill: rgba(245, 197, 66, .08); stroke-dasharray: .6 .4; }
-.reach.ns { fill: rgba(217, 83, 79, .32); stroke: #b3261e; stroke-dasharray: .8 .5; }
+.reach.ns { fill: rgba(239, 108, 0, .3); stroke: #c25400; stroke-dasharray: .8 .5; }
 .tgt { fill: rgba(123, 97, 255, .55); stroke: #4b2fe0; stroke-width: 1; pointer-events: none; animation: pulse 1.4s ease-in-out infinite; }
 .nosup { fill: url(#outhatch); pointer-events: none; }
 .deco { pointer-events: none; opacity: .9; }
@@ -82,7 +82,7 @@ svg.map { display: block; user-select: none; }
 .bridge { fill: #efe3c4; stroke: #3d3326; stroke-width: .45; pointer-events: none; }
 .pontoon { fill: #e4d3a3; stroke: #3d3326; stroke-width: .45; stroke-dasharray: .9 .5; pointer-events: none; }
 .bridge-ok { fill: none; stroke: #3fa66b; stroke-width: 1.6; stroke-linejoin: round; opacity: .9; pointer-events: none; }
-.blown { stroke: #c62f26; stroke-width: .7; fill: none; pointer-events: none; }
+.blown { stroke: #1f3b57; stroke-width: .7; fill: none; pointer-events: none; }
 .fu-map { fill: #3d3326; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: rgba(255, 250, 238, .9); stroke-width: .6px; }
 .city { font-size: 2.5px; font-weight: 600; fill: #3a3125; text-anchor: middle; paint-order: stroke; stroke: rgba(239, 232, 212, .9); stroke-width: .7px; }
 .city.obj { font-weight: 700; fill: #1c1610; font-size: 2.9px; stroke: none; text-anchor: start; }
@@ -171,6 +171,21 @@ details:not([open]) summary.card-h::after { content: '▸'; }
 .key-toggle { position: absolute; right: 60px; bottom: 96px; z-index: 4; background: var(--card); }
 .key { position: absolute; right: 60px; bottom: 96px; width: 290px; z-index: 4; }
 .key .small { margin-top: 4px; }
+/* Round 11.7 Key: one row per mark, its swatch drawn with the map's own classes; grouped by what the colour means. */
+.key { max-height: calc(100vh - 210px); overflow-y: auto; }
+.key.all { width: 470px; }
+.key .kh-sub { font-weight: 500; font-size: 11px; text-transform: none; letter-spacing: 0; }
+.key .kdefs { position: absolute; }
+.key .kfams { display: grid; gap: 7px; margin: 4px 0 2px; }
+.key.all .kfams { grid-template-columns: 1fr 1fr; align-items: start; }
+.key .kf-h { font-size: 11px; display: flex; align-items: center; gap: 5px; color: var(--muted); margin-bottom: 1px; }
+.key .kf-h i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.key .kf-h b { color: inherit; font-weight: 800; filter: brightness(1.6); }
+.key .kr { display: flex; align-items: center; gap: 7px; font-size: 12.5px; line-height: 1.25; opacity: .55; padding: 1px 0; }
+.key .kr.now { opacity: 1; font-weight: 600; }
+.key .ksw { width: 28px; height: 28px; flex: none; overflow: visible; }
+.key .ksw * { animation: none !important; }
+.key .kunit { margin-top: 6px; }
 .sw, .bd { display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin: 0 3px; }
 .bd { border-radius: 50%; }
 .ln { display: inline-block; width: 18px; height: 0; vertical-align: middle; margin: 0 3px; }
@@ -221,8 +236,7 @@ svg.map { flex: none; margin: auto; }
 .front { fill: none; stroke: #4a3b2a; stroke-width: 1.2; stroke-linecap: round; opacity: .8; pointer-events: none; }
 .ab-sub b.warn { color: #ff7a70; }
 .ln.front { fill: none; stroke: #4a3b2a; stroke-width: 1.2; stroke-linecap: round; opacity: .8; pointer-events: none; }
-.key .tint { display: inline-block; width: 11px; height: 11px; border-radius: 2px; vertical-align: -1px; margin: 0 3px; opacity: .35; }
-.pocket { fill: none; stroke: #ff8a00; stroke-width: .8; stroke-dasharray: 1.2 .8; pointer-events: none; }
+.pocket { fill: none; stroke: #ef6c00; stroke-width: .8; stroke-dasharray: 1.2 .8; pointer-events: none; }
 .cover { fill: none; stroke-width: .6; stroke-dasharray: 2.5 1.5; opacity: .75; pointer-events: none; }
 .aimove { stroke: #b3261e; stroke-width: .9; stroke-dasharray: 1.6 .8; opacity: .9; pointer-events: none; }
 .scn.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(224, 165, 38, .35); }
@@ -243,7 +257,6 @@ svg.map { flex: none; margin: auto; }
 .summary td { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
 .howto details { margin-top: 10px; }
 .howto summary { cursor: pointer; font-weight: 700; color: var(--accent); }
-.key .supply-sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; background: rgba(208, 87, 79, .45); vertical-align: -1px; margin: 0 3px; }
 .ghost-unit rect { fill: rgba(255, 255, 255, .35); stroke-width: .5; stroke-dasharray: 1 .6; }
 .ghost-unit text { font-size: 3.2px; font-weight: 800; text-anchor: middle; fill: rgba(40, 40, 40, .6); }
 .tut { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; margin-top: 12px; padding: 14px 16px; text-align: left; border-radius: 12px; background: linear-gradient(90deg, rgba(224,165,38,.18), rgba(224,165,38,.05)); border-color: var(--accent); }
@@ -274,9 +287,9 @@ svg.map { flex: none; margin: auto; }
 
 .supline { fill: none; stroke-width: .9; stroke-dasharray: 1.6 1; stroke-linecap: round; stroke-linejoin: round; }
 .supline.ok { stroke: #2e8b57; }
-.supline.cut { stroke: #c62828; }
+.supline.cut { stroke: #ef6c00; }
 .supsrc { fill: #2e8b57; stroke: #fff; stroke-width: .4; }
-.supblock { fill: #c62828; font-size: 5px; font-weight: 900; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: .8px; }
+.supblock { fill: #ef6c00; font-size: 5px; font-weight: 900; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: .8px; }
 .fold-h { display: flex; justify-content: space-between; align-items: center; width: 100%; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; text-align: left; }
 .card.fold .fold-h + * { margin-top: 6px; }
 .verdict { margin: 8px 0 4px; padding: 6px 8px; border-radius: 6px; font-size: 13px; }
@@ -311,7 +324,7 @@ svg.map { flex: none; margin: auto; }
 .selbox { position: fixed; border: 1.5px dashed #e0a526; background: rgba(224, 165, 38, .12); pointer-events: none; z-index: 30; }
 .selbtns { display: flex; gap: 4px; }
 
-.river-block { stroke: #d32f2f; stroke-width: 1.8; stroke-linecap: round; }
+.river-block { stroke: #1f3b57; stroke-width: 1.8; stroke-linecap: round; }
 .rmark-riv circle { fill: rgba(255, 255, 255, .85); stroke: #1f5f8b; stroke-width: .5; }
 .rmark-riv path { stroke: #1f5f8b; stroke-width: .55; }
 .recap { margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: #26303b; border-left: 3px solid var(--accent); }
@@ -342,16 +355,16 @@ a.feedback:hover { opacity: 1; }
 .glossary { margin-top: 10px; padding: 8px 10px; background: rgba(0,0,0,0.04); border-radius: 6px; display: grid; gap: 4px; }
 .advice-tip { font-style: italic; margin: 4px 0 6px; }
 path.intent { fill: none; stroke-width: 2.4; stroke-linecap: round; opacity: .8; }
-path.intent.bold { stroke: #1f2937; }
-path.intent.cautious { stroke: #1d4ed8; stroke-dasharray: 4 2.5; }
+path.intent.bold { stroke: #5b21b6; }
+path.intent.cautious { stroke: #7c3aed; stroke-dasharray: 4 2.5; }
 .intent-dest { fill: none; stroke-width: 1; opacity: .7; stroke-dasharray: 2 1.5; }
-.intent-dest.bold { stroke: #1f2937; }
-.intent-dest.cautious { stroke: #1d4ed8; }
-.ghost-btn.bold { border-color: #e5e7eb; color: #fff; font-weight: 700; }
-.ghost-btn.cautious { border-color: #93c5fd; color: #bfdbfe; border-style: dashed; }
+.intent-dest.bold { stroke: #5b21b6; stroke-dasharray: none; }
+.intent-dest.cautious { stroke: #7c3aed; }
+.ghost-btn.bold { border-color: #c4b5fd; color: #fff; font-weight: 700; }
+.ghost-btn.cautious { border-color: #c4b5fd; color: #ddd6fe; border-style: dashed; }
 .arrow-row { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
 .arrow-row .tag { font-weight: 600; }
-.arrow-row .tag.bold { color: #1f2937; } .arrow-row .tag.cautious { color: #1d4ed8; }
+.arrow-row .tag.bold { color: #5b21b6; } .arrow-row .tag.cautious { color: #7c3aed; }
 .version { position: absolute; right: 14px; bottom: 10px; font-size: 11px; opacity: .55; }
 .dialog.start { position: relative; }
 .dialog.start .version { position: static; margin-top: 12px; text-align: right; }
@@ -576,10 +589,10 @@ td.fy-cell { width: 1%; white-space: nowrap; padding-left: 6px; }
 .pin circle { fill: #b91c1c; stroke: #fff; stroke-width: .4; }
 .pin.watch circle { fill: #7c3aed; } .pin.good circle { fill: #15803d; } .pin.info circle { fill: #475569; }
 .pin text { font-size: 2.4px; font-weight: 800; fill: #fff; text-anchor: middle; }
-.danger-ring circle { fill: none; stroke: #7c3aed; stroke-width: .8; animation: pulse 1.4s ease-in-out infinite; }
-.danger-ring text { font-size: 2.2px; font-weight: 800; fill: #fff; text-anchor: middle; paint-order: stroke; stroke: #6d28d9; stroke-width: 1px; }
-.threat { stroke: #7c3aed; stroke-width: .8; opacity: .9; }
-.threat-tag rect { fill: #7c3aed; }
+.danger-ring circle { fill: none; stroke: #c62828; stroke-width: .8; animation: pulse 1.4s ease-in-out infinite; }
+.danger-ring text { font-size: 2.2px; font-weight: 800; fill: #fff; text-anchor: middle; paint-order: stroke; stroke: #9f1d1d; stroke-width: 1px; }
+.threat { stroke: #c62828; stroke-width: .8; opacity: .9; }
+.threat-tag rect { fill: #c62828; }
 .threat-tag text { font-size: 2.2px; font-weight: 700; fill: #fff; text-anchor: middle; }
 .replay-ring { fill: none; stroke: var(--accent); stroke-width: .9; animation: pulse 1s ease-in-out infinite; }
 .replay-from { fill: rgba(255, 255, 255, .35); stroke: #b3261e; stroke-width: .4; stroke-dasharray: 1 .6; }
@@ -655,7 +668,6 @@ svg.ic.gold { color: var(--accent); }
 .danger-layer .dz { stroke: none; }
 .danger-layer .dz.t3 { stroke: rgba(190, 40, 30, .35); stroke-width: .5; }
 .dz-btn.on { color: #fca5a5; }
-.key .dz-sw { display: inline-block; width: 16px; height: 12px; margin-right: 5px; vertical-align: -2px; border-radius: 2px; background: repeating-linear-gradient(-45deg, rgba(190,40,30,.6) 0 1.5px, transparent 1.5px 4px); }
 .goal-proj { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #cbd5e1; margin: 2px 0 4px; }
 .goal-proj svg { color: var(--accent); flex: none; }
 .goal-proj .ok, .since-proj .ok { color: var(--good); font-weight: 700; }
@@ -912,8 +924,8 @@ svg.ic.gold { color: var(--accent); }
 .zoom .sup-btn.on { background: #2f7d4f; color: #fff; box-shadow: 0 0 0 2px rgba(63, 160, 99, .45); }
 .supply-layer { pointer-events: none; }
 .sup-edge { fill: none; stroke: #2f9a5a; stroke-width: .9; stroke-linecap: round; opacity: .9; }
-.supply-layer .cuts { fill: none; stroke: #c0392b; stroke-width: .7; stroke-dasharray: 1 .6; }
-.cut-risk circle { fill: #b3261e; stroke: #fff; stroke-width: .35; }
+.supply-layer .cuts { fill: none; stroke: #ef6c00; stroke-width: .7; stroke-dasharray: 1 .6; }
+.cut-risk circle { fill: #ef6c00; stroke: #fff; stroke-width: .35; }
 .cut-risk .mg { color: #fff; }
 .cut-spot { pointer-events: visiblePainted; cursor: pointer; }
 .cut-spot polygon { fill: rgba(224, 165, 38, .16); stroke: #e0a526; stroke-width: .7; stroke-dasharray: 1.2 .7; }

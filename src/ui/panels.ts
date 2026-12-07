@@ -42,6 +42,7 @@ import { mouse, placeStatus } from './input';
 import { INTENT } from '../engine/arrows';
 import { danger, earlyOpen, movesNote, reachMark, renderEurope, renderMap, unitBadges } from './map';
 import { serviceLine } from './service';
+import { renderKey } from './key';
 import { signatureMoment } from './options';
 import { pursueCard, reserveButton, reserveLine, reservePill } from './known-ui';
 import { objMet, objPlaces, objText, objVerb, renderBriefing, renderCard, renderGameOver, renderHandoff, renderHowTo, renderPlanPick, renderReport, renderStart } from './screens';
@@ -68,7 +69,7 @@ export const COACH: CoachStep[] = [
   { title: 'Supply: keep your army fed', manual: true, spot: 'g-hq-kleist',
     text: 'Click your <b>headquarters</b> (the glowing flag counter). The <b>green line</b> shows how far supply reaches; units beyond it get a <b>red dot</b>: half strength, and they lose strength after 2 turns. In the Move step, hover a gold hex: a <b>gold dashed line</b> shows where supply would reach if the HQ moved there. The <b>gold flag</b> marks the best spot, and <b>red hatching</b> is where the enemy can strike next turn. Each HQ also guards 1 command point: lose it and that point cracks.' },
   { title: 'You are on your own now', manual: true,
-    text: 'The <b>Since your last turn</b> card shows what the French did and what it cost you, with numbered pins on the map. The strip at the top always shows your aim. A <b>purple dot</b> on a unit means it could be destroyed next turn: pull it back or put a friend beside it. Keep a unit in every city you take, or the French walk back in. You need the score at the target shown at the top when turn 5 ends, and cities can be retaken, so hold what you take. Hover over anything for details, click the score for a breakdown, and open How to play any time. Play this battle to the end, or start a fresh one from Menu, New game. Good luck!' },
+    text: 'The <b>Since your last turn</b> card shows what the French did and what it cost you, with numbered pins on the map. The strip at the top always shows your aim. A <b>red dot</b> on a unit means it could be destroyed next turn: pull it back or put a friend beside it. Keep a unit in every city you take, or the French walk back in. You need the score at the target shown at the top when turn 5 ends, and cities can be retaken, so hold what you take. Hover over anything for details, click the score for a breakdown, and open How to play any time. Play this battle to the end, or start a fresh one from Menu, New game. Good luck!' },
 ];
 
 export function advanceCoach(ui: UI) {
@@ -105,16 +106,17 @@ export function render(ui: UI) {
   advanceCoach(ui);
   advanceGuide(ui);
   firstUseTurn(`${world.scenario.id}|${game.turn}|${game.side}`);
+  const mapSvg = renderMap(ui);
   ui.root.innerHTML = `
     ${renderTopBar(ui)}
     <main class="stage ${ui.panels || (game?.phase === 'command' && game.side === viewer(game)) ? '' : 'nopanels'}">
-      <div class="mapwrap${ui.boxMode ? ' boxing' : ''}">${renderMap(ui)}</div>
+      <div class="mapwrap${ui.boxMode ? ' boxing' : ''}">${mapSvg}</div>
       ${renderAimStrip(ui)}
       ${reservePill(ui)}
       <div class="left-col dock${dockOpen(ui) && !ui.replay ? ' has-open' : ''}${ui.sheetBig ? ' big' : ''}">${renderDock(ui)}</div>
       <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderResult(ui) : ui.pursuer ? pursueCard(ui) : ''}${ui.target ? renderPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
       <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="supply" class="sup-btn${ui.showSupply ? ' on' : ''}" aria-pressed="${ui.showSupply ? 'true' : 'false'}" title="${ui.showSupply ? 'Hide supply' : 'Supply: where yours reaches, and where you could cut the enemy\'s'}" aria-label="Supply">${ic('supply', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="danger" class="sup-btn dz-btn${ui.showDanger ? ' on' : ''}" aria-pressed="${ui.showDanger ? 'true' : 'false'}" title="${ui.showDanger ? 'Hide danger' : 'Danger: where the enemy units you can see could attack next turn'}" aria-label="Danger">${ic('warn', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
-      ${ui.key ? renderKey(ui) : '<button class="key-toggle" data-action="key">Key</button>'}
+      ${ui.key ? renderKey(ui, mapSvg) : '<button class="key-toggle" data-action="key">Key</button>'}
       <div class="status" id="status"></div>
       ${ui.toast ? `<div class="toast">${ui.toast}</div>` : ''}
       ${renderActionBar(ui)}
@@ -592,7 +594,7 @@ export function hint(ui: UI): string {
     const tip = phaseTip(ui);
     // From turn 2 a named move replaces the how-to line (turn 1 shows both).
     const say = tip && game.turn > 1 ? tipChip(tip) : `${game.phase === 'move' ? 'Click a unit, then a gold hex.' : 'Tanks that did not attack move again.'}${tip ? ` ${tipChip(tip)}` : ''}`;
-    return `${stuckChip || say} ${n ? chip('act', 'advance', `${n} to act`, `${n} unit${n > 1 ? 's' : ''} still to act. Tab: next unit.`) : chip('good', 'check', 'all acted', 'All your units have acted.')}${risk ? chip('bad', 'warn', `${risk}`, `${risk} unit${risk > 1 ? 's are' : ' is'} in danger (purple ${game.phase === 'exploit' ? 'ring' : 'dot'})`) : ''}${cut ? chip('bad', 'cut', `${cut}`, `${cut} unit${cut > 1 ? 's are' : ' is'} out of supply (red dot): click one to see why`) : ''}`;
+    return `${stuckChip || say} ${n ? chip('act', 'advance', `${n} to act`, `${n} unit${n > 1 ? 's' : ''} still to act. Tab: next unit.`) : chip('good', 'check', 'all acted', 'All your units have acted.')}${risk ? chip('bad', 'warn', `${risk}`, `${risk} unit${risk > 1 ? 's are' : ' is'} in danger (red ${game.phase === 'exploit' ? 'ring' : 'dot'})`) : ''}${cut ? chip('bad', 'cut', `${cut}`, `${cut} unit${cut > 1 ? 's are' : ' is'} out of supply (red dot): click one to see why`) : ''}`;
   }
   if (stuckChip) return stuckChip;
   const t = liveUnits(game, enemyOf(viewer(game))).filter((e) => seen.has(e.id) && eligibleAttackers(world, game, e).length).length;
@@ -769,20 +771,6 @@ export function renderLog(ui: UI): string {
   return `<div class="card log"><div class="card-h">Battle log</div>${[...game.log].reverse().slice(0, 60).map((l) => `<div class="log-line"><span class="muted">T${l.turn}</span> ${l.text}</div>`).join('')}</div>`;
 }
 
-export function renderKey(ui: UI): string {
-  const world = ui.world!;
-  return `<div class="key card"><div class="card-h">Key <button class="link" data-action="key" aria-label="Hide key">hide</button></div>
-    <div class="small"><i class="sw" style="background:${sideColor(world, 'german')}"></i>German · <i class="sw" style="background:${sideColor(world, 'allied')}"></i>Allied</div>
-    <div class="small"><b>Counter number</b>: attack strength (in italics for units that only defend). White dots underneath: strength left. A tick in the corner: done for this step. A red dashed edge: disrupted by air. Hover any unit for defence, moves and details.</div>
-    <div class="small"><i class="ln front"></i>Front line · <i class="tint" style="background:${sideColor(world, 'german')}"></i>German-held ground</div>
-    <div class="small"><i class="ln river"></i>River · <i class="ln bridge"></i>Bridge · <i class="ln pontoon"></i>Pontoon</div>
-    <div class="small">Gold: can move · Pink gold: can move but out of supply there · ⚔ on a gold hex: can attack from there · Blue ⊘: enemy across a river with no bridge (red river edges: tanks can't cross) · Red outline: can attack · Purple: order target</div>
-    <div class="small"><i class="supply-sw"></i>Pink hexes (Menu, Show supply): outside your supply</div>
-    <div class="small"><i class="dz-sw"></i>Red hatch (danger button, or the gold hexes of a unit you move): the enemy can attack here next turn. Denser: more enemy units.</div>
-    <div class="small">Dots: <i class="bd" style="background:#d9534f"></i>out of supply (orange dashed ring: encircled) <i class="bd" style="background:#8d6e4f"></i>dug in <i class="bd" style="background:#14b8a6"></i>can move by rail <i class="bd" style="background:#5bc0eb"></i>in reserve <i class="bd" style="background:#f08a24"></i>out on a limb <i class="bd" style="background:#6a1b9a"></i>in danger</div>
-    <div class="small">Dashed circle: fighter cover · Faded "?" counter: enemy last seen there</div></div>`;
-}
-
 // ---------- clarity layer (round 10.5) ----------
 
 // Since your last turn: the score change, at most three numbered lines (pinned on the map), a lesson, and the replay.
@@ -889,7 +877,7 @@ export function renderEndCheck(ui: UI): string {
     const help = helpersFor(world, game, ex.unit.hex, me);
     lines.push(`<li class="ec-danger"><b>${ex.unit.name} is alone ${inTown(world, ex.unit.hex)}.</b> ${ex.threats.length} ${nationWord(world, ex.threats[0].side)} unit${ex.threats.length > 1 ? 's' : ''} can reach it next turn.${help.length ? ` ${help.slice(0, 2).map((h) => h.name).join(' or ')} can still reach it.` : ' Nothing of yours can reach it now: pull it back if it can still move.'} <button class="link" data-action="focus-unit" data-unit="${ex.unit.id}">Show ▸</button></li>`);
   }
-  if (it.exposed.length > 3) lines.push(`<li class="ec-danger">${it.exposed.length - 3} more units are alone and in danger (purple rings).</li>`);
+  if (it.exposed.length > 3) lines.push(`<li class="ec-danger">${it.exposed.length - 3} more units are alone and in danger (red rings).</li>`);
   for (const g of it.goals) {
     const p = world.scenario.places.find((x) => x.name === g.missing[0]);
     lines.push(`<li class="ec-dot"><b>"${g.label}" is due now:</b> ${g.missing.join(', ')} not held (${fmtPts(g.points)} if it were). ${p ? `<button class="link" data-action="focus-hex" data-hex="${p.hex![0]},${p.hex![1]}">Show ▸</button>` : ''}</li>`);

@@ -1,7 +1,7 @@
 // Danger layer (fan feature S1, "enemy intent"): every hex the enemy units you can see could attack next turn,
 // hatched red in three strengths by how many of them can reach it. A map button turns it on for the whole map;
 // while you move a unit it shows by itself on the unit's gold hexes, so an exposed destination reads before the
-// click. Hidden enemies (fog) never count. It reuses the purple danger dots' check (threatsTo), so they agree.
+// click. Hidden enemies (fog) never count. It reuses the red danger dots' check (threatsTo), so they agree.
 import { attackStrength } from '../engine/combat';
 import { reachableHexes } from '../engine/game';
 import { type Hex, distance, hexKey } from '../engine/hex';
@@ -67,6 +67,9 @@ function shownKeys(ui: UI): 'all' | Set<string> | null {
   return new Set(reachableHexes(world, game, sel as Unit).keys());
 }
 
+// Red hatch, denser with more enemy units able to reach the hex. The Key draws its swatch with the same pattern.
+export const dangerPatternDef = (t: 1 | 2 | 3, id = `dz${t}`): string => `<pattern id="${id}" width="${[6, 4.5, 3.4][t - 1]}" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="6" stroke="rgba(190,40,30,${[0.45, 0.58, 0.7][t - 1]})" stroke-width="${[1.2, 1.4, 1.6][t - 1]}"/></pattern>`;
+
 export function renderDangerLayer(ui: UI): string {
   const world = ui.world, game = ui.game;
   if (!world || !game || game.gameOver || ui.replay || ui.reviewing) return '';
@@ -76,7 +79,7 @@ export function renderDangerLayer(ui: UI): string {
   if (!shown) return '';
   const g = geo(world);
   const map = dangerMap(world, game, me, visibleIds(ui));
-  const o: string[] = ['<defs>', ...[1, 2, 3].map((t) => `<pattern id="dz${t}" width="${[6, 4.5, 3.4][t - 1]}" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="6" stroke="rgba(190,40,30,${[0.45, 0.58, 0.7][t - 1]})" stroke-width="${[1.2, 1.4, 1.6][t - 1]}"/></pattern>`), '</defs>'];
+  const o: string[] = ['<defs>', ...([1, 2, 3] as const).map((t) => dangerPatternDef(t)), '</defs>'];
   for (const [k, d] of map) {
     if (shown !== 'all' && !shown.has(k)) continue;
     const [x, y] = g.center(toHex(k));
