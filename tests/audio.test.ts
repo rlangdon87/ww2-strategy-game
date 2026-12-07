@@ -59,7 +59,7 @@ describe('sound manager', () => {
 
   it('has the cues the screens thread calls', async () => {
     const a = await fresh();
-    for (const n of ['order', 'dice', 'stamp', 'bell', 'alarm', 'radio', 'click', 'turn', 'destroyed', 'victory', 'defeat']) expect(a.EFFECTS).toContain(n);
+    for (const n of ['order', 'dice', 'stamp', 'bell', 'alarm', 'radio', 'click', 'turn', 'destroyed', 'victory', 'defeat', 'reveal']) expect(a.EFFECTS).toContain(n);
   });
 });
 

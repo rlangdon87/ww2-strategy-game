@@ -41,6 +41,7 @@ const CATALOG = {
   alarm:     [S, SFX.alarm, 24, 1, 32000, 6, -22, 'HQ lost or cut off (electric alarm bell)'],
   turn:      [S, SFX.turn, 25, 1, 32000, 6, -21, 'Your turn (bugle call)'],
   radio:     [S, SFX.radio, 26, 1, 32000, 6, -23, 'Enemy turn starts (radio static and morse)'],
+  reveal:    [S, MUSIC.reveal, 27, 1, 32000, 6, -20, 'Hidden reserve revealed (counter flipped, low brass and timpani)'],
   victory:   [M, MUSIC.victory, 31, 1, 22050, 6, -17, 'Battle won (fanfare)'],
   defeat:    [M, MUSIC.defeat, 32, 1, 22050, 6, -19, 'Battle lost (falling call)'],
   theme:     [M, MUSIC.theme, 33, 1, 22050, 6, -19, 'Main theme (march in D minor, about 48 s)'],

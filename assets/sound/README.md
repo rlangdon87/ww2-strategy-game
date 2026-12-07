@@ -1,6 +1,6 @@
 # Sound kit: effects, music and ambience
 
-29 small MP3 files, about 650 KB in all, made from scratch in code. Nothing in this folder was recorded or
+30 small MP3 files, about 655 KB in all, made from scratch in code. Nothing in this folder was recorded or
 sampled: every sound is synthesised by the scripts in `src/`, so there are no third-party rights to track.
 
 **Licence: CC0 1.0** (public domain dedication). Free to use, change and share, with no credit needed.
@@ -34,6 +34,7 @@ play('order');
 | An order card is played | `play('order')`; air orders (Stuka, RAF, air cover, paras) `play('air')`; rail move `play('rail')`; blow a bridge `play('destroyed')` |
 | A unit moves | tanks, motorised `play('move')`; infantry, cavalry `play('march')` |
 | An attack is rolled | `play('dice')`, optionally `play('combat')` while it resolves |
+| An attack runs into a hidden reserve (the result card's "?" turns over) | `play('reveal')`, then `stamp` about 0.6 s later |
 | The combat result is shown | `play('stamp')` |
 | A unit is destroyed | `play('destroyed')` |
 | A city changes hands | `play('bell')` |
@@ -70,6 +71,7 @@ radio chatter, an aircraft passing.
 | `alarm` | sfx | HQ lost or cut off (electric alarm bell) | 1.4 s | 10 KB |
 | `turn` | sfx | Your turn (bugle call) | 3.0 s | 17 KB |
 | `radio` | sfx | Enemy turn starts (radio static and morse) | 1.6 s | 11 KB |
+| `reveal` | sfx | Hidden reserve revealed (counter flipped, low brass and timpani) | 1.0 s | 6 KB |
 | `victory` | music | Battle won (fanfare) | 6.7 s | 35 KB |
 | `defeat` | music | Battle lost (falling call) | 8.9 s | 43 KB |
 | `theme` | music | Main theme (march in D minor, about 48 s) | 47.7 s | 232 KB |
@@ -94,7 +96,7 @@ in any language. All files are mono (positioned at play time); music is mono too
 | `src/synth.mjs` | The synthesiser: noise, oscillators, filters, resonators, reverb, WAV writer. |
 | `src/sfx.mjs` | The effect recipes (one function per sound, each says what it is). |
 | `src/ambience.mjs` | The two loops and the scattered one-shots. |
-| `src/music.mjs` | The theme and stings, written out note by note. |
+| `src/music.mjs` | The theme and stings, written out note by note, and the `reveal` cue (it uses the band's instruments). |
 | `build.mjs` | The catalogue (seed, format, loudness target per sound). Renders, encodes, writes `sounds.json` and `preview.html`. |
 
 Rebuild after editing (needs Node and ffmpeg with libmp3lame): `node assets/sound/build.mjs`, or
