@@ -922,7 +922,7 @@
   },
   {
    "id": "a-2-xviii",
-   "name": "Doyen's corps (XVIII, 2nd Army)",
+   "name": "Rochard's corps (XVIII, 2nd Army)",
    "side": "allied",
    "type": "infantry",
    "quality": "regular",
@@ -1609,7 +1609,7 @@
       "radius": 2
      }
     },
-    "history": "Plan D, adopted 9 November 1939, with the Breda variant of 12 March 1940.",
+    "history": "Plan D, chosen by Gamelin on 9 November 1939 and confirmed by the Allied Supreme War Council on 17 November, with the Breda variant of 12 March 1940.",
     "advisor": "General Gaston Billotte, 1st Army Group",
     "advice": [
      {
@@ -2983,7 +2983,7 @@
    "id": "paris",
    "side": "allied",
    "title": "Paris, open city",
-   "date": "13 June",
+   "date": "11-13 June",
    "window": [
     3,
     15
@@ -3049,7 +3049,7 @@
      "aiWeight": 1
     }
    ],
-   "history": "The government left Paris on 10 June. Paris was declared an open city on 13 June, and the Germans marched in the next day.",
+   "history": "The government left Paris on 10 June. Weygand decided on 11 June not to fight for the city, it was declared open over the next two days, and the Germans marched in on 14 June.",
    "when": {
     "germanNear": {
      "places": [
@@ -3844,7 +3844,7 @@
    "id": "georges-reserve",
    "name": "Gamelin listens to Georges",
    "side": "allied",
-   "text": "Georges wanted the 7th Army back as a reserve. Here he gets one: the 2e and 4e DCR and the 6th Army arrive a turn early; Rail reserves costs 1 less on turns 1 to 5.",
+   "text": "Georges wanted the 7th Army as a reserve. Here there is one: the 2e DCR, the 6th Army and a 4e DCR formed early come a turn sooner; Rail reserves costs 1 less to turn 5.",
    "effects": [
     {
      "kind": "arrival",
@@ -4014,12 +4014,12 @@
    },
    {
     "id": "georges",
-    "name": "Alphonse Georges",
+    "name": "Charles de Gaulle",
     "style": "counterpuncher",
-    "blurb": "Gamelin's commander of the North-East Front, here with a free hand: he throws his armour at any panzer that runs ahead of its support.",
+    "blurb": "Commander of the 4e DCR and a prophet of tank war, here with the whole front: he throws his armour at any panzer that runs ahead of its support.",
     "signature": {
      "name": "Counterstroke",
-     "text": "A panzer unit runs ahead of its support: Counterattack is free that turn."
+     "text": "A panzer unit runs ahead of its support: Counterattack is free that turn, as at Montcornet on 17 May."
     }
    }
   ]

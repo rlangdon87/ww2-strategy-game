@@ -100,11 +100,12 @@ ALLIED = [
     U("a-9-ii", "French II Corps (9th Army)", "allied", "infantry", (4.30, 50.16), "green"),
     U("a-9-xi", "French XI Corps (9th Army)", "allied", "infantry", (4.52, 50.05), "green"),
     # French corps that share a number with a German corps near Sedan are named after their commanders, so the two
-    # XLIs and XVIIIs are not mixed up (newcomer review, round 11): Libaud (XLI) and Doyen (XVIII).
+    # XLIs and XVIIIs are not mixed up (newcomer review, round 11): Libaud (XLI) and Rochard (XVIII; Doyen took over
+    # only on 21 May, after the Sedan battle: round 11 historian).
     U("a-9-xli", "Libaud's corps (XLI, 9th Army)", "allied", "infantry", (4.66, 49.86), "green"),
     # French 2nd Army at Sedan
     U("a-2-x", "French X Corps (2nd Army)", "allied", "infantry", (4.95, 49.63), "green"),
-    U("a-2-xviii", "Doyen's corps (XVIII, 2nd Army)", "allied", "infantry", (5.22, 49.58)),
+    U("a-2-xviii", "Rochard's corps (XVIII, 2nd Army)", "allied", "infantry", (5.22, 49.58)),
     U("a-2-col", "Colonial Corps (3rd Army)", "allied", "infantry", (5.40, 49.44)),
     # Maginot Line
     U("a-mag1", "Maginot sector Montmedy", "allied", "fortress", (5.62, 49.47)),
@@ -218,7 +219,7 @@ CAMPAIGN_PLANS = {
          "setup": {"at": {"a-1dlm": H(3.80, 51.12), "a-7-i": H(3.68, 50.98), "a-7-xvi": H(3.50, 50.92)}},
          "objective": {"label": "Hold the Dyle", "hold": ["Antwerp", "Brussels", "Namur"], "atEndOfTurn": 5, "points": 4},
          "reveal": {"unitsNear": {"places": ["Breda", "Antwerp"], "radius": 2}},
-         "history": "Plan D, adopted 9 November 1939, with the Breda variant of 12 March 1940."},
+         "history": "Plan D, chosen by Gamelin on 9 November 1939 and confirmed by the Allied Supreme War Council on 17 November, with the Breda variant of 12 March 1940."},
         {"id": "a2", "name": "Dyle with a reserve", "aiWeight": 35,
          "blurb": "Go to the Dyle, but keep the 7th Army back behind the Meuse and the Aisne.",
          "gain": "Rail reserves costs 1 less on turns 1 to 5, and the 7th Army is dug in on the Aisne until turn 4.", "give": "Antwerp is held by the Belgians alone.",
@@ -508,7 +509,7 @@ CAMPAIGN_CARDS = [
       O("Pursue at once", "Blitz advance is free this turn and next; Allied Dig in costs 1 more next turn.",
         [{"kind": "freeOrder", "id": "blitz", "turns": 2}, {"kind": "orderCost", "id": "digin", "side": AL, "delta": 1, "turns": 2}], ai=1),
       "Germany paused, then attacked across the Somme on 5 June and the Aisne on 9 June."),
-    C("paris", AL, "Paris, open city", "13 June", [3, 15],
+    C("paris", AL, "Paris, open city", "11-13 June", [3, 15],
       "German troops are nearing Paris. The government can spare the city by declaring it open, or turn it into a fortress.",
       O("Declare Paris an open city", "Paris is worth 5 less to Germany. Your units in and next to Paris get +2 movement now to leave, and German attacks on Paris get 2 better odds from now on.",
         [{"kind": "placeVp", "place": "Paris", "delta": -5},
@@ -517,7 +518,7 @@ CAMPAIGN_CARDS = [
       O("Fight for every street", "Units in and next to Paris dig in for the rest of the battle. Paris is worth 5 more to Germany if it falls.",
         [{"kind": "dig", "filter": {"side": AL, "area": area("Paris", 1)}, "turns": 99},
          {"kind": "placeVp", "place": "Paris", "delta": 5}], ai=1),
-      "The government left Paris on 10 June. Paris was declared an open city on 13 June, and the Germans marched in the next day.",
+      "The government left Paris on 10 June. Weygand decided on 11 June not to fight for the city, it was declared open over the next two days, and the Germans marched in on 14 June.",
       when={"germanNear": {"places": ["Paris"], "radius": 8}, "alliedHolds": ["Paris"]}),
 ]
 QUICK_CARDS = [
@@ -683,7 +684,7 @@ WHATIF_B1 = {"id": "b1-fuelled", "name": "The B1 bis are fuelled", "side": AL,
 campaign["whatIfs"] = [
     # sim: score change +7.3 (36 games; every game changed)
     {"id": "georges-reserve", "name": "Gamelin listens to Georges", "side": AL,
-     "text": "Georges wanted the 7th Army back as a reserve. Here he gets one: the 2e and 4e DCR and the 6th Army arrive a turn early; Rail reserves costs 1 less on turns 1 to 5.",
+     "text": "Georges wanted the 7th Army as a reserve. Here there is one: the 2e DCR, the 6th Army and a 4e DCR formed early come a turn sooner; Rail reserves costs 1 less to turn 5.",
      "effects": [{"kind": "arrival", "ids": ["a-2dcr", "a-4dcr", "a-6a", "a-6a-vii"], "delta": -1},
                  {"kind": "orderCost", "id": "rail", "side": AL, "delta": -1, "from": 1, "to": 5}]},
     # sim: score change -2.0 (36 games; every game changed)
@@ -732,9 +733,11 @@ CMD_GUDERIAN = {"id": "guderian", "name": "Heinz Guderian", "style": "bold",
 CMD_GAMELIN = {"id": "gamelin", "name": "Maurice Gamelin", "style": "rigid",
                "blurb": "Runs the war from the fortress of Vincennes, far from the front: slow to be sure of the German axis, then holds every line.",
                "signature": {"name": "Conquer or die", "text": "His order of 17 May: a unit that cannot advance must die where it stands. Once the breach is plain, the reserves go to it and the line holds."}}
-CMD_GEORGES = {"id": "georges", "name": "Alphonse Georges", "style": "counterpuncher",
-               "blurb": "Gamelin's commander of the North-East Front, here with a free hand: he throws his armour at any panzer that runs ahead of its support.",
-               "signature": {"name": "Counterstroke", "text": "A panzer unit runs ahead of its support: Counterattack is free that turn."}}
+# The id stays "georges" (saved games, challenge links and tests use it); the round 11 historian pointed out that
+# Georges broke down on the night of 13-14 May, so the counterpuncher is now de Gaulle, the 4e DCR's commander.
+CMD_GEORGES = {"id": "georges", "name": "Charles de Gaulle", "style": "counterpuncher",
+               "blurb": "Commander of the 4e DCR and a prophet of tank war, here with the whole front: he throws his armour at any panzer that runs ahead of its support.",
+               "signature": {"name": "Counterstroke", "text": "A panzer unit runs ahead of its support: Counterattack is free that turn, as at Montcornet on 17 May."}}
 for _scn in (campaign, quick):
     _scn["sides"]["german"]["commander"] = CMD_RUNDSTEDT
     _scn["sides"]["allied"]["commander"] = CMD_GAMELIN
