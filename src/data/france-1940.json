@@ -491,7 +491,7 @@
   },
   {
    "id": "g-xxxix",
-   "name": "XXXIX Motorised Corps",
+   "name": "SS-Totenkopf Division (OKH reserve)",
    "side": "german",
    "type": "motorized",
    "quality": "regular",
@@ -1220,7 +1220,7 @@
     "name": "Sichelschnitt",
     "historical": true,
     "aiWeight": 35,
-    "blurb": "The sickle cut: three panzer corps through the Ardennes to Sedan, then west to the sea.",
+    "blurb": "The sickle cut: three panzer corps through the Ardennes to the Meuse at Sedan, Montherm\u00e9 and Dinant, then west to the sea.",
     "gain": "Blitz advance is free on turn 1.",
     "give": "Little armour in the north: no second punch if the Meuse holds.",
     "watch": "An Allied reserve waiting behind the Meuse.",
@@ -1276,7 +1276,7 @@
      {
       "from": 2,
       "to": 2,
-      "text": "Cross at Sedan on 13 May: Pontoon bridge on XIX, Stuka strike on the Sedan defender, then attack and advance in. Holding Sedan at the end of this turn pays +2."
+      "text": "Cross at Sedan on 13 May: Pontoon bridge on XIX Panzer, Stuka strike on the Sedan defender, then attack and advance in. Holding Sedan at the end of this turn pays +2."
      },
      {
       "from": 3,
@@ -1291,7 +1291,7 @@
      {
       "from": 7,
       "to": 9,
-      "text": "Take Dunkirk by 3 June before they get away by sea. Every unit you trap counts double."
+      "text": "Take Dunkirk by 3 June before they get away by sea. Every unit that surrenders in a pocket is worth 2 extra points."
      },
      {
       "from": 10,
@@ -1563,12 +1563,12 @@
      {
       "from": 3,
       "to": 5,
-      "text": "Watch the south: if the Germans cross at Sedan, move the reserves and rail units to block the road west."
+      "text": "Watch the south: if the Germans cross at Sedan, use Rail reserves to block the road west."
      },
      {
       "from": 6,
       "to": 9,
-      "text": "If you are being cut off, fall back to the coast and get units out of Dunkirk by sea."
+      "text": "If you are being cut off, fall back to the coast and use Evacuate by sea at Dunkirk."
      },
      {
       "from": 10,
@@ -1642,7 +1642,7 @@
      {
       "from": 1,
       "to": 3,
-      "text": "Hold the Dyle, but keep the 7th Army behind the Meuse and the Aisne. Rail moves are cheaper: use them."
+      "text": "Hold the Dyle, but keep the 7th Army behind the Meuse and the Aisne. Rail reserves costs 1 less: use it."
      },
      {
       "from": 4,
@@ -1742,7 +1742,7 @@
      "endOfTurn": 1
     },
     "aiAdvance": null,
-    "history": "Gamelin allowed an Escaut deployment in late September 1939; it was never adopted as the formal plan.",
+    "history": "Plan E, Gamelin's first plan of September 1939: hold the Escaut. It was dropped for the Dyle plan on 9 November 1939.",
     "advisor": "General Maurice Gamelin, Commander-in-Chief",
     "advice": [
      {
@@ -2495,7 +2495,7 @@
      "aiWeight": 1
     }
    ],
-   "history": "Hitler confirmed Rundstedt's halt on 24 May. It was lifted on the evening of 26 May."
+   "history": "Hitler confirmed Rundstedt's halt on 24 May. It was lifted on 26 May, and the panzers moved again on the 27th."
   },
   {
    "id": "gort",
