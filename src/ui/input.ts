@@ -23,6 +23,7 @@ import { attackWarning, whyCantAttack } from './map';
 import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderStatus, scoreDiff, scoreRows } from './panels';
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
 import { drawFocus } from './focus';
+import { hqCanMove, isHq } from './hq';
 import { isMuted, moveCue, orderCue, play, setMuted, setVolume } from './sfx';
 export function startApp(root: HTMLElement): void {
   const saved = load();
@@ -48,6 +49,7 @@ export function startApp(root: HTMLElement): void {
     else if (ui.moreOpen) ui.moreOpen = false;
     else if (ui.endCheck) ui.endCheck = false;
     else if (ui.detachMode) { ui.detachMode = null; ui.notice = null; }
+    else if (ui.boxMode) { ui.boxMode = false; ui.notice = null; }
     else if (ui.arrowMode || ui.targeting) { ui.arrowMode = null; ui.targeting = null; ui.orderPin = null; }
     else if (ui.hlPin || ui.orderPin) { ui.hlPin = null; ui.orderPin = null; }
     else if (ui.overlay === 'howto' || ui.overlay === 'report') ui.overlay = null;
@@ -126,6 +128,8 @@ export function hoverKey(ui: UI, el: Element): string | null {
   if (ui.targeting) return `order:${ui.targeting}@${hex[0]},${hex[1]}`;
   if (game.phase !== 'move' && game.phase !== 'combat' && game.phase !== 'exploit') return null;
   if (ui.target || ui.lastOutcome) return null;
+  const hq = ui.selected ? game.units.find((x) => x.id === ui.selected) : undefined;
+  if (isHq(world, hq) && hq.side === game.side && hqCanMove(game, hq) && reachableHexes(world, game, hq).has(hexKey(hex))) return `hqmove:${hq.id}@${hex[0]},${hex[1]}`;
   const u = unitAt(game, hex);
   if (u && u.side !== viewer(game) && visibleIds(ui).has(u.id)) return `foe:${u.id}`;
   return null;
@@ -160,25 +164,38 @@ export function placeStatus(el: HTMLElement) {
 }
 
 // Drag the map to pan; a short click still counts as a click.
+// Box select: Shift-drag, or the Select button then drag, or on a tablet press and hold then drag. Every unit of
+// yours inside the box that can still move joins the group (Move and Exploit steps).
 export let dragged = false;
 export function setupPan(ui: UI) {
   let start: { x: number; y: number; left: number; top: number } | null = null;
-  // Shift-drag draws a box: every unit of yours inside it joins the group.
   let box: { x: number; y: number; el: HTMLElement } | null = null;
+  let press: ReturnType<typeof setTimeout> | null = null;
+  const canBox = () => { const g = ui.game; return !!g && !g.gameOver && g.side === viewer(g) && (g.phase === 'move' || g.phase === 'exploit') && !ui.overlay && !ui.replay; };
+  const startBox = (x: number, y: number) => {
+    const el = document.createElement('div');
+    el.className = 'selbox';
+    Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: '0px', height: '0px' });
+    ui.root.appendChild(el);
+    box = { x, y, el };
+    start = null;
+    dragged = false;
+  };
+  const stopPress = () => { if (press) clearTimeout(press); press = null; };
   ui.root.addEventListener('pointerdown', (e) => {
     const wrap = (e.target as Element).closest('.mapwrap') as HTMLElement | null;
     if (!wrap || e.button !== 0) return;
-    if (e.shiftKey) {
-      const el = document.createElement('div');
-      el.className = 'selbox';
-      ui.root.appendChild(el);
-      box = { x: e.clientX, y: e.clientY, el };
-      dragged = false;
-      return;
-    }
+    if (canBox() && (e.shiftKey || ui.boxMode)) { startBox(e.clientX, e.clientY); return; }
     start = { x: e.clientX, y: e.clientY, left: wrap.scrollLeft, top: wrap.scrollTop };
     dragged = false;
+    if (e.pointerType === 'touch' && canBox()) {
+      const at = { x: e.clientX, y: e.clientY };
+      press = setTimeout(() => { press = null; if (!dragged) { startBox(at.x, at.y); navigator.vibrate?.(15); } }, 450);
+    }
   });
+  // While a box is being drawn with a finger, the page must not scroll.
+  ui.root.addEventListener('touchmove', (e) => { if (box) e.preventDefault(); }, { passive: false });
+  ui.root.addEventListener('contextmenu', (e) => { if (box || press) e.preventDefault(); });
   window.addEventListener('pointermove', (e) => {
     if (box) {
       const x = Math.min(box.x, e.clientX), y = Math.min(box.y, e.clientY), w = Math.abs(e.clientX - box.x), h = Math.abs(e.clientY - box.y);
@@ -191,27 +208,35 @@ export function setupPan(ui: UI) {
     if (!wrap) return;
     const dx = e.clientX - start.x, dy = e.clientY - start.y;
     if (!dragged && Math.hypot(dx, dy) < 6) return;
+    stopPress();
     dragged = true;
     wrap.scrollLeft = start.left - dx;
     wrap.scrollTop = start.top - dy;
   });
+  window.addEventListener('pointercancel', () => { stopPress(); start = null; if (box) { box.el.remove(); box = null; } });
   window.addEventListener('pointerup', (e) => {
+    stopPress();
     start = null;
     if (!box) return;
     const r = { x1: Math.min(box.x, e.clientX), y1: Math.min(box.y, e.clientY), x2: Math.max(box.x, e.clientX), y2: Math.max(box.y, e.clientY) };
     box.el.remove();
     box = null;
     const game = ui.game;
-    if (!dragged || !game || game.side !== viewer(game) || (game.phase !== 'move' && game.phase !== 'exploit')) return;
+    if (!dragged || !game || !canBox()) return;
+    const before = ui.group.size;
     ui.root.querySelectorAll('g.unit.mine').forEach((g) => {
       const b = g.getBoundingClientRect();
       const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
       if (cx < r.x1 || cx > r.x2 || cy < r.y1 || cy > r.y2) return;
       const hex = g.getAttribute('data-hex')!.split(',').map(Number) as Hex;
       const u = unitAt(game, hex);
-      if (u && u.movesLeft > 0) ui.group.add(u.id);
+      if (u && u.movesLeft > 0 && !ui.world!.rules.unitTypes[u.type].hq) ui.group.add(u.id);
     });
-    if (ui.selected) { ui.group.add(ui.selected); ui.selected = null; }
+    if (ui.selected && ui.group.size) { ui.group.add(ui.selected); ui.selected = null; }
+    ui.boxMode = false;
+    const added = ui.group.size - before;
+    ui.notice = added ? "Click a hex to move them together, or press Esc to clear." : 'No units of yours that can still move were inside the box.';
+    if (added) play('select'); else play('denied');
     render(ui);
   });
 }
@@ -615,6 +640,10 @@ export function handleAction(ui: UI, action: string, el: Element) {
       break;
     }
     case 'group-clear': ui.group.clear(); break;
+    case 'box-mode':
+      ui.boxMode = !ui.boxMode;
+      ui.notice = ui.boxMode ? 'Drag a box around the units you want to move together.' : '';
+      break;
     case 'arrow-mode': ui.arrowMode = (attr('intent') as Intent | null) ?? null; ui.targeting = null; break;
     case 'arrow-cancel': ui.arrowMode = null; break;
     case 'arrow-delete': { const id = attr('arrow'); if (id) { cancelArrow(world, game, id); ui.notice = 'Arrow order cancelled. Those units are yours to move again.'; } break; }

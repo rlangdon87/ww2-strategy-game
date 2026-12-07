@@ -32,7 +32,7 @@ import { cueFrame, getVolume, isMuted } from './sfx';
 export { townName };
 import { mouse, placeStatus } from './input';
 import { INTENT } from '../engine/arrows';
-import { danger, earlyOpen, hqNote, movesNote, reachMark, renderEurope, renderMap, unitBadges } from './map';
+import { danger, earlyOpen, movesNote, reachMark, renderEurope, renderMap, unitBadges } from './map';
 import { objText, renderBriefing, renderCard, renderGameOver, renderHandoff, renderHowTo, renderPlanPick, renderReport, renderStart } from './screens';
 export { renderReport };
 // ---------- guided first battle ----------
@@ -77,6 +77,9 @@ export function renderCoach(ui: UI): string {
     ${step.manual ? `<button class="primary" data-action="${last ? 'skip-tutorial' : 'tutorial-next'}">${last ? 'Finish' : 'Next'}</button>` : ''}</div>`;
 }
 
+// Box select works where group moves do: your Move and Exploit steps.
+const boxable = (ui: UI) => { const g = ui.game; return !!g && !g.gameOver && g.side === viewer(g) && (g.phase === 'move' || g.phase === 'exploit') && !ui.replay; };
+
 // ---------- rendering ----------
 export function render(ui: UI) {
   const wrapBefore = ui.root.querySelector('.mapwrap') as HTMLElement | null;
@@ -92,11 +95,11 @@ export function render(ui: UI) {
   ui.root.innerHTML = `
     ${renderTopBar(ui)}
     <main class="stage ${ui.panels || (game?.phase === 'command' && game.side === viewer(game)) ? '' : 'nopanels'}">
-      <div class="mapwrap">${renderMap(ui)}</div>
+      <div class="mapwrap${ui.boxMode ? ' boxing' : ''}">${renderMap(ui)}</div>
       ${renderAimStrip(ui)}
       <div class="left-col dock">${renderDock(ui)}</div>
       <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderResult(ui) : ''}${ui.target ? renderPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
-      <div class="zoom"><button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
+      <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
       ${ui.key ? renderKey(ui) : '<button class="key-toggle" data-action="key">Key</button>'}
       <div class="status" id="status"></div>
       ${ui.toast ? `<div class="toast">${ui.toast}</div>` : ''}
@@ -400,11 +403,13 @@ export function renderActionBar(ui: UI): string {
     // The unit plate: four short lines in a fixed spot above the bottom bar, never over the map's gold hexes.
     const worn = wornOut(world, sel) ? '⚠ Worn out: attack ×0.75 until a quiet turn in supply' : '';
     const extra = worn || (sel.garrison ? "Garrison: holds ground, can't attack" : '') || (sel.wear ? `Wear ${sel.wear} of ${world.rules.tactics?.wearLimit ?? 3}: a quiet turn in supply refits it` : '');
-    const note = extra || (!sel.inSupply ? '' : fx.filter(Boolean)[0] ?? (far && !(mineSel && game.phase === 'move') ? "Can't reach an enemy this turn" : hqNote(world, sel) ? 'Headquarters: a moving supply depot' : ''));
+    const note = extra || (!sel.inSupply ? '' : fx.filter(Boolean)[0] ?? (far && !(mineSel && game.phase === 'move') ? "Can't reach an enemy this turn" : ''));
     // The roll call's reason for this unit, its traits with what they do, and why an order is unavailable.
     const rcEntry = mineSel && !game.gameOver ? rollCall(world, game, sel.side, visibleIds(ui), ui.hold, sel.id).operations[0].entries.find((e) => e.unit.id === sel.id) : undefined;
     const known = traitsKnown(game, viewer(game), sel);
-    const traits = known ? (sel.traits ?? []).map((t) => `<div class="uc-trait">${TRAIT_TEXT[t].icon} <b>${TRAIT_TEXT[t].name}</b>: ${TRAIT_SHORT[t]}</div>`).join('') : '<div class="uc-trait muted">Traits unknown: probe it, attack it, or stay beside it for a turn.</div>';
+    const hqLines = type.hq ? `<div class="uc-hq">${ic('supply', 14)}${sel.inSupply ? 'Restarts supply here' : 'Cut off: restarts no supply'}</div>
+      <div class="uc-hq${sel.inSupply ? '' : ' lost'}">${ic(sel.inSupply ? 'hqPip' : 'crackedPip', 14)}${sel.inSupply ? 'Guards 1 command point' : '1 command point lost each turn'}</div>` : '';
+    const traits = type.hq ? hqLines : known ? (sel.traits ?? []).map((t) => `<div class="uc-trait">${TRAIT_TEXT[t].icon} <b>${TRAIT_TEXT[t].name}</b>: ${TRAIT_SHORT[t]}</div>`).join('') : '<div class="uc-trait muted">Traits unknown: probe it, attack it, or stay beside it for a turn.</div>';
     const off: string[] = [];
     if (mineSel && type.attackPerStep > 0 && !type.hq && type.movement > 0 && !canStandFast(sel)) off.push(sel.garrison ? "Stand fast: garrisons can't" : "Stand fast: green troops can't");
     if (mineSel && game.phase === 'combat' && type.attackPerStep > 0 && sel.steps < 2) off.push('Probe: needs 2 or more steps');
@@ -718,7 +723,7 @@ export function renderRollCall(ui: UI): string {
   const rc = rollCall(world, game, me, visibleIds(ui), ui.hold);
   const phase = PHASES.find((p) => p.id === game.phase)!;
   const mark = { act: '▸', hold: '✋', done: '✓', idle: '·' };
-  const row = (e: (typeof rc.operations)[number]['entries'][number]) => `<div class="rc-row ${e.status} ${e.warn ? 'warn' : ''} ${ui.selected === e.unit.id ? 'sel' : ''}">
+  const row = (e: (typeof rc.operations)[number]['entries'][number]) => `<div class="rc-row ${e.status} ${e.warn ? 'warn' : ''} ${ui.selected === e.unit.id ? 'sel' : ''} ${ui.group.has(e.unit.id) ? 'ingroup' : ''}">
       <button class="rc-mark" data-action="focus-unit" data-unit="${e.unit.id}" title="Show ${e.unit.name} on the map">${mark[e.status]}</button>
       <div class="rc-text" data-action="focus-unit" data-unit="${e.unit.id}"><b>${e.label.split(' · ')[0]}</b> <span class="muted">· ${e.label.split(' · ')[1]}</span><div class="rc-why">${e.reason}</div></div>
       ${e.status === 'act' || e.status === 'hold' ? `<button class="link" data-action="hold" data-unit="${e.unit.id}" title="${e.status === 'hold' ? 'Let it count as still to act' : 'Count it as done until it moves, so nothing nags about it'}">${e.status === 'hold' ? 'Unhold' : 'Hold'}</button>` : ''}</div>`;
@@ -730,6 +735,7 @@ export function renderRollCall(ui: UI): string {
   }).join('');
   return `<div class="card rollcall"><div class="card-h">Roll call · ${phase.label} · ${dateOf(world, game.turn)}</div>
     <div class="rc-sum">${game.phase === 'command' ? 'Units act from the Move step.' : `<b>${rc.toAct.length} of ${rc.total} units</b> still to act`}</div>
+    ${ui.group.size ? `<div class="rc-group">${ic('boxSelect', 14)}<b>${ui.group.size} selected</b><span class="muted">click a hex to move them together</span><button class="link" data-action="group-clear">Clear</button></div>` : ''}
     ${ops}
     ${rc.toAct.length ? '<div class="row"><button class="primary" data-action="next-unit">Next unit ▸ <span class="kbd">Tab</span></button></div>' : ''}
     <div class="small muted">Hold: the unit counts as done until it moves, so the end-of-turn check skips it.</div></div>`;

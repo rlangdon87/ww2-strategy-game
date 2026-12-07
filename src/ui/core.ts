@@ -125,6 +125,7 @@ export interface UI {
   hlHover?: string | null; // what the pointer is over that lights the map (focus.ts key)
   hlPin?: string | null; // a highlight pinned by a tap; tap again or Esc clears it
   orderPin?: string | null; // the order tile tapped open in the Orders hand
+  boxMode?: boolean; // the Select button: the next drag on the map draws a box instead of panning
 }
 
 // The enemy's turn as the screen keeps it: the computer's report plus the score story and the Since card.
