@@ -13,7 +13,7 @@ import { suppliedRegions } from './supply';
 import type { Rules } from './rules';
 import type { Scenario } from './scenario';
 import { applyEventOutcome, changeWill, conditionMet } from './events';
-import { politicsSeasonEnd } from './politics';
+import { politicsSeasonEnd, surpriseDefence } from './politics';
 import { hashRandom } from './random';
 import { cardsOnOffer, economySeasonEnd, economySeasonStart, majorSpent, playCard, type CardOffer } from './cards';
 import type {
@@ -256,7 +256,7 @@ class SeasonContext {
     const def = { units: defenders, air: airOf(a.target, defSide), supplied: neutralHome || defSupplied.has(a.target), oil: defOil };
     const odds = battleOdds(att, def, map.regions[a.target].terrain, s.regions[a.target].fortLevel, rules);
     const attack = odds.attack * weatherFactor(rules, seasonOf(s.turn).season, map.regions[a.target].nation, attackerNation);
-    const defence = odds.defence * (this.surprised.has(defenderNation) ? rules.combat.surpriseDefence ?? 1 : 1);
+    const defence = odds.defence * (this.surprised.has(defenderNation) ? surpriseDefence(this.world, s, defenderNation) : 1);
 
     let band = resultBand(attack, defence, this.random(), rules);
     if (!a.major && band === 'decisiveWin') band = 'win';

@@ -18,6 +18,8 @@ export interface EventCondition {
   /** Nation id -> 'axis' | 'allies' | 'neutral'. */
   alignment?: Record<string, string>;
   flags?: Record<string, boolean>;
+  /** Economic or crisis card -> the option that must have been picked at least once. */
+  cardPlayed?: Record<string, 'a' | 'b'>;
   anyOf?: EventCondition[];
 }
 
@@ -52,6 +54,28 @@ export interface LeanFavour {
   from?: string;
   /** Extra IP each season for this power while the favour holds. */
   income?: { nation: string; ip: number };
+}
+
+/** Stalin's trust in the pact (src/v2/politics.ts): a fuse that German moves burn. */
+export interface TrustSetup {
+  /** The power whose trust it is, and the power it trusts. */
+  nation: string;
+  partner: string;
+  pips: number;
+  start: number;
+  why: string;
+  /** At this many pips or fewer he is worried: he sends `goods` IP more a season and readies his army. */
+  lowAt: number;
+  goods: number;
+  /** Share of strength the worried power defends at in the season it is attacked (instead of rules.combat.surpriseDefence). */
+  readyDefence: number;
+  /** Worried and warned (the warning flag set by Warn Stalin), it defends at this share. */
+  warnedDefence: number;
+  warnedFlag: string;
+  /** The partner's trade agreement with this power: while it is paid in full, nothing burns the fuse. */
+  agreement: string;
+  /** Each burns one pip, once, the first season its condition holds. */
+  burns: { id: string; if: EventCondition; text: string }[];
 }
 
 /** A neutral on a lean (src/v2/politics.ts). */
@@ -102,7 +126,7 @@ export interface Scenario {
   };
   events: CampaignEvent[];
   /** The politics layer: neutrals that lean between the sides. */
-  politics?: { leans: Record<string, LeanSetup> };
+  politics?: { leans: Record<string, LeanSetup>; trust?: TrustSetup };
   ai: {
     neutralTargets: Record<string, { from: string; nations: string[] }[]>;
     /** Doctrine: AI nations that sit tight until a season (the Phoney War). */

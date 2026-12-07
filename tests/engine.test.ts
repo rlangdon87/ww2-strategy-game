@@ -3,7 +3,7 @@ import rulesJson from '../src/data/rules.json';
 import scenarioJson from '../src/data/test-scenario.json';
 import { distance, neighbors } from '../src/engine/hex';
 import { previewCombat, resolveCombat } from '../src/engine/combat';
-import { attack, availableInitiatives, endTurn, moveUnit, newGame, nextPhase, playInitiative, reachableHexes, score } from '../src/engine/game';
+import { attack, availableInitiatives, cutOffLimits, endTurn, moveUnit, newGame, nextPhase, playInitiative, reachableHexes, score } from '../src/engine/game';
 import { suppliedHexes } from '../src/engine/supply';
 import type { GameState, Rules, Scenario, Unit } from '../src/engine/types';
 import { makeWorld } from '../src/engine/world';
@@ -403,17 +403,29 @@ describe('war-game mechanics', () => {
     expect(commandIncome(campaign, s, 'german').points).toBe(2);
   });
 
-  it('units encircled for three turns surrender', () => {
+  it('units encircled for three turns surrender; German tanks on air supply hold out two turns longer', () => {
     const s = newGame(campaign, 1);
     const u = s.units.find((x) => x.id === 'g-xix')!;
-    u.turnsCutOff = 2;
     u.hex = [...campaign.scenario.places.find((p) => p.name === 'Paris')!.hex!] as [number, number];
     // Surround with Allied units so no supply reaches it.
     const ring = neighbors(u.hex, campaign.cols, campaign.rows);
     const spare = s.units.filter((x) => x.side === 'allied' && x.onMap && x.type === 'infantry').slice(0, ring.length);
     ring.forEach((h, i) => { spare[i].hex = h; });
+    expect(cutOffLimits(campaign, u)).toEqual({ stepLossAt: 4, surrenderAt: 5, air: 2 });
+    const steps = u.steps;
+    u.turnsCutOff = 2;
+    endTurn(campaign, s);
+    expect(u.onMap).toBe(true);
+    expect(u.steps).toBe(steps); // turn 3 cut off: still flown in
+    s.side = 'german';
+    u.turnsCutOff = 4;
     endTurn(campaign, s);
     expect(u.onMap).toBe(false);
+    // Foot units, and the Allies' tanks, get no air supply.
+    const inf = s.units.find((x) => x.side === 'german' && x.type === 'infantry')!;
+    const fr = s.units.find((x) => x.side === 'allied' && campaign.rules.unitTypes[x.type].exploits)!;
+    expect(cutOffLimits(campaign, inf).air).toBe(0);
+    expect(cutOffLimits(campaign, fr)).toMatchObject({ stepLossAt: 2, surrenderAt: 3, air: 0 });
   });
 });
 
