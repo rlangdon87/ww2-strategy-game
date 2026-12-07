@@ -1,0 +1,126 @@
+[
+ {
+  "name": "c-oos0",
+  "scn": "campaign",
+  "n": 40,
+  "rules": [
+   [
+    "supply.defenderOutOfSupplyShift",
+    0
+   ]
+  ]
+ },
+ {
+  "name": "c-armdef3",
+  "scn": "campaign",
+  "n": 40,
+  "rules": [
+   [
+    "unitTypes.armor.defensePerStep",
+    3
+   ]
+  ]
+ },
+ {
+  "name": "c-pkg",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "supplyCrawl1": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ]
+ },
+ {
+  "name": "c-pkg-oos0",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "supplyCrawl1": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ],
+   [
+    "supply.defenderOutOfSupplyShift",
+    0
+   ]
+  ]
+ },
+ {
+  "name": "c-pkg-armdef3",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "supplyCrawl1": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ],
+   [
+    "unitTypes.armor.defensePerStep",
+    3
+   ]
+  ]
+ },
+ {
+  "name": "c-nn-pkg",
+  "scn": "campaign",
+  "n": 40,
+  "gAi": "new",
+  "aAi": "new",
+  "whatif": {
+   "supplyCrawl1": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ]
+ },
+ {
+  "name": "q-oos0",
+  "scn": "quick",
+  "n": 150,
+  "rules": [
+   [
+    "supply.defenderOutOfSupplyShift",
+    0
+   ]
+  ]
+ },
+ {
+  "name": "q-armdef3",
+  "scn": "quick",
+  "n": 150,
+  "rules": [
+   [
+    "unitTypes.armor.defensePerStep",
+    3
+   ]
+  ]
+ },
+ {
+  "name": "q-pkg",
+  "scn": "quick",
+  "n": 150,
+  "whatif": {
+   "supplyCrawl1": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ]
+ }
+]
