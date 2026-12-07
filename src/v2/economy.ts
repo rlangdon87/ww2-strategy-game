@@ -1,7 +1,7 @@
 // The Industry-points economy: income = industry held x mobilisation share, adjusted for
 // resources, imports and tribute; purchases and repairs spend from the same bank.
 import { seasonOf } from './calendar';
-import { enemyDominates, heldRegions, isLand, isNaval, regionSide, sideOf, unitById } from './state';
+import { heldRegions, isLand, isNaval, regionSide, sideOf, unitById } from './state';
 import { suppliedRegions } from './supply';
 import { cardIncome, importsPaid, occupiedShare, regionIndustry, relocatedIndustry } from './cards';
 import type { Rules } from './rules';
@@ -29,14 +29,14 @@ export function resourceAccess(state: CampaignState, map: StrategicMap, scenario
   let hasIron = true;
   if (iron.needs.includes(nationId)) {
     const source = iron.regions.some((r) => canReach(state, nationId, r));
-    // Winter: the Gulf of Bothnia freezes and ore goes by rail to Narvik, then down the Norwegian coast.
-    // Summer: by ship across the Baltic.
+    // Winter: the Gulf of Bothnia freezes and ore goes by rail to Narvik, then down the Norwegian coast, where the
+    // enemy can cut it by holding northern Norway, or by mining Norway's neutral waters (the Leads).
+    // Summer: by ship across the Baltic, out of the enemy's reach (the Soviet Baltic Fleet was mined in from 1941).
     let route = true;
     if (seasonOf(state.turn).season === 'winter') {
       const narvik = regionSide(state, iron.winterRoute);
-      route = narvik === side || narvik === 'neutral';
-    } else if (side !== 'neutral') {
-      route = !enemyDominates(state, iron.summerRoute, side);
+      const mined = !!state.flags['leads-mined'] && narvik === 'neutral';
+      route = (narvik === side || narvik === 'neutral') && !mined;
     }
     hasIron = source && route;
   }

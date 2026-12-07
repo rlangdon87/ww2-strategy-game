@@ -13,7 +13,7 @@ import { suppliedRegions } from './supply';
 import type { Rules } from './rules';
 import type { Scenario } from './scenario';
 import { applyEventOutcome, changeWill, conditionMet } from './events';
-import { cardsOnOffer, economySeasonEnd, economySeasonStart, playCard, type CardOffer } from './cards';
+import { cardsOnOffer, economySeasonEnd, economySeasonStart, majorSpent, playCard, type CardOffer } from './cards';
 import type {
   Alignment, Attack, BattleOutcome, BattleReport, BattleRequest, CampaignState, Move, SeasonReport, Side, SideOrders, StrategicMap, Unit,
 } from './types';
@@ -190,6 +190,8 @@ class SeasonContext {
       let major = a.major;
       if (major && majorsLeft <= 0) { this.reject(`major offensive on ${a.target}: no major offensives left, fought as a minor attack`); major = false; }
       const lead = a.units.map((id) => unitById(this.state, id)).find((u) => this.ownsUnit(side, u));
+      const spent = major && lead ? majorSpent(this.state, lead.nation) : undefined;
+      if (spent) { this.reject(`major offensive on ${a.target}: ${spent}, fought as a minor attack`); major = false; }
       if (major && lead && this.state.bans.some((b) => b.nation === lead.nation && b.region === a.target && b.untilTurn >= this.state.turn)) {
         this.reject(`major offensive on ${a.target}: not allowed after last season's defeat, fought as a minor attack`);
         major = false;
