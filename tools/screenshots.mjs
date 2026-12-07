@@ -717,11 +717,12 @@ await session('ux8', desktop, [
     else if (s1[0] !== s0[0] || s1[1] !== s0[1]) errors.push(`ux8: picking a unit you can see moves the map (${s1[0] - s0[0]}, ${s1[1] - s0[1]} px)`);
   }],
   ['04-bar-wrap', async (page) => {
-    await page.evaluate(() => { const w = window.__ww2; w.ui.notice = 'Press the button again to skip attacking this turn: none of your units has attacked yet, and two are next to the enemy.'; w.render(); });
+    // The longest of the real confirmations (input.ts), with three corps names.
+    await page.evaluate(() => { const w = window.__ww2; w.ui.notice = "4 of your units near the enemy haven't moved yet (XVIII Corps, XIV Motorised Corps, XLI Panzer Corps…). Press the button again to finish moving anyway."; w.render(); });
     await page.waitForTimeout(200);
     const r = await page.evaluate(() => { const e = document.querySelector('.actionbar .ab-sub'); return e ? { cut: e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2 } : null; });
     if (!r) errors.push('ux8: no bar message to check');
-    else if (r.cut) errors.push('ux8: a two-line bar message is cut off');
+    else if (r.cut) errors.push('ux8: a long bar message is cut off');
   }],
 ]);
 
