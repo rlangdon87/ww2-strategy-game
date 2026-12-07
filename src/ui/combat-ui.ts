@@ -2,10 +2,10 @@
 // bar, the odds with a one-word verdict, the arms slots ("lit = bonus earned"), the six die faces in words, one
 // "why" line and factor chips; the full reasoning sits behind "why, in words". Result: a stamp (RETREATS,
 // LOSES 1, BROKEN...), the roll, the defender's strength pips with the lost one falling, Advance + risk chip.
-import { type CombatPreview, attackStrength, canProbe, defenseStrength, eligibleAttackers, previewCombat, shortMod } from '../engine/combat';
+import { type CombatPreview, attackStrength, canProbe, defenseStrength, eligibleAttackers, forecastFromPreview, previewCombat, STEADY_MIN_GOOD, shortMod } from '../engine/combat';
 import { canPrepare, preparedBy } from '../engine/tactics';
 import { distance, hexKey } from '../engine/hex';
-import type { AttackStyle } from '../engine/types';
+import type { AttackStyle, GameState, Side } from '../engine/types';
 import { type World, liveUnits, placeAt, unbridgedRiver } from '../engine/world';
 import { GLOSS, exposureIfMoved, fmtPts, glossify, helpersFor, nationWord } from './clarity';
 import { type UI, dateOf, half, sideColor, viewer } from './core';
@@ -30,10 +30,24 @@ export function luckOf(faces: string[]) {
   const worst = [...count.entries()].sort((a, b) => (FACE_RANK[a[0]] ?? 0) - (FACE_RANK[b[0]] ?? 0))[0];
   return { likely: ranked[0][0], likelyN: ranked[0][1], worst: worst[0], worstN: worst[1] };
 }
-export function luckRow(p: CombatPreview): string {
-  const l = luckOf(p.faces);
+export function luckRow(p: CombatPreview, sure = false): string {
+  const l = luckOf(sure ? p.faces.filter((f) => f !== 'AL' && f !== 'NE') : p.faces);
   const bad = (r: string) => (r === 'AL' ? 'bad' : r === 'NE' ? 'meh' : 'good');
-  return `<div class="luck-row"><span class="lchip ${bad(l.likely)}" title="The most common result: ${l.likelyN} of the 6 rolls">${ic('die', 12)}likely <b>${FACE_WORD[l.likely]}</b></span>${l.worst !== l.likely ? `<span class="lchip ${bad(l.worst)}" title="The worst that can happen: ${l.worstN} of the 6 rolls">${ic('warn', 12)}worst <b>${FACE_WORD[l.worst]}</b> <i>${l.worstN} in 6</i></span>` : ''}</div>`;
+  return `<div class="luck-row"><span class="lchip ${bad(l.likely)}" title="The most common result: ${l.likelyN} of the ${sure ? 'good' : '6'} rolls">${ic('die', 12)}likely <b>${FACE_WORD[l.likely]}</b></span>${l.worst !== l.likely ? `<span class="lchip ${bad(l.worst)}" title="The worst that can happen${sure ? ' (steady luck rules out a failure)' : ''}: ${l.worstN} of the 6 rolls">${ic('warn', 12)}worst <b>${FACE_WORD[l.worst]}</b> <i>${l.worstN} in 6</i></span>` : ''}</div>`;
+}
+
+// Steady luck (engine option, on by default for Easy): a good-odds attack (4 or more good rolls in 6) can't fail
+// twice running for the same side. applies: this attack counts; sure: the last one failed, so this one can't.
+export function steadyFor(p: CombatPreview, game: GameState | null | undefined, side: Side): { applies: boolean; sure: boolean } {
+  // Nothing to steady when no roll fails (or the attack is a probe).
+  if (!game?.options?.steadyLuck || p.style === 'probe' || !p.faces.some((x) => x === 'AL' || x === 'NE')) return { applies: false, sure: false };
+  const f = forecastFromPreview(p, game, side);
+  return { applies: f.steadyApplies, sure: f.steady };
+}
+export function steadyChip(st: { applies: boolean; sure: boolean }): string {
+  if (st.sure) return `<span class="vchip steady" title="Steady luck: your last good-odds attack failed, so this one can't. A failing roll is turned into one of the good results.">${ic('shield', 12)}Steady luck: can't fail</span>`;
+  if (st.applies) return `<span class="ichip steady" title="Steady luck is on: if this good-odds attack fails, your next good-odds attack can't.">${ic('shield', 11)}steady</span>`;
+  return '';
 }
 
 // After a roll that did nothing or cost you: one line on why, so luck never feels invisible.
@@ -80,10 +94,17 @@ export function verdictWords(good: number, take = good): { cls: string; word: st
   ].filter(Boolean);
   return { cls, word, icon, text: parts.join(', ') };
 }
-export function verdictChip(p: CombatPreview, defSteps?: number): string {
+export function verdictChip(p: CombatPreview, defSteps?: number, sure = false): string {
   const { good, loss } = goodChances(p);
   if (p.style === 'probe') return `<span class="vchip probe" title="A careful look, not a real attack. ${loss} in 6 your unit loses a step. Either way you learn its traits, orders and any reserve.">${ic('eye', 12)}Probe</span>`;
-  const { take } = rollSplit(p, defSteps);
+  const split = rollSplit(p, defSteps);
+  if (sure && good > 0) {
+    // Steady luck: the failing rolls become good ones, so the good results share all six.
+    const take = Math.round((split.take * 6) / good);
+    const v = verdictWords(6, take);
+    return `<span class="vchip ${v.cls}" title="Steady luck covers this attack: no roll fails. Of the six: about ${take} take the hex, ${6 - take} only hurt the defender.">${ic(v.icon, 12)}${v.word}: ${v.text}</span>`;
+  }
+  const { take } = split;
   const v = verdictWords(good, take);
   return `<span class="vchip ${v.cls}" title="Of the six rolls: ${take} take the hex, ${good - take} only hurt the defender, ${6 - good} fail${loss ? ` (${loss} of them cost you strength)` : ''}.">${ic(v.icon, 12)}${v.word}: ${v.text}</span>`;
 }
@@ -99,8 +120,11 @@ export function whyOne(p: CombatPreview): string {
   return pos.length ? `Why: ${list(pos)} help.` : `Why: ${list(neg)} hold you back.`;
 }
 
-export function dieFacesWords(p: CombatPreview): string {
-  return `<div class="faces">${p.faces.map((r, i) => `<div class="face ${r === 'AL' ? 'bad' : r === 'NE' ? 'meh' : 'good'}" title="Roll ${i + 1}: ${FACE_WORD[r]}"><b>${i + 1}</b><span>${FACE_WORD[r]}</span></div>`).join('')}</div>`;
+export function dieFacesWords(p: CombatPreview, sure = false): string {
+  return `<div class="faces">${p.faces.map((r, i) => {
+    const fail = r === 'AL' || r === 'NE';
+    return `<div class="face ${r === 'AL' ? 'bad' : r === 'NE' ? 'meh' : 'good'}${sure && fail ? ' steadied' : ''}" title="Roll ${i + 1}: ${FACE_WORD[r]}${sure && fail ? '. Steady luck turns this roll into a good result' : ''}"><b>${i + 1}</b><span>${FACE_WORD[r]}</span></div>`;
+  }).join('')}</div>`;
 }
 
 // Greyed-out attackers say why in a word or two, so nobody has to hover to find out.
@@ -157,7 +181,9 @@ export function renderPlanner(ui: UI): string {
     const iHint = infNear ? `${infNear.name} is next to the target and can join` : 'add infantry or motorised troops';
     const sHint = game.side === 'german' ? `${stukaNote(world, game)}, or prepare a turn ahead. All three slots break a Stand fast order` : 'prepare a turn ahead (Allied air strikes don\'t count). All three slots break a Stand fast order';
     const cols = world.rules.combat.columns;
-    const verdict = verdictWords(goodChances(p).good, rollSplit(p, target.steps).take);
+    const st = steadyFor(p, game, game.side);
+    const g6 = goodChances(p).good;
+    const verdict = st.sure && g6 ? verdictWords(6, Math.round((rollSplit(p, target.steps).take * 6) / g6)) : verdictWords(g6, rollSplit(p, target.steps).take);
     const next = cols[p.baseColumn + 1];
     const need = next ? Math.max(0, next.minRatio * p.defense - p.attack) : 0;
     const warn = [
@@ -166,11 +192,11 @@ export function renderPlanner(ui: UI): string {
       p.standFastBroken ? `<span class="ichip" title="${target.name} is ordered to stand fast, but full combined arms will break it.">🧱 broken by arms</span>` : '',
     ].filter(Boolean).join('');
     body = `${styles.length > 1 ? `<div class="segs">${styles.map((st) => `<button class="seg ${p.style === st ? 'on' : ''}" data-action="attack-style" data-style="${st}" title="${STYLE_TEXT[st]}">${st[0].toUpperCase() + st.slice(1)}</button>`).join('')}</div>` : ''}
-      <div class="odds-row">${p.style === 'probe' ? '' : `<span class="big ${verdict.cls}" title="${GLOSS.odds}">${p.columnLabel}</span>`}${verdictChip(p, target.steps)}${warn}</div>
+      <div class="odds-row">${p.style === 'probe' ? '' : `<span class="big ${verdict.cls}" title="${GLOSS.odds}">${p.columnLabel}</span>`}${verdictChip(p, target.steps, st.sure)}${steadyChip(st)}${warn}</div>
       ${p.style !== 'probe' ? `${oddsTrack(world, p, verdict.cls, need, next?.label)}${oddsWhy(p, cols[p.baseColumn]?.label ?? '')}` : ''}
-      ${p.style !== 'probe' ? luckRow(p) : ''}
+      ${p.style !== 'probe' ? luckRow(p, st.sure) : ''}
       ${p.style !== 'probe' ? `<div class="arms-h small muted">${firstUse('arms', 'Lit = bonus earned')}</div><div class="arms">${slot(arms.tanks, 'tank', 'Tanks', tHint)}${slot(arms.infantry, 'infantry', 'Inf', iHint)}${slot(arms.support, 'plane', 'Air', sHint)}</div>` : ''}
-      ${dieFacesWords(p)}
+      ${dieFacesWords(p, st.sure)}
       <div class="row planner-foot"><button class="primary" data-action="attack">${p.style === 'probe' ? 'Probe' : 'Attack'}</button>${prepUnits.length && game.turn < world.scenario.turns ? `<button data-action="prepare" title="${prepUnits.map((u) => u.name).join(', ')} stand still this turn and get ready. Next turn an attack on this hex that includes ${prepUnits.length > 1 ? 'one of them' : 'it'} is 1 step better and ignores thick armour. The enemy sees the marker.">${ic('aim', 13)}Prepare</button>` : ''}<button data-action="cancel-attack">Cancel</button>
       ${p.modifiers.length && p.style !== 'probe' ? `<details class="mods-d"><summary class="small">why, in words</summary><div class="small muted">${oddsInWords(world, p)}</div><ul class="mods">${sortedMods(p.modifiers).map((m) => `<li><b class="chip ${m.shift > 0 ? 'up' : m.shift < 0 ? 'down' : 'note'}">${m.shift ? `${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)}` : '·'}</b> ${plainMod(m)}</li>`).join('')}</ul><div class="small muted">${STYLE_TEXT[p.style]}</div></details>` : ''}</div>`;
   } else body = `<div class="small muted">${firstUse('pick-attackers', 'Tap a unit above to bring it in.')}</div><div class="row planner-foot"><button data-action="cancel-attack">Cancel</button></div>`;
@@ -225,7 +251,8 @@ export function renderResult(ui: UI): string {
   const aimBit = place && myObj?.hold.includes(place.name) ? ` ${place.name} counts toward "${myObj.label}" if you still hold it ${myObj.atEndOfTurn === 'end' ? 'at the end' : `on ${dateOf(world, myObj.atEndOfTurn)}`}.` : '';
   return `<div class="card result stamp-card ${ok ? 'good' : 'bad'}" data-budget="${ok ? 12 : 28}" data-panel="result">
     <div class="stamp-row"><div class="stamp ${ok ? 'good' : o.result === 'AL' ? 'bad' : 'meh'}">${stamp}</div><span class="roll" title="You rolled ${o.roll}">${ic('die', 18)}${o.roll}</span></div>
-    ${o.style !== 'probe' && badRollWhy(p, o.roll, o.result) ? `<div class="bad-why">${ic('die', 13)}${badRollWhy(p, o.roll, o.result)}</div>` : ''}
+    ${o.steadied ? `<div class="steady-why">${ic('shield', 13)}Steady luck: your last good-odds attack failed, so this one couldn't.</div>` : ''}
+    ${o.style !== 'probe' && badRollWhy(p, o.roll, o.result) ? `<div class="bad-why">${ic('die', 13)}${badRollWhy(p, o.roll, o.result)}${!ok && game.options?.steadyLuck && goodChances(p).good >= STEADY_MIN_GOOD ? ' Steady luck: your next good-odds attack can\'t fail.' : ''}</div>` : ''}
     ${def ? `<div class="res-def">${typeIcon(def.type)}${shortName(def.name)} <span class="spips">${pips}</span>${lost ? `<span class="chip down">−${lost}</span>` : ''}${!def.onMap || def.steps <= 0 ? `<span class="chip down">${ic('cross', 10)}gone</span>` : ''}${o.pts ? `<span class="pts ${o.pts > 0 ? 'good' : 'bad'}">${fmtPts(o.pts)}</span>` : ''}</div>` : ''}
     <div class="row res-btns">${best ? `<button class="primary" data-action="advance" data-unit="${best.u.id}" title="Move ${best.u.name} into ${place?.name ?? 'the gap'}">Advance ▸${gain ? ` <span class="gain">${fmtPts(me === 'german' ? gain : gain)}</span>` : ''}</button>${risk}` : ''}${risks[1] ? `<button data-action="advance" data-unit="${risks[1].u.id}" title="Move ${risks[1].u.name} in instead${risks[1].ex ? ' (it would be alone)' : ''}">${shortName(risks[1].u.name)}</button>` : ''}
     <button ${best ? '' : 'class="primary"'} data-action="dismiss">${best ? 'Stay' : 'OK'}</button></div>

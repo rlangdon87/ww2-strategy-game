@@ -1,7 +1,7 @@
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
-  controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, stepPoints, visibleEnemies,
+  controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, stepPoints, upgradeState, visibleEnemies,
 } from '../engine/game';
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
 import { unitMaxMoves } from '../engine/movement';
@@ -20,9 +20,11 @@ import europeJson from '../data/europe-context.json';
 export const EUROPE = europeJson as { bounds: number[]; land: string; borders: string; bordersAll: string; countries: Record<string, string>; labels: { name: string; at: number[]; size: number }[]; cities: { name: string; at: number[] }[]; fronts: { name: string; when: string; at: number[] }[] };
 
 export const SAVE_KEY = 'ww2-save-v2';
+// Steady luck on the start screen: the player's pick, or on for Easy by default (the engine's default too).
+export const steadyPick = (p: UI['pick']): boolean => p.steady ?? p.difficulty === 'easy';
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 10.8.1';
+export const GAME_VERSION = 'Round 10.9';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -36,7 +38,9 @@ export function migrateGame(game: any, v: number): GameState | null {
     // All of those fields are optional, so only clear any that have the wrong shape.
     for (const k of ['objectives', 'bonus', 'mods', 'later', 'cardsSeen', 'cardChoices', 'pocketedIds']) if (k in game && !Array.isArray(game[k])) delete game[k];
   }
-  return game as GameState;
+  // Round 11b fields (service records, orders used, options): the engine fills in whatever an older save lacks.
+  for (const k of ['unitStats', 'ordersUsed', 'options']) if (k in game && (typeof game[k] !== 'object' || Array.isArray(game[k]))) delete game[k];
+  return upgradeState(game as GameState);
 }
 
 // Reads a save (local or exported file). Gives the scenario and the game, or a reason it can't be used.
@@ -57,7 +61,7 @@ export function feedbackUrl(ui: UI): string {
   const g = ui.game, w = ui.world;
   const facts = [`Game version: ${VERSION_LABEL}`];
   if (w && g) {
-    facts.push(`Battle: ${w.scenario.name}`, `Turn: ${g.turn} of ${w.scenario.turns}`, `My side: ${g.ai ? `${humanSide(g)} vs ${g.ai.difficulty} computer` : 'two players'}`);
+    facts.push(`Battle: ${w.scenario.name}`, `Turn: ${g.turn} of ${w.scenario.turns}`, `My side: ${g.ai ? `${humanSide(g)} vs ${g.ai.difficulty} computer` : 'two players'}`, `Luck: ${g.options?.steadyLuck ? 'steady' : 'plain dice'}`);
     if (g.gameOver) facts.push(`Finished: yes`);
   }
   const body = `**What happened, or what would make it better?**\n\n\n\n---\n${facts.join('\n')}`;
@@ -84,7 +88,7 @@ export interface UI {
   sheetBig?: boolean; // phone: the panel sheet pulled up to 85%
   showDanger?: boolean; // the danger layer (danger.ts): hexes the seen enemy can attack next turn
   overlay: 'start' | 'plan' | 'briefing' | 'howto' | 'handoff' | 'report' | null;
-  pick: { scn: string | null; side: Side | 'both'; difficulty: 'easy' | 'normal' | 'hard' };
+  pick: { scn: string | null; side: Side | 'both'; difficulty: 'easy' | 'normal' | 'hard'; steady?: boolean }; // steady: undefined = the difficulty's default (on for Easy)
   aiReport: AiReport | null;
   aiQueued: boolean;
   reviewing: boolean;
@@ -134,6 +138,10 @@ export interface UI {
   trail?: Record<number, number>; // the score on each turn (the last seen in it), for History's verdict chart
   verdictAll?: boolean; // the verdict lists every place, not just the biggest prizes
   cabinet?: boolean; // the medals cabinet is open
+  // ---- challenge a friend (round 10.9) ----
+  invite?: import('./challenge').Challenge | null; // a challenge link opened on the start screen, not yet answered
+  challenge?: import('./challenge').Challenge | null; // the challenge this game plays (kept with the save)
+  challengeLink?: string | null; // the link just made on the end screen
 }
 
 // The enemy's turn as the screen keeps it: the computer's report plus the score story and the Since card.
@@ -179,7 +187,7 @@ export function save(ui: UI) {
   if (!ui.world || !ui.game) return;
   noteTurnStart(ui);
   noteTrail(ui);
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: ui.world.scenario.id, game: ui.game, undo: ui.undo.slice(-5), lastOutcome: ui.lastOutcome, tutorial: ui.tutorial, aiReport: ui.aiReport, planPick: ui.overlay === 'plan', hold: ui.hold ?? null, guide: ui.guide ?? null, trail: ui.trail ?? {} })); } catch { /* blocked */ }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: ui.world.scenario.id, game: ui.game, undo: ui.undo.slice(-5), lastOutcome: ui.lastOutcome, tutorial: ui.tutorial, aiReport: ui.aiReport, planPick: ui.overlay === 'plan', hold: ui.hold ?? null, guide: ui.guide ?? null, trail: ui.trail ?? {}, challenge: ui.challenge ?? null })); } catch { /* blocked */ }
 }
 
 // The score on each turn, for History's verdict: the last value seen while that turn was on. Going back a turn
@@ -196,7 +204,7 @@ export function noteTrail(ui: UI) {
   t[game.turn] = score(world, game).total;
 }
 
-export function load(): { world: World; game: GameState; undo: GameState[]; lastOutcome: UI['lastOutcome']; tutorial: number | null; aiReport: AiReport | null; planPick: boolean; hold: UI['hold']; guide: UI['guide']; trail: Record<number, number> } | null {
+export function load(): { world: World; game: GameState; undo: GameState[]; lastOutcome: UI['lastOutcome']; tutorial: number | null; aiReport: AiReport | null; planPick: boolean; hold: UI['hold']; guide: UI['guide']; trail: Record<number, number>; challenge: UI['challenge'] } | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
@@ -207,10 +215,10 @@ export function load(): { world: World; game: GameState; undo: GameState[]; last
       loadNotice = 'Your saved game was from an older version of the game and could not be loaded, so a new game starts. Sorry about that!';
       return null;
     }
-    const { undo, lastOutcome, tutorial, aiReport, planPick, hold, guide, trail } = r.data;
+    const { undo, lastOutcome, tutorial, aiReport, planPick, hold, guide, trail, challenge } = r.data;
     const v = typeof r.data.v === 'number' ? r.data.v : 2;
     const undos = Array.isArray(undo) ? undo.map((g: any) => migrateGame(g, v)).filter((g: GameState | null): g is GameState => !!g) : [];
-    return { world: r.entry.make(), game: r.game, undo: undos, lastOutcome: lastOutcome ?? null, tutorial: typeof tutorial === 'number' ? tutorial : null, aiReport: aiReport ?? null, planPick: planPick === true, hold: hold && typeof hold === 'object' && hold.at ? hold : null, guide: guide && typeof guide === 'object' && typeof guide.i === 'number' ? guide : null, trail: trail && typeof trail === 'object' ? trail : {} };
+    return { world: r.entry.make(), game: r.game, undo: undos, lastOutcome: lastOutcome ?? null, tutorial: typeof tutorial === 'number' ? tutorial : null, aiReport: aiReport ?? null, planPick: planPick === true, hold: hold && typeof hold === 'object' && hold.at ? hold : null, guide: guide && typeof guide === 'object' && typeof guide.i === 'number' ? guide : null, trail: trail && typeof trail === 'object' ? trail : {}, challenge: challenge && typeof challenge === 'object' && typeof challenge.seed === 'number' && challenge.seed === r.game.seed ? challenge : null };
   } catch {
     return null;
   }

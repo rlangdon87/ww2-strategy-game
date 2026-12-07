@@ -18,7 +18,7 @@ import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } fro
 import { GUIDED_ID, SCENARIOS, hasGuided } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { type Report, UI, clearUndo, dateOf, humanSide, isPhone, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, viewer, visibleIds } from './core';
+import { type Report, UI, clearUndo, dateOf, humanSide, isPhone, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, steadyPick, viewer, visibleIds } from './core';
 import { attackWarning, whyCantAttack } from './map';
 import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderStatus, scoreDiff, scoreRows } from './panels';
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
@@ -27,6 +27,7 @@ import { hqCanMove, isHq } from './hq';
 import { isMuted, moveCue, orderCue, play, quietFrame, setBusVolume, setMuted, setVolume } from './sfx';
 import { canRestart, clearTurns, goBackTo, loadTurns, turnsBack } from './turns';
 import { beatNow, guideClick, isGuided, startGuide } from './guide';
+import { keepInvite, readInvite, shareChallenge } from './challenge';
 export function startApp(root: HTMLElement): void {
   const saved = load();
   loadTurns(saved?.world.scenario.id ?? null, saved?.game ?? null);
@@ -34,9 +35,11 @@ export function startApp(root: HTMLElement): void {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(), attackStyle: null,
     lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
     key: false, targeting: null, notice: loadNotice, hoverHex: null, zoom: (saved && SCENARIOS.find((s) => s.id === saved.world.scenario.id)?.zoom) || 3.2, scroll: null, confirmNew: false,
-    hold: saved?.hold ?? null, guide: saved?.guide ?? null, trail: saved?.trail ?? {},
+    hold: saved?.hold ?? null, guide: saved?.guide ?? null, trail: saved?.trail ?? {}, challenge: saved?.challenge ?? null, invite: readInvite(),
     pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: saved?.aiReport ?? null, aiQueued: false, reviewing: false, tutorial: saved?.tutorial ?? null, confirmSkip: false, ghosts: new Map(), panels: localStorage.getItem('ww2-panels') !== 'off', scoreOpen: false, cards: {}, europe: false, group: new Set(), arrowMode: null,
   };
+  // Someone opened a challenge link: the start screen shows it first, even over a game in progress.
+  if (ui.invite) ui.overlay = 'start';
   // The guided battle's rails: a click off the coach's spot is refused (and the bubble says where to tap).
   root.addEventListener('click', (e) => {
     const r = guideClick(ui, e);
@@ -261,13 +264,15 @@ export function setupPan(ui: UI) {
 export function startScenario(ui: UI, id: string, seed?: number, plan?: string) {
   ui.ghosts.clear();
   ui.tutorial = null;
+  ui.challenge = null;
+  ui.challengeLink = null;
   const entry = SCENARIOS.find((s) => s.id === id)!;
   ui.world = entry.make();
   const p = ui.pick;
   const aiSide: Side = p.side === 'german' ? 'allied' : 'german';
   // The player's plan is their pick; the computer picks its own in secret (always the historical one on Easy).
   const plans = plan && p.side !== 'both' ? { [p.side]: plan, [aiSide]: 'auto' } as Partial<Record<Side, string>> : undefined;
-  ui.game = newGame(ui.world, seed, p.side === 'both' ? undefined : { side: aiSide, difficulty: p.difficulty }, plans);
+  ui.game = newGame(ui.world, seed, p.side === 'both' ? undefined : { side: aiSide, difficulty: p.difficulty }, plans, { steadyLuck: steadyPick(p) });
   clearTurns();
   ui.trail = {};
   ui.verdictAll = false;
@@ -427,6 +432,21 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'pick': ui.pick.scn = el.closest('[data-scn]')!.getAttribute('data-scn')!; return;
     case 'pick-side': ui.pick.side = attr('side') as Side | 'both'; return;
     case 'pick-diff': ui.pick.difficulty = attr('diff') as 'easy' | 'normal' | 'hard'; return;
+    case 'pick-luck': ui.pick.steady = attr('luck') === 'steady'; return;
+    case 'accept-challenge': {
+      const c = ui.invite;
+      if (!c) return;
+      ui.pick = { scn: c.scn, side: c.side, difficulty: c.diff, steady: c.steady };
+      startScenario(ui, c.scn, c.seed, c.plan);
+      ui.challenge = c;
+      ui.invite = null;
+      keepInvite(null);
+      ui.menu = false;
+      ui.overlay = 'briefing';
+      return;
+    }
+    case 'decline-challenge': ui.invite = null; keepInvite(null); return;
+    case 'challenge': shareChallenge(ui).then(() => render(ui)); return;
     case 'begin':
       if (ui.pick.scn) {
         startScenario(ui, ui.pick.scn);
@@ -437,8 +457,8 @@ export function handleAction(ui: UI, action: string, el: Element) {
       const plan = attr('plan');
       if (!plan || !world || !game) return;
       // Rebuild the pick from the game itself, so this still works after a reload.
-      ui.pick = { scn: world.scenario.id, side: game.ai ? humanSide(game) : 'both', difficulty: game.ai?.difficulty ?? ui.pick.difficulty };
-      startScenario(ui, world.scenario.id, undefined, plan);
+      ui.pick = { scn: world.scenario.id, side: game.ai ? humanSide(game) : 'both', difficulty: game.ai?.difficulty ?? ui.pick.difficulty, steady: !!game.options?.steadyLuck };
+      startScenario(ui, world.scenario.id, game.seed, plan);
       if (ui.game?.ai?.side === ui.game?.side && !ui.aiQueued) queueAi(ui);
       return;
     }
