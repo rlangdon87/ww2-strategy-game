@@ -1,3 +1,5 @@
-# Round 13: front garrisons, retakes, no peeking at hidden units; German HQ safety and pocket break-out. Parts off in turn.
-8 scn=campaign scn=campaign,tune=noPeek:false,label=peek scn=campaign,tune=retakeStrikes:false;garrisonValue:0,label=no-garrison-retake scn=campaign,tune=hqOwnLine:0;hqBreakOut:0;pocketBreakOut:0,label=no-hq-line scn=campaign,diffG=normal,diffA=easy,label=Gn-Ae scn=campaign,pushG=steady,label=staff-steady
-10 scn=quick scn=quick,diff=normal,label=q-normal scn=quick,diff=easy,label=q-easy scn=quick,diffG=normal,diffA=hard,label=q-Gn-Ah scn=quick,tune=noPeek:false,label=q-peek scn=quick,pushG=steady,label=q-staff
+# Round 14 commander play: careful / steady / all-out pushes run by the staff (all-out now keeps supplied, drive 3, and
+# its drive skips the exploitation move). cpG=0: the Hard computer without its extra command point, which plays the
+# same games as the staff on steady.
+8 scn=campaign,pushG=steady,label=c-steady scn=campaign,pushG=careful,label=c-careful scn=campaign,pushG=allout,label=c-allout scn=campaign,label=c-computer scn=campaign,cpG=0,label=c-computer-nocp
+20 scn=quick,pushG=steady,label=q-steady scn=quick,pushG=careful,label=q-careful scn=quick,pushG=allout,label=q-allout scn=quick,label=q-computer

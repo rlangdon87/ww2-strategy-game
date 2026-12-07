@@ -6,7 +6,7 @@ import rulesJson from '../../src/data/rules.json';
 import campaignJson from '../../src/data/france-1940.json';
 import quickJson from '../../src/data/sedan-1940.json';
 import { AI_TUNING, type AiAttackEvent, type Difficulty, aiObservers, isExposed, runAiTurn } from '../../src/engine/ai';
-import { PUSH_KNOBS, type Push, defaultOps, runStaffTurn } from '../../src/engine/ai-staff';
+import { PUSH_KNOBS, type Push, STAFF_LEVEL, defaultOps, runStaffTurn } from '../../src/engine/ai-staff';
 import { combatObservers } from '../../src/engine/combat';
 import { COMMANDER_STYLES } from '../../src/engine/commanders';
 import { newGame, nextPhase, score, scoringFor } from '../../src/engine/game';
@@ -19,7 +19,7 @@ import { type World, liveUnits, makeWorld, placeAt } from '../../src/engine/worl
 // allied 'static': a person holding a still line (the reviewer's recon test). The Allied side never moves or
 // attacks; at the end of each turn it hides one reserve per headquarters right behind the line, half the time
 // covering the most front units, half the time on a random unit behind the line.
-export interface Job { scn: 'quick' | 'campaign'; combat: CombatMode; diff: Difficulty; diffG?: Difficulty; diffA?: Difficulty; g: string; a: string; cmdG?: string; cmdA?: string; allied?: 'ai' | 'static'; seed: number; label: string; tune?: string; knobs?: string; pushG?: Push; pushA?: Push; targetG?: string; pushKnobs?: string }
+export interface Job { scn: 'quick' | 'campaign'; combat: CombatMode; diff: Difficulty; diffG?: Difficulty; diffA?: Difficulty; g: string; a: string; cmdG?: string; cmdA?: string; allied?: 'ai' | 'static'; seed: number; label: string; tune?: string; knobs?: string; pushG?: Push; pushA?: Push; targetG?: string; pushKnobs?: string; cpG?: string; cpA?: string }
 
 type PerSide<T> = Record<Side, T>;
 export interface Rec {
@@ -132,8 +132,15 @@ function play1(job: Job): Rec {
         const push = side === 'german' ? job.pushG : job.pushA;
         if (push || (side === 'german' && job.targetG)) {
           const ops = defaultOps(w, s, side).map((o) => ({ ...o, push: push ?? o.push, ...(o.main && side === 'german' && job.targetG ? { target: job.targetG } : {}) }));
-          runStaffTurn(w, s, side, ops);
-        } else runAiTurn(w, s, diff);
+          // cpG/cpA: the staff's extra command points per turn (default none, as the player gets).
+          const cp = side === 'german' ? job.cpG : job.cpA;
+          STAFF_LEVEL.bonusCp = cp === undefined ? 0 : Number(cp);
+          try { runStaffTurn(w, s, side, ops); } finally { STAFF_LEVEL.bonusCp = 0; }
+        } else {
+          // cpG/cpA: the computer's extra command points per turn, in place of the level's (Hard gives the Germans 1).
+          const cp = side === 'german' ? job.cpG : job.cpA;
+          runAiTurn(w, s, diff, cp === undefined ? undefined : { bonusCp: Number(cp) });
+        }
       }
       if (chance) { rec.exposedChances++; if (rec.exposedHits > hits) rec.exposedTaken++; }
       if (side === 'allied' && !s.gameOver) {

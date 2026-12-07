@@ -15,6 +15,7 @@ import { liveUnits, makeWorld } from '../src/engine/world';
 const world = makeWorld(rulesJson as unknown as Rules, quickJson as unknown as Scenario, mapJson as unknown as MapData);
 const game = (seed: number) => newGame(world, seed, undefined, undefined, { combat: 'known' });
 const reims = world.scenario.places.find((p) => p.name === 'Reims')!;
+const montcornet = world.scenario.places.find((p) => p.name === 'Montcornet')!;
 
 describe('commander play: the staff', () => {
   it("plays the computer's own games when it runs the default operations", () => {
@@ -112,6 +113,27 @@ describe('commander play: the staff', () => {
     }
     expect(paused).toBeDefined();
   }, 240000);
+
+  it('takes Montcornet by turn 2 at least as often on all-out as on steady, and less often on careful', () => {
+    // Round 14: the all-out drive ran XIX Panzer on past Sedan in the move after the fighting, before the town was held;
+    // the Allies took Sedan back behind him and the spearhead stalled (Montcornet by T2 in none of these 16 games, against
+    // 9 on steady). On today's data: careful 3, steady 9, all-out 9.
+    const held = (push: Operation['push']) => {
+      let n = 0;
+      for (const g of ['gq1', 'gq2']) for (let seed = 1; seed <= 8; seed++) {
+        const s = newGame(world, seed * 7919 + 13, undefined, { german: g, allied: 'aq1' }, { combat: 'known' });
+        for (let k = 0; k < 4 && !s.gameOver; k++) {
+          if (s.side === 'german') runStaffTurn(world, s, 'german', defaultOps(world, s, 'german').map((o) => ({ ...o, push })));
+          else runAiTurn(world, s, 'hard');
+        }
+        if (s.owners[hexKey(montcornet.hex!)] === 'german') n++;
+      }
+      return n;
+    };
+    const steady = held('steady');
+    expect(held('allout')).toBeGreaterThanOrEqual(steady);
+    expect(held('careful')).toBeLessThan(steady);
+  }, 120000);
 
   it('refuses to play the side that is not to move', () => {
     const s = game(1);

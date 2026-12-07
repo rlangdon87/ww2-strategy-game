@@ -65,6 +65,8 @@ export const AI_TUNING = {
   refitHoldBonus: 8, // how much a worn-out unit in supply prefers to stay put and refit
   driveFlankValue: 0.35, // how much German armour on the drive values touching enemy units that are not in its way
   driveRange: 5, // the drive is on while the objective is further than this
+  driveInExploit: false, // commander play: an operation's push (drive) also counts in the exploitation move after the fighting
+  // (off since round 14: on all-out, XIX ran on past Sedan before the town was held, and the Allies took it back behind him)
   aimOrderBonus: 3, // value added to a German air strike (and half to a Schwerpunkt) on the defender of the plan's objective
   alliedHqBack: 6, // Allied headquarters' distance from the nearest German unit they can see (hidden panzers)
   hqDanger: 10, // value taken off a headquarters hex an enemy unit seen (or last seen) could reach and attack next move
@@ -1431,9 +1433,11 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       if (aim && type.attackPerStep > 0 && !worn) {
         // Tanks measure the road, not the crow's flight: an unbridged river in the way is a long detour.
         const d = type.exploits && side === 'german' ? roadDistance(aim.hex!, hex) : distance(hex, aim.hex!);
-        v += (type.exploits ? (state.turn <= 6 ? 12 : 6) : 2.5) * style.aggression * knobs.drive / (1 + d / 2);
+        const pushOn = !exploit || AI_TUNING.driveInExploit;
+        const drive = pushOn ? knobs.drive : 1;
+        v += (type.exploits ? (state.turn <= 6 ? 12 : 6) : 2.5) * style.aggression * drive / (1 + d / 2);
         // Mission command: the panzers keep driving even when the goal is far off (a steady pull, not just near it).
-        if (side === 'german' && type.exploits) v -= d * 0.6 * style.aggression * knobs.drive;
+        if (side === 'german' && type.exploits) v -= d * 0.6 * style.aggression * (pushOn ? knobs.drive : 1);
       }
       // Round 12 AI: German armour closes pockets: a hex that cuts Allied units off from supply.
       if (side === 'german' && type.exploits && type.attackPerStep > 0 && !worn) v += Math.min(AI_TUNING.cutCap, cutAt(hex) * AI_TUNING.cutValue);
