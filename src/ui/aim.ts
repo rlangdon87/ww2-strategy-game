@@ -14,6 +14,8 @@ import { objText } from './screens';
 import { danger } from './map';
 import { fmtPts } from './clarity';
 import { isGuided } from './guide';
+import { shortName } from './combat-ui';
+import { phaseTip } from './tips';
 
 const q = (s: string) => s.replace(/"/g, '&quot;').replace(/<[^>]+>/g, '');
 
@@ -39,7 +41,7 @@ export function renderAimStrip(ui: UI): string {
   const busy = !!(ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen);
   const why = (a.status === 'off' || a.status === 'due') && a.missing.length ? ` Not held yet: ${a.missing.join(', ')}.` : '';
   const body = a.places
-    ? `<b>${a.places}</b><span class="chip-d">${ic('clock', 12)}${a.when === 'end' ? 'end' : a.when}</span><span class="chip-p">${a.pts}</span>${statusPill(isGuided(ui) && game.turn === 1 && a.status === 'off' ? 'todo' : a.status, a.left)}`
+    ? `<b>${a.places}</b><span class="chip-d">${ic('clock', 12)}${a.when === 'end' ? 'end' : a.when}</span><span class="chip-p">${a.pts}</span>${statusPill(game.turn === 1 && a.status === 'off' ? 'todo' : a.status, a.left)}`
     : `<span class="aim-goal">${world.scenario.sides[me].goal.split(/[.:]/)[0]}</span>`;
   const main = `<button class="aim-main" data-action="hl-pin" data-key="aim" data-hl="aim" title="${q(`${a.label ? `${a.label}: ${a.goal}.` : a.goal}${why} Hover or tap to see it on the map.`)}">${ic('aim', 16, 'gold')}${firstUse('aim', 'aim')}${body}</button>`;
   const who = plan?.advisor ? plan.advisor.split(',')[0].split(' ').pop() : '';
@@ -91,7 +93,7 @@ export function renderTug(ui: UI, from: number, pulse: boolean): string {
   const goalPos = labelLeft ? `right:${(100 - notch + 2).toFixed(1)}%` : `left:${(notch + 2).toFixed(1)}%`;
   const short = me === 'german' ? `+${r.g}` : r.a === 0 ? '0' : fmtPts(r.a);
   const ahead = sc.total > 0 ? 'g' : sc.total < 0 ? 'a' : '';
-  return `<button class="goalbar tug${pulse ? ' pulse' : ''}" data-action="score" title="Score now ${pts} (${sc.grade}). You need ${me === 'german' ? `+${goal} or more` : `${fmtPts(goal)} or less`} after turn ${world.scenario.turns}: Germany wins at +${r.g}, the Allies at ${fmtPts(r.a)} or less. Click for the breakdown." data-budget="10" data-panel="tug">
+  return `<button class="goalbar tug${pulse ? ' pulse' : ''}" data-action="score" title="Score now ${pts} (${sc.grade}). You need ${me === 'german' ? `+${goal} or more` : `${fmtPts(goal)} or less`} after turn ${world.scenario.turns}: Germany wins at +${r.g}, the Allies at ${fmtPts(r.a)} or less. ${projectText(world, game, ui.trail, false)} Click for the breakdown." data-budget="10" data-panel="tug">
     <span class="tug-side a">${sideName(world, 'allied')}</span>
     <span class="tug-track">
       <span class="tug-fill ${ahead}" style="${fillOf(from)}" data-to="${fillOf(now)}"></span>
@@ -145,6 +147,37 @@ function layoutTugGoal(root: HTMLElement, to: number): void {
   g.style.right = 'auto';
 }
 
+// The projected final score: the pace of the last (up to) three finished turns, carried on to the end. The game
+// starts at 0, and ui.trail holds the score last seen in each turn. Null on turn 1 or with no trail (an old save).
+export function projectScore(world: World, game: GameState, trail: Record<number, number> | undefined): { at: number; need: number; ok: boolean; gap: number } | null {
+  const T = game.turn;
+  if (T < 2 || !trail || game.gameOver) return null;
+  const done = (k: number) => (k === 0 ? 0 : trail[k]);
+  const last = T - 1;
+  if (done(last) === undefined) return null;
+  let from = Math.max(0, T - 4);
+  while (from < last && done(from) === undefined) from++;
+  if (from >= last) return null;
+  const pace = (done(last)! - done(from)!) / (last - from);
+  const now = score(world, game).total;
+  const at = Math.round(now + pace * Math.max(0, world.scenario.turns - T + 1));
+  const s = world.scenario.scoring;
+  const ger = viewer(game) === 'german';
+  const need = ger ? s.germanVictoryAt : s.alliedVictoryAt;
+  const gap = ger ? need - at : at - need; // points short of a win (0 or less: on course)
+  return { at, need, ok: gap <= 0, gap };
+}
+
+// The projection in words: "At this pace: about +4 by the end · 2 short of a win".
+export function projectText(world: World, game: GameState, trail: Record<number, number> | undefined, html = true): string {
+  const p = projectScore(world, game, trail);
+  if (!p) return '';
+  const tail = p.ok ? 'on course to win' : `${p.gap} short of a win`;
+  return html
+    ? `At this pace: <b>about ${p.at === 0 ? '0' : fmtPts(p.at)}</b> by the end · <span class="${p.ok ? 'ok' : 'warn'}">${tail}</span>`
+    : `At this pace: about ${p.at === 0 ? '0' : fmtPts(p.at)} by the end, ${tail}.`;
+}
+
 // The Advice panel: the general's steps as icon rows (hover = on the map), a few hints read from the battle,
 // and his own words behind a fold.
 export function renderAdvice(ui: UI): string {
@@ -153,7 +186,11 @@ export function renderAdvice(ui: UI): string {
   const me = viewer(game);
   const { plan, tip, steps } = currentAdvice(world, game, me);
   if (!plan?.advisor) return '';
-  const rows: string[] = steps.map((s) => `<button class="adv-row" data-action="hl-pin" data-key="step:${s.n}" data-hl="step:${s.n}"><span class="n">${s.n}</span>${ic(s.icon, 15)}<span>${s.label}</span></button>`);
+  // Each step names the units to use, so the advice is a move, not just a direction.
+  const who = (ids: string[]) => ids.map((id) => game.units.find((u) => u.id === id && u.onMap)).filter((u): u is NonNullable<typeof u> => !!u).slice(0, 2).map((u) => shortName(u.name)).join(', ');
+  const rows: string[] = steps.map((s) => `<button class="adv-row" data-action="hl-pin" data-key="step:${s.n}" data-hl="step:${s.n}"><span class="n">${s.n}</span>${ic(s.icon, 15)}<span>${s.label}</span>${who(s.units) ? `<span class="adv-who">${who(s.units)}</span>` : ''}</button>`);
+  const next = phaseTip(ui);
+  if (next) rows.unshift(`<button class="adv-row hint tip" data-action="tip" data-key="${next.key}" data-hl="${next.key}" ${next.foe ? `data-foe="${next.foe}"` : `data-unit="${next.unit ?? ''}"`} title="One good move now. Hover to see it on the map, click to ${next.foe ? 'plan the attack' : 'pick the unit'}.">${ic(next.foe ? 'sword' : 'advance', 15)}<span>Now: ${next.text}</span></button>`);
   const seen = visibleIds(ui);
   const cut = liveUnits(game, enemyOf(me)).filter((u) => seen.has(u.id) && !u.inSupply && world.rules.unitTypes[u.type].movement > 0);
   if (cut.length) rows.push(`<button class="adv-row hint" data-action="hl-pin" data-key="units:${cut.map((u) => u.id).join(',')}" data-hl="units:${cut.map((u) => u.id).join(',')}" title="Enemy units cut off from supply. Keep them surrounded and they surrender: that pays a bonus.">${ic('cut', 15)}<span>${cut.length} enemy cut off</span></button>`);
@@ -185,7 +222,8 @@ export function renderGoal(ui: UI): string {
     : '';
   return `<div class="card goal-card" data-budget="40" data-panel="goal"><div class="card-h">Goal <span class="info" title="${q(world.scenario.sides[me].goal)}">${ic('info', 13)}</span></div>
     <div class="goal-win">${ic('aim', 14, 'gold')} Win: <b>${winLine}</b> <span class="muted">after ${dateOf(world, world.scenario.turns)}</span></div>
-    ${mine && ui.overlay !== 'plan' ? `<button class="goal-row" data-action="hl-pin" data-key="aim" data-hl="aim" title="${q(`Your plan: ${mine.name}. ${a.label}: ${a.goal}.`)}"><span class="gname">${ic('flag', 12)} ${mine.name}</span>${a.places ? `<b>${a.places}</b><span class="chip-d">${ic('clock', 11)}${a.when === 'end' ? 'end' : a.when}</span><span class="chip-p">${a.pts}</span>${statusPill(a.status, a.left)}` : ''}</button>` : ''}
+    ${projectText(world, game, ui.trail) ? `<div class="goal-proj" title="The score you would end with if the last few turns' gains and losses carry on. Cities retaken or a pocket closed change it fast.">${ic('clock', 13)}<span>${projectText(world, game, ui.trail)}</span></div>` : ''}
+    ${mine && ui.overlay !== 'plan' ? `<button class="goal-row" data-action="hl-pin" data-key="aim" data-hl="aim" title="${q(`Your plan: ${mine.name}. ${a.label}: ${a.goal}.`)}"><span class="gname">${ic('flag', 12)} ${mine.name}</span>${a.places ? `<b>${a.places}</b><span class="chip-d">${ic('clock', 11)}${a.when === 'end' ? 'end' : a.when}</span><span class="chip-p">${a.pts}</span>${statusPill(game.turn === 1 && a.status === 'off' ? 'todo' : a.status, a.left)}` : ''}</button>` : ''}
     ${extra.map((o) => `<button class="goal-row" data-action="hl-pin" data-key="place:${o.hold[0]}" data-hl="place:${o.hold[0]}" title="${q(`${o.source}: ${objText(world, o)}`)}">${ic('clock', 13)}<span>${o.hold.join(o.any ? ' or ' : ' + ')}</span><span class="chip-p">${fmtPts(o.points)}</span>${o.done ? statusPill(o.done === 'won' ? 'done' : 'missed') : ''}</button>`).join('')}
     ${enemyCard}</div>`;
 }

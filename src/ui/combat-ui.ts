@@ -6,7 +6,7 @@ import { type CombatPreview, attackStrength, canProbe, defenseStrength, eligible
 import { canPrepare, preparedBy } from '../engine/tactics';
 import { distance, hexKey } from '../engine/hex';
 import type { AttackStyle } from '../engine/types';
-import { liveUnits, placeAt, unbridgedRiver } from '../engine/world';
+import { type World, liveUnits, placeAt, unbridgedRiver } from '../engine/world';
 import { GLOSS, exposureIfMoved, fmtPts, glossify, helpersFor, nationWord } from './clarity';
 import { type UI, dateOf, half, sideColor, viewer } from './core';
 import { firstUse, ic } from './glyphs';
@@ -52,20 +52,40 @@ export function goodChances(p: CombatPreview) {
   return { good, loss };
 }
 
-// The verdict comes straight from the six die faces, in the words the guided battle's coach uses too:
-// "Sure win: all 6 rolls work", "Good: 1 roll in 6 fails", "Risky: 2 rolls in 6 fail", "Long shot: 4 rolls in 6 fail".
-// Shape as well as colour (tick, warning, cross).
-export function verdictWords(good: number): { cls: string; word: string; icon: string; text: string } {
-  const fail = 6 - good;
-  const [cls, word, icon] = good >= 6 ? ['good', 'Sure win', 'check'] : good === 5 ? ['good', 'Good', 'check'] : good >= 3 ? ['risky', 'Risky', 'warn'] : ['bad', 'Long shot', 'cross'];
-  const text = fail <= 0 ? 'all 6 rolls work' : `${fail} roll${fail > 1 ? 's' : ''} in 6 fail${fail > 1 ? '' : 's'}`;
-  return { cls, word, icon, text };
+// What each roll does to the hex, in the newcomer's terms: it takes the hex (the defender leaves or is wiped out),
+// only hurts it (loses strength but stays), or fails (nothing, or you lose strength). With the defender's steps,
+// a step loss that wipes it out counts as taking the hex.
+export function rollSplit(p: CombatPreview, defSteps?: number): { take: number; hurt: number; fail: number } {
+  let take = 0, hurt = 0, fail = 0;
+  for (const f of p.faces) {
+    if (f === 'AL' || f === 'NE') fail++;
+    else if (f === 'DR' || f === 'DLR' || f === 'DB') take++;
+    else if (defSteps !== undefined && defSteps <= (f === 'DL2' ? 2 : 1)) take++;
+    else hurt++;
+  }
+  return { take, hurt, fail };
 }
-export function verdictChip(p: CombatPreview): string {
+
+// The verdict from the six die faces. The word follows how often the attack does any good; the text says
+// exactly what the rolls do, so "Sure win" only ever means every roll takes the hex.
+// Shape as well as colour (tick, warning, cross).
+export function verdictWords(good: number, take = good): { cls: string; word: string; icon: string; text: string } {
+  const fail = 6 - good, hurt = good - take;
+  const [cls, word, icon] = take >= 6 ? ['good', 'Sure win', 'check'] : good >= 5 ? ['good', 'Good', 'check'] : good >= 3 ? ['risky', 'Risky', 'warn'] : ['bad', 'Long shot', 'cross'];
+  if (take >= 6) return { cls, word, icon, text: 'every roll takes the hex' };
+  const parts = [
+    take ? `${take} in 6 take${take > 1 ? '' : 's'} the hex` : '',
+    hurt ? `${hurt}${take ? '' : ' in 6'} only hurt${hurt > 1 ? '' : 's'} it` : '',
+    fail ? `${fail}${take || hurt ? '' : ' in 6'} fail${fail > 1 ? '' : 's'}` : '',
+  ].filter(Boolean);
+  return { cls, word, icon, text: parts.join(', ') };
+}
+export function verdictChip(p: CombatPreview, defSteps?: number): string {
   const { good, loss } = goodChances(p);
   if (p.style === 'probe') return `<span class="vchip probe" title="A careful look, not a real attack. ${loss} in 6 your unit loses a step. Either way you learn its traits, orders and any reserve.">${ic('eye', 12)}Probe</span>`;
-  const v = verdictWords(good);
-  return `<span class="vchip ${v.cls}" title="It works ${good} times in 6${loss ? `; ${loss} in 6 you lose strength` : ''}.">${ic(v.icon, 12)}${v.word}: ${v.text}</span>`;
+  const { take } = rollSplit(p, defSteps);
+  const v = verdictWords(good, take);
+  return `<span class="vchip ${v.cls}" title="Of the six rolls: ${take} take the hex, ${good - take} only hurt the defender, ${6 - good} fail${loss ? ` (${loss} of them cost you strength)` : ''}.">${ic(v.icon, 12)}${v.word}: ${v.text}</span>`;
 }
 
 // One "why" line from the biggest factors: "Why: combined arms and Schwerpunkt outweigh the river."
@@ -83,6 +103,39 @@ export function dieFacesWords(p: CombatPreview): string {
   return `<div class="faces">${p.faces.map((r, i) => `<div class="face ${r === 'AL' ? 'bad' : r === 'NE' ? 'meh' : 'good'}" title="Roll ${i + 1}: ${FACE_WORD[r]}"><b>${i + 1}</b><span>${FACE_WORD[r]}</span></div>`).join('')}</div>`;
 }
 
+// Greyed-out attackers say why in a word or two, so nobody has to hover to find out.
+export function cantJoinShort(why: string): string {
+  if (/without a bridge/.test(why)) return 'no bridge';
+  if (/already attacked/.test(why)) return 'attacked';
+  if (/preparing/.test(why)) return 'preparing';
+  if (/only defends/.test(why)) return 'defends only';
+  return "can't";
+}
+
+// The odds as a track of columns: the hollow ring is where raw strength puts it, the filled one where the bonuses
+// and penalties end up, coloured by the verdict, so the bar can never disagree with the words.
+export function oddsTrack(world: World, p: CombatPreview, cls: string, need: number, nextLabel?: string): string {
+  const cols = world.rules.combat.columns;
+  const lo = Math.min(p.baseColumn, p.column), hi = Math.max(p.baseColumn, p.column);
+  const cells = cols.map((c, i) => `<span class="oc${i === p.column ? ` fin ${cls}` : ''}${i === p.baseColumn && i !== p.column ? ' base' : ''}${i > lo && i < hi ? ' path' : ''}">${c.label}</span>`).join('');
+  const more = nextLabel && need > 0 ? ` ${half(Math.ceil(need * 2) / 2)} more strength would reach ${nextLabel} before the bonuses and penalties.` : '';
+  return `<div class="odds-track" title="Strength ${half(p.attack)} against ${half(p.defense)} gives ${cols[p.baseColumn]?.label}; bonuses and penalties move it to ${p.columnLabel}.${more}">${cells}</div>`;
+}
+
+// The reasons under the headline: "7½ vs 4½ = 3:2 → 1:2: river −2, city −1". Plain names, signed steps; the cap
+// is said as "penalties stop at −3" instead of a jargon chip.
+export function oddsWhy(p: CombatPreview, baseLabel: string): string {
+  const name = (t: string) => shortMod(t).replace(/^Defender (in|behind) (the )?/i, '').replace(/^./, (c) => c.toLowerCase());
+  const mods = sortedMods(p.modifiers).filter((m) => m.shift && m.kind !== 'cap');
+  const shown = mods.slice(0, 4).map((m) => `<span class="${m.shift > 0 ? 'up' : 'down'}" title="${plainMod(m).replace(/"/g, '&quot;')}">${name(m.text)} ${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)}</span>`);
+  const more = mods.length - shown.length;
+  const cap = p.modifiers.find((m) => m.kind === 'cap');
+  const n = cap?.text.match(/at most (\d+) steps/)?.[1];
+  const capWords = cap && n ? (cap.shift > 0 ? `penalties stop at −${n}` : `bonuses stop at +${n}`) : '';
+  const head = p.column !== p.baseColumn ? `${baseLabel} → <b>${p.columnLabel}</b>` : `<b>${p.columnLabel}</b>`;
+  return `<div class="odds-why"><b>${half(p.attack)}</b> vs <b>${half(p.defense)}</b> = ${head}${shown.length ? `: ${shown.join(', ')}${more ? `, ${more} more` : ''}` : ''}${capWords ? ` <span class="muted">(${capWords})</span>` : ''}</div>`;
+}
+
 export function renderPlanner(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   const target = game.units.find((u) => u.id === ui.target)!;
@@ -94,7 +147,7 @@ export function renderPlanner(ui: UI): string {
   const styles: AttackStyle[] = ['hasty', ...(preparedBy(game, chosen, target) ? ['prepared' as const] : []), ...(canProbe(chosen) ? ['probe' as const] : [])];
   const chips = eligible.map((u) => `<button class="achip ${ui.attackers.has(u.id) ? 'on' : ''}" data-action="toggle-attacker" data-unit="${u.id}" title="${u.name}: attack ${half(attackStrength(world, u, game))}. Tap to ${ui.attackers.has(u.id) ? 'leave it out' : 'bring it in'}.">${typeIcon(u.type)}${shortName(u.name)} <b>${half(attackStrength(world, u, game))}</b>${u.preparing && preparedBy(game, [u], target) ? ic('aim', 11, 'gold') : ''}</button>`).join('');
   const blocked = liveUnits(game, game.side).filter((u) => distance(u.hex, target.hex) === 1 && !eligible.includes(u))
-    .map((u) => `<span class="achip no" title="${u.name}: ${cantJoinReason(world, game, u, target)}">${typeIcon(u.type)}${shortName(u.name)}</span>`).join('');
+    .map((u) => { const why = cantJoinReason(world, game, u, target); return `<span class="achip no" title="${u.name}: ${why}">${typeIcon(u.type)}${shortName(u.name)} <i>${cantJoinShort(why)}</i></span>`; }).join('');
   let body = '';
   if (p) {
     const arms = p.arms;
@@ -104,24 +157,20 @@ export function renderPlanner(ui: UI): string {
     const iHint = infNear ? `${infNear.name} is next to the target and can join` : 'add infantry or motorised troops';
     const sHint = game.side === 'german' ? `${stukaNote(world, game)}, or prepare a turn ahead. All three slots break a Stand fast order` : 'prepare a turn ahead (Allied air strikes don\'t count). All three slots break a Stand fast order';
     const cols = world.rules.combat.columns;
-    const pct = Math.max(8, Math.min(92, (p.attack / (p.attack + p.defense)) * 100));
+    const verdict = verdictWords(goodChances(p).good, rollSplit(p, target.steps).take);
     const next = cols[p.baseColumn + 1];
     const need = next ? Math.max(0, next.minRatio * p.defense - p.attack) : 0;
-    const why = p.style === 'probe' ? '' : whyOne(p);
-    const fchips = p.style === 'probe' ? '' : sortedMods(p.modifiers).filter((m) => m.shift).map((m) => `<span class="tchip ${m.shift > 0 ? 'up' : 'down'}" title="${plainMod(m).replace(/"/g, '&quot;')}">${m.kind === 'cap' ? (m.shift > 0 ? 'penalty cap' : 'bonus cap') : shortMod(m.text).replace(/^Defender (in|behind) (the )?/i, '').toLowerCase()} ${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)}</span>`).join('');
     const warn = [
       ...p.hidden.map((h) => `<span class="ichip" title="${h.replace(/"/g, '&quot;')}">❓${h.startsWith('Traits') ? 'traits' : 'orders'}</span>`),
       p.standFast ? `<span class="ichip" title="${target.name} is ordered to stand fast: retreats become step losses, and you can't advance into the hex.">🧱 stand fast</span>` : '',
       p.standFastBroken ? `<span class="ichip" title="${target.name} is ordered to stand fast, but full combined arms will break it.">🧱 broken by arms</span>` : '',
     ].filter(Boolean).join('');
     body = `${styles.length > 1 ? `<div class="segs">${styles.map((st) => `<button class="seg ${p.style === st ? 'on' : ''}" data-action="attack-style" data-style="${st}" title="${STYLE_TEXT[st]}">${st[0].toUpperCase() + st.slice(1)}</button>`).join('')}</div>` : ''}
-      ${p.style !== 'probe' ? `<div class="tug-bar" title="Raw strength ${half(p.attack)} against ${half(p.defense)}, before bonuses and penalties.${next ? ` ${half(Math.ceil(need * 2) / 2)} more strength for ${next.label}.` : ''}"><span class="tug-a" style="width:${pct}%;background:${sideColor(world, chosen[0].side)}">${half(p.attack)}</span><span class="tug-d" style="background:${sideColor(world, target.side)}">${half(p.defense)}</span></div>` : ''}
-      <div class="odds-row"><span class="big" title="${GLOSS.odds}">${p.style === 'probe' ? '' : p.columnLabel}</span>${verdictChip(p)}${warn}</div>
+      <div class="odds-row">${p.style === 'probe' ? '' : `<span class="big ${verdict.cls}" title="${GLOSS.odds}">${p.columnLabel}</span>`}${verdictChip(p, target.steps)}${warn}</div>
+      ${p.style !== 'probe' ? `${oddsTrack(world, p, verdict.cls, need, next?.label)}${oddsWhy(p, cols[p.baseColumn]?.label ?? '')}` : ''}
       ${p.style !== 'probe' ? luckRow(p) : ''}
       ${p.style !== 'probe' ? `<div class="arms-h small muted">${firstUse('arms', 'Lit = bonus earned')}</div><div class="arms">${slot(arms.tanks, 'tank', 'Tanks', tHint)}${slot(arms.infantry, 'infantry', 'Inf', iHint)}${slot(arms.support, 'plane', 'Air', sHint)}</div>` : ''}
       ${dieFacesWords(p)}
-      ${why ? `<div class="why1 small">${why}</div>` : ''}
-      ${fchips ? `<div class="tug-chips">${fchips}</div>` : ''}
       <div class="row planner-foot"><button class="primary" data-action="attack">${p.style === 'probe' ? 'Probe' : 'Attack'}</button>${prepUnits.length && game.turn < world.scenario.turns ? `<button data-action="prepare" title="${prepUnits.map((u) => u.name).join(', ')} stand still this turn and get ready. Next turn an attack on this hex that includes ${prepUnits.length > 1 ? 'one of them' : 'it'} is 1 step better and ignores thick armour. The enemy sees the marker.">${ic('aim', 13)}Prepare</button>` : ''}<button data-action="cancel-attack">Cancel</button>
       ${p.modifiers.length && p.style !== 'probe' ? `<details class="mods-d"><summary class="small">why, in words</summary><div class="small muted">${oddsInWords(world, p)}</div><ul class="mods">${sortedMods(p.modifiers).map((m) => `<li><b class="chip ${m.shift > 0 ? 'up' : m.shift < 0 ? 'down' : 'note'}">${m.shift ? `${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)}` : '·'}</b> ${plainMod(m)}</li>`).join('')}</ul><div class="small muted">${STYLE_TEXT[p.style]}</div></details>` : ''}</div>`;
   } else body = `<div class="small muted">${firstUse('pick-attackers', 'Tap a unit above to bring it in.')}</div><div class="row planner-foot"><button data-action="cancel-attack">Cancel</button></div>`;

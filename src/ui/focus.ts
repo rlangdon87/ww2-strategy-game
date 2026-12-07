@@ -221,7 +221,7 @@ export function oddsIfAllJoin(world: World, game: GameState, foe: Unit, side: Si
 
 // ---------- building a focus from a key ----------
 // Keys: 'aim', 'advice' (all steps), 'step:<i>', 'order:<id>' (optionally '@c,r' for a hovered target),
-// 'foe:<unitId>', 'units:<id,id>', 'place:<name>'.
+// 'foe:<unitId>', 'units:<id,id>', 'place:<name>', 'mv:<unitId>@c,r' (a suggested move).
 export function focusFor(ui: UI, key: string): Focus | null {
   const world = ui.world, game = ui.game;
   if (!world || !game || game.gameOver) return null;
@@ -291,6 +291,18 @@ export function focusFor(ui: UI, key: string): Focus | null {
     f.targets = [at.split(',').map(Number) as Hex, ...f.units.map((id) => game.units.find((u) => u.id === id)?.hex).filter((h): h is Hex => !!h)];
     f.dim = true;
     return f;
+  }
+  if (kind === 'mv') {
+    // A suggested move (tips.ts): the unit glows, an arrow points to the hex.
+    const [id, at] = rest.split('@');
+    const u = game.units.find((x) => x.id === id && x.onMap);
+    if (!u || !at) return null;
+    const h = at.split(',').map(Number) as Hex;
+    if (sameHex(u.hex, h) || u.movesLeft <= 0) return null;
+    f.units = [id];
+    f.targets = [h];
+    f.steps.push({ n: 0, icon: 'advance', label: '', hexes: [h], units: [id] });
+    return f; // no dimming: it stays pinned while you move, so the gold hexes must stay clear
   }
   if (kind === 'units') {
     f.units = rest.split(',').filter(Boolean);

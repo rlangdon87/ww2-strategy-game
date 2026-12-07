@@ -19,10 +19,11 @@ import europeJson from '../data/europe-context.json';
 
 import { renderHqLayer } from './hq';
 import { renderSupplyLayer } from './supply-ui';
+import { firstUseOn } from './glyphs';
 import { renderFront1940 } from './verdict';
 import { EUROPE, PAD, UI, dateOf, geo, hexPoints, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { COACH } from './panels';
-import { renderClarityLayer } from './overlay';
+import { ghostBoxes, renderClarityLayer } from './overlay';
 import { exposedUnits, exposureOf } from './clarity';
 // Plain-words reason an enemy unit can't be attacked right now.
 export function whyCantAttack(world: World, game: GameState, target: Unit): string {
@@ -151,6 +152,9 @@ export function renderMap(ui: UI): string {
   const targetIni = ui.targeting ? world.rules.initiatives.find((i) => i.id === ui.targeting) : undefined;
   const targets = new Set(targetIni ? initiativeTargets(world, game, targetIni).map(hexKey) : []);
   const attackable = new Set<string>();
+  // Hexes the player is asked to click (attack marks, order targets): city labels keep off them.
+  const hot: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  const hexBox = (x: number, y: number) => ({ x0: x - g.R * 0.6, x1: x + g.R * 0.6, y0: y - g.R * 0.6, y1: y + g.R * 0.6 });
   if (game.phase === 'combat') {
     for (const e of liveUnits(game, enemyOf(viewer(game)))) if (visible.has(e.id) && eligibleAttackers(world, game, e).length) attackable.add(e.id);
   }
@@ -176,11 +180,11 @@ export function renderMap(ui: UI): string {
         const ns = sel && !supplied0(world, game, sel.side).has(key);
         o.push(`<polygon class="reach${ns ? ' ns' : ''}" points="${hexPoints(x, y, g.R * 0.86)}"/>`);
         const mark = sel ? reachMark(world, game, sel, hex, visible) : '';
-        if (mark === 'attack') o.push(`<text class="rmark atk" x="${x}" y="${y + 1.2}">⚔<title>From here it can attack</title></text>`);
+        if (mark === 'attack') { o.push(`<text class="rmark atk" x="${x}" y="${y + 1.2}">⚔<title>From here it can attack</title></text>`); hot.push(hexBox(x, y)); }
         if (mark === 'river') o.push(`<g class="rmark-riv" pointer-events="none"><circle cx="${x}" cy="${y}" r="1.9"/><path d="M${x - 1.3} ${y + 1.3}L${x + 1.3} ${y - 1.3}"/></g>`);
       }
       else if (groupReach.has(key)) o.push(`<polygon class="reach grp" points="${hexPoints(x, y, g.R * 0.86)}"/>`);
-      if (targets.has(key)) o.push(`<polygon class="tgt" points="${hexPoints(x, y, g.R * 0.86)}"/>`);
+      if (targets.has(key)) { o.push(`<polygon class="tgt" points="${hexPoints(x, y, g.R * 0.86)}"/>`); hot.push(hexBox(x, y)); }
       if (supplied && !supplied.has(key)) o.push(`<polygon class="nosup" points="${hexPoints(x, y, g.R)}"/>`);
       if (t.char === 'F') o.push(`<g class="deco" fill="#7f9c6c"><circle cx="${x - 1.6}" cy="${y - 0.8}" r="1.3"/><circle cx="${x + 1.4}" cy="${y - 1.4}" r="1.1"/><circle cx="${x + 0.3}" cy="${y + 1.2}" r="1.3"/></g>`);
       if (t.char === 'H') o.push(`<path class="deco" d="M${x - 3} ${y + 1.2} l1.6 -2 l1.2 1.2 l1.1 -1.6 l2.1 2.4" fill="none" stroke="#9c8a5c" stroke-width=".5"/>`);
@@ -214,6 +218,7 @@ export function renderMap(ui: UI): string {
     }
   }
   // Rivers on hex edges, with bridges.
+  const pontoonLabels: [number, number][] = [];
   for (const [key, name] of world.riverEdges) {
     const [a, b] = key.split('|').map((s) => s.split(',').map(Number) as Hex);
     const [x1, y1] = g.center(a), [x2, y2] = g.center(b);
@@ -225,10 +230,20 @@ export function renderMap(ui: UI): string {
     if (selMech && !built && (!orig || blown) && (reach.has(hexKey(a)) || reach.has(hexKey(b)) || sameHex(a, sel!.hex) || sameHex(b, sel!.hex))) {
       o.push(`<line class="river-block" x1="${(mx + px).toFixed(2)}" y1="${(my + py).toFixed(2)}" x2="${(mx - px).toFixed(2)}" y2="${(my - py).toFixed(2)}"><title>${name}: no bridge, tanks and trucks can't cross or attack here</title></line>`);
     }
-    if (built) o.push(`<line class="pontoon" x1="${mx - dx * 0.18}" y1="${my - dy * 0.18}" x2="${mx + dx * 0.18}" y2="${my + dy * 0.18}"/>`);
-    else if (orig && !blown) o.push(`<line class="bridge" x1="${mx - dx * 0.16}" y1="${my - dy * 0.16}" x2="${mx + dx * 0.16}" y2="${my + dy * 0.16}"/>`);
-    else if (orig && blown) o.push(`<path class="blown" d="M${mx - 1} ${my - 1} l2 2 M${mx + 1} ${my - 1} l-2 2"/>`);
+    // Bridges as small planks across the river (pontoons dashed), so a newcomer can see where tanks cross.
+    // With a tank or motorised unit selected, the crossings it can use nearby glow green.
+    const near = selMech && (reach.has(hexKey(a)) || reach.has(hexKey(b)) || sameHex(a, sel!.hex) || sameHex(b, sel!.hex));
+    if (built || (orig && !blown)) {
+      const ux = dx / L, uy = dy / L, vx = -uy, vy = ux, len = L * (built ? 0.42 : 0.38), w = g.R * (built ? 0.3 : 0.26);
+      const pt = (su: number, sv: number) => `${(mx + ux * su * len / 2 + vx * sv * w / 2).toFixed(2)},${(my + uy * su * len / 2 + vy * sv * w / 2).toFixed(2)}`;
+      const plank = `${pt(-1, -1)} ${pt(1, -1)} ${pt(1, 1)} ${pt(-1, 1)}`;
+      if (near) o.push(`<polygon class="bridge-ok" points="${plank}"/>`);
+      o.push(`<polygon class="${built ? 'pontoon' : 'bridge'}" points="${plank}"/>`);
+      if (built && firstUseOn('pontoon')) pontoonLabels.push([mx + vx * w * 1.6, my + vy * w * 1.6]);
+    } else if (orig && blown) o.push(`<path class="blown" d="M${mx - 1.3} ${my - 1.3} l2.6 2.6 M${mx + 1.3} ${my - 1.3} l-2.6 2.6"/>`);
   }
+  // First sightings of your own pontoon say what it is (fades after a few turns, like the other glyph words).
+  for (const [x, y] of pontoonLabels.slice(0, 2)) o.push(`<text class="fu-map" x="${x.toFixed(2)}" y="${y.toFixed(2)}" style="font-size:${(g.R * 0.42).toFixed(2)}px" pointer-events="none">your bridge</text>`);
   if (targetIni?.effect === 'buildBridge') {
     const edges = new Set([...targets].flatMap((k) => pontoonEdges(world, game, k.split(',').map(Number) as Hex)));
     for (const key of edges) {
@@ -341,7 +356,7 @@ export function renderMap(ui: UI): string {
   // If no side is free it shrinks and fades. Text never gets smaller than a legible size on screen.
   if (world.map) {
     const occupied = (h: Hex) => { const u = unitAt(game, h); return !!u && visible.has(u.id); };
-    const placed: Box[] = taken.map((t) => t.box);
+    const placed: Box[] = [...taken.map((t) => t.box), ...hot, ...ghostBoxes(ui)];
     // The clarity layer's "in danger" labels under exposed units count as taken too.
     if (game.side === viewer(game) && game.phase === 'exploit' && !game.gameOver) {
       for (const ex of exposedUnits(world, game, viewer(game), visible)) { const [ux, uy] = g.center(ex.unit.hex); const ly = labelBelow(uy, g.R, z); placed.push({ x0: ux - 5, x1: ux + 5, y0: ly - 2.2, y1: ly + 0.8 }); }
