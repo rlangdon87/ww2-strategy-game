@@ -12,6 +12,7 @@ import { type World, edgeKey, enemyOf, liveUnits, placeAt, terrainAt, unbridgedR
 import { type UI, geo, hexPoints, viewer, visibleIds } from './core';
 import { mapGlyph } from './glyphs';
 import { hqMoveSvg } from './hq';
+import { FACE_WORD, luckOf } from './combat-ui';
 
 // ---------- what a highlight shows ----------
 export interface FocusStep { n: number; icon: string; label: string; hexes: Hex[]; units: string[]; ini?: string; enemy?: string }
@@ -283,6 +284,14 @@ export function focusFor(ui: UI, key: string): Focus | null {
     f.extra = hqMoveSvg(ui, hq, at.split(',').map(Number) as Hex);
     return f;
   }
+  if (kind === 'cut') {
+    // A spot that would cut the enemy's supply (supply-ui.ts): the spot and the enemy units it cuts.
+    const [at, ids] = rest.split('|');
+    f.units = (ids ?? '').split(',').filter(Boolean);
+    f.targets = [at.split(',').map(Number) as Hex, ...f.units.map((id) => game.units.find((u) => u.id === id)?.hex).filter((h): h is Hex => !!h)];
+    f.dim = true;
+    return f;
+  }
   if (kind === 'units') {
     f.units = rest.split(',').filter(Boolean);
     f.targets = f.units.map((id) => game.units.find((u) => u.id === id)?.hex).filter((h): h is Hex => !!h);
@@ -430,9 +439,18 @@ export function focusSvg(ui: UI, f: Focus): string {
       o.push(`<line class="hl-link" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`);
     }
     o.push(oddsBadge(x + g.R * 0.15, y - g.R * 1.05, g.R, f.odds.label, f.odds.faces));
+    o.push(luckPill(x + g.R * 0.15, y - g.R * 0.32, g.R, f.odds.faces));
   }
   if (o.length) o.unshift('<defs><marker id="hl-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e0a526"/></marker></defs>');
   return o.join('');
+}
+
+// Under the odds badge: the likely result and the worst case, in two or three words each.
+function luckPill(cx: number, cy: number, R: number, faces: string[]): string {
+  const l = luckOf(faces);
+  const text = `likely ${FACE_WORD[l.likely]}${l.worst !== l.likely ? ` · worst ${FACE_WORD[l.worst]}` : ''}`;
+  const w = R * (0.6 + text.length * 0.23), h = R * 0.56;
+  return `<g class="luck-pill ${l.worst === 'AL' ? 'risk' : ''}"><rect x="${(cx - w / 2).toFixed(2)}" y="${(cy - h / 2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(h / 2).toFixed(2)}"/><text x="${cx.toFixed(2)}" y="${(cy + R * 0.12).toFixed(2)}" style="font-size:${(R * 0.36).toFixed(2)}px">${text}</text></g>`;
 }
 
 // A dark pill with a six-slice die ring (filled = a good roll, empty = nothing, thin red = you lose strength).

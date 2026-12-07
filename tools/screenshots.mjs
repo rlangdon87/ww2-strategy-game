@@ -100,6 +100,14 @@ await session('desktop', desktop, [
     if (!b) return;
     await page.mouse.move(b.x1, b.y1); await page.mouse.down(); await page.mouse.move(b.x2, b.y2, { steps: 8 }); await page.mouse.up();
   }],
+  ['10-supply', async (page) => {
+    // Supply on the map: green edge of your supply, hatched outside it, gold scissors where you could cut the enemy off.
+    await page.keyboard.press('Escape');
+    await page.click('.zoom .sup-btn', { timeout: 5000 });
+    await page.mouse.move(5, 400);
+    await page.waitForTimeout(1500);
+  }],
+  ['11-menu-turns', async (page) => { await page.click('.zoom .sup-btn', { timeout: 5000 }); await page.click('[data-action="menu"]', { timeout: 5000 }); }],
 ]);
 await session('campaign', desktop, [
   ['01-plans', startBattle('france-1940', 'allied')],

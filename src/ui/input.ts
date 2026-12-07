@@ -24,9 +24,11 @@ import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderSt
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
 import { drawFocus } from './focus';
 import { hqCanMove, isHq } from './hq';
-import { isMuted, moveCue, orderCue, play, setMuted, setVolume } from './sfx';
+import { isMuted, moveCue, orderCue, play, quietFrame, setBusVolume, setMuted, setVolume } from './sfx';
+import { canRestart, clearTurns, goBackTo, loadTurns, turnsBack } from './turns';
 export function startApp(root: HTMLElement): void {
   const saved = load();
+  loadTurns(saved?.world.scenario.id ?? null, saved?.game ?? null);
   const ui: UI = {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(), attackStyle: null,
     lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
@@ -87,10 +89,16 @@ export function startApp(root: HTMLElement): void {
     drawFocus(ui);
   });
   root.addEventListener('mouseleave', () => { if (ui.hlHover) { ui.hlHover = null; drawFocus(ui); } });
+  let sampleAt = 0;
   // The Menu's volume slider changes the setting as it moves, without redrawing the screen under the pointer.
   root.addEventListener('input', (e) => {
     const el = e.target as HTMLInputElement;
     if (el.dataset.sound === 'volume') setVolume(Number(el.value) / 100);
+    else if (el.dataset.sound === 'sfx' || el.dataset.sound === 'music' || el.dataset.sound === 'ambience') {
+      setBusVolume(el.dataset.sound, Number(el.value) / 100);
+      // A short sample while the effects slider moves, so the level can be heard (at most 4 a second).
+      if (el.dataset.sound === 'sfx' && Date.now() - sampleAt > 250) { sampleAt = Date.now(); play('select'); }
+    }
   });
   setupPan(ui);
   // Re-draw when entering or leaving full screen, or when the window changes size, so the map fills it.
@@ -251,6 +259,7 @@ export function startScenario(ui: UI, id: string, seed?: number, plan?: string) 
   // The player's plan is their pick; the computer picks its own in secret (always the historical one on Easy).
   const plans = plan && p.side !== 'both' ? { [p.side]: plan, [aiSide]: 'auto' } as Partial<Record<Side, string>> : undefined;
   ui.game = newGame(ui.world, seed, p.side === 'both' ? undefined : { side: aiSide, difficulty: p.difficulty }, plans);
+  clearTurns();
   ui.aiReport = null;
   ui.reviewing = false;
   ui.undo = [];
@@ -294,6 +303,7 @@ export function onChange(ui: UI, e: Event) {
         ui.notice = null;
         ui.world = r.entry.make();
         ui.game = r.game;
+        clearTurns();
         ui.undo = [];
         ui.overlay = null;
         resetSelection(ui);
@@ -397,6 +407,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
   // Read data-* from the clicked element or the button around it (a click often lands on inner text).
   const attr = (n: string) => el.closest(`[data-${n}]`)?.getAttribute(`data-${n}`) ?? null;
   if (action !== 'new') ui.confirmNew = false;
+  if (action !== 'restart-turn' && action !== 'back-to') ui.confirmBack = null;
   if (action !== 'menu' && action !== 'mute') ui.menu = false;
   if (action !== 'more') ui.moreOpen = false;
   const { world, game } = ui;
@@ -554,6 +565,18 @@ export function handleAction(ui: UI, action: string, el: Element) {
       return;
     case 'fog': ui.fog = !ui.fog; return;
     case 'supply': ui.showSupply = !ui.showSupply; return;
+    case 'restart-turn':
+    case 'back-to': {
+      if (!world || !game) return;
+      const t = action === 'restart-turn' ? game.turn : Number(attr('turn'));
+      if (!turnsBack(ui).includes(t) || (action === 'restart-turn' && !canRestart(ui))) return;
+      // In the middle of a game, a second click confirms; on the end screen one click is enough.
+      if (!game.gameOver && ui.confirmBack !== t) { ui.confirmBack = t; ui.menu = true; return; }
+      if (goBackTo(ui, t)) {
+        ui.notice = `${action === 'restart-turn' ? 'Turn restarted' : `Back to turn ${t}`}: ${dateOf(world, t)}. Same moves, same dice, so try a new plan.`;
+      }
+      return;
+    }
   }
   if (!world || !game) return;
   ui.notice = null;
@@ -688,6 +711,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
         const what = ui.undoWhat?.[ui.undo.length - 1];
         ui.game = ui.undo.pop()!;
         ui.undoWhat = (ui.undoWhat ?? []).slice(0, ui.undo.length);
+        quietFrame();
         ui.notice = what ? `Undid ${what}.` : 'Undid the last action.';
       }
       resetSelection(ui);

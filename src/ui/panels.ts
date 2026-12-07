@@ -23,12 +23,13 @@ import {
   isHeld, nationWord, noteLessonShown, rollCall, stuckReason, threatsTo, townName,
 } from './clarity';
 import { sinceLive } from './overlay';
+import { canRestart, turnsBack } from './turns';
 import { animateTug, noteTug, renderAdvice, renderAimStrip, renderGoal, renderTug } from './aim';
 import { renderOrdersHand } from './orders';
 import { renderPlanner, renderResult, shortName, typeIcon } from './combat-ui';
 import { drawFocus } from './focus';
 import { firstUseTurn, ic } from './glyphs';
-import { cueFrame, getVolume, isMuted } from './sfx';
+import { type Bus, cueFrame, getBusVolume, getVolume, isMuted } from './sfx';
 export { townName };
 import { mouse, placeStatus } from './input';
 import { INTENT } from '../engine/arrows';
@@ -99,7 +100,7 @@ export function render(ui: UI) {
       ${renderAimStrip(ui)}
       <div class="left-col dock">${renderDock(ui)}</div>
       <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderResult(ui) : ''}${ui.target ? renderPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
-      <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
+      <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="supply" class="sup-btn${ui.showSupply ? ' on' : ''}" aria-pressed="${ui.showSupply ? 'true' : 'false'}" title="${ui.showSupply ? 'Hide supply' : 'Supply: where yours reaches, and where you could cut the enemy\'s'}" aria-label="Supply">${ic('supply', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
       ${ui.key ? renderKey(ui) : '<button class="key-toggle" data-action="key">Key</button>'}
       <div class="status" id="status"></div>
       ${ui.toast ? `<div class="toast">${ui.toast}</div>` : ''}
@@ -251,12 +252,13 @@ export function renderTopBar(ui: UI): string {
     <div class="menu-wrap">
       <button class="ghost menu-btn ${ui.menu ? 'on' : ''}" data-action="menu" aria-label="Menu" aria-expanded="${ui.menu ? 'true' : 'false'}">${ic('menu', 16)}<span>Menu</span></button>
       ${ui.menu ? `<div class="menu">
+        ${turnsMenu(ui)}
         <button data-action="howto">How to play</button>
         <button data-action="log">${ui.log ? 'Hide' : 'Show'} battle log</button>
         <button data-action="supply">${ui.showSupply ? 'Hide' : 'Show'} supply</button>
         ${ui.aiReport ? '<button data-action="show-report">What the enemy did last turn</button>' : ''}
         <button data-action="fog">Fog of war: ${ui.fog ? 'on' : 'off'}</button>
-        <div class="menu-sound"><button class="ghost-btn" data-action="mute" aria-label="${isMuted() ? 'Sound off: turn it on' : 'Sound on: mute it'}" title="${isMuted() ? 'Sound is off' : 'Sound is on'}">${isMuted() ? '🔇' : '🔊'}</button><input type="range" min="0" max="100" step="5" value="${Math.round(getVolume() * 100)}" data-sound="volume" aria-label="Volume" ${isMuted() ? 'disabled' : ''}/></div>
+        ${soundMenu()}
         <button data-action="export">Export save</button>
         <button data-action="import">Import save</button>
         <div class="menu-version">${VERSION_LABEL}</div>
@@ -266,6 +268,31 @@ export function renderTopBar(ui: UI): string {
     </div>
     </div>
   </header>`;
+}
+
+// Sound: mute and overall volume, then one slider each for effects, music and background noise (0 = off).
+// All remembered by the sound manager.
+function soundMenu(): string {
+  const m = isMuted();
+  const row = (bus: Bus, label: string, hint: string) => `<label class="snd-row" title="${hint}"><span>${label}</span><input type="range" min="0" max="100" step="5" value="${Math.round(getBusVolume(bus) * 100)}" data-sound="${bus}" aria-label="${label} volume" ${m ? 'disabled' : ''}/></label>`;
+  return `<div class="menu-sound">
+    <div class="snd-main"><button class="ghost-btn" data-action="mute" aria-label="${m ? 'Sound off: turn it on' : 'Sound on: mute it'}" title="${m ? 'Sound is off' : 'Sound is on'}">${m ? '🔇' : '🔊'}</button><input type="range" min="0" max="100" step="5" value="${Math.round(getVolume() * 100)}" data-sound="volume" aria-label="Volume" ${m ? 'disabled' : ''}/></div>
+    ${row('sfx', 'Effects', 'Clicks, orders, combat and bells')}
+    ${row('music', 'Music', 'The main theme on the start screen')}
+    ${row('ambience', 'Background', 'Distant guns, radio and engines on a loop during battle')}
+  </div>`;
+}
+
+// Restart this turn, or go back to the start of an earlier one. A second click confirms.
+function turnsMenu(ui: UI): string {
+  const world = ui.world!, game = ui.game!;
+  const earlier = turnsBack(ui).filter((t) => t < game.turn);
+  const ask = ui.confirmBack;
+  const restart = canRestart(ui)
+    ? `<button data-action="restart-turn" class="${ask === game.turn ? 'danger' : ''}">${ic('retry', 15)} ${ask === game.turn ? `Click again to restart turn ${game.turn}` : 'Restart this turn'}</button>` : '';
+  const back = earlier.length && !game.gameOver
+    ? `<div class="menu-back"><span>${ic('rewind', 15)} Back to turn</span>${earlier.map((t) => `<button class="tchip ${ask === t ? 'danger' : ''}" data-action="back-to" data-turn="${t}" title="${dateOf(world, t)}${ask === t ? ': click again to go back' : ''}">${ask === t ? `${t}?` : t}</button>`).join('')}</div>` : '';
+  return restart || back ? `<div class="menu-turns">${restart}${back}</div>` : '';
 }
 
 // Where the score comes from, and what pace the player needs. Each row has a key so turns can be compared.
@@ -511,7 +538,7 @@ export function hint(ui: UI): string {
   if (game.phase === 'command') {
     const days = daysPerTurn(world);
     let once = '';
-    try { if (days && localStorage.getItem('ww2-days-seen') !== '1') { if (game.turn >= 3) localStorage.setItem('ww2-days-seen', '1'); else once = ` ${chip('', 'clock', `${days} days a turn`, `Each turn covers about ${days} days.`)}`; } } catch { /* blocked */ }
+    try { if (days && localStorage.getItem('ww2-days-seen') !== '1') { if (game.turn >= 3) localStorage.setItem('ww2-days-seen', '1'); else once = ` ${chip('', 'clock', `${days} day${days === 1 ? '' : 's'} a turn`, `Each turn covers about ${days === 1 ? 'a day' : `${days} days`}.`)}`; } } catch { /* blocked */ }
     return `Play an order, or save ${gl('points', 'cp')}.${once}`;
   }
   const stuck = game.side === viewer(game) && (game.phase === 'move' || game.phase === 'combat') ? stuckReason(world, game, viewer(game), seen) : '';
