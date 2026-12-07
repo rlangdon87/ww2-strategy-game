@@ -188,8 +188,27 @@ campaigns (main, before the politics layer):
 | In the table: historical strength, Low Countries neutral | German win 40%, armistice 27% | German win 38%, armistice 27% |
 | In the table: even strength, Low Countries already German | German win 25% | German win 23% |
 
-Run 6 is building to take in engine PRs 112 and 114 (arrows re-trace supply; no German attacks next to Metz before
-turn 12), which the sims flag as newer than run 5.
+Run 6 (engine PRs 112 and 114) was built but not merged: it was overtaken by the engine's next batch.
+
+**Run 7** (Actions run 47921958289, main 515f4f6) takes in the engine's campaign marks retuned after round 13 (PR 135:
+German win +58, decisive +83, Allied win +32, decisive +7, for dice and known results alike; the old known marks were
+47/72/5/-20), air supply for cut-off armour (PR 129), Dutch ground passing to Germany for supply at the Dutch surrender
+(PR 136), the quick battle's Meuse rule (PR 127) and AI PRs 125 and 130. On 400 campaigns with the politics layer:
+
+| Measure | Table run 5 (main before this PR) | Table run 7 (now; seeds 1-400 / 401-800) |
+| --- | --- | --- |
+| Winner | Axis 36/37, Allies 45/44, draw 19/19 | Axis 39/42, Allies 42/37, draw 20/22 |
+| France falls in spring 1940 | 28% | 34% / 35% |
+| First German offensive in the west | win 42%, loss 49% (decisive loss 2%) | win 48% / 52%, loss 43% / 40% (decisive loss 2-3%) |
+| In the table: historical strength, Low Countries neutral | German win 38%, armistice 27% | German win 48%, armistice 37% |
+| In the table: even strength, Low Countries already German | German win 23%, decisive loss 3% | German win 7%, decisive loss 16% |
+| In the table: Germany at 0.7 of history's strength | German win 7%, decisive loss 6% | German win 4%, decisive loss 46% |
+
+The Allied marks rose much more than the German ones (+27 against +11), so a German offensive that stalls now counts
+as a decisive Allied win far more often. That bites in the weak and second-try cells, which campaigns rarely reach;
+at history's strength Germany wins more often than before, so France falls a little sooner and the Allies come back
+inside the 30-45% band (they were at its top). Crisis duels stay within 25-75% (Spain's price 71% seed for seed, the
+nearest the bound; the rest 36-50%); greedy Axis better than history in 55% of seeds, greedy Allies in 45%.
 
 In the table itself, Germany at historical strength against neutral Low Countries now wins 39% of battles (run 3:
 34%) and almost never loses decisively (3%, was 12%), so the 1940 disasters that let France march into Germany are
