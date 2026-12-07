@@ -1,3 +1,5 @@
+import { hqNotes } from './hq-note';
+import { frontOn, openArmy, setFrontPref } from './front';
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
@@ -789,6 +791,8 @@ export function handleAction(ui: UI, action: string, el: Element) {
     }
     case 'dock': { const k = attr('card')!; ui.dock = cardOpen(ui, k) ? null : k; break; }
     case 'panels': ui.panels = !ui.panels; try { localStorage.setItem('ww2-panels', ui.panels ? 'on' : 'off'); } catch { /* blocked */ } break;
+    case 'front': ui.front = !frontOn(ui); setFrontPref(ui.front); return;
+    case 'front-army': { if (dragged) return; const id = attr('army'); if (id) openArmy(ui, id); return; }
     case 'zoom-in': { const z = Math.min(7, ui.zoom * 1.25); keepCenter(ui, z / ui.zoom); ui.zoom = z; return; } // round 13: at the cap the factor is less than 1.25
     case 'zoom-out': { const z = Math.max(minZoom(ui), ui.zoom / 1.25); keepCenter(ui, z / ui.zoom); ui.zoom = z; return; }
     case 'new':
@@ -1273,7 +1277,8 @@ export function queueAi(ui: UI) {
     rep.snap = snap;
     rep.since = buildSince(world, game, snap, rep.after, score(world, game).total, rep.logFrom, rep.moves.filter((m) => seen.has(m.unitId)), (t) => dateOf(world, t));
     if (!game.gameOver) {
-      if (rep.since.quiet) ui.toast = `A quiet enemy turn: no enemy moves seen, and the score did not change. Your turn: ${dateOf(world, game.turn)}.`;
+      // A lost or regained headquarters is never quiet: the card says what it costs.
+      if (rep.since.quiet && !hqNotes(world, game, rep.logFrom, me).length) ui.toast = `A quiet enemy turn: no enemy moves seen, and the score did not change. Your turn: ${dateOf(world, game.turn)}.`;
       else {
         ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'report'; ui.fullLog = false;
         // Round 11.16: what you saw of the enemy turn plays on the map first; the Since card opens when it ends.
