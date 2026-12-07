@@ -578,10 +578,16 @@ await session('plan-vs', desktop, [
     if (n !== 2) errors.push(`plan-vs: expected 2 arrow orders, found ${n}`);
   }],
   ['02-attack', async (page) => {
-    await page.click('[data-action="next"]', { timeout: 5000 }); // Move: the arrows carry themselves out
-    await page.waitForTimeout(700);
-    await page.click('[data-action="next"]', { timeout: 5000 }); // Attack
-    await page.waitForTimeout(700);
+    // Next until the step changes: Move may ask to confirm first (units near the enemy that haven't moved).
+    const toPhase = async (want) => {
+      for (let i = 0; i < 4 && (await page.evaluate(() => window.__ww2.ui.game.phase)) !== want; i++) {
+        await page.locator('[data-action="next"]:visible, [data-action="end-anyway"]:visible').first().click({ timeout: 5000 }).catch(() => {});
+        await page.waitForTimeout(700);
+      }
+    };
+    await toPhase('move'); // Move: the arrows carry themselves out
+    await toPhase('combat'); // Attack
+    if (await page.evaluate(() => window.__ww2.ui.game.phase) !== 'combat') { errors.push('plan-vs: could not reach Attack'); return; }
     await page.mouse.move(700, 880);
     const r = await page.evaluate(() => ({ plan: document.querySelectorAll('svg.map .pvr-plan, svg.map .pvr-goal').length, tags: [...document.querySelectorAll('svg.map .pvr-tag text')].map((t) => t.textContent), live: document.querySelectorAll('svg.map path.intent').length }));
     if (r.tags.length !== 2) errors.push(`plan-vs: in Attack, ${r.tags.length} of 2 arrow orders show plan vs reality (${r.tags.join(', ')})`);
@@ -685,9 +691,19 @@ await session('cover', desktop, [
         const nb = ([c, r]) => { const o = r & 1 ? [[c, r - 1], [c + 1, r - 1], [c, r + 1], [c + 1, r + 1]] : [[c - 1, r - 1], [c, r - 1], [c - 1, r + 1], [c, r + 1]]; return [[c - 1, r], [c + 1, r], ...o]; };
         const foe = g.units.find((u) => u.id === fid && u.onMap);
         if (!foe) return null;
+        // Free hexes around it, tried in pairs until the red outline shows (a river blocks tanks on some sides).
+        const tanks = ['g-xix', 'g-xli'].map((id) => g.units.find((x) => x.id === id)).filter(Boolean);
+        const home = tanks.map((u) => [...u.hex]);
         const spots = nb(foe.hex).filter((h) => !at(h));
-        ['g-xix', 'g-xli'].forEach((id, i) => { const u = g.units.find((x) => x.id === id); if (u && spots[i]) { u.hex = spots[i]; u.attacked = false; } });
-        g.phase = 'combat'; w.ui.endCheck = null; w.ui.selected = null; w.ui.target = null; w.ui.lastOutcome = null; w.render();
+        g.phase = 'combat'; w.ui.endCheck = null; w.ui.selected = null; w.ui.target = null; w.ui.lastOutcome = null;
+        let ok = false;
+        for (let i = 0; i < spots.length && !ok; i++) for (let j = 0; j < spots.length && !ok; j++) {
+          if (i === j && tanks.length > 1) continue;
+          tanks.forEach((u, k) => { u.hex = [...(k ? spots[j] : spots[i])]; u.attacked = false; });
+          w.render();
+          ok = !!document.querySelector(`g[data-hex="${foe.hex[0]},${foe.hex[1]}"] polygon.attackable`);
+        }
+        if (!ok) { tanks.forEach((u, k) => { u.hex = home[k]; }); w.render(); }
         const el = document.querySelector(`g.unit[data-hex="${foe.hex[0]},${foe.hex[1]}"]`); const wrap = document.querySelector('.mapwrap'); const r = el.getBoundingClientRect();
         wrap.scrollLeft += r.x + r.width / 2 - sx; wrap.scrollTop += r.y + r.height / 2 - sy;
         return foe.hex.join(',');
