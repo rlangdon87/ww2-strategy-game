@@ -127,6 +127,22 @@ export interface CampaignState {
   reports: SeasonReport[];
   over: boolean;
   result?: CampaignResult;
+  /** The economy layer: economic cards played and what they keep doing. Absent in saves from before it. */
+  economy?: EconomyState;
+}
+
+export type CardOptionId = 'a' | 'b';
+
+export interface EconomyState {
+  /** Economic cards played: card id -> each time it was played. */
+  played: Record<string, { turn: number; nation: string; option: CardOptionId }[]>;
+  /** Income changes in force: `amount` IP each season from `fromTurn` to `untilTurn`. */
+  income: { nation: string; amount: number; fromTurn: number; untilTurn: number; card: string }[];
+  /**
+   * How an occupied nation's industry pays its occupier: the share of each occupied region's industry (the rules'
+   * occupiedIndustryShare when absent), and how that share moves at the end of every season, between min and max.
+   */
+  occupation: Record<string, { share: number; step: number; min: number; max: number; card: string }>;
 }
 
 export interface CampaignResult {
@@ -164,6 +180,8 @@ export interface Attack {
 
 export interface SideOrders {
   mobilisation?: Record<string, Mobilisation>;
+  /** Economic cards on offer this season: card id -> option picked. A card left out takes its default option. */
+  cards?: Record<string, CardOptionId>;
   purchases?: Purchase[];
   moves?: Move[];
   attacks?: Attack[];
@@ -199,6 +217,8 @@ export interface SeasonReport {
   rejected: string[];
   will: Record<string, number | null>;
   resources: Record<string, { oil: boolean; iron: boolean }>;
+  /** Economic cards played this season. */
+  cards?: { card: string; nation: string; option: CardOptionId }[];
 }
 
 // ---------- Battle bridge (zoom-in battles) ----------

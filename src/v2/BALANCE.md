@@ -60,6 +60,52 @@ branch, or run the "v2 battle outcome table" workflow by hand. It takes about 45
 `node tools/v2/fetch-table.mjs <run id> src/v2/data/battle-outcomes-france.json`. The sims print a warning when the
 battle rules or France scenario changed since the table was built. Rebuild after any engine AI or rules change.
 
+## Economic cards and a fix to the computer's dice (economy step E2, part 1, December 2026)
+
+**The computer's dice were lopsided.** `hashRandom`, the small dice the computer uses for its mood and its target
+jitter, returned numbers from -0.5 to 0.5 instead of 0 to 1 (a signed number read as unsigned). Its mood each season
+was always on the bold side and every target's value was shaded down. Fixed in `src/v2/random.ts`. On its own, the
+fix made the computer cautious (Axis 22%, Allies 32%, draw 46%; France fell in spring 1940 only 10% of the time), so
+the two mood baselines in `v2-rules.json` moved down by one mood swing to keep the average temper they had been tuned
+at: `holdRatio` 0.65 to 0.45, `majorMinWin` 0.45 to 0.40. That gives Axis 37%, Allies 36%, draw 28% with no cards,
+and France falls in spring 1940 in 22%.
+
+**Two cards so far.** Each card's two options are worth about the same in IP over the seasons they last, so a card
+changes the shape of a war, not who is favoured:
+
+- *Plunder or harness France*: the share of occupied France's industry Germany draws, normally a half. Plunder starts
+  at 0.7 and falls 0.1 a season to 0.2; harness starts at 0.3 and grows 0.1 a season to 0.7. They cross after five
+  seasons, so plunder pays for a war in 1941, harness for a long one.
+- *Stand down or expand for the East*: four infantry points go home for +2 IP a season over four seasons, or Germany
+  pays 3 IP a season for four seasons for two infantry points next season and two armour points the season after,
+  in Poland and East Prussia.
+
+400 campaigns with the cards: Axis 39%, Allies 37%, draw 24%; Axis industry against history median 0 (middle half -9
+to +4). Plunder or harness is dealt in 96% of campaigns (the computer plunders 43%), the East card in 74% (stands down
+25%; history expanded).
+
+**Always one option against always the other**, 300 campaigns each on the same seeds (`-- --duel all --n 300`):
+
+| Card | Always option a wins | Always option b wins | a does better seed for seed |
+| --- | --- | --- | --- |
+| Plunder or harness France | Plunder 37% | Harness 35% | 52% |
+| Stand down or expand for the East | Stand down 34% | Expand 38% | 45% |
+
+Both inside the design's bar (no option better in more than about three seeds in four).
+
+## Lifelines in AI campaigns (economy step E1, December 2026)
+
+The new lifelines view, on 60 AI-vs-AI campaigns (`tools/v2/sims.ts` now prints a line for it):
+
+| Lifeline | Campaigns cut at least once | Seasons cut, average |
+| --- | --- | --- |
+| Swedish ore | 83% | 0.8 |
+| Romanian oil | 5% | 0.1 |
+| Soviet trade | 92% | 1.3 |
+| Atlantic convoys | 0% | 0 (the shipping track is fixed until the sea war) |
+
+Germany runs out of oil in 5% of campaigns. Soviet trade ends with Barbarossa, as in 1941. The ore cut is a rules quirk to fix in step E3: in autumn 1941 the Soviet Baltic Fleet "dominates" the Baltic in most campaigns (26 of 30 traced), so the summer route closes. In 1941 that fleet was bottled up at Kronstadt and Leningrad by German and Finnish minefields from late August, and the ore kept coming. The Royal Navy shows up as a threat to the winter route (North Sea) every winter, which is right: that was the point of the Allied plans for Narvik.
+
 ## What was wrong
 
 1. The computer spent Germany's one Major offensive a season on Luxembourg, because it ranked attacks by odds

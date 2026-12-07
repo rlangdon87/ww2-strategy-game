@@ -1,5 +1,5 @@
 import { type Hex, hexKey, neighbors } from './hex';
-import type { GameState, Side } from './types';
+import type { GameState, Side, Unit } from './types';
 import { type World, enemyZone, isSupplyEdge, liveUnits, terrainAt, unitAt } from './world';
 
 // Cities a side holds become forward depots: once supply reaches them they hand it on at full range.
@@ -22,8 +22,34 @@ export function depotHexes(world: World, state: GameState, side: Side): Set<stri
 
 // Hexes within supply range of the side's map edge, traced through hexes free of enemy units.
 // An enemy zone blocks the trace unless a friendly unit stands in that hex.
+// The returned set is shared by every caller for the same position: read it, never change it.
 export function suppliedHexes(world: World, state: GameState, side: Side): Set<string> {
   return supplyTrace(world, state, side, false).reached;
+}
+
+// One trace for a whole position: every supplied hex and the route back from any of them (for drawing supply lines).
+export function supplyRoutes(world: World, state: GameState, side: Side): { reached: Set<string>; pathFrom: (hex: Hex) => Hex[] } {
+  const t = supplyTrace(world, state, side, false);
+  return { reached: t.reached, pathFrom: (hex: Hex) => walk(t, hexKey(hex)) };
+}
+
+// Traces are remembered per position: the same state with the same units, ground, cities and supply rules gives the
+// same answer, so the screens and the computer can ask as often as they like.
+const memo = new WeakMap<GameState, { sig: string; traces: Map<string, Trace> }>();
+function positionSig(world: World, state: GameState): string {
+  const s = world.rules.supply;
+  const units = state.units.map((u) => (u.onMap && u.steps > 0 ? `${u.hex[0]},${u.hex[1]}${u.side[0]}${u.inSupply ? 1 : 0}` : '')).join(';');
+  return `${world.scenario.id}/${s.rangeHexes}/${s.depotsLinkThroughOwnGround}/${s.linkedDepotRange}/${s.portRange}/${s.enemyGroundCost}/${s.zoneBlocksOwnGround}/${s.depotAfterTurns}`
+    + `|${state.turn}|${state.control ?? ''}|${units}|${JSON.stringify(state.owners)}|${JSON.stringify(state.captured ?? {})}`;
+}
+function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolean, noLinks = false): Trace {
+  const sig = positionSig(world, state);
+  let m = memo.get(state);
+  if (!m || m.sig !== sig) { m = { sig, traces: new Map() }; memo.set(state, m); }
+  const k = `${side}${relaxed ? 'r' : ''}${noLinks ? 'n' : ''}`;
+  let t = m.traces.get(k);
+  if (!t) { t = traceNow(world, state, side, relaxed, noLinks); m.traces.set(k, t); }
+  return t;
 }
 
 interface Trace { reached: Set<string>; dist: Map<string, number>; parent: Map<string, string> }
@@ -31,7 +57,7 @@ interface Trace { reached: Set<string>; dist: Map<string, number>; parent: Map<s
 // The supply trace. Sources (map edge, ports) and working depots (held cities, supplied HQs) start at 0;
 // each step costs 1, or rules.supply.enemyGroundCost through enemy-held ground (default 2), up to the supply range. With relaxed set, enemy units,
 // their zones and the range are ignored: used to find the route a cut-off unit would need.
-function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolean, noLinks = false): Trace {
+function traceNow(world: World, state: GameState, side: Side, relaxed: boolean, noLinks: boolean): Trace {
   const depots = depotHexes(world, state, side);
   const zone = enemyZone(world, state, side);
   const range = relaxed ? 999 : world.rules.supply.rangeHexes;
@@ -45,11 +71,15 @@ function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolea
   const parent = new Map<string, string>();
   const queue: [number, number][] = [];
   const edges: [number, number][] = [];
+  // Who stands where, looked up by hex index (unitAt scans every unit; the trace asks thousands of times).
+  const occ = new Map<number, Unit>();
+  for (const u of state.units) if (u.onMap && u.steps > 0 && !occ.has(u.hex[1] * world.cols + u.hex[0])) occ.set(u.hex[1] * world.cols + u.hex[0], u);
+  const occAt = (col: number, row: number) => occ.get(row * world.cols + col);
 
   const passable = (col: number, row: number) => {
     if (terrainAt(world, [col, row]).impassable) return false;
     if (relaxed) return true;
-    const occupant = unitAt(state, [col, row]);
+    const occupant = occAt(col, row);
     if (occupant && occupant.side !== side) return false;
     // An enemy zone blocks supply, unless (rules.supply.zoneBlocksOwnGround false) the hex is ground this side has
     // captured (it holds it, and it lies outside its home country): the corridor an advance has driven through stays
@@ -88,8 +118,8 @@ function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolea
     const normal = linkedStart > 0 ? supplyTrace(world, state, side, false, true).reached : new Set<string>();
     const seen = new Set(edges.map((h) => hexKey(h)));
     const band = [...edges];
-    while (band.length) {
-      const h = band.shift()!;
+    for (let bi = 0; bi < band.length; bi++) {
+      const h = band[bi];
       for (const n of neighbors(h, world.cols, world.rows)) {
         const key = hexKey(n);
         if (seen.has(key) || state.control[n[1] * world.cols + n[0]] !== ownCh || !passable(n[0], n[1])) continue;
@@ -101,13 +131,15 @@ function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolea
   }
   // Hexes in an enemy zone can still receive supply; they just don't pass it on.
   const reached = new Set(dist.keys());
-  while (queue.length) {
-    const hex = queue.shift()!;
-    const d = dist.get(hexKey(hex))!;
+  // First in, first out, read with a pointer (shift() on a long array is slow).
+  for (let qi = 0; qi < queue.length; qi++) {
+    const hex = queue[qi];
+    const hk = hexKey(hex);
+    const d = dist.get(hk)!;
     if (d >= range) continue;
     for (const n of neighbors(hex, world.cols, world.rows)) {
       const key = hexKey(n);
-      const occupant = unitAt(state, n);
+      const occupant = occAt(n[0], n[1]);
       if (!relaxed && occupant && occupant.side !== side) continue;
       if (terrainAt(world, n).impassable) continue;
       const open = passable(n[0], n[1]);
@@ -118,7 +150,7 @@ function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolea
       if (dist.has(key) && dist.get(key)! <= nd) continue;
       reached.add(key);
       dist.set(key, nd);
-      parent.set(key, hexKey(hex));
+      parent.set(key, hk);
       if (open) queue.push(n);
     }
   }
