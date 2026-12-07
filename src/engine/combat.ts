@@ -88,6 +88,20 @@ export function standFastResult(r: CombatResult): CombatResult {
   return r === 'DR' ? 'DL' : r === 'DLR' ? 'DL2' : r;
 }
 
+// A strong position: a city (or fort) hex, a river hex, or a river between the defender and every attacker.
+export function strongPosition(world: World, defender: Unit, attackers: Unit[]): boolean {
+  const t = terrainAt(world, defender.hex);
+  return !!placeAt(world, defender.hex) || ['C', '~', 'X'].includes(t.char)
+    || (attackers.length > 0 && attackers.every((a) => !!riverBetween(world, a.hex, defender.hex)));
+}
+
+// Loss cap on Stand fast: a regular or veteran unit standing fast in a strong position loses at most one extra
+// step per enemy turn from Stand fast. After that, a retreat result makes it fall back instead.
+export const standFastKey = (state: GameState) => `${state.turn}-${state.side}`;
+export function standFastCapped(world: World, state: GameState | undefined, defender: Unit, attackers: Unit[]): boolean {
+  return !!state && defender.standFastLoss === standFastKey(state) && strongPosition(world, defender, attackers);
+}
+
 export function previewCombat(world: World, attackers: Unit[], defender: Unit, state?: GameState, opts: StyleOpts = {}): CombatPreview {
   const prepared = preparedBy(state, attackers, defender);
   let style: AttackStyle = opts.style ?? defaultStyle(state, attackers, defender);
@@ -178,7 +192,7 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   const sfOrder = defender.defenceOrder === 'standFast' && canStandFast(defender);
   const sfVisible = sfOrder && orderKnown(state, viewer, defender);
   if (viewer && defender.side !== viewer && !orderKnown(state, viewer, defender)) hidden.push(HIDDEN_ORDER);
-  const standFast = sfVisible && !full;
+  const standFast = sfVisible && !full && !standFastCapped(world, state, defender, attackers);
   const row: CombatResult[] = style === 'probe' ? [...T.probeTable] : world.rules.combat.table[column];
   const counts = new Map<CombatResult, number>();
   const faces: CombatResult[] = [];
@@ -264,9 +278,14 @@ export const shortMod = (text: string) => text.split(':')[0].replace(/ \(.*\)$/,
 // Each row of the table runs from worst to best roll.
 export const rollVerdict = (roll: number) => roll <= 2 ? 'a bad roll' : roll <= 4 ? 'about average' : 'a good roll';
 
-function headlineFor(place: string | undefined, who: string, d: Unit, r: CombatResult, attackers: Unit[]): string {
+function headlineFor(place: string | undefined, who: string, d: Unit, r: CombatResult, attackers: Unit[], noRoom = false): string {
   const at = place ? `${place}: ` : '';
   if (!d.onMap) return `${at}${d.name} is destroyed.`;
+  if (noRoom) {
+    if (r === 'DR') return `${at}${d.name} has no room to pull back and loses a step.`;
+    if (r === 'DLR') return `${at}${d.name} loses a step, has no room to retreat and loses another.`;
+    if (r === 'DB') return `${at}${d.name} breaks with no room to retreat: three steps lost.`;
+  }
   switch (r) {
     case 'AL': return `${place ? `${place} holds: ` : ''}${who} ${attackers.length > 1 ? 'are' : 'is'} thrown back and lose${attackers.length > 1 ? '' : 's'} a step.`;
     case 'NE': return `${place ? `${place} holds: ` : ''}the attack on ${d.name} stalls.`;
@@ -314,13 +333,19 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
   const extra: string[] = [];
   if (style === 'probe') {
     if (raw === 'DR' && sfOrder) { result = 'NE'; extra.push('it is ordered to stand fast, so it stays'); }
+  } else if (sfOrder && !full && standFastCapped(world, state, defender, attackers) && raw !== standFastResult(raw)) {
+    extra.push(`${defender.name} has already lost a step standing fast this turn, so it falls back`);
   } else if (sfOrder && !full) {
     result = standFastResult(raw);
-    if (result !== raw) extra.push(`${defender.name} stands fast instead of retreating`);
+    if (result !== raw) {
+      extra.push(`${defender.name} stands fast instead of retreating`);
+      if (strongPosition(world, defender, attackers)) defender.standFastLoss = standFastKey(state);
+    }
   } else if (sfOrder && full && raw !== standFastResult(raw)) {
     extra.push('full combined arms: its Stand fast order was ignored');
   }
   const wasBroken = result === 'DB';
+  let noRoom = false;
   switch (result) {
     case 'AL': {
       const strongest = [...attackers].sort((a, b) => b.steps - a.steps)[0];
@@ -341,7 +366,8 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
       if (result === 'DB') loseStep(state, defender, 2);
       if (defender.onMap && !retreat(world, state, defender, attackers)) {
         loseStep(state, defender);
-        extra.push('no room to retreat, so it loses another step');
+        noRoom = true;
+        if (result !== 'DR') extra.push('no room to retreat, so it loses another step');
       }
       break;
   }
@@ -350,7 +376,8 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
     loseStep(state, defender);
     extra.push(`${defender.name} was shaken and routs, losing another step`);
   }
-  if (!defender.onMap) extra.push(`${defender.name} is destroyed`);
+  // The headline already says so for a normal attack; a probe's headline doesn't.
+  if (!defender.onMap && style === 'probe') extra.push(`${defender.name} is destroyed`);
   // Blooded: winning at even odds or worse promotes green or regular attackers, once each.
   if (result !== 'AL' && result !== 'NE' && style !== 'probe' && preview.column <= 2) {
     for (const a of attackers) {
@@ -366,8 +393,9 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
   }
   if (defender.onMap) reveal(state, defender);
   // A Prepared attack is a set-piece: no advance into the hex afterwards.
-  const vacated = !unitAt(state, startHex) && style !== 'prepared' && style !== 'probe' ? startHex : null;
-  if (reserve) extra.push(`${reserve.name}, waiting in reserve next door, joined the defence and is now used up`);
+  // A Probe that pushes the defender back may follow it up.
+  const vacated = !unitAt(state, startHex) && style !== 'prepared' && (style !== 'probe' || result === 'DR') ? startHex : null;
+  if (reserve) extra.push(`${reserve.name}, waiting in reserve next door, joined the defence and can't back up anyone else this turn`);
   let found = '';
   if (style === 'probe' && defender.onMap) {
     const traits = (defender.traits ?? []).map((t) => t.replace(/[A-Z]/g, (c) => ' ' + c.toLowerCase()));
@@ -378,7 +406,7 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
   const who = attackers.map((a) => a.name).join(' and ');
   const headline = style === 'probe'
     ? `Probe${place ? ` at ${place}` : ''}: ${who} ${result === 'AL' ? 'are caught and lose a step' : result === 'DR' ? `push ${defender.name} back` : 'find out without losses'}.`
-    : headlineFor(place, who, defender, result, attackers);
+    : headlineFor(place, who, defender, result, attackers, noRoom);
   const why = whyLine(preview.modifiers);
   const after = extra.filter((e) => !/ loses a step$/.test(e) || result !== 'AL');
   const rollText = style === 'probe' ? `Roll: ${roll}.` : `Roll: ${roll}, ${rollVerdict(roll)}.`;

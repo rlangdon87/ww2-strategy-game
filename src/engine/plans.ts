@@ -119,11 +119,16 @@ export function applyEffects(world: World, state: GameState, side: Side, effects
       case 'relocate': {
         const u = state.units.find((x) => x.id === e.id && x.onMap);
         if (!u) break;
-        const lead = liveUnits(state, u.side).filter((x) => x.id !== u.id && world.rules.unitTypes[x.type].exploits && x.inSupply)
-          .sort((a, b) => (u.side === 'german' ? a.hex[0] - b.hex[0] : b.hex[0] - a.hex[0]))[0];
+        // The leading armour of the main thrust: the westernmost tanks south of the unit's own sector (the Sedan
+        // breakthrough for XVI Panzer), not whatever mobile unit happens to be furthest west (9th Panzer in Holland).
+        const mobile = liveUnits(state, u.side).filter((x) => x.id !== u.id && world.rules.unitTypes[x.type].exploits && !world.rules.unitTypes[x.type].hq && x.inSupply);
+        const south = mobile.filter((x) => x.hex[1] >= u.hex[1] + 3);
+        const pool = south.filter((x) => world.rules.unitTypes[x.type].armour).length ? south.filter((x) => world.rules.unitTypes[x.type].armour) : south.length ? south : mobile;
+        const lead = pool.sort((a, b) => (u.side === 'german' ? a.hex[0] - b.hex[0] : b.hex[0] - a.hex[0]))[0];
         if (!lead) break;
         u.onMap = false;
-        u.hex = [lead.hex[0] + 1, lead.hex[1]] as Hex;
+        // One hex behind the lead (east for the Germans), but never off the map edge.
+        u.hex = [Math.max(0, Math.min(world.cols - 1, lead.hex[0] + (u.side === 'german' ? 1 : -1))), lead.hex[1]] as Hex;
         u.arrivesTurn = state.turn + 1;
         break;
       }
@@ -325,7 +330,8 @@ const ports = ['Abbeville', 'Boulogne', 'Calais', 'Dunkirk'];
 const TRIGGERS: Record<string, (world: World, state: GameState) => boolean> = {
   recon: (w, s) => liveUnits(s, 'german').some((u) => w.rules.unitTypes[u.type].exploits && terrainAt(w, u.hex).char === 'F'),
   // Only when German armour is close enough for the choice to matter.
-  stonne: (w, s) => anyNear(w, s, 'german', ['Stonne'], 2) && meuseCrossed(w, s)
+  // Only once there is a Sedan bridgehead to guard: Germany holds Sedan.
+  stonne: (w, s) => anyNear(w, s, 'german', ['Stonne'], 2) && held(w, s, 'german', 'Sedan')
     && liveUnits(s, 'german').some((u) => w.rules.unitTypes[u.type].armour && distance(u.hex, placeHex(w, 'Stonne')!) <= 4),
   dyle: (w, s) => meuseCrossed(w, s) && (held(w, s, 'allied', 'Brussels') || held(w, s, 'allied', 'Namur')),
   hoepner: (w, s) => meuseCrossed(w, s) && s.units.some((u) => u.id === 'g-xvi' && u.onMap),
@@ -346,7 +352,7 @@ const TRIGGERS: Record<string, (world: World, state: GameState) => boolean> = {
   gort: (w, s) => ports.some((n) => held(w, s, 'german', n)) && liveUnits(s, 'allied').some((u) => u.nation === 'uk'),
   leopold: (w, s) => {
     const be = w.scenario.surrender?.find((x) => x.nation === 'be');
-    if (!be || s.surrendered?.includes('be')) return false;
+    if (!be || s.surrendered?.includes('be') || s.turn < 6 || !held(w, s, 'german', 'Brussels')) return false;
     const n = be.cities.filter((c) => held(w, s, 'german', c)).length;
     return n === be.need + surrenderNeedDelta(s, 'be') - 1;
   },

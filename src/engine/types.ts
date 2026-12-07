@@ -43,11 +43,11 @@ export interface Rules {
     depotAfterTurns?: number;
     surrenderAfterTurns?: number;
   };
-  movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number };
+  movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number; exploitZocBreakout?: boolean; moveZocBreakout?: boolean; zocBreakoutCost?: number };
   combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; reserveShift?: number; reserveRange?: number; maxPenaltyShift?: number; maxBonusShift?: number };
   command: { maxBanked: number };
   tactics?: Record<string, unknown>;
-  river: { crossCost: number; attackShift: number; bridgedAttackShift: number; mechanizedNeedBridge: boolean };
+  river: { crossCost: number; attackShift: number; bridgedAttackShift: number; mechanizedNeedBridge: boolean; pontoonReach?: number };
   initiatives: Initiative[];
 }
 
@@ -68,6 +68,8 @@ export interface Initiative {
   oncePerGame?: boolean;
   unit?: { name: string; type: string; quality: string };
   interceptChance?: number; // fighterCover: chance an enemy air strike in range is turned back
+  turns?: [number, number]; // only playable on these turns
+  zones?: { country: string; range: number }[]; // paratroopers: map countries it may drop in, each with its own range
 }
 
 // A lasting result of an initiative. Each effect ends when its owner's next turn starts.
@@ -279,6 +281,7 @@ export interface Unit {
   garrison?: string; // a holding force detached from this unit: holds ground, can't attack
   lostTurn?: number; // headquarters: turn it was found destroyed
   rebuilt?: boolean; // headquarters: already rebuilt once
+  standFastLoss?: string; // "turn-side" of the enemy turn in which Stand fast last cost it a step (loss cap)
 }
 
 export interface LogEntry {
