@@ -12,7 +12,7 @@ import { availableInitiatives, initiativeTargets, orderCost, playInitiative, pon
 import { reachableHexes, unitMaxMoves } from './movement';
 import { streamSeed } from './rng';
 import { suppliedHexes } from './supply';
-import type { CombatResult, GameState, ScriptStep, ScriptTarget, Side, Unit } from './types';
+import type { CombatResult, GameState, Place, ScriptStep, ScriptTarget, Side, Unit } from './types';
 import { canPrepare, canRegainStep, canStandFast, delayedAttacker, hasFirePlan, hasTrait, markPreparing, preparedBy, traitsKnown, tr, wears } from './tactics';
 import { type World, enemyOf, hasEffect, liveUnits, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
@@ -79,7 +79,7 @@ export const AI_TUNING = {
   cutTries: 40, // hexes tried for that each phase
   decoys: 1, // Hard, known results: Allied decoys held still for each real reserve (at most 3)
   tankGuard: 0, // a rigid commander's tanks, early on: how strongly they are drawn to guard our own cities (1 = like everyone else)
-  rigidAnyCity: false, // Gamelin's signature fires on any Allied city under threat (the first round 12 version), not just the known axis
+  rigidAnyCityTurn: 3, // from this turn Gamelin's signature fires when any Allied city is threatened, axis known or not (2 = PR 77, 99 = PR 83)
   weakestBonus: 2, // how much a reserve prefers to back up our most threatened objective
   portsOnTheWay: true, // on the coast, the German drive takes the Channel ports on its way (round 12 AI)
   counterstroke: true,
@@ -342,14 +342,17 @@ function signatureBeforeOrders(world: World, state: GameState): void {
     }
   } else if (c.style === 'rigid' && side === 'allied') {
     // Gamelin, 17 May ("conquer or die"): once the breach is plain, every unit touching the enemy stands fast and
-    // Rail reserves is free this turn. Fires when the counter-plan starts, or when the German plan is known and a German
-    // unit is within 2 hexes of an Allied city on its axis. (Not before: in the quick battle a trigger on any city sent
-    // the reserves by rail onto Montcornet on 15 May, two days before the order and long before the French saw the axis.)
+    // Rail reserves is free this turn. Fires when the counter-plan starts; from turn 2 when the German plan is known and
+    // a German unit is within 2 hexes of an Allied city on its axis; and from turn 3 (16-18 May in the campaign) when a
+    // German unit nears any Allied city. (A trigger on any city from turn 2 sent the quick battle's reserves by rail onto
+    // Montcornet on 15 May, two days before the order and long before the French saw the axis.)
     const enemies = liveUnits(state, 'german');
     const gp = state.planRevealed?.german ? planOf(world, state, 'german') : undefined;
     const axis = new Set([...(gp?.aiTargets ?? []), ...((gp?.objective as { hold?: string[] } | undefined)?.hold ?? [])]);
-    const breach = counterPlanOn(state) || (AI_TUNING.rigidAnyCity ? world.scenario.places.some((p) => p.vp > 0 && state.owners[hexKey(p.hex!)] === 'allied' && enemies.some((e) => distance(e.hex, p.hex!) <= 2))
-      : world.scenario.places.some((p) => axis.has(p.name) && state.owners[hexKey(p.hex!)] === 'allied' && enemies.some((e) => distance(e.hex, p.hex!) <= 2))) && state.turn >= 2;
+    const threatened = (p: Place) => p.vp > 0 && state.owners[hexKey(p.hex!)] === 'allied' && enemies.some((e) => distance(e.hex, p.hex!) <= 2);
+    const breach = counterPlanOn(state)
+      || (state.turn >= 2 && world.scenario.places.some((p) => axis.has(p.name) && threatened(p)))
+      || (state.turn >= AI_TUNING.rigidAnyCityTurn && world.scenario.places.some(threatened));
     if (breach) {
       let held = 0;
       for (const u of liveUnits(state, side)) {
@@ -825,12 +828,24 @@ function cutMap(world: World, state: GameState): Map<string, number> {
     }
   }
   const tries = [...cand.values()].sort((a, b) => b.depth - a.depth).slice(0, AI_TUNING.cutTries);
-  for (const { hex } of tries) {
-    const ghost = { ...inNow[0], id: '__cut', side: 'german' as Side, hex, steps: 1, onMap: true };
-    const sup = suppliedHexes(world, { ...state, units: [...state.units, ghost] }, 'allied');
-    const cut = inNow.filter((u) => !sup.has(hexKey(u.hex))).reduce((t, u) => t + u.steps, 0);
-    if (cut) out.set(hexKey(hex), cut);
-  }
+  // Ghost German units on a group of hexes: the Allied units that group would cut off. Blocking more hexes can only
+  // cut more, so a group that cuts nobody clears all its hexes with one supply trace, and only groups that cut
+  // someone are split further (one trace per hex used to be most of the computer's campaign turn).
+  const cutBy = (group: { hex: Hex }[]) => {
+    const ghosts = group.map(({ hex }, i) => ({ ...inNow[0], id: `__cut${i}`, side: 'german' as Side, hex, steps: 1, onMap: true }));
+    const sup = suppliedHexes(world, { ...state, units: [...state.units, ...ghosts] }, 'allied');
+    return inNow.filter((u) => !sup.has(hexKey(u.hex)));
+  };
+  const split = (group: { hex: Hex }[]): void => {
+    if (!group.length) return;
+    const cut = cutBy(group);
+    if (!cut.length) return;
+    if (group.length === 1) { out.set(hexKey(group[0].hex), cut.reduce((t, u) => t + u.steps, 0)); return; }
+    const mid = group.length >> 1;
+    split(group.slice(0, mid));
+    split(group.slice(mid));
+  };
+  split(tries);
   return out;
 }
 
@@ -1019,6 +1034,12 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
     if (side !== 'german' || !planPlace || (state.turn > 8 && !aimOn(state)) || !world.rules.unitTypes[u.type].armour) return undefined;
     return distance(u.hex, planPlace.hex!) > AI_TUNING.driveRange ? planPlace.hex : undefined;
   };
+  // Speed: what doesn't change while our own units move (enemy positions, the front line as it stood), worked out once.
+  const goalNear = goals.map((g) => [5, 7].map((r) => seen.filter((e) => distance(e.hex, g.hex) <= r)));
+  const memo = <T>(f: (h: Hex) => T) => { const m = new Map<string, T>(); return (h: Hex) => { const k = hexKey(h); let v = m.get(k); if (v === undefined) { v = f(h); m.set(k, v); } return v; }; };
+  const nearestSeen = memo((h) => nearest(h, seen));
+  const frontDist = memo((h) => nearestHex(h, myFront));
+  const onFront = memo((h) => myFront.some((f) => distance(f, h) <= 1));
   // Units nearest the enemy or the goals move first, so the front is set before the rear fills in.
   const order = liveUnits(state, side)
     .filter((u) => u.movesLeft > 0 && (!only || only(u)))
@@ -1052,7 +1073,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       if (type.hq) {
         // Headquarters stay a few hexes behind the front, inside supply.
         // The Allies can't see panzers hidden in forest: their headquarters keep further back (6).
-        const dn = nearest(hex, seen);
+        const dn = nearestSeen(hex);
         const back = side === 'allied' ? AI_TUNING.alliedHqBack : 4;
         v -= Math.abs(dn - back) * 0.8;
         if (dn < back) v -= (back - dn) * 1.2;
@@ -1074,13 +1095,13 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         return v;
       }
       // Objectives: take enemy ones, guard our own when the enemy is close.
-      for (const g of goals) {
+      for (const [gi, g] of goals.entries()) {
         const dist = distance(hex, g.hex);
         // On the drive to the plan's objective, panzers leave side cities to the infantry behind them.
         const sideShow = planPlace && side === 'german' && type.exploits && (state.turn <= 8 || aimOn(state)) && hexKey(g.hex) !== hexKey(planPlace.hex!) ? 0.4 : 1;
         if (!g.ours) v += ((g.vp * 3 * style.aggression * g.lure) / (1 + dist) + (dist === 0 ? g.vp * 4 : 0)) * sideShow;
         else {
-          const near = seen.filter((e) => distance(e.hex, g.hex) <= (type.exploits ? 7 : 5));
+          const near = goalNear[gi][type.exploits ? 1 : 0];
           if (near.length) {
             // Panzers on the drive leave guarding the cities behind them to the infantry, too.
             // A rigid commander (Gamelin) keeps his tank reserves where they stand in the first turns, until the German
@@ -1157,7 +1178,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         else if (adj.some((e) => !mechBlock(e) && attackStrength(world, u, state) >= 1.2 * defenseStrength(world, e))) v += 2 * K.pounce;
         else if (adj.length) v -= 2; // don't feed the tank reserve into the static line
         else if (myFront.length) {
-          const df = nearestHex(hex, myFront);
+          const df = frontDist(hex);
           v -= Math.abs(df - K.reserveRange) * 0.6;
         }
       }
@@ -1181,7 +1202,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       // Everyone closes in on a cut-off or lone enemy unit: it is the best target on the map.
       if (!type.exploits && type.attackPerStep > 0 && !worn && exposedFoes.some((e) => distance(e.hex, hex) === 1)) v += 2.2 * style.aggression + 1;
       // Defenders plug thin stretches of the front.
-      if (side === 'allied' && type.attackPerStep > 0 && myFront.some((f) => distance(f, hex) <= 1)) {
+      if (side === 'allied' && type.attackPerStep > 0 && onFront(hex)) {
         const near = liveUnits(state, side).filter((f) => f.id !== u.id && !world.rules.unitTypes[f.type].hq && distance(f.hex, hex) <= 2).length;
         v += 1.6 / (1 + near);
       }
@@ -1189,7 +1210,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       const buddy = nearestFriendlyDistance(hex, u.id);
       if (buddy > 2) v -= (buddy - 2) * 0.9 * style.caution;
       // Without a seen enemy, drift toward the front line so the side keeps a line.
-      if (!adj.length) v -= nearest(hex, seen) * 0.08 * style.aggression;
+      if (!adj.length) v -= nearestSeen(hex) * 0.08 * style.aggression;
       // Defenders like friends beside them (a continuous line); everyone dislikes standing alone far ahead.
       const friends = neighbors(hex, world.cols, world.rows).filter((n) => { const o = unitAt(state, n); return o && o.side === side && o.id !== u.id; }).length;
       v += friends * 0.25 * style.caution;
@@ -1281,7 +1302,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         if (value > 0 && (!best || value > best.value)) best = { defender: e, attackers: g, value };
       }
     }
-    if (!best) return;
+    if (!best) break;
     // Known results: a hidden reserve may spoil this attack. First draw it out with a cheap attack that still succeeds
     // on a neighbour within its reach (a reserve joins only one attack, the first that would succeed), then re-plan.
     if (isKnown(state) && !soakTried.has(best.defender.id)) {
@@ -1302,7 +1323,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
     const rushed = !!delayedAttacker(world, best.attackers);
     observe(world, state, target, best.attackers, inFocus ? 'focus' : 'main');
     const out = attack(world, state, best.attackers.map((a) => a.id), target.id);
-    if (!out) return;
+    if (!out) break;
     report.attacks.push({ defender: target.id, attackers: best.attackers.map((a) => a.id), style: out.style ?? 'hasty', inFocus, rushed: rushed && out.style !== 'prepared' });
     if (out.hexVacated) advanceInto(world, state, report, best.attackers, out.hexVacated, aims);
   }

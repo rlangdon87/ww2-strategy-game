@@ -1,4 +1,6 @@
+# PR 97: Gamelin from 17 May, faster pocket search, Schwerpunkt attack always made
 # AI lane sims batch (see .github/workflows/ai-sims.yml). One batch per line: <games per plan pairing> <config> ...
-# Montcornet follow-up: "nohold" = Gamelin's tanks guard towns from the start; "pr77" = also his signature on any threatened city (as merged in PR 77).
-10 scn=quick scn=quick,tune=tankGuard:1,label=quick-nohold scn=quick,tune=tankGuard:1;rigidAnyCity:true,label=quick-pr77 scn=quick,cmdA=georges scn=quick,diff=normal scn=quick,diff=normal,tune=tankGuard:1;rigidAnyCity:true,label=quick-normal-pr77 scn=quick,diffG=normal,diffA=easy scn=quick,diffG=normal,diffA=easy,tune=tankGuard:1;rigidAnyCity:true,label=quick-Gnormal-Aeasy-pr77
-4 scn=campaign scn=campaign,tune=tankGuard:1;rigidAnyCity:true,label=campaign-pr77 scn=campaign,cmdA=georges scn=campaign,diffG=normal,diffA=easy scn=campaign,diffG=normal,diffA=easy,tune=tankGuard:1;rigidAnyCity:true,label=campaign-Gnormal-Aeasy-pr77 scn=campaign,diff=normal
+# Gamelin's "conquer or die" from turn 3 on any threatened city (default) vs only on the known axis (rigidAnyCityTurn:99, PR 83),
+# and the pocket search off (cutValue:0). Hard, and the wider-war lane's pairing (German Normal, Allied Easy).
+8 scn=campaign scn=campaign,tune=rigidAnyCityTurn:99,label=campaign-axis-only scn=campaign,tune=cutValue:0,label=campaign-nocut scn=campaign,diffG=normal,diffA=easy scn=campaign,diffG=normal,diffA=easy,tune=rigidAnyCityTurn:99,label=Gn-Ae-axis-only scn=campaign,diffG=normal,diffA=easy,tune=cutValue:0,label=Gn-Ae-nocut
+10 scn=quick scn=quick,tune=rigidAnyCityTurn:99,label=quick-axis-only scn=quick,tune=cutValue:0,label=quick-nocut
