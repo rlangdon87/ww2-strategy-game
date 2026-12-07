@@ -1,4 +1,4 @@
-import { type CombatOutcome, type Modifier, RESULT_TEXT, attackStrength, canProbe, shortMod, defenseStrength, eligibleAttackers, previewCombat } from '../engine/combat';
+import { type CombatOutcome, type Modifier, RESULT_TEXT, attackStrength, canProbe, shortMod, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import { TRAIT_TEXT, canDetach, rejoinTarget, wornOut, canPrepare, canStandFast, orderKnown, preparedBy, traitsKnown } from '../engine/tactics';
 import {
   advanceAfterCombat, attack, capSteps, tempoInReach, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
@@ -17,7 +17,7 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS, hasGuided } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { PAD, PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, marks, viewer, visibleIds, isPhone } from './core';
+import { PAD, PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, marks, marksNote, viewer, visibleIds, isPhone, isKnownGame } from './core';
 import {
   GLOSS, LESSON_TEXT, buildReplay, daysPerTurn, exposedUnits, exposureIfMoved, exposureText, fmtPts, forMe, gl, glossify, helpersFor, inTown,
   isHeld, nationWord, noteLessonShown, rollCall, stuckReason, threatsTo, townName,
@@ -42,7 +42,7 @@ import { INTENT } from '../engine/arrows';
 import { danger, earlyOpen, movesNote, reachMark, renderEurope, renderMap, unitBadges } from './map';
 import { serviceLine } from './service';
 import { signatureMoment } from './options';
-import { reserveButton, reservePill } from './known-ui';
+import { pursueCard, reserveButton, reserveLine, reservePill } from './known-ui';
 import { objMet, objPlaces, objText, objVerb, renderBriefing, renderCard, renderGameOver, renderHandoff, renderHowTo, renderPlanPick, renderReport, renderStart } from './screens';
 export { renderReport };
 // ---------- guided first battle ----------
@@ -111,7 +111,7 @@ export function render(ui: UI) {
       ${renderAimStrip(ui)}
       ${reservePill(ui)}
       <div class="left-col dock${dockOpen(ui) && !ui.replay ? ' has-open' : ''}${ui.sheetBig ? ' big' : ''}">${renderDock(ui)}</div>
-      <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderResult(ui) : ''}${ui.target ? renderPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
+      <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderResult(ui) : ui.pursuer ? pursueCard(ui) : ''}${ui.target ? renderPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
       <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="supply" class="sup-btn${ui.showSupply ? ' on' : ''}" aria-pressed="${ui.showSupply ? 'true' : 'false'}" title="${ui.showSupply ? 'Hide supply' : 'Supply: where yours reaches, and where you could cut the enemy\'s'}" aria-label="Supply">${ic('supply', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="danger" class="sup-btn dz-btn${ui.showDanger ? ' on' : ''}" aria-pressed="${ui.showDanger ? 'true' : 'false'}" title="${ui.showDanger ? 'Hide danger' : 'Danger: where the enemy units you can see could attack next turn'}" aria-label="Danger">${ic('warn', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
       ${ui.key ? renderKey(ui) : '<button class="key-toggle" data-action="key">Key</button>'}
       <div class="status" id="status"></div>
@@ -383,7 +383,7 @@ export function renderScore(ui: UI): string {
     <table class="obj">${scoreRows(world, game).map((r) => scoreRowHtml(r, viewer(game))).join('')}</table>
     <div class="small"><b>${pace}</b></div>
     ${projectText(world, game, ui.trail) ? `<div class="small">${projectText(world, game, ui.trail)}</div>` : ''}
-    <div class="small muted">Germany wins at +${s.germanVictoryAt} or more, the Allies at ${fmtPts(s.alliedVictoryAt)} or less, counted after turn ${world.scenario.turns}.</div></div>`;
+    <div class="small muted">Germany wins at +${s.germanVictoryAt} or more, the Allies at ${fmtPts(s.alliedVictoryAt)} or less, counted after turn ${world.scenario.turns}. ${marksNote(world, game)}</div></div>`;
 }
 
 // Side cards fold away outside the Orders step so they cover less map; a click opens or closes them for good.
@@ -485,6 +485,7 @@ export function renderActionBar(ui: UI): string {
       ${rcEntry && rcEntry.reason ? `<div class="uc-reason ${rcEntry.warn ? 'warn' : ''}">${{ act: '▸', hold: '✋', done: '✓', idle: '·' }[rcEntry.status]} ${rcEntry.reason}</div>` : ''}
       ${traits}
       ${serviceLine(game, sel, viewer(game))}
+      ${reserveLine(world, game, sel)}
       ${off.length ? `<div class="uc-off muted">${off.join(' · ')}</div>` : ''}
       <div class="uc-line">${sel.inSupply ? `<span class="ok">In supply</span>${type.exploits && !type.hq ? '<span class="muted"> · needs bridges to cross rivers</span>' : ''}` : `<b class="warn">Out of supply</b>${sel.turnsCutOff ? `, cut off ${sel.turnsCutOff} turn${sel.turnsCutOff > 1 ? 's' : ''}` : ''}: half attack and moves`}</div>
       <div class="uc-hover muted" data-note="${note.replace(/"/g, '&quot;')}">${note}</div>`;
@@ -519,7 +520,8 @@ export function renderActionBar(ui: UI): string {
     if (e && (e.status === 'act' || e.status === 'hold')) extras.push(`<button class="ghost-btn ${e.status === 'hold' ? 'on' : ''}" data-action="hold" data-unit="${sel.id}" title="Hold: it counts as done until it moves, so nothing nags about it">${e.status === 'hold' ? '✋ Holding' : 'Hold'}</button>`);
   }
   if (sfBtn) extras.push(sfBtn);
-  if (sel && live) { const rb = reserveButton(world, game, sel); if (rb) extras.push(rb); }
+  // The reserve button lives on the unit plate; phones squeeze the plate, so it stays on the bar there.
+  if (sel && live && isPhone()) { const rb = reserveButton(world, game, sel); if (rb) extras.push(rb); }
   if (sel && canDetach(world, game, sel) && sel.side === viewer(game)) extras.push(`<button class="ghost-btn" data-action="detach" title="Leave 1 step of ${sel.name} on an empty hex next to it, to hold ground (a captured city, a bridge). The garrison can't attack and can rejoin later.">Detach garrison</button>`);
   if (sel && sel.garrison && sel.side === viewer(game) && rejoinTarget(world, game, sel)) extras.push(`<button class="ghost-btn" data-action="rejoin" title="Merge this garrison back into ${rejoinTarget(world, game, sel)!.name} next to it.">Rejoin</button>`);
   extras.push(...arrowButtons(ui, sel));
@@ -652,9 +654,14 @@ export function renderStatus(ui: UI) {
   if (seenU && game.phase === 'combat' && seenU.side !== viewer(game)) {
     const att = eligibleAttackers(world, game, seenU);
     if (att.length) {
-      const p = previewCombat(world, att, seenU, game);
-      const good = p.outcomes.filter((o) => o.result !== 'AL' && o.result !== 'NE').reduce((s, o) => s + o.chance, 0);
-      middle = `Attack at ${p.columnLabel}: works ${good} in 6. Click to plan it.`;
+      // Known results: the one result in words, never odds or rolls (round 11 review).
+      const kf = isKnownGame(game) ? knownForecast(world, att, seenU, game, { viewer: viewer(game) }) : undefined;
+      if (kf) middle = `Attack: ${kf.word}. Click to plan it.`;
+      else {
+        const p = previewCombat(world, att, seenU, game);
+        const good = p.outcomes.filter((o) => o.result !== 'AL' && o.result !== 'NE').reduce((s, o) => s + o.chance, 0);
+        middle = `Attack at ${p.columnLabel}: works ${good} in 6. Click to plan it.`;
+      }
     }
   }
   const ctl = controlAt(world, game, h);
@@ -691,6 +698,9 @@ export function stukaNote(world: World, game: GameState): string {
   return `a ${ini.name} on it in the Orders step first (${c} point${c === 1 ? '' : 's'} now)`;
 }
 
+// Known results: a probe never costs or wins a step, so its line says so.
+export const styleText = (st: AttackStyle, known: boolean): string => known && st === 'probe'
+  ? 'Probe: a careful look with no losses. Shows its traits, orders and any reserve beside it. Uses the attackers\' attack this turn.' : STYLE_TEXT[st];
 export const STYLE_TEXT: Record<AttackStyle, string> = {
   hasty: 'Hasty: attack now. Attackers can advance and exploit.',
   prepared: 'Prepared: 1 step better and ignores thick armour, but no advance or exploit afterwards.',

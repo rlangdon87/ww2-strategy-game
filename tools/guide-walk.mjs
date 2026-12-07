@@ -31,7 +31,7 @@ for (let k = 0; k < 400; k++) {
   try {
     if (s.hint) { console.log('   hint:', say); await p.waitForTimeout(2600); continue; }
     if (/13 May 1940/.test(say)) await p.click('.gd-card .gd-btn');
-    else if (/Your aim|Take Sedan. Hold|Still on track/.test(say)) await p.click('.gd-bubble .gd-btn');
+    else if (/Your aim|Take Sedan. Hold|Still on track|Each crossing needs/.test(say)) await p.click('.gd-bubble .gd-btn');
     else if (/bridge is down/.test(say)) await p.click('[data-ini="pontoon"]');
     else if (/tap your tanks/.test(say)) await clickUnit('g-t-1pz');
     else if (/Next: Move|Next: Attack|Next: Exploit|End your turn/.test(say)) await p.click('.actionbar [data-action="next"]');

@@ -11,6 +11,8 @@ import { type UI, steadyPick } from './core';
 import { ic } from './glyphs';
 
 export type CombatMode = 'dice' | 'known';
+// Round 11 review: all seven reviewers preferred known results; it is the default from Round 11.1. Dice stays a choice.
+export const DEFAULT_COMBAT: CombatMode = 'known';
 const aiSideOf = (p: UI['pick']): Side => (p.side === 'german' ? 'allied' : 'german');
 
 export const STYLE_WORD: Record<CommanderStyleId, { word: string; icon: string; line: string }> = {
@@ -29,7 +31,7 @@ export function commandersFor(scn: Scenario | undefined, side: Side): Commander[
 
 // The options newGame gets from the start screen (and a challenge link).
 export function pickOptions(p: UI['pick']): GameOptions {
-  const combat: CombatMode = p.combat ?? 'dice';
+  const combat: CombatMode = p.combat ?? DEFAULT_COMBAT;
   const o: GameOptions = { combat, steadyLuck: combat === 'dice' && steadyPick(p) };
   if (p.whatIfs?.length) o.whatIfs = [...p.whatIfs];
   if (p.side !== 'both' && p.cmdr) o.commanders = { [aiSideOf(p)]: p.cmdr };
@@ -41,14 +43,17 @@ export function renderSetupExtras(ui: UI): string {
   const p = ui.pick;
   const scn = p.scn ? scenarioData(p.scn) : undefined;
   if (!scn) return '';
-  const combat = p.combat ?? 'dice';
+  const combat = p.combat ?? DEFAULT_COMBAT;
   const mode = `<div><div class="card-h">Battles</div><div class="seg">
-      ${([['dice', 'Dice'], ['known', 'Known results']] as const).map(([v, l]) => `<button class="${combat === v ? 'on' : ''}" data-action="pick-combat" data-combat="${v}" title="${v === 'dice' ? 'Each attack rolls a die on its odds: the planner shows the chances.' : 'No dice: the planner shows the result before you attack. Only what the enemy hides, like a reserve, can change it.'}">${l}</button>`).join('')}
+      ${([['known', 'Known results'], ['dice', 'Dice']] as const).map(([v, l]) => `<button class="${combat === v ? 'on' : ''}" data-action="pick-combat" data-combat="${v}" title="${v === 'dice' ? 'Each attack rolls a die on its odds: the planner shows the chances.' : 'No dice: the planner shows the result before you attack. Only what the enemy hides, like a reserve, can change it.'}">${l}</button>`).join('')}
     </div></div>`;
   const luck = combat === 'dice' ? `<div><div class="card-h">Luck</div><div class="seg">
         ${([[true, 'Steady'], [false, 'Plain dice']] as const).map(([v, l]) => `<button class="${steadyPick(p) === v ? 'on' : ''}" data-action="pick-luck" data-luck="${v ? 'steady' : 'plain'}" title="${v ? 'A good-odds attack (4 or more good rolls in 6) never fails twice in a row.' : 'Every roll stands, as in a board game.'}">${l}</button>`).join('')}
       </div></div>` : '';
-  const modeLine = `<div class="setup-note small muted">${combat === 'known' ? 'Known results: you see what an attack will do before you commit. Each headquarters can hide one reserve; you know how many the enemy has, not where.' : 'Dice: each attack rolls on its odds. The planner shows the likely and the worst result.'}</div>`;
+  const kn = (scn.scoring as { known?: { germanVictoryAt: number } }).known;
+  const sign = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n)}`;
+  const targets = kn && kn.germanVictoryAt !== scn.scoring.germanVictoryAt ? ` Win targets differ (Germany needs ${sign(kn.germanVictoryAt)} here, ${sign(scn.scoring.germanVictoryAt)} with dice), so each side wins about as often.` : '';
+  const modeLine = `<div class="setup-note small muted">${combat === 'known' ? `Known results: you see what an attack will do before you commit. Each headquarters can hide one reserve; you know how many the enemy has, not where.${targets}` : 'Dice: each attack rolls on its odds. The planner shows the likely and the worst result.'}</div>`;
   let opp = '';
   if (p.side !== 'both') {
     const list = commandersFor(scn, aiSideOf(p));

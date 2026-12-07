@@ -626,6 +626,9 @@ svg.ic.gold { color: var(--accent); }
 .ot-cost i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 .ot-cost.up { color: #f08a24; }
 .ot-cost.up i { background: #f08a24; }
+.ot-n { font-size: 12px; margin-right: 1px; }
+.cp-n { margin-left: 6px; font-size: 12px; color: var(--text); font-weight: 700; white-space: nowrap; }
+.ot-heat.short { color: #f2a19a; }
 .ot-free { align-self: start; font-size: 10px; font-weight: 800; color: #0f3d22; background: #6fd39a; border-radius: 6px; padding: 1px 5px; }
 .ot-once { position: absolute; right: 8px; top: 21px; font-size: 10px; color: var(--muted); }
 .ot-name { grid-column: 1 / 3; font-size: 13px; line-height: 1.15; }
@@ -723,7 +726,7 @@ svg.ic.gold { color: var(--accent); }
 .res-btns { align-items: center; }
 .result.stamp-card button { display: inline-flex; margin-top: 0; align-items: center; gap: 4px; }
 .gain { background: #1f2937; color: #f5c542; border-radius: 7px; padding: 0 5px; font-size: 12px; }
-.risk-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #fff; background: #9b2c24; border-radius: 9px; padding: 2px 8px; cursor: help; }
+.risk-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #f6bbb5; background: none; padding: 2px 2px; cursor: help; }
 .why-d { margin-top: 8px; }
 .why-d summary { cursor: pointer; color: var(--muted); text-decoration: underline; list-style: none; }
 /* Map highlight layer. */
@@ -1165,14 +1168,13 @@ svg.ic.gold { color: var(--accent); }
 .kn-mean { font-size: 13px; color: #dbe3ea; margin-top: 2px; }
 .kn-hid { display: flex; gap: 4px; margin-top: 4px; }
 .kn-track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; margin: 6px 0 4px; }
-.kz { position: relative; min-height: 30px; border-radius: 4px; display: grid; place-items: center; font-size: 10.5px; line-height: 1.05; text-align: center; background: #2b4a7a; color: #dbe7ff; }
+.kz { position: relative; min-height: 34px; border-radius: 4px; display: grid; place-items: center; font-size: 10.5px; line-height: 1.05; text-align: center; background: #2b4a7a; color: #dbe7ff; }
 .kz i { font-style: normal; padding: 2px 2px; }
-.kz.mine { background: #8a6a12; color: #fff3cf; }
-.kz.risk { background: repeating-linear-gradient(135deg, #8a6a12 0 5px, #3a3f6a 5px 10px); color: #fff3cf; }
-/* the Allies attacking: their blue fills the track, the German grey is the other end */
-.atk-allied .kz { background: #4a4f57; color: #e5e7eb; }
-.atk-allied .kz.mine { background: #2f5ea8; color: #e6efff; }
-.atk-allied .kz.risk { background: repeating-linear-gradient(135deg, #2f5ea8 0 5px, #3a3f6a 5px 10px); color: #e6efff; }
+.kz.below { background: #3d4652; color: #cfd6de; }
+.kz.above { background: #2a3039; color: #9aa5b1; }
+.kz.risk { background: repeating-linear-gradient(135deg, #5a6472 0 4px, #2a3039 4px 8px); color: #e6ebf0; }
+.kn-legend { display: flex; align-items: center; gap: 6px; margin: 14px 0 2px; }
+.kz-sw { width: 16px; height: 10px; border-radius: 2px; background: repeating-linear-gradient(135deg, #5a6472 0 3px, #2a3039 3px 6px); flex: none; }
 .kz.cur { font-weight: 800; color: #10170f; outline: 2px solid #fff; outline-offset: -1px; }
 .kz.cur.good { background: #7ee2a8; }
 .kz.cur.fair { background: #e8c66a; }
@@ -1185,32 +1187,42 @@ svg.ic.gold { color: var(--accent); }
 .kchip.down { background: rgba(242, 161, 154, .14); color: #f6bbb5; }
 .kn-next { color: #cbd5e1; margin-bottom: 4px; }
 .kn-res { border-radius: 8px; padding: 7px 10px; margin: 6px 0; font-size: 13px; }
-.kn-res.maybe { border: 1px dashed #8f7be8; background: rgba(110, 90, 220, .12); }
-.kn-res.seen { border: 1px solid #8f7be8; background: rgba(110, 90, 220, .08); }
+.kn-res.maybe { border: 1px dashed #5bc0eb; background: rgba(91, 192, 235, .1); }
+.kn-res.seen { border: 1px solid #5bc0eb; background: rgba(91, 192, 235, .07); }
 .kn-res.none { padding: 2px 0; }
 .kn-res .row { margin-top: 6px; }
-.roll.known { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 9px; padding: 1px 7px; }
+.roll.known { white-space: nowrap; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 9px; padding: 1px 7px; }
 .kn-reveal { display: grid; grid-template-columns: auto auto auto 1fr; gap: 8px; align-items: center; margin: 8px 0; }
 .kn-reveal .small { grid-column: 1 / -1; }
-.kn-q { width: 34px; height: 44px; border: 2px dashed #8f7be8; border-radius: 6px; display: grid; place-items: center; font-size: 22px; font-weight: 800; color: #b9abf5; background: #231d3d; }
+.kn-q { width: 34px; height: 44px; border: 2px dashed #5bc0eb; border-radius: 6px; display: grid; place-items: center; font-size: 22px; font-weight: 800; color: #bdeefe; background: #0f2f3c; }
 .kn-arrow { color: var(--muted); }
-.kn-card { min-width: 70px; height: 44px; padding: 0 8px; border-radius: 6px; display: grid; place-items: center; font-weight: 800; font-size: 12.5px; color: #fff; background: #6d4fe0; animation: kn-flip .45s ease-out; }
+.kn-card { min-width: 70px; height: 44px; padding: 0 8px; border-radius: 6px; display: grid; place-items: center; font-weight: 800; font-size: 12.5px; color: #fff; background: #1683a8; animation: kn-flip .45s ease-out; }
 @keyframes kn-flip { from { transform: rotateY(90deg); } to { transform: rotateY(0); } }
 @media (prefers-reduced-motion: reduce) { .kn-card, .cmdr-moment { animation: none; } }
 .kn-noreserve { color: #a6f0c6; margin: 6px 0; }
 .kn-changed { color: #f6d58a; margin: 6px 0; }
-.res-pill { position: absolute; top: 46px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; background: rgba(20, 26, 33, .9); border: 1px solid #5b4fa0; color: var(--text); white-space: nowrap; }
-.rs-btn.on { border-color: #8f7be8; color: #cfc6fb; }
+.res-pill { position: absolute; top: 46px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; background: rgba(20, 26, 33, .9); border: 1px solid #2f7f9e; color: var(--text); white-space: nowrap; }
+.rs-btn.on { border-color: #5bc0eb; color: #bdeefe; }
+.uc-res { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; }
+.uc-res .rs-btn { padding: 2px 8px; font-size: 12px; }
+.uc-res .link { color: #bdeefe; }
+.kn-probe { margin: 6px 0; color: #e6ebf0; }
+.kn-probe.ok { color: #a6f0c6; }
 .kn-layer { pointer-events: none; }
 .kn-ring circle { fill: none; stroke-width: .7; }
-.kn-ring.own circle { stroke: #8f7be8; stroke-width: 1.1; }
-.kn-ring.own.wait circle { stroke-dasharray: 1.6 1.2; }
-.kn-ring.foe circle { stroke: #d0574f; stroke-width: .9; }
-.kn-ring.maybe circle { stroke: #a78bfa; stroke-dasharray: 2.2 1.4; stroke-width: 1.4; animation: kn-pulse 1.6s ease-in-out infinite; }
-.kn-q-tag { font-size: 5.5px; font-weight: 800; fill: #fff; paint-order: stroke; stroke: #4c3a9e; stroke-width: 1.6px; text-anchor: middle; dominant-baseline: middle; }
+.kn-ring.own circle { stroke: #5bc0eb; stroke-width: 1.3; }
+.kn-ring.wait circle { stroke-dasharray: 1.6 1.2; }
+.kn-ring.foe circle { stroke: #5bc0eb; stroke-width: 2; filter: drop-shadow(0 0 .6px #0b3a4a); }
+.kn-ring.maybe circle { stroke: #5bc0eb; stroke-dasharray: 2.4 1.4; stroke-width: 1.6; animation: kn-pulse 1.6s ease-in-out infinite; }
+.kn-top { pointer-events: none; }
+.kn-q-tag circle { fill: #0e5a73; stroke: #bdeefe; stroke-width: .5; }
+.kn-q-tag text { font-size: 6px; font-weight: 800; fill: #fff; text-anchor: middle; dominant-baseline: middle; }
 @keyframes kn-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .kn-ring.maybe circle { animation: none; } }
-.kn-pursue { fill: rgba(224, 165, 38, .25); stroke: #e0a526; stroke-width: .6; }
+.kn-pursue polygon { fill: rgba(255, 196, 0, .18); stroke: #ffc400; stroke-width: 1.1; stroke-dasharray: none; animation: kn-pulse 1.4s ease-in-out infinite; }
+.kn-pursue path { fill: none; stroke: #7a4b00; stroke-width: .9; stroke-linecap: round; stroke-linejoin: round; }
+.pursue-card .row { margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .kn-pursue polygon { animation: none; } }
 #hl-layer .known-pill rect { fill: rgba(20, 26, 33, .94); stroke-width: .35; }
 #hl-layer .known-pill.good rect { stroke: #6fd39a; }
 #hl-layer .known-pill.fair rect { stroke: #e0a526; }

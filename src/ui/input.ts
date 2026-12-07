@@ -1,7 +1,7 @@
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
-  controlAt, orderCost, playInitiative, pontoonEdges, pursueAfterCombat, pursuitHexes, reachableHexes, score, stepPoints, visibleEnemies,
+  controlAt, orderCost, playInitiative, pontoonEdges, pursueAfterCombat, reachableHexes, score, stepPoints, visibleEnemies,
 } from '../engine/game';
 import { reserveBlock, setReserve } from '../engine/reserves';
 import { detachGarrison, markPreparing, rejoin } from '../engine/tactics';
@@ -30,6 +30,7 @@ import { canRestart, clearTurns, goBackTo, loadTurns, turnsBack } from './turns'
 import { beatNow, guideClick, isGuided, startGuide } from './guide';
 import { keepInvite, readInvite, shareChallenge } from './challenge';
 import { pickOptions } from './options';
+import { pursuitTargets } from './known-ui';
 export function startApp(root: HTMLElement): void {
   const saved = load();
   loadTurns(saved?.world.scenario.id ?? null, saved?.game ?? null);
@@ -40,6 +41,12 @@ export function startApp(root: HTMLElement): void {
     hold: saved?.hold ?? null, guide: saved?.guide ?? null, trail: saved?.trail ?? {}, challenge: saved?.challenge ?? null, invite: readInvite(),
     pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: saved?.aiReport ?? null, aiQueued: false, reviewing: false, tutorial: saved?.tutorial ?? null, confirmSkip: false, ghosts: new Map(), panels: localStorage.getItem('ww2-panels') !== 'off', scoreOpen: false, cards: {}, europe: false, group: new Set(), arrowMode: null,
   };
+  // A pursuit left open when the page closed comes back (the engine keeps state.pursuit; round 11 bug report).
+  const pg = ui.game;
+  if (pg?.pursuit && pg.phase === 'combat' && pg.side === viewer(pg)) {
+    const p = pg.pursuit;
+    ui.pursuer = pg.units.find((x) => x.onMap && x.side === p.side && x.hex[0] === p.hex[0] && x.hex[1] === p.hex[1])?.id ?? null;
+  }
   // Someone opened a challenge link: the start screen shows it first, even over a game in progress.
   if (ui.invite) ui.overlay = 'start';
   // The guided battle's rails: a click off the coach's spot is refused (and the bubble says where to tap).
@@ -64,6 +71,7 @@ export function startApp(root: HTMLElement): void {
     else if (ui.replay) { stopReplay(ui); }
     else if (ui.moreOpen) ui.moreOpen = false;
     else if (ui.endCheck) ui.endCheck = false;
+    else if (ui.pursuer) { ui.pursuer = null; ui.notice = null; }
     else if (ui.detachMode) { ui.detachMode = null; ui.notice = null; }
     else if (ui.boxMode) { ui.boxMode = false; ui.notice = null; }
     else if (ui.arrowMode || ui.targeting) { ui.arrowMode = null; ui.targeting = null; ui.orderPin = null; }
@@ -495,7 +503,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'tutorial':
       // The guided first battle (when its data is in this build): a coach walks a newcomer through two days at Sedan.
       if (hasGuided()) {
-        ui.pick = { scn: GUIDED_ID, side: 'german', difficulty: 'easy' };
+        ui.pick = { scn: GUIDED_ID, side: 'german', difficulty: 'easy', combat: 'dice' }; // the guided battle teaches odds and rolls
         startScenario(ui, GUIDED_ID, 1940, SCENARIOS.find((x) => x.id === GUIDED_ID)?.make().scenario.plans?.german?.[0]?.id);
         startGuide(ui);
         ui.overlay = null;
@@ -503,7 +511,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
         if (ui.game?.ai?.side === ui.game?.side) queueAi(ui);
         return;
       }
-      ui.pick = { scn: 'sedan-1940', side: 'german', difficulty: 'easy' };
+      ui.pick = { scn: 'sedan-1940', side: 'german', difficulty: 'easy', combat: 'dice' };
       startScenario(ui, 'sedan-1940', 1940); // the same opening every time
       ui.tutorial = 0;
       ui.overlay = null;
@@ -672,7 +680,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       // In the middle of a game, a second click confirms; on the end screen one click is enough.
       if (!game.gameOver && ui.confirmBack !== t) { ui.confirmBack = t; ui.menu = true; return; }
       if (goBackTo(ui, t)) {
-        ui.notice = `${action === 'restart-turn' ? 'Turn restarted' : `Back to turn ${t}`}: ${dateOf(world, t)}. Same moves, same dice, so try a new plan.`;
+        ui.notice = `${action === 'restart-turn' ? 'Turn restarted' : `Back to turn ${t}`}: ${dateOf(world, t)}. Same moves, ${game.options?.combat === 'known' ? 'same results' : 'same dice'}, so try a new plan.`;
       }
       return;
     }
@@ -836,10 +844,15 @@ export function handleAction(ui: UI, action: string, el: Element) {
       // Known results: what the planner showed, so the result card can say when something hidden changed it.
       const atk = game.units.filter((u) => ids.includes(u.id));
       const said = tgt && isKnownGame(game) ? knownForecast(world, atk, tgt, game, { style: ui.attackStyle ?? undefined, viewer: viewer(game) })?.result : undefined;
+      const stepsBefore = new Map(game.units.map((u) => [u.id, u.steps]));
       const out = attack(world, game, ids, ui.target, ui.attackStyle ?? undefined);
       ui.attackStyle = null;
       if (out) {
         ui.lastOutcome = { ...out, attackerIds: ids, at, pts: forMe(viewer(game), score(world, game).total - before), defId: tgt?.id, defSteps, ...(said ? { said } : {}) };
+        // Known results: did a reserve that joined actually lose a step? (The card says "took the first loss" only then.)
+        const rid = out.reserve?.joined ? out.reserve.unitId : undefined;
+        const ru = rid ? game.units.find((u) => u.id === rid) : undefined;
+        if (rid) ui.lastOutcome.reserveLost = (stepsBefore.get(rid) ?? 0) - (ru?.onMap ? ru.steps : 0);
         clearUndo(ui);
         ui.pursuer = null;
         // Known results: no dice. A hidden reserve turning up gets the alarm; otherwise just the stamp.
@@ -894,15 +907,18 @@ export function handleAction(ui: UI, action: string, el: Element) {
     }
     case 'advance': {
       const id = el.closest('[data-unit]')!.getAttribute('data-unit')!;
+      const from = game.units.find((u) => u.id === id)?.hex;
       if (ui.lastOutcome?.hexVacated && advanceAfterCombat(world, game, id, ui.lastOutcome.hexVacated)) {
-        // Known results: a Broken defender can be pursued a hex further (gold hexes on the map).
-        const ph = pursuitHexes(world, game, id);
-        if (ph.length) { ui.pursuer = id; ui.notice = `${game.units.find((u) => u.id === id)?.name} can pursue one hex further: click a gold hex, or carry on.`; }
+        // Known results: a Broken defender can be pursued a hex further (gold hexes on the map, the Pursue card).
+        ui.pursuer = id;
+        ui.pursueFrom = from ? ([...from] as Hex) : null;
+        if (!pursuitTargets(ui).length) ui.pursuer = null;
       }
       ui.lastOutcome = null;
       break;
     }
     case 'dismiss': ui.lastOutcome = null; break;
+    case 'stop-pursuit': ui.pursuer = null; ui.notice = 'Pursuit over: the unit stays where it is.'; break;
   }
 }
 
@@ -920,8 +936,9 @@ export function clickHex(ui: UI, hex: Hex) {
   // Known results: pursuit after a Broken result. A click on a gold hex pursues; any other click ends it.
   if (ui.pursuer) {
     const who = ui.pursuer;
+    const ok = pursuitTargets(ui).some((h) => h[0] === hex[0] && h[1] === hex[1]);
     ui.pursuer = null;
-    if (pursuitHexes(world, game, who).some((h) => h[0] === hex[0] && h[1] === hex[1])) {
+    if (ok) {
       pursueAfterCombat(world, game, who, hex);
       play('move');
       return;
@@ -972,7 +989,9 @@ export function clickHex(ui: UI, hex: Hex) {
     if (r.ok) pushUndo(ui, before, ini.name);
     ui.notice = r.text;
     // Orders aimed at the enemy are only worth it if someone can attack there this turn: say who can.
-    if (r.ok && (ini.target === 'enemyUnit' || ini.target === 'hex') && game.phase === 'command') {
+    // Air reconnaissance showed something hidden: it can't be taken back (round 11 bug report).
+    if (r.ok && r.revealed) clearUndo(ui);
+    if (r.ok && ini.effect !== 'recon' && (ini.target === 'enemyUnit' || ini.target === 'hex') && game.phase === 'command') {
       const who = attackersInReach(world, game, hex);
       ui.notice += who.length ? ` ${who.length} of your units can reach an attack there this turn: ${who.slice(0, 4).join(', ')}${who.length > 4 ? '…' : ''}.`
         : ' Warning: none of your units can reach an attack there this turn (rivers, forests or distance). Undo if you meant somewhere else.';

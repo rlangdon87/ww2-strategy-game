@@ -11,7 +11,7 @@ import { type World, liveUnits, placeAt, unbridgedRiver } from '../engine/world'
 import { GLOSS, exposureIfMoved, fmtPts, glossify, helpersFor, nationWord } from './clarity';
 import { type UI, dateOf, half, isKnownGame, sideColor, viewer } from './core';
 import { firstUse, ic } from './glyphs';
-import { STYLE_TEXT, battleTip, cantJoinReason, oddsInWords, plainMod, sortedMods, stukaNote } from './panels';
+import { battleTip, styleText, cantJoinReason, oddsInWords, plainMod, sortedMods, stukaNote } from './panels';
 
 export const shortName = (n: string) => n.replace(/ Panzer Corps$/, ' Pz').replace(/ (Corps|Division|Army)$/, '').replace(/^Panzergruppe /, 'Pz Gp ');
 const TYPE_ICON: Record<string, string> = { armor: 'tank', motorized: 'truck', infantry: 'infantry', airborne: 'chute', fortress: 'fort', hq: 'flag' };
@@ -192,9 +192,9 @@ export function renderPlanner(ui: UI): string {
       p.standFast ? `<span class="ichip" title="${target.name} is ordered to stand fast: retreats become step losses, and you can't advance into the hex.">🧱 stand fast</span>` : '',
       p.standFastBroken ? `<span class="ichip" title="${target.name} is ordered to stand fast, but full combined arms will break it.">🧱 broken by arms</span>` : '',
     ].filter(Boolean).join('');
-    const segs = styles.length > 1 ? `<div class="segs">${styles.map((st) => `<button class="seg ${p.style === st ? 'on' : ''}" data-action="attack-style" data-style="${st}" title="${STYLE_TEXT[st]}">${st[0].toUpperCase() + st.slice(1)}</button>`).join('')}</div>` : '';
+    const segs = styles.length > 1 ? `<div class="segs">${styles.map((st) => `<button class="seg ${p.style === st ? 'on' : ''}" data-action="attack-style" data-style="${st}" title="${styleText(st, isKnownGame(game))}">${st[0].toUpperCase() + st.slice(1)}</button>`).join('')}</div>` : '';
     const armsHtml = p.style !== 'probe' ? `<div class="arms-h small muted">${firstUse('arms', 'Lit = bonus earned')}</div><div class="arms">${slot(arms.tanks, 'tank', 'Tanks', tHint)}${slot(arms.infantry, 'infantry', 'Inf', iHint)}${slot(arms.support, 'plane', 'Air', sHint)}</div>` : '';
-    const why = p.modifiers.length && p.style !== 'probe' ? `<details class="mods-d"><summary class="small">why, in words</summary><div class="small muted">${oddsInWords(world, p)}</div><ul class="mods">${sortedMods(p.modifiers).map((m) => `<li><b class="chip ${m.shift > 0 ? 'up' : m.shift < 0 ? 'down' : 'note'}">${m.shift ? `${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)}` : '·'}</b> ${plainMod(m)}</li>`).join('')}</ul><div class="small muted">${STYLE_TEXT[p.style]}</div></details>` : '';
+    const why = p.modifiers.length && p.style !== 'probe' ? `<details class="mods-d"><summary class="small">why, in words</summary><div class="small muted">${oddsInWords(world, p)}</div><ul class="mods">${sortedMods(p.modifiers).map((m) => `<li><b class="chip ${m.shift > 0 ? 'up' : m.shift < 0 ? 'down' : 'note'}">${m.shift ? `${m.shift > 0 ? '+' : '−'}${Math.abs(m.shift)}` : '·'}</b> ${plainMod(m)}</li>`).join('')}</ul><div class="small muted">${styleText(p.style, isKnownGame(game))}</div></details>` : '';
     const foot = `<div class="row planner-foot"><button class="primary" data-action="attack">${p.style === 'probe' ? 'Probe' : 'Attack'}</button>${prepUnits.length && game.turn < world.scenario.turns ? `<button data-action="prepare" title="${prepUnits.map((u) => u.name).join(', ')} stand still this turn and get ready. Next turn an attack on this hex that includes ${prepUnits.length > 1 ? 'one of them' : 'it'} is 1 step better and ignores thick armour. The enemy sees the marker.">${ic('aim', 13)}Prepare</button>` : ''}<button data-action="cancel-attack">Cancel</button>`;
     // Known results: one result on a track, no dice (known-ui.ts).
     const kf = isKnownGame(game) ? knownForecast(world, chosen, target, game, { style: ui.attackStyle ?? undefined, viewer: me }) : undefined;
@@ -242,7 +242,7 @@ export function renderResult(ui: UI): string {
   let risk = '';
   if (best?.ex) {
     const help = helpersFor(world, game, o.hexVacated!, me, [best.u.id]);
-    risk = `<span class="risk-chip" title="${best.u.name} would be alone there: ${best.ex.threats.length} ${nationWord(world, best.ex.threats[0].side)} unit${best.ex.threats.length > 1 ? 's' : ''} can reach it next turn. ${help.length ? `Bring ${help[0].name} beside it in Exploit.` : 'Nothing of yours can get beside it in Exploit.'}">${ic('warn', 12)}${best.ex.threats.length} can reach</span>`;
+    risk = `<span class="risk-chip" title="${best.u.name} would be alone there: ${best.ex.threats.length} ${nationWord(world, best.ex.threats[0].side)} unit${best.ex.threats.length > 1 ? 's' : ''} can reach it next turn. ${help.length ? `Bring ${help[0].name} beside it in Exploit.` : 'Nothing of yours can get beside it in Exploit.'}">${ic('warn', 12)}alone: ${best.ex.threats.length} can hit it</span>`;
   }
   const gain = place && o.hexVacated && game.owners[hexKey(place.hex!)] !== me ? place.vp + (me === 'german' && place.early && game.turn <= place.early.by && !game.early?.includes(place.name) ? place.early.vp : 0) : 0;
   // Everything else (every factor, the roll needed, what happened, a tip) folds away under "why".
@@ -261,7 +261,7 @@ export function renderResult(ui: UI): string {
     ${revealHtml(world, game, o)}
     ${o.steadied ? `<div class="steady-why">${ic('shield', 13)}Steady luck: your last good-odds attack failed, so this one couldn't.</div>` : ''}
     ${o.style !== 'probe' && !o.known && badRollWhy(p, o.roll, o.result) ? `<div class="bad-why">${ic('die', 13)}${badRollWhy(p, o.roll, o.result)}${!ok && game.options?.steadyLuck && goodChances(p).good >= STEADY_MIN_GOOD ? ' Steady luck: your next good-odds attack can\'t fail.' : ''}</div>` : ''}
-    ${def ? `<div class="res-def">${typeIcon(def.type)}${shortName(def.name)} <span class="spips">${pips}</span>${lost ? `<span class="chip down">−${lost}</span>` : ''}${!def.onMap || def.steps <= 0 ? `<span class="chip down">${ic('cross', 10)}gone</span>` : ''}${o.pts ? `<span class="pts ${o.pts > 0 ? 'good' : 'bad'}">${fmtPts(o.pts)}</span>` : ''}</div>` : ''}
+    ${def ? `<div class="res-def">${typeIcon(def.type)}${shortName(def.name)} <span class="spips">${pips}</span>${lost && def.onMap && def.steps > 0 ? `<span class="chip down" title="Strength steps it lost">−${lost} step${lost > 1 ? 's' : ''}</span>` : ''}${!def.onMap || def.steps <= 0 ? `<span class="chip down">${ic('cross', 10)}destroyed</span>` : ''}${o.pts ? `<span class="pts ${o.pts > 0 ? 'good' : 'bad'}" title="What this attack did to the score">${fmtPts(o.pts)} score</span>` : ''}</div>` : ''}
     <div class="row res-btns">${best ? `<button class="primary" data-action="advance" data-unit="${best.u.id}" title="Move ${best.u.name} into ${place?.name ?? 'the gap'}">Advance ▸${gain ? ` <span class="gain">${fmtPts(me === 'german' ? gain : gain)}</span>` : ''}</button>${risk}` : ''}${risks[1] ? `<button data-action="advance" data-unit="${risks[1].u.id}" title="Move ${risks[1].u.name} in instead${risks[1].ex ? ' (it would be alone)' : ''}">${shortName(risks[1].u.name)}</button>` : ''}
     <button ${best ? '' : 'class="primary"'} data-action="dismiss">${best ? 'Stay' : 'OK'}</button></div>
     <details class="why-d"><summary class="small">why</summary><ul class="why-list">${rows.join('')}</ul>
