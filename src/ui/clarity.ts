@@ -224,7 +224,7 @@ function rollCallNow(world: World, game: GameState, side: Side, seen: Set<string
         } else reason = !t.exploits ? 'only tanks and motorised units move in Exploit' : u.hasAttacked && !u.advanced ? 'attacked this turn, so no Exploit move' : 'finished moving';
       } else if (phase === 'move') {
         if (!can) reason = u.moved ? 'moved' : 'can\'t move this turn';
-        else if (t.hq) reason = 'headquarters: keep it about 3 hexes behind the tanks to feed supply';
+        else if (t.hq) reason = 'headquarters: select it, then move it to the gold flag (best spot)';
         else {
           const r = t.attackPerStep ? reachSummary(world, game, u, seen) : {};
           reason = r.foe ? `can reach ${r.foe.name} to attack it` : r.river ? `can't reach an attack: the ${r.river} has no bridge.${side === 'german' ? pontoonNote(world, game, side) : ''}` : near <= 8 ? 'no enemy in reach this turn: move up toward the front' : 'quiet sector: bring it up or keep it back';

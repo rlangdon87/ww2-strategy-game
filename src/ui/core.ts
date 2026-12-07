@@ -14,6 +14,7 @@ import {
 import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
 import { SCENARIOS } from './scenarios';
+import { noteTurnStart } from './turns';
 import europeJson from '../data/europe-context.json';
 
 export const EUROPE = europeJson as { bounds: number[]; land: string; borders: string; bordersAll: string; countries: Record<string, string>; labels: { name: string; at: number[]; size: number }[]; cities: { name: string; at: number[] }[]; fronts: { name: string; when: string; at: number[] }[] };
@@ -21,7 +22,7 @@ export const EUROPE = europeJson as { bounds: number[]; land: string; borders: s
 export const SAVE_KEY = 'ww2-save-v2';
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 10.5.1';
+export const GAME_VERSION = 'Round 10.6';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -75,7 +76,7 @@ export interface UI {
   target: string | null;
   attackers: Set<string>;
   attackStyle: import('../engine/types').AttackStyle | null; // null: the default (Prepared if ready, else Hasty)
-  lastOutcome: (CombatOutcome & { attackerIds: string[]; tip?: string; at?: Hex; pts?: number }) | null;
+  lastOutcome: (CombatOutcome & { attackerIds: string[]; tip?: string; at?: Hex; pts?: number; defId?: string; defSteps?: number }) | null;
   tipTurn?: number; // the turn a battle tip was last shown (one a turn)
   undo: GameState[];
   fog: boolean;
@@ -121,6 +122,12 @@ export interface UI {
   undoWhat?: string[]; // what each undo step takes back (same order as undo)
   clickGuard?: number; // map clicks are ignored until this time (after a card option, so a double-click can't fall through)
   moreOpen?: boolean; // the bottom bar's More menu is open
+  // ---- show, don't tell (round 10.5c) ----
+  hlHover?: string | null; // what the pointer is over that lights the map (focus.ts key)
+  hlPin?: string | null; // a highlight pinned by a tap; tap again or Esc clears it
+  orderPin?: string | null; // the order tile tapped open in the Orders hand
+  boxMode?: boolean; // the Select button: the next drag on the map draws a box instead of panning
+  confirmBack?: number | null; // a turn to go back to, waiting for a second click to confirm
 }
 
 // The enemy's turn as the screen keeps it: the computer's report plus the score story and the Since card.
@@ -164,6 +171,7 @@ export function hexPoints(cx: number, cy: number, r: number): string {
 // ---------- save / load ----------
 export function save(ui: UI) {
   if (!ui.world || !ui.game) return;
+  noteTurnStart(ui);
   try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: ui.world.scenario.id, game: ui.game, undo: ui.undo.slice(-5), lastOutcome: ui.lastOutcome, tutorial: ui.tutorial, aiReport: ui.aiReport, planPick: ui.overlay === 'plan', hold: ui.hold ?? null })); } catch { /* blocked */ }
 }
 
@@ -203,12 +211,6 @@ export function visibleIds(ui: UI): Set<string> {
   return ids;
 }
 
-// Starting a battle fills the whole screen on computers; Esc or the button leaves it.
-export function enterFullscreen() {
-  if (document.fullscreenElement || window.innerWidth < 900 || !document.documentElement.requestFullscreen) return;
-  document.documentElement.requestFullscreen().catch(() => {});
-}
-
 // The map never shrinks smaller than the screen, so there is no empty space around it.
 export function minZoom(ui: UI): number {
   const wrap = ui.root.querySelector('.mapwrap') as HTMLElement | null;
@@ -238,7 +240,7 @@ export function mapMargins(ui: UI) {
 // ---------- text helpers ----------
 export const PHASES: { id: GameState['phase']; label: string; help: string }[] = [
   { id: 'command', label: 'Orders', help: 'Spend command points on orders that shape this turn, or save them.' },
-  { id: 'move', label: 'Move', help: 'Click one of your units, then a gold hex. ⚔ marks hexes it could attack from; pink hexes are out of supply. Shift-drag or double-click to move a group.' },
+  { id: 'move', label: 'Move', help: 'Click one of your units, then a gold hex. ⚔ marks hexes it could attack from; pink hexes are out of supply. To move several at once, press the Select button (dashed square by the zoom buttons) and drag a box, or Shift-drag.' },
   { id: 'combat', label: 'Attack', help: 'Click an enemy outlined in red to plan an attack and see the odds.' },
   { id: 'exploit', label: 'Exploit', help: 'Tanks and motorised units that did not attack, or that advanced into a gap they opened, move again at half speed.' },
 ];

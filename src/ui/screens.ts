@@ -18,6 +18,8 @@ import europeJson from '../data/europe-context.json';
 
 import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, viewer, visibleIds } from './core';
 import { scoreRowHtml, scoreRows } from './panels';
+import { retries, turnsBack } from './turns';
+import { ic } from './glyphs';
 // ---------- overlays ----------
 export function renderStart(ui: UI, overlay: boolean): string {
   const resume = overlay && ui.game && !ui.game.gameOver;
@@ -287,6 +289,15 @@ export function renderGameOver(ui: UI): string {
     ${plansSummary(world, game)}
     ${howYouFought(game)}
     ${lastEnemy.length ? `<div class="card-h">The enemy's last turn</div><div class="report">${lastEnemy.map((l) => `<div class="log-line">${l.text}</div>`).join('')}</div>` : ''}
+    ${retryRow(ui)}
     <div class="row"><button class="primary" data-action="new">Play again</button><button data-action="review">Look at the final map</button><a class="feedback" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Tell us what you thought</a></div>
   </div></div>`;
+}
+
+// Try a turn again: one chip per turn the game kept, newest last. Games against the computer only.
+function retryRow(ui: UI): string {
+  const world = ui.world!, turns = turnsBack(ui);
+  if (!turns.length) return '';
+  const n = retries();
+  return `<div class="retry-row" data-budget="14" data-panel="retry"><span>${ic('rewind', 15)} Try again from turn</span>${turns.map((t) => `<button class="tchip" data-action="back-to" data-turn="${t}" title="${dateOf(world, t)}">${t}</button>`).join('')}${n ? `<span class="muted small">went back ${n}×</span>` : ''}</div>`;
 }

@@ -18,12 +18,17 @@ import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } fro
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { type Report, UI, clearUndo, dateOf, enterFullscreen, humanSide, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, viewer, visibleIds } from './core';
+import { type Report, UI, clearUndo, dateOf, humanSide, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, viewer, visibleIds } from './core';
 import { attackWarning, whyCantAttack } from './map';
 import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderStatus, scoreDiff, scoreRows } from './panels';
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
+import { drawFocus } from './focus';
+import { hqCanMove, isHq } from './hq';
+import { isMuted, moveCue, orderCue, play, quietFrame, setBusVolume, setMuted, setVolume } from './sfx';
+import { canRestart, clearTurns, goBackTo, loadTurns, turnsBack } from './turns';
 export function startApp(root: HTMLElement): void {
   const saved = load();
+  loadTurns(saved?.world.scenario.id ?? null, saved?.game ?? null);
   const ui: UI = {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(), attackStyle: null,
     lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
@@ -46,11 +51,13 @@ export function startApp(root: HTMLElement): void {
     else if (ui.moreOpen) ui.moreOpen = false;
     else if (ui.endCheck) ui.endCheck = false;
     else if (ui.detachMode) { ui.detachMode = null; ui.notice = null; }
-    else if (ui.arrowMode || ui.targeting) { ui.arrowMode = null; ui.targeting = null; }
+    else if (ui.boxMode) { ui.boxMode = false; ui.notice = null; }
+    else if (ui.arrowMode || ui.targeting) { ui.arrowMode = null; ui.targeting = null; ui.orderPin = null; }
+    else if (ui.hlPin || ui.orderPin) { ui.hlPin = null; ui.orderPin = null; }
     else if (ui.overlay === 'howto' || ui.overlay === 'report') ui.overlay = null;
     else if (ui.europe) ui.europe = false;
     else if (ui.menu) ui.menu = false;
-    else resetSelection(ui);
+    else { resetSelection(ui); ui.notice = null; }
     render(ui);
   });
   root.addEventListener('mousedown', () => { root.querySelector('#status')?.classList.remove('on'); });
@@ -74,6 +81,25 @@ export function startApp(root: HTMLElement): void {
     if (plate) { plate.classList.add('hov'); plate.parentNode!.appendChild(plate); }
     renderStatus(ui);
   });
+  // Hover-to-map: anything marked data-hl lights the map; so does an enemy unit (odds) or an order's target.
+  root.addEventListener('mouseover', (e) => {
+    const key = hoverKey(ui, e.target as Element);
+    if (key === (ui.hlHover ?? null)) return;
+    ui.hlHover = key;
+    drawFocus(ui);
+  });
+  root.addEventListener('mouseleave', () => { if (ui.hlHover) { ui.hlHover = null; drawFocus(ui); } });
+  let sampleAt = 0;
+  // The Menu's volume slider changes the setting as it moves, without redrawing the screen under the pointer.
+  root.addEventListener('input', (e) => {
+    const el = e.target as HTMLInputElement;
+    if (el.dataset.sound === 'volume') setVolume(Number(el.value) / 100);
+    else if (el.dataset.sound === 'sfx' || el.dataset.sound === 'music' || el.dataset.sound === 'ambience') {
+      setBusVolume(el.dataset.sound, Number(el.value) / 100);
+      // A short sample while the effects slider moves, so the level can be heard (at most 4 a second).
+      if (el.dataset.sound === 'sfx' && Date.now() - sampleAt > 250) { sampleAt = Date.now(); play('select'); }
+    }
+  });
   setupPan(ui);
   // Re-draw when entering or leaving full screen, or when the window changes size, so the map fills it.
   document.addEventListener('fullscreenchange', () => { ui.zoom = Math.max(ui.zoom, minZoom(ui)); render(ui); });
@@ -95,6 +121,26 @@ export function nextUnit(ui: UI) {
   ui.target = null;
   ui.selected = e.unit.id;
   ui.centerOn = e.unit.hex;
+}
+
+// What the pointer is over that should light the map: a [data-hl] element, an enemy unit in Move/Attack (odds if
+// everyone who can reach it joins), or a target hex while an order is being aimed.
+export function hoverKey(ui: UI, el: Element): string | null {
+  const hl = el.closest('[data-hl]')?.getAttribute('data-hl');
+  if (hl) return hl;
+  const game = ui.game, world = ui.world;
+  if (!game || !world || game.gameOver || game.side !== viewer(game) || ui.overlay || ui.replay) return null;
+  const hexEl = el.closest('[data-hex]');
+  if (!hexEl) return null;
+  const hex = hexEl.getAttribute('data-hex')!.split(',').map(Number) as Hex;
+  if (ui.targeting) return `order:${ui.targeting}@${hex[0]},${hex[1]}`;
+  if (game.phase !== 'move' && game.phase !== 'combat' && game.phase !== 'exploit') return null;
+  if (ui.target || ui.lastOutcome) return null;
+  const hq = ui.selected ? game.units.find((x) => x.id === ui.selected) : undefined;
+  if (isHq(world, hq) && hq.side === game.side && hqCanMove(game, hq) && reachableHexes(world, game, hq).has(hexKey(hex))) return `hqmove:${hq.id}@${hex[0]},${hex[1]}`;
+  const u = unitAt(game, hex);
+  if (u && u.side !== viewer(game) && visibleIds(ui).has(u.id)) return `foe:${u.id}`;
+  return null;
 }
 
 let replayTimer: ReturnType<typeof setInterval> | null = null;
@@ -126,25 +172,38 @@ export function placeStatus(el: HTMLElement) {
 }
 
 // Drag the map to pan; a short click still counts as a click.
+// Box select: Shift-drag, or the Select button then drag, or on a tablet press and hold then drag. Every unit of
+// yours inside the box that can still move joins the group (Move and Exploit steps).
 export let dragged = false;
 export function setupPan(ui: UI) {
   let start: { x: number; y: number; left: number; top: number } | null = null;
-  // Shift-drag draws a box: every unit of yours inside it joins the group.
   let box: { x: number; y: number; el: HTMLElement } | null = null;
+  let press: ReturnType<typeof setTimeout> | null = null;
+  const canBox = () => { const g = ui.game; return !!g && !g.gameOver && g.side === viewer(g) && (g.phase === 'move' || g.phase === 'exploit') && !ui.overlay && !ui.replay; };
+  const startBox = (x: number, y: number) => {
+    const el = document.createElement('div');
+    el.className = 'selbox';
+    Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: '0px', height: '0px' });
+    ui.root.appendChild(el);
+    box = { x, y, el };
+    start = null;
+    dragged = false;
+  };
+  const stopPress = () => { if (press) clearTimeout(press); press = null; };
   ui.root.addEventListener('pointerdown', (e) => {
     const wrap = (e.target as Element).closest('.mapwrap') as HTMLElement | null;
     if (!wrap || e.button !== 0) return;
-    if (e.shiftKey) {
-      const el = document.createElement('div');
-      el.className = 'selbox';
-      ui.root.appendChild(el);
-      box = { x: e.clientX, y: e.clientY, el };
-      dragged = false;
-      return;
-    }
+    if (canBox() && (e.shiftKey || ui.boxMode)) { startBox(e.clientX, e.clientY); return; }
     start = { x: e.clientX, y: e.clientY, left: wrap.scrollLeft, top: wrap.scrollTop };
     dragged = false;
+    if (e.pointerType === 'touch' && canBox()) {
+      const at = { x: e.clientX, y: e.clientY };
+      press = setTimeout(() => { press = null; if (!dragged) { startBox(at.x, at.y); navigator.vibrate?.(15); } }, 450);
+    }
   });
+  // While a box is being drawn with a finger, the page must not scroll.
+  ui.root.addEventListener('touchmove', (e) => { if (box) e.preventDefault(); }, { passive: false });
+  ui.root.addEventListener('contextmenu', (e) => { if (box || press) e.preventDefault(); });
   window.addEventListener('pointermove', (e) => {
     if (box) {
       const x = Math.min(box.x, e.clientX), y = Math.min(box.y, e.clientY), w = Math.abs(e.clientX - box.x), h = Math.abs(e.clientY - box.y);
@@ -157,27 +216,35 @@ export function setupPan(ui: UI) {
     if (!wrap) return;
     const dx = e.clientX - start.x, dy = e.clientY - start.y;
     if (!dragged && Math.hypot(dx, dy) < 6) return;
+    stopPress();
     dragged = true;
     wrap.scrollLeft = start.left - dx;
     wrap.scrollTop = start.top - dy;
   });
+  window.addEventListener('pointercancel', () => { stopPress(); start = null; if (box) { box.el.remove(); box = null; } });
   window.addEventListener('pointerup', (e) => {
+    stopPress();
     start = null;
     if (!box) return;
     const r = { x1: Math.min(box.x, e.clientX), y1: Math.min(box.y, e.clientY), x2: Math.max(box.x, e.clientX), y2: Math.max(box.y, e.clientY) };
     box.el.remove();
     box = null;
     const game = ui.game;
-    if (!dragged || !game || game.side !== viewer(game) || (game.phase !== 'move' && game.phase !== 'exploit')) return;
+    if (!dragged || !game || !canBox()) return;
+    const before = ui.group.size;
     ui.root.querySelectorAll('g.unit.mine').forEach((g) => {
       const b = g.getBoundingClientRect();
       const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
       if (cx < r.x1 || cx > r.x2 || cy < r.y1 || cy > r.y2) return;
       const hex = g.getAttribute('data-hex')!.split(',').map(Number) as Hex;
       const u = unitAt(game, hex);
-      if (u && u.movesLeft > 0) ui.group.add(u.id);
+      if (u && u.movesLeft > 0 && !ui.world!.rules.unitTypes[u.type].hq) ui.group.add(u.id);
     });
-    if (ui.selected) { ui.group.add(ui.selected); ui.selected = null; }
+    if (ui.selected && ui.group.size) { ui.group.add(ui.selected); ui.selected = null; }
+    ui.boxMode = false;
+    const added = ui.group.size - before;
+    ui.notice = added ? "Click a hex to move them together, or press Esc to clear." : 'No units of yours that can still move were inside the box.';
+    if (added) play('select'); else play('denied');
     render(ui);
   });
 }
@@ -192,6 +259,7 @@ export function startScenario(ui: UI, id: string, seed?: number, plan?: string) 
   // The player's plan is their pick; the computer picks its own in secret (always the historical one on Easy).
   const plans = plan && p.side !== 'both' ? { [p.side]: plan, [aiSide]: 'auto' } as Partial<Record<Side, string>> : undefined;
   ui.game = newGame(ui.world, seed, p.side === 'both' ? undefined : { side: aiSide, difficulty: p.difficulty }, plans);
+  clearTurns();
   ui.aiReport = null;
   ui.reviewing = false;
   ui.undo = [];
@@ -235,6 +303,7 @@ export function onChange(ui: UI, e: Event) {
         ui.notice = null;
         ui.world = r.entry.make();
         ui.game = r.game;
+        clearTurns();
         ui.undo = [];
         ui.overlay = null;
         resetSelection(ui);
@@ -338,7 +407,8 @@ export function handleAction(ui: UI, action: string, el: Element) {
   // Read data-* from the clicked element or the button around it (a click often lands on inner text).
   const attr = (n: string) => el.closest(`[data-${n}]`)?.getAttribute(`data-${n}`) ?? null;
   if (action !== 'new') ui.confirmNew = false;
-  if (action !== 'menu') ui.menu = false;
+  if (action !== 'restart-turn' && action !== 'back-to') ui.confirmBack = null;
+  if (action !== 'menu' && action !== 'mute') ui.menu = false;
   if (action !== 'more') ui.moreOpen = false;
   const { world, game } = ui;
   switch (action) {
@@ -347,7 +417,6 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'pick-diff': ui.pick.difficulty = attr('diff') as 'easy' | 'normal' | 'hard'; return;
     case 'begin':
       if (ui.pick.scn) {
-        enterFullscreen();
         startScenario(ui, ui.pick.scn);
         if (ui.world?.scenario.plans && ui.pick.side !== 'both') ui.overlay = 'plan';
       }
@@ -372,7 +441,6 @@ export function handleAction(ui: UI, action: string, el: Element) {
       return;
     }
     case 'tutorial':
-      enterFullscreen();
       ui.pick = { scn: 'sedan-1940', side: 'german', difficulty: 'easy' };
       startScenario(ui, 'sedan-1940', 1940); // the same opening every time
       ui.tutorial = 0;
@@ -438,6 +506,25 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'end-back': ui.endCheck = false; return;
     case 'end-anyway': ui.endCheck = true; ui.nextAt = 0; handleAction(ui, 'next', el); return;
     case 'menu': ui.menu = !ui.menu; return;
+    case 'mute': setMuted(!isMuted()); return;
+    case 'hl-pin': { const k = attr('key'); ui.hlPin = k && ui.hlPin !== k ? k : null; return; }
+    case 'order-tile': {
+      const id = attr('ini');
+      if (!id || !world || !game) return;
+      if (ui.orderPin === id || ui.targeting === id) { ui.orderPin = null; ui.targeting = null; return; }
+      ui.orderPin = id;
+      ui.targeting = null;
+      const st = availableInitiatives(world, game).find((x) => x.initiative.id === id);
+      // An order with a target goes straight to picking it on the map; one without waits for its Play button.
+      if (st?.canPlay && st.initiative.target !== 'none') { ui.targeting = id; resetSelection(ui); }
+      return;
+    }
+    case 'toggle-attacker': {
+      const id = attr('unit');
+      if (!id) return;
+      if (ui.attackers.has(id)) ui.attackers.delete(id); else ui.attackers.add(id);
+      return;
+    }
     case 'log': ui.log = !ui.log; return;
     case 'key': ui.key = !ui.key; return;
     case 'score': ui.scoreOpen = !ui.scoreOpen; break;
@@ -478,6 +565,18 @@ export function handleAction(ui: UI, action: string, el: Element) {
       return;
     case 'fog': ui.fog = !ui.fog; return;
     case 'supply': ui.showSupply = !ui.showSupply; return;
+    case 'restart-turn':
+    case 'back-to': {
+      if (!world || !game) return;
+      const t = action === 'restart-turn' ? game.turn : Number(attr('turn'));
+      if (!turnsBack(ui).includes(t) || (action === 'restart-turn' && !canRestart(ui))) return;
+      // In the middle of a game, a second click confirms; on the end screen one click is enough.
+      if (!game.gameOver && ui.confirmBack !== t) { ui.confirmBack = t; ui.menu = true; return; }
+      if (goBackTo(ui, t)) {
+        ui.notice = `${action === 'restart-turn' ? 'Turn restarted' : `Back to turn ${t}`}: ${dateOf(world, t)}. Same moves, same dice, so try a new plan.`;
+      }
+      return;
+    }
   }
   if (!world || !game) return;
   ui.notice = null;
@@ -564,6 +663,11 @@ export function handleAction(ui: UI, action: string, el: Element) {
       break;
     }
     case 'group-clear': ui.group.clear(); break;
+    case 'stuck-why': ui.notice = el.getAttribute('title'); break;
+    case 'box-mode':
+      ui.boxMode = !ui.boxMode;
+      ui.notice = ui.boxMode ? 'Drag a box around the units you want to move together.' : '';
+      break;
     case 'arrow-mode': ui.arrowMode = (attr('intent') as Intent | null) ?? null; ui.targeting = null; break;
     case 'arrow-cancel': ui.arrowMode = null; break;
     case 'arrow-delete': { const id = attr('arrow'); if (id) { cancelArrow(world, game, id); ui.notice = 'Arrow order cancelled. Those units are yours to move again.'; } break; }
@@ -607,6 +711,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
         const what = ui.undoWhat?.[ui.undo.length - 1];
         ui.game = ui.undo.pop()!;
         ui.undoWhat = (ui.undoWhat ?? []).slice(0, ui.undo.length);
+        quietFrame();
         ui.notice = what ? `Undid ${what}.` : 'Undid the last action.';
       }
       resetSelection(ui);
@@ -614,11 +719,11 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'play': {
       const id = el.closest('[data-ini]')!.getAttribute('data-ini')!;
       const ini = world.rules.initiatives.find((i) => i.id === id)!;
-      if (ini.target === 'none') { pushUndo(ui, cloneState(game), ini.name); ui.notice = playInitiative(world, game, id).text; }
-      else { ui.targeting = id; resetSelection(ui); }
+      if (ini.target === 'none') { pushUndo(ui, cloneState(game), ini.name); const r = playInitiative(world, game, id); ui.notice = r.text; if (r.ok) { play(orderCue(`${ini.id} ${ini.name}`)); ui.orderPin = null; } else play('denied'); }
+      else { ui.targeting = id; ui.orderPin = id; resetSelection(ui); }
       break;
     }
-    case 'cancel-target': ui.targeting = null; break;
+    case 'cancel-target': ui.targeting = null; ui.orderPin = null; break;
     case 'attack': {
       ui.confirmSkip = false;
       if (!ui.target) break;
@@ -626,9 +731,15 @@ export function handleAction(ui: UI, action: string, el: Element) {
       const tgt = game.units.find((u) => u.id === ui.target);
       const at = tgt ? ([...tgt.hex] as Hex) : undefined;
       const before = score(world, game).total;
+      const defSteps = tgt?.steps;
       const out = attack(world, game, ids, ui.target, ui.attackStyle ?? undefined);
       ui.attackStyle = null;
-      if (out) { ui.lastOutcome = { ...out, attackerIds: ids, at, pts: forMe(viewer(game), score(world, game).total - before) }; clearUndo(ui); }
+      if (out) {
+        ui.lastOutcome = { ...out, attackerIds: ids, at, pts: forMe(viewer(game), score(world, game).total - before), defId: tgt?.id, defSteps };
+        clearUndo(ui);
+        play('dice');
+        setTimeout(() => play('stamp'), 700);
+      }
       ui.target = null;
       ui.attackers.clear();
       break;
@@ -732,7 +843,7 @@ export function clickHex(ui: UI, hex: Hex) {
       ui.notice += who.length ? ` ${who.length} of your units can reach an attack there this turn: ${who.slice(0, 4).join(', ')}${who.length > 4 ? '…' : ''}.`
         : ' Warning: none of your units can reach an attack there this turn (rivers, forests or distance). Undo if you meant somewhere else.';
     }
-    if (r.ok) ui.targeting = null;
+    if (r.ok) { ui.targeting = null; ui.orderPin = null; play(orderCue(`${ini.id} ${ini.name}`)); } else play('denied');
     return;
   }
   if (game.phase === 'command') {
@@ -771,11 +882,13 @@ export function clickHex(ui: UI, hex: Hex) {
   const sel = ui.selected ? game.units.find((u) => u.id === ui.selected) : undefined;
   if (clicked && clicked.side === game.side) {
     ui.selected = clicked.id === ui.selected ? null : clicked.id;
+    if (ui.selected) play('select');
   } else if (sel && !clicked) {
     const before = cloneState(game);
     const seenBefore = visibleIds(ui).size;
     const cut = cutByMove(world, game, sel.id, hex);
     if (moveUnit(world, game, sel.id, hex)) {
+      play(moveCue(world, sel.type));
       pushUndo(ui, before, `the move of ${sel.name}`);
       const moved = game.units.find((u) => u.id === sel.id)!;
       if (moved.movesLeft === 0) ui.selected = null;
@@ -787,6 +900,7 @@ export function clickHex(ui: UI, hex: Hex) {
       if (cut.length) ui.notice = `${ui.notice ? `${ui.notice} ` : ''}Careful: this move cut supply to ${cut.join(', ')}. Undo if you didn't mean it.`;
     } else if (sel.movesLeft > 0) {
       ui.notice = `${sel.name} can't reach that hex this turn. Gold hexes show where it can go.`;
+      play('denied');
     }
   } else {
     ui.selected = null;
@@ -807,6 +921,7 @@ function noteLessonsAvoided(ui: UI) {
 // The computer takes its turn after the screen has shown that it is thinking.
 export function queueAi(ui: UI) {
   ui.aiQueued = true;
+  play('radio');
   setTimeout(() => {
     const { world, game } = ui;
     if (!world || !game || game.ai?.side !== game.side || game.gameOver) { ui.aiQueued = false; render(ui); return; }
