@@ -24,7 +24,7 @@ about a third of games.
 
 Germany's Major offensives into France and the Low Countries are auto-resolved from a table of real
 computer-played Battle of France games, instead of the dice (`src/v2/data/battle-outcomes-france.json`,
-4,050 battles: 135 starting situations x 30). Table run 4 (now) was built on main after the engine's Stage 1 batch
+4,050 battles: 135 starting situations x 30). Table run 4 was built on main after the engine's Stage 1 batch
 (supply through captured ground and linked depots, the Belgian surrender rule, Army Group C held back), in known
 results, the battle game's default since round 11.1 (`combat` in `theatres.json`). Runs 1 and 2 used dice. Runs 1-3
 were compared on the same 400 campaigns before the economy layer:
@@ -49,6 +49,20 @@ in summer or autumn 1940.
 | France falls by the end of 1940 | 83% | 83% |
 | First German offensive in the west | win 43%, loss 48% (decisive loss 8%) | win 43%, loss 48% (decisive loss 2%) |
 | Germany asks for terms | 7% | 2% |
+
+**Run 5** (Actions run 47871464815, built after AI PR 97 and history PR 99) barely moves anything, on the same 400
+campaigns (main, before the politics layer):
+
+| Measure | Table run 4 | Table run 5 (now) |
+| --- | --- | --- |
+| Winner | Axis 33%, Allies 45%, draw 22% | Axis 32%, Allies 48%, draw 21% |
+| France falls in spring 1940 | 31% | 31% |
+| First German offensive in the west | win 43%, loss 48% | win 42%, loss 50% |
+| In the table: historical strength, Low Countries neutral | German win 40%, armistice 27% | German win 38%, armistice 27% |
+| In the table: even strength, Low Countries already German | German win 25% | German win 23% |
+
+Run 6 is building to take in engine PRs 112 and 114 (arrows re-trace supply; no German attacks next to Metz before
+turn 12), which the sims flag as newer than run 5.
 
 In the table itself, Germany at historical strength against neutral Low Countries now wins 39% of battles (run 3:
 34%) and almost never loses decisively (3%, was 12%), so the 1940 disasters that let France march into Germany are
