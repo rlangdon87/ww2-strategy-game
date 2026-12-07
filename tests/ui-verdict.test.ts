@@ -7,7 +7,7 @@ import type { GameState } from '../src/engine/types';
 import type { World } from '../src/engine/world';
 import type { UI } from '../src/ui/core';
 import { noteTrail } from '../src/ui/core';
-import { firstTaken, frontTurn, renderFront1940, renderVerdict, turnSpan, verdictOf } from '../src/ui/verdict';
+import { costOf, firstTaken, frontTurn, renderFront1940, renderVerdict, turnSpan, verdictOf } from '../src/ui/verdict';
 
 const mem = new Map<string, string>();
 (globalThis as any).localStorage = {
@@ -125,5 +125,34 @@ describe('1940 dates as turn spans (history thread, round 11 historian)', () => 
     expect(turnSpan(campaign, 8)).toBe('31 May–2 Jun');
     const guided = SCENARIOS.find((s) => s.id === 'first-battle-1940')?.make();
     if (guided) expect(turnSpan(guided, 1)).toBe('13 May'); // one day a turn: just the day
+  });
+});
+
+describe('the cost, against 1940 (history thread, PR 67)', () => {
+  const camp = SCENARIOS.find((s) => s.id === 'france-1940')!.make();
+  it('sets losses, surrenders and the Dunkirk evacuation beside 1940', () => {
+    const g = newGame(camp, 1940, { side: 'allied', difficulty: 'normal' }, { german: camp.scenario.plans!.german[0].id, allied: camp.scenario.plans!.allied[0].id });
+    g.stepsLost = { german: 9, allied: 31 };
+    g.pocketed = { german: 0, allied: 2 };
+    g.log.push({ turn: 3, side: 'german', text: 'The Netherlands surrenders. Germany gains 3 points.' });
+    g.log.push({ turn: 7, side: 'allied', text: 'Evacuation from Dunkirk: BEF I taken off by sea (3 strength saved).' });
+    g.log.push({ turn: 8, side: 'allied', text: 'Evacuation from Dunkirk: BEF II taken off by sea (2 strength saved).' });
+    g.evacuatedSteps = 5;
+    g.turn = 15; g.gameOver = true;
+    const lines = costOf(camp, g);
+    const by = (k: string) => lines.find((l) => l.kind === k || l.label === k)!;
+    expect(by('losses').you).toBe('Germany lost 9 strength, the Allies 31 (2 units surrendered in pockets).');
+    expect(by('losses').then).toMatch(/^Germany lost about 156,000 men/);
+    expect(by('Netherlands').you).toBe(`Surrendered ${turnSpan(camp, 3)}.`);
+    expect(by('Netherlands').then).toBe(`Surrendered ${turnSpan(camp, 2)}.`);
+    expect(by('Belgium').you).toBe('Fought on to the end.');
+    expect(by('sea').you).toBe('5 strength taken off, 28 May–2 Jun.');
+    expect(by('sea').then).toBe('338,226 men taken off, 25 May–5 Jun.');
+    const html = renderVerdict({ world: camp, game: g, trail: {} } as unknown as UI);
+    expect(html).toContain('The cost, against 1940');
+  });
+  it('leaves the cost out without 1940 data', () => {
+    const g = gameOver(worldWith(null), { Sedan: 1 });
+    expect(costOf(worldWith(null), g)).toEqual([]);
   });
 });

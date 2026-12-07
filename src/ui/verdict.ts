@@ -7,6 +7,7 @@ import type { GameState, Side } from '../engine/types';
 import type { World } from '../engine/world';
 import { daysPerTurn } from './clarity';
 import { type UI, dateOf, geo, marks, viewer } from './core';
+import { readingLink } from './reading';
 
 // A turn's days, like "15–17 May": history records the turn a place fell, not the day, so the verdict gives the
 // turn's span (history thread, round 11 historian: "Montcornet fell on 15 May" when it fell on 16 May).
@@ -30,7 +31,14 @@ export function turnSpan(world: World, turn: number): string {
   return sm === em ? `${start.getUTCDate()}–${end.getUTCDate()} ${em}` : `${start.getUTCDate()} ${sm}–${end.getUTCDate()} ${em}`;
 }
 
-export interface History { taken: Record<string, number>; front?: Record<string, string[]> }
+export interface History {
+  taken: Record<string, number>;
+  front?: Record<string, string[]>;
+  // 1940's cost (history thread, PR 67): men lost per side, the sea evacuation and the turns nations surrendered.
+  losses?: { text?: string };
+  evacuated?: Record<string, { men: number; turns: [number, number] }>;
+  surrendered?: Record<string, number>;
+}
 
 export function historyOf(world: World): History | null {
   const h = (world.scenario as { history?: History }).history;
@@ -133,6 +141,53 @@ export function verdictOf(world: World, game: GameState): Verdict | null {
   return { side, you, lastTurn: T, rows, due: due.length, took: due.length - missed.length, sooner: sooner.length, later: later.length, missed: missed.length, beyond: beyond.map((r) => r.name), tone, headline, line };
 }
 
+// ---------- the cost, against 1940 ----------
+
+// One line each: what it cost in this game, and in 1940. Losses always; a surrender or an evacuation only when
+// 1940 had one within the battle's dates (or this game did).
+export interface CostLine { kind: 'losses' | 'surrender' | 'sea'; label: string; you: string; then: string }
+const LOG_TURN = (game: GameState, re: RegExp): number[] => game.log.filter((l) => re.test(l.text)).map((l) => l.turn);
+// From the first turn's first day to the last turn's last day: "26 May–4 Jun".
+function span(world: World, turns: number[]): string {
+  if (!turns.length) return '';
+  const a = turnSpan(world, turns[0]), b = turnSpan(world, turns[turns.length - 1]);
+  if (a === b) return a;
+  const [a0, a1] = a.split('–');
+  const from = a1 && !/\s/.test(a0) ? `${a0} ${a1.replace(/^\d+\s*/, '')}` : a0;
+  return `${from}–${b.split('–').pop()}`;
+}
+const thousands = (n: number) => n.toLocaleString('en-GB');
+export function costOf(world: World, game: GameState): CostLine[] {
+  const h = historyOf(world);
+  if (!h) return [];
+  const sc = world.scenario, T = sc.turns;
+  const G = sc.sides.german.name, A = sc.sides.allied.name;
+  const out: CostLine[] = [];
+  const pocketed = game.pocketed?.allied ?? 0;
+  if (h.losses?.text) out.push({ kind: 'losses', label: 'Losses', you: `${G} lost ${game.stepsLost.german} strength, ${A === 'Allies' ? 'the Allies' : A} ${game.stepsLost.allied}${pocketed ? ` (${pocketed} unit${pocketed > 1 ? 's' : ''} surrendered in pockets)` : ''}.`, then: h.losses.text.replace(/^In 1940,? (\w)/, (_, c: string) => c.toUpperCase()) });
+  for (const n of sc.surrender ?? []) {
+    const then = h.surrendered?.[n.nation];
+    const you = LOG_TURN(game, new RegExp(`^${escRe(n.name)} surrenders\\.`))[0];
+    if ((then === undefined || then > T) && you === undefined) continue;
+    out.push({ kind: 'surrender', label: n.name.replace(/^The /, ''), you: you !== undefined ? `Surrendered ${turnSpan(world, you)}.` : 'Fought on to the end.', then: then !== undefined && then <= T ? `Surrendered ${turnSpan(world, then)}.` : 'Fought on past these dates.' });
+  }
+  for (const [port, e] of Object.entries(h.evacuated ?? {})) {
+    const turns = LOG_TURN(game, new RegExp(`^Evacuation from ${escRe(port)}:`));
+    if (e.turns[0] > T && !turns.length) continue;
+    const saved = game.evacuatedSteps ?? 0;
+    out.push({ kind: 'sea', label: `By sea from ${port}`, you: turns.length ? `${saved} strength taken off, ${span(world, turns)}.` : 'Nobody was taken off.', then: `${thousands(e.men)} men taken off, ${span(world, [e.turns[0], Math.min(e.turns[1], T)])}.` });
+  }
+  return out;
+}
+
+function costHtml(world: World, game: GameState, v: Verdict): string {
+  const lines = costOf(world, game);
+  if (!lines.length) return '';
+  const who = v.you ? 'Your battle' : 'This battle';
+  return `<details class="vd-cost"><summary>The cost, against 1940</summary>
+    <div class="vd-cost-rows">${lines.map((l) => `<div class="vd-cost-row"><b>${l.label}</b><span><i>${who}:</i> ${l.you}</span><span><i>1940:</i> ${l.then}</span></div>`).join('')}</div></details>`;
+}
+
 // ---------- the end-screen panel ----------
 
 const MAX_ROWS = 8;
@@ -217,7 +272,8 @@ export function renderVerdict(ui: UI): string {
       ${rows.map((r) => { const df = rowDiff(world, v, r); return `<div class="vd-row"><span class="vd-name">${r.name}</span>${trackHtml(world, v, r, n, mySide)}<span class="vd-diff ${df.cls}">${df.text}</span></div>`; }).join('')}
       <div class="vd-row vd-axis-row"><span></span><span class="vd-axis">${axis}</span><span></span></div>
     </div>
-    <div class="vd-foot">${more}${front ? '<button data-action="review" class="vd-map">See the map against 1940 ▸</button>' : ''}</div>
+    <div class="vd-foot">${more}${readingLink()}${front ? '<button data-action="review" class="vd-map">See the map against 1940 ▸</button>' : ''}</div>
+    ${costHtml(world, game, v)}
     ${scoreChart(ui, v)}
   </div>`;
 }

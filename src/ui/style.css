@@ -1013,6 +1013,17 @@ svg.ic.gold { color: var(--accent); }
 .vd-axis span { position: absolute; transform: translateX(-50%); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
 .vd-foot { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: 6px; }
 .vd-foot .vd-map { margin-left: auto; }
+/* The cost, against 1940 (round 11.5): folded away under the place rows, so the verdict stays short. */
+.vd-cost { margin-top: 8px; font-size: 12.5px; }
+.vd-cost summary { cursor: pointer; color: var(--muted); list-style: none; }
+.vd-cost summary::-webkit-details-marker { display: none; }
+.vd-cost summary::after { content: ' ▸'; }
+.vd-cost[open] summary::after { content: ' ▾'; }
+.vd-cost[open] summary { color: var(--text); margin-bottom: 6px; }
+.vd-cost-rows { display: grid; gap: 6px; }
+.vd-cost-row { display: grid; grid-template-columns: 9.5em 1fr 1fr; gap: 10px; align-items: baseline; }
+.vd-cost-row i { font-style: normal; color: var(--muted); }
+@media (max-width: 640px) { .vd-cost-row { grid-template-columns: 1fr; gap: 2px; } }
 .vd-chart { margin-top: 10px; }
 .vd-sub { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 2px; }
 .vd-chart svg { width: 100%; height: auto; overflow: visible; display: block; }
@@ -1061,6 +1072,12 @@ svg.ic.gold { color: var(--accent); }
 .md-open { margin-top: 6px; }
 .md-open summary { cursor: pointer; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
 .cabinet { max-height: calc(100vh - 40px); overflow: auto; }
+/* Further reading (round 11.5): the books behind the game, by topic. */
+.reading { max-height: calc(100vh - 40px); overflow: auto; }
+.reading h3 { margin: 16px 0 6px; font-size: 15px; }
+.rd-list { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.rd-list .small { margin-top: 2px; color: var(--muted); }
+.uc-divs { font-size: 11.5px; margin: -2px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .cab-top { display: flex; align-items: center; justify-content: space-between; }
 .cab-top h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
 .cab-top h2 .muted { font-size: 14px; font-weight: 600; }
@@ -1137,6 +1154,9 @@ svg.ic.gold { color: var(--accent); }
 .cmdr-opt > span:last-child { display: flex; flex-direction: column; line-height: 1.2; }
 .cmdr-opt > span:last-child i { font-style: normal; font-size: 11.5px; color: var(--muted); }
 .cmdr-opt.on { border-color: var(--accent); background: rgba(224, 165, 38, .1); }
+.cmdr-how { margin-top: 6px; line-height: 1.35; }
+.cmdr-one { display: flex; align-items: center; gap: 8px; }
+.cmdr-one .cmdr-how { margin-top: 0; }
 .whatifs summary { cursor: pointer; list-style: none; }
 .whatifs summary::-webkit-details-marker { display: none; }
 .wi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
@@ -1323,4 +1343,4 @@ svg.ic.gold { color: var(--accent); }
 @media (max-width: 600px), (max-height: 500px) and (orientation: landscape) { .res-pill { top: 6px; font-size: 11px; } .res-pill .muted { display: none; } }
 
 /* The second guided lesson, under "New here?" on the start screen. */
-.start .tut-2 { display: block; margin: -4px 0 10px; font-size: 13px; }
+.start .tut-2 { display: block; margin: 6px 0 12px; font-size: 13px; }

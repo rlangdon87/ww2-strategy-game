@@ -43,7 +43,7 @@ export function goalOf(world: World, game: GameState | null | undefined, side: '
 }
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 11.4';
+export const GAME_VERSION = 'Round 11.5';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -163,6 +163,7 @@ export interface UI {
   trail?: Record<number, number>; // the score on each turn (the last seen in it), for History's verdict chart
   verdictAll?: boolean; // the verdict lists every place, not just the biggest prizes
   cabinet?: boolean; // the medals cabinet is open
+  reading?: boolean; // the Further reading page is open (reading.ts)
   // ---- challenge a friend (round 10.9) ----
   invite?: import('./challenge').Challenge | null; // a challenge link opened on the start screen, not yet answered
   challenge?: import('./challenge').Challenge | null; // the challenge this game plays (kept with the save)

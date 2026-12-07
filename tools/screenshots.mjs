@@ -347,6 +347,59 @@ await session('reveal', desktop, [
   }],
 ]);
 
+// Click check for the commander choice (round 11.5): picking the other commander shows how that one plays.
+await session('commander', desktop, [
+  ['01-pick', async (page) => {
+    await page.click('[data-scn="france-1940"]', { timeout: 5000 });
+    await page.click('[data-side="german"]', { timeout: 5000 });
+    const other = page.locator('.cmdr-opt:not(.on)').first();
+    const id = await other.getAttribute('data-cmdr', { timeout: 5000 });
+    await other.click({ timeout: 5000 });
+    await page.waitForTimeout(200);
+    if (!(await page.locator(`.cmdr-how[data-cmdr-how="${id}"]`).count())) errors.push(`commander: picking ${id} did not show how that commander plays`);
+  }],
+]);
+
+// Click check for Further reading (round 11.5): the start screen's link opens the books, Escape closes them.
+// Skipped when the bibliography isn't in this build (the link only shows with it).
+await session('reading', desktop, [
+  ['01-open', async (page) => {
+    const link = page.locator('.start [data-action="reading"]');
+    if (!(await link.count())) return;
+    await link.click({ timeout: 5000 });
+    await page.waitForTimeout(200);
+    const books = await page.locator('.reading .rd-list li').count();
+    if (books < 5) errors.push(`reading: Further reading opened with ${books} books`);
+  }],
+  ['02-close', async (page) => {
+    if (!(await page.locator('.reading').count())) return;
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    if (await page.locator('.reading').count()) errors.push('reading: Escape did not close Further reading');
+  }],
+]);
+
+// Click check for the cost against 1940 (round 11.5): the campaign's end screen folds it away under History's
+// verdict, and a click opens losses, surrenders and the Dunkirk evacuation beside 1940.
+await session('verdict-cost', desktop, [
+  ['01-open', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('france-1940', 'german')(page);
+    await pickPlan(page);
+    await page.evaluate(() => {
+      const w = window.__ww2; const g = w.ui.game;
+      g.stepsLost = { german: 9, allied: 31 };
+      g.log.push({ turn: 3, side: 'german', text: 'The Netherlands surrenders. Germany gains 3 points.' });
+      g.turn = 15; g.gameOver = true; w.ui.overlay = null; w.render();
+    });
+    await page.click('.vd-cost summary', { timeout: 5000 });
+    await page.waitForTimeout(200);
+    const rows = await page.locator('.vd-cost[open] .vd-cost-row').count();
+    if (rows < 2) errors.push(`verdict-cost: opening the cost against 1940 shows ${rows} rows, expected losses and surrenders`);
+    await page.locator('.hverdict').scrollIntoViewIfNeeded();
+  }],
+]);
+
 await browser.close();
 console.log(`screenshots saved to ${out}`);
 // The word-budget table: on the run's summary page when run in GitHub Actions, and in words.md beside the shots.

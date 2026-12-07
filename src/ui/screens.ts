@@ -1,4 +1,5 @@
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, previewCombat } from '../engine/combat';
+import { readingLink } from './reading';
 import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
   controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, stepPoints, visibleEnemies,
@@ -45,7 +46,7 @@ export function renderStart(ui: UI, overlay: boolean): string {
       ${renderSetupExtras(ui)}
       <button class="primary" data-action="begin">Start battle</button>
     </div>` : '<p class="small muted">Pick a battle to start.</p>'}
-    <div class="row">${resume ? '<button data-action="close-overlay">Back to my game</button>' : ''}<button data-action="import">Load a saved game</button><button data-action="cabinet">${ic('star', 14)} Medals</button><a class="feedback" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Send feedback</a></div>
+    <div class="row">${resume ? '<button data-action="close-overlay">Back to my game</button>' : ''}<button data-action="import">Load a saved game</button><button data-action="cabinet">${ic('star', 14)} Medals</button>${readingLink('')}<a class="feedback" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Send feedback</a></div>
     ${ui.notice && !ui.game ? `<p class="small"><b>${ui.notice}</b></p>` : ''}
     <div class="version">${VERSION_LABEL}</div>
     <input type="file" id="import-file" accept=".json" hidden />

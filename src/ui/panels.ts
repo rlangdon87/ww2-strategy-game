@@ -23,6 +23,7 @@ import {
   isHeld, nationWord, noteLessonShown, rollCall, stuckReason, threatsTo, townName,
 } from './clarity';
 import { sinceLive } from './overlay';
+import { divisionsHtml, readingLink, showReading } from './reading';
 import { canRestart, restartsAfterRecon, turnsBack } from './turns';
 import { advanceGuide, afterRender as afterGuide, isGuided, renderGuideEnd } from './guide';
 import { frontTurn } from './verdict';
@@ -95,7 +96,7 @@ export function render(ui: UI) {
   const wrapBefore = ui.root.querySelector('.mapwrap') as HTMLElement | null;
   if (wrapBefore && !ui.scroll) ui.scroll = { left: wrapBefore.scrollLeft, top: wrapBefore.scrollTop };
   if (!ui.world || !ui.game) {
-    ui.root.innerHTML = renderStart(ui, false) + (ui.cabinet ? cabinetHtml() : '');
+    ui.root.innerHTML = renderStart(ui, false) + (ui.cabinet ? cabinetHtml() : '') + showReading(ui);
     ui.root.classList.remove('guided');
     cueFrame(null, null, null, true, false);
     return;
@@ -127,6 +128,7 @@ export function render(ui: UI) {
     ${!ui.overlay && game.pendingCard && game.side === viewer(game) && cardDef(world, game.pendingCard)?.side === viewer(game) && !game.gameOver && !cardHeld(ui) ? renderCard(ui) : ''}
     ${ui.overlay === 'howto' ? renderHowTo(ui) : ''}
     ${ui.cabinet ? cabinetHtml() : ''}
+    ${showReading(ui)}
     ${ui.overlay === 'handoff' ? renderHandoff(ui) : ''}
     ${ui.aiQueued ? `<div class="overlay"><div class="dialog thinking"><span class="spinner"></span> The ${sideName(world, game.side)} are moving...</div></div>` : ''}
     ${ui.europe ? renderEurope(ui) : ''}
@@ -281,6 +283,7 @@ export function renderTopBar(ui: UI): string {
         ${hasGuided() ? '<button data-action="tutorial">Play the guided battle</button>' : ''}
         ${hasGuidedAllies() ? '<button data-action="tutorial-allies">Guided battle: the Allies</button>' : ''}
         <button data-action="cabinet">Medals</button>
+        ${readingLink('')}
         <button data-action="log">${ui.log ? 'Hide' : 'Show'} battle log</button>
         <button data-action="supply">${ui.showSupply ? 'Hide' : 'Show'} supply</button>
         <button data-action="danger">${ui.showDanger ? 'Hide' : 'Show'} danger</button>
@@ -482,6 +485,7 @@ export function renderActionBar(ui: UI): string {
     if (mineSel && type.attackPerStep > 0 && !type.hq && type.movement > 0 && !canStandFast(sel)) off.push(sel.garrison ? "Stand fast: garrisons can't" : "Stand fast: green troops can't");
     if (mineSel && game.phase === 'combat' && type.attackPerStep > 0 && sel.steps < 2) off.push('Probe: needs 2 or more steps');
     ui.unitCard = `<div class="ucard-h">${sel.name} <span class="muted">${type.name.toLowerCase()} · ${sel.quality} · ${sel.steps}/${type.maxSteps}${sel.garrison ? ' · garrison' : ''}${sel.blooded ? ' · blooded' : ''}</span></div>
+      ${divisionsHtml(world, sel)}
       <div class="ucard-n"><span><b>${n.a}</b> attack</span><span><b>${n.d}</b> defence</span><span><b>${n.m}</b> moves <i>${movesNote(world, game, sel, n.m)}</i></span></div>
       ${rcEntry && rcEntry.reason ? `<div class="uc-reason ${rcEntry.warn ? 'warn' : ''}">${{ act: '▸', hold: '✋', done: '✓', idle: '·' }[rcEntry.status]} ${rcEntry.reason}</div>` : ''}
       ${traits}
