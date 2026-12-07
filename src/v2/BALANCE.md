@@ -20,6 +20,46 @@ Before, every campaign played out the same way. Now each one tells a different s
 June 1940 or hold into 1941, Barbarossa can stall at the border or reach Leningrad, and Libya changes hands in
 about a third of games.
 
+## Crisis cards (politics step P3b, December 2026)
+
+Six crises play as history did unless a side spends its one card of the season on a lever (`data/crisis-cards.json`):
+Dowding's fighters (Britain sends them: France +1 resolve, Britain -2 air strength), Mussolini's parallel war (the Axis
+reins him in: no war on Greece, Italy -1 resolve), Molotov in Berlin (Germany accepts Stalin's price: trust +2, Soviet
+goods 2 IP a season, Bulgaria and Finland stay out of the Axis; left alone, the price goes unanswered and the fuse burns),
+Spain's price (Germany pays 2 IP a season for six seasons; Spain joins while it leans fully to the Axis, Britain -1
+resolve) against Keep Spain fed (Britain pays 1 IP a season, Spain leans one step back), the Belgrade pact (Germany
+courts the generals for 2 IP: coup 20%) against Back the coup (Britain, 1 IP: coup certain; both: 60%), and Warn Stalin
+(at trust 1 or 0 the Red Army stands ready; at 2 or 3 Stalin trusts the pact more). Cards play before the season's
+events, so a lever pulled in the season of the crisis still counts.
+
+Tuning: Spain's industry was 5, as much as Belgium's, so buying Spain won the Axis 80% of seeds outright; Spain's
+output after the Civil War was a fraction of Belgium's, and at 2 (also in `tools/build_regions.py`) the card is a real
+choice. Handing French North Africa to the Allies as part of the price was tried and dropped: the Allies could not hold
+it, and the lost battles cost Britain its resolve. Dowding's fighters at France +2 won the Allies 8 points; at +1 with
+2 air points lost it is even. The Allied lever on Mussolini's war (squadrons to Greece) is gone: Britain sent them in
+1940, and the computer already bases air there when Greece fights.
+
+| Card (300 seeds, always change against always leave) | Change wins | Leave wins | Change better seed for seed |
+| --- | --- | --- | --- |
+| Dowding's fighters (Britain) | 45% | 43% | 49% |
+| Rein in Mussolini (Italy) | 31% | 39% | 40% |
+| Molotov in Berlin, accept (Germany) | 33% | 38% | 40% |
+| Spain's price, pay (Germany) | 41% | 36% | 68% |
+| Keep Spain fed (Britain) | 45% | 45% | 53% |
+| Court the generals (Germany) | 35% | 39% | 46% |
+| Back the coup (Britain) | 43% | 44% | 49% |
+| Warn Stalin (Britain) | 45% | 45% | 50% |
+
+| Measure (400 campaigns, seeds 1-400 / 401-800) | P3a | P3b | Target |
+| --- | --- | --- | --- |
+| Winner | Axis 40/38, Allies 43/42, draw 18/20 | Axis 38/39, Allies 44/42, draw 18/19 | each side 30-45% |
+| Greece at war by winter 1940 | 64% / 70% | 53% / 59% | 50-70% |
+| Bulgaria in the Axis by spring 1941 | 84% / 88% | 69% / 68% (no Molotov deal: about 80%) | over 70% unless Molotov's deal |
+| Spain joins the Axis | 0% | 9% / 7% | under 15% |
+| Trust at 0 when Germany attacks | 35% / 39% | 25% / 22% | 20-50% |
+| Barbarossa in summer 1941 | 91% / 92% | 91% / 91% | over 85% |
+| Britain asks for terms | 4% / 5% | 5% / 9% | |
+
 ## One card per side (politics step P3a, December 2026)
 
 Rob's choice: each season a side answers at most one card for all its powers, and history plays out for the rest.

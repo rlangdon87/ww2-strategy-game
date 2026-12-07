@@ -17,10 +17,10 @@
       "options": {
         "a": {
           "label": "Send the squadrons",
-          "text": "France's resolve +2. Britain loses 1 point of air strength in France before the Battle of Britain.",
+          "text": "France's resolve +1. Britain loses 2 points of air strength over France, and goes into the Battle of Britain weaker.",
           "effects": [
-            {"kind": "event", "id": "squadrons-to-france", "chance": 1, "delay": 0, "text": "More RAF fighter squadrons fly to France.", "then": {"will": {"france": 2}}},
-            {"kind": "demobilise", "nation": "uk", "unit": "air", "count": 1}
+            {"kind": "event", "id": "squadrons-to-france", "chance": 1, "delay": 0, "text": "More RAF fighter squadrons fly to France.", "then": {"will": {"france": 1}}},
+            {"kind": "demobilise", "nation": "uk", "unit": "air", "count": 2}
           ]
         },
         "b": {
@@ -115,7 +115,7 @@
       "options": {
         "a": {
           "label": "Pay Franco's price",
-          "text": "Spain joins the Axis as long as it leans fully your way, and Britain's hold on Gibraltar is threatened: Britain's resolve -1. Spain's grain, fuel and arms cost 2 IP a season for six seasons.",
+          "text": "Spain joins the Axis as long as it still leans fully your way, and Gibraltar is under threat: Britain's resolve -1. Spain's grain, fuel and arms cost 2 IP a season for six seasons.",
           "effects": [
             {"kind": "event", "id": "franco-paid", "chance": 1, "delay": 0, "text": "Germany agrees to Franco's price.", "then": {"flags": {"franco-paid": true}}},
             {"kind": "income", "nation": "germany", "amount": -2, "seasons": 6}

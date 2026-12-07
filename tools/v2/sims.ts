@@ -298,8 +298,15 @@ function duel(cardId: string, n: number, first: number): string {
     dealt += 1;
     aBetter += mine(a[i]) > mine(b[i]) ? 1 : mine(a[i]) === mine(b[i]) ? 0.5 : 0;
   }
+  const how = (rows: Row[]) => {
+    const m = new Map<string, number>();
+    for (const r of rows) m.set(`${r.winner} ${r.reason}`, (m.get(`${r.winner} ${r.reason}`) ?? 0) + 1);
+    return [...m].sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, v]) => `${k} ${pct(v, n)}`).join(', ');
+  };
+  const median = (rows: Row[]) => [...rows.map((r) => r.margin)].sort((x, y) => x - y)[Math.floor(rows.length / 2)];
   return `${card.name} (${card.nation}, dealt in ${pct(dealt, n)}): always ${card.options.a.label} wins ${pct(wins(a), n)}, `
-    + `always ${card.options.b.label} wins ${pct(wins(b), n)}; ${card.options.a.label} does better seed for seed in ${pct(aBetter, dealt || 1)}`;
+    + `always ${card.options.b.label} wins ${pct(wins(b), n)}; ${card.options.a.label} does better seed for seed in ${pct(aBetter, dealt || 1)}`
+    + (process.argv.includes('--detail') ? `\n  a: ${how(a)}; median margin ${median(a)}\n  b: ${how(b)}; median margin ${median(b)}` : '');
 }
 
 const traceSeed = arg('trace');
