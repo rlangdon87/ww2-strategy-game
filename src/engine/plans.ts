@@ -342,6 +342,23 @@ const anyNear = (world: World, state: GameState, side: Side, names: string[], r:
 // "German armour is over the Meuse": approximated by German units at or past the crossings.
 const meuseCrossed = (world: World, state: GameState) =>
   ['Sedan', 'Charleville', 'Dinant'].some((n) => held(world, state, 'german', n)) || anyNear(world, state, 'german', ['Montcornet', 'Stonne'], 2);
+// German armour really over the Meuse (round 11 historian: holding Sedan town is not a crossing). On the France map
+// the Meuse runs down columns 22-23 from Namur (row 25) to Sedan (row 35): armour west of it, or south of Sedan by
+// Stonne, has crossed. Maps without that river fall back to meuseCrossed.
+const armourOverMeuse = (world: World, state: GameState) => {
+  if (!world.map?.cities?.some((c) => c.name === 'Stonne')) return meuseCrossed(world, state);
+  return liveUnits(state, 'german').some((u) => {
+    if (!world.rules.unitTypes[u.type].armour) return false;
+    const [c, r] = u.hex;
+    return r >= 24 && r <= 42 && (c <= 21 || (r >= 36 && c <= 24));
+  });
+};
+// The north is cleared: the Netherlands are out, and Dunkirk is German or no Allied unit is left within 5 of it.
+const northCleared = (world: World, state: GameState) => {
+  if (world.scenario.surrender?.some((x) => x.nation === 'nl') && !state.surrendered?.includes('nl')) return false;
+  const dk = placeHex(world, 'Dunkirk');
+  return !dk || held(world, state, 'german', 'Dunkirk') || !liveUnits(state, 'allied').some((u) => world.rules.unitTypes[u.type].movement > 0 && distance(u.hex, dk) <= 5);
+};
 const ports = ['Abbeville', 'Boulogne', 'Calais', 'Dunkirk'];
 // A land hex on the sea shore (any neighbour is sea).
 export const coastHex = (world: World, h: Hex) => !terrainAt(world, h).impassable
@@ -358,13 +375,14 @@ const TRIGGERS: Record<string, (world: World, state: GameState) => boolean> = {
   stonne: (w, s) => anyNear(w, s, 'german', ['Stonne'], 2) && held(w, s, 'german', 'Sedan')
     && liveUnits(s, 'german').some((u) => w.rules.unitTypes[u.type].armour && distance(u.hex, placeHex(w, 'Stonne')!) <= 4),
   dyle: (w, s) => meuseCrossed(w, s) && (held(w, s, 'allied', 'Brussels') || held(w, s, 'allied', 'Namur')),
-  hoepner: (w, s) => meuseCrossed(w, s) && s.units.some((u) => u.id === 'g-xvi' && u.onMap),
+  hoepner: (w, s) => armourOverMeuse(w, s) && s.units.some((u) => u.id === 'g-xvi' && u.onMap),
   halt1: (w, s) => {
     const sedan = placeHex(w, 'Sedan');
     if (!sedan) return false;
     const foot = liveUnits(s, 'german').filter((u) => !w.rules.unitTypes[u.type].exploits && !w.rules.unitTypes[u.type].hq && w.rules.unitTypes[u.type].movement > 0);
     const far = s.scenarioId === 'sedan-1940' ? 3 : 6;
-    return liveUnits(s, 'german').some((u) => w.rules.unitTypes[u.type].exploits && u.hex[0] <= sedan[0] - far
+    // A panzer unit still strong (2+ steps) that has run far ahead of the infantry.
+    return liveUnits(s, 'german').some((u) => w.rules.unitTypes[u.type].exploits && u.steps >= 2 && u.hex[0] <= sedan[0] - far
       && foot.every((f) => distance(f.hex, u.hex) >= 3));
   },
   montcornet: (w, s) => s.units.some((u) => u.id === 'a-4dcr' && u.onMap) && anyNear(w, s, 'german', ['Montcornet', 'Laon'], 4),
@@ -383,7 +401,8 @@ const TRIGGERS: Record<string, (world: World, state: GameState) => boolean> = {
     const n = be.cities.filter((c) => held(w, s, 'german', c)).length;
     return n === be.need + surrenderNeedDelta(s, 'be') - 1;
   },
-  fallrot: () => true,
+  // After the north is cleared, or at the end of its window (5 June) whatever happens.
+  fallrot: (w, s) => northCleared(w, s) || s.turn >= 11,
   // History pass cards (tools/build_scenarios.py).
   sedanCounter: (w, s) => held(w, s, 'german', 'Sedan') || held(w, s, 'german', 'Charleville'),
   huntziger: (w, s) => anyNear(w, s, 'german', ['Stonne'], 2) || held(w, s, 'german', 'Stonne'),
