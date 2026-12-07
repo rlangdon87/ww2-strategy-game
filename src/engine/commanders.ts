@@ -28,7 +28,7 @@ export const COMMANDER_STYLES: Record<CommanderStyleId, CommanderKnobs> = {
   // Bold: fast, takes risks and outruns his supply; hasty attacks rather than set-pieces.
   bold: { ...NEUTRAL_KNOBS, aggression: 1.2, caution: 0.8, prepares: -1, supplyRisk: 0.5 },
   // Counterpuncher: keeps the armour back as a reserve and throws it at any panzer that runs ahead; reads the axis sooner.
-  counterpuncher: { ...NEUTRAL_KNOBS, reserveRange: 4, pounce: 1.5, doubt: -1 },
+  counterpuncher: { ...NEUTRAL_KNOBS, reserveRange: 4, pounce: 1.2, doubt: -1, caution: 1.1 },
 };
 
 // The commander the computer plays for a side: the one chosen in the game options, else the scenario's default.

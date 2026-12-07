@@ -976,28 +976,21 @@
    "id": "grounded",
    "name": "Fog over the Meuse",
    "side": "allied",
-   "text": "Low cloud on the first day: no Stuka strikes, paratroops or Luftwaffe cover on turn 1.",
+   "text": "Two days of low cloud: no Stuka strikes or Luftwaffe cover on turns 1 and 2.",
    "effects": [
     {
      "kind": "blockOrder",
      "id": "stuka",
      "side": "german",
      "from": 1,
-     "to": 1
-    },
-    {
-     "kind": "blockOrder",
-     "id": "paras",
-     "side": "german",
-     "from": 1,
-     "to": 1
+     "to": 2
     },
     {
      "kind": "blockOrder",
      "id": "luftwaffe-cover",
      "side": "german",
      "from": 1,
-     "to": 1
+     "to": 2
     }
    ]
   },
@@ -1005,7 +998,7 @@
    "id": "b1-fuelled",
    "name": "The B1 bis are fuelled",
    "side": "allied",
-   "text": "The heavy tanks of the DCRs have their fuel trucks with them: they lose Fuel-hungry.",
+   "text": "The 2e and 3e DCR come up complete, with their fuel trucks: full strength, and they lose Fuel-hungry.",
    "effects": [
     {
      "kind": "traits",
@@ -1021,6 +1014,32 @@
      "remove": [
       "fuelHungry"
      ]
+    },
+    {
+     "kind": "steps",
+     "filter": {
+      "side": "allied",
+      "ids": [
+       "a-3dcr"
+      ]
+     },
+     "delta": 1
+    },
+    {
+     "kind": "later",
+     "delay": 1,
+     "effects": [
+      {
+       "kind": "steps",
+       "filter": {
+        "side": "allied",
+        "ids": [
+         "a-2dcr"
+        ]
+       },
+       "delta": 1
+      }
+     ]
     }
    ]
   },
@@ -1028,14 +1047,14 @@
    "id": "bridging-ready",
    "name": "The bridging columns are up front",
    "side": "german",
-   "text": "Kleist's bridging trains got through the Ardennes jams: Pontoon bridge is free on turn 1.",
+   "text": "Kleist's bridging trains got through the Ardennes jams: Pontoon bridge is free on turns 1 and 2.",
    "effects": [
     {
      "kind": "freeOrder",
      "id": "pontoon",
      "side": "german",
      "from": 1,
-     "to": 1
+     "to": 2
     }
    ]
   }

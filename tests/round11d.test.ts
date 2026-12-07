@@ -70,12 +70,14 @@ describe('what-if dials', () => {
     expect(moveMod(campaign, { ...g, turn: 3 }, U(g, 'a-bef1')).bonus).toBe(0);
   });
 
-  it('Fog over the Meuse: no Stuka strike, paratroops or Luftwaffe cover on turn 1, back on turn 2', () => {
+  it('Fog over the Meuse: no Stuka strike or Luftwaffe cover on turn 1 (quick battle: turns 1 and 2), then back', () => {
     for (const w of [campaign, quick]) {
       const g = newGame(w, 3, undefined, undefined, { whatIfs: ['grounded'] });
+      const last = w === quick ? 2 : 1;
       expect(orderBlocked(g, ini('stuka'))).toBeTruthy();
       expect(orderBlocked(g, ini('luftwaffe-cover'))).toBeTruthy();
-      expect(orderBlocked({ ...g, turn: 2 }, ini('stuka'))).toBeFalsy();
+      expect(orderBlocked({ ...g, turn: last }, ini('stuka'))).toBeTruthy();
+      expect(orderBlocked({ ...g, turn: last + 1 }, ini('stuka'))).toBeFalsy();
       expect(orderBlocked(newGame(w, 3), ini('stuka'))).toBeFalsy();
     }
   });
@@ -88,6 +90,11 @@ describe('what-if dials', () => {
       for (const u of dcrs) { expect(u.traits).not.toContain('fuelHungry'); expect(u.traits).toContain('thickArmour'); }
       expect(newGame(w, 3).units.find((u) => /dcr/.test(u.id))!.traits).toContain('fuelHungry');
     }
+    // Quick battle: the DCRs also come up at full strength (3e DCR at once, 2e DCR when it arrives on turn 2).
+    const g = newGame(quick, 3, undefined, undefined, { whatIfs: ['b1-fuelled'] });
+    expect(U(g, 'a-3dcr').steps).toBe(3);
+    expect(g.later!.some((l) => l.side === 'allied' && l.turn === 2)).toBe(true);
+    expect(U(newGame(quick, 3), 'a-3dcr').steps).toBe(2);
   });
 
   it('No halt orders: the two halt cards never come up', () => {
@@ -101,7 +108,7 @@ describe('what-if dials', () => {
     for (const id of ['g-xl', 'g-xliv', 'g-xxxix']) expect(U(g, id).arrivesTurn).toBe(U(base, id).arrivesTurn - 1);
   });
 
-  it('The bridging columns are up front (quick battle): Pontoon bridge is free on turn 1', () => {
+  it('The bridging columns are up front (quick battle): Pontoon bridge is free on turns 1 and 2', () => {
     const g = newGame(quick, 3, undefined, { german: 'gq1' }, { whatIfs: ['bridging-ready'] });
     const s = { ...g, side: 'german' as const };
     expect(orderCost(s, ini('pontoon'))).toBe(0);
