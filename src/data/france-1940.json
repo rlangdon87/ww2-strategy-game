@@ -1328,7 +1328,7 @@
     "name": "Gelb I",
     "aiWeight": 30,
     "blurb": "The 1914 road: all four panzer corps through central Belgium.",
-    "gain": "Schwerpunkt is free north of Namur on turns 1 to 3; Stuka strike costs 1 less on turns 1 to 4; your massed panzers attack one column better in Belgium on turns 1 to 4; Belgium is worth 4 more points if it gives up.",
+    "gain": "Schwerpunkt is free north of Namur on turns 1 to 3; Stuka strike costs 1 less on turns 1 and 2; your massed panzers attack one column better in Belgium on turns 1 and 2; Belgium gives up when you hold 2 of its cities (not 3).",
     "give": "Only infantry and XIV Motorised in the Ardennes.",
     "watch": "A full Allied line on the Dyle, head-on on open ground.",
     "setup": {
@@ -1371,13 +1371,13 @@
       "id": "stuka",
       "delta": -1,
       "from": 1,
-      "to": 4
+      "to": 2
      },
      {
       "kind": "columnShift",
       "shift": 1,
       "from": 1,
-      "to": 4,
+      "to": 2,
       "attacker": {
        "mech": true
       },
@@ -1395,9 +1395,9 @@
       }
      },
      {
-      "kind": "surrenderBonus",
+      "kind": "surrenderNeed",
       "nation": "be",
-      "points": 4
+      "delta": -1
      }
     ],
     "objective": {
@@ -1422,6 +1422,7 @@
     },
     "aiTargets": [
      "Brussels",
+     "Antwerp",
      "Lille",
      "Dunkirk"
     ],
@@ -1486,7 +1487,7 @@
       "Brussels"
      ],
      "reach": true,
-     "atEndOfTurn": 5,
+     "atEndOfTurn": 7,
      "points": 4
     },
     "reveal": {
@@ -1502,11 +1503,29 @@
      "Sedan",
      "Brussels"
     ],
+    "aiAimUntil": 7,
     "aiRoutes": {
      "g-xix": "Sedan",
-     "g-xli": "Sedan",
+     "g-xiv": "Sedan",
+     "g-xli": "Brussels",
+     "g-xv": "Brussels",
      "g-xvi": "Brussels",
      "g-9pz": "Antwerp"
+    },
+    "aiLegs": {
+     "g-xix": [
+      "Laon",
+      "Abbeville"
+     ],
+     "g-xiv": [
+      "Laon"
+     ],
+     "g-xli": [
+      "Lille"
+     ],
+     "g-xvi": [
+      "Lille"
+     ]
     },
     "history": "Hitler's own idea of November 1939: a thrust toward Sedan beside the main attack in Belgium.",
     "advisor": "General Gerd von Rundstedt, Army Group A",
@@ -1518,11 +1537,11 @@
      },
      {
       "from": 2,
-      "to": 5,
-      "text": "Hold Sedan and Brussels together at the end of any turn up to 22 May. Whichever door opens wider, send the reserves through it."
+      "to": 7,
+      "text": "Hold Sedan and Brussels together at the end of any turn up to 28 May. Whichever door opens wider, send the reserves through it."
      },
      {
-      "from": 6,
+      "from": 8,
       "to": 9,
       "text": "Join the two thrusts. Any Allied units caught between them can be cut off and made to surrender."
      },

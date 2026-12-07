@@ -237,6 +237,7 @@ export interface PlanDef {
   aiTargets?: string[]; // German computer: where the panzers aim first
   aiAimUntil?: number; // German computer: follows aiTargets in order up to this turn (default 6)
   aiRoutes?: Record<string, string>; // German computer: a unit's own first objective (unit id -> place)
+  aiLegs?: Record<string, string[]>; // German computer: a unit's later objectives, in order, after its route (round 11d)
   aiAdvance?: { places: string[]; untilTurn: number; radius: number } | null; // Allied computer: forward move (null: none)
   advisor?: string; // the commander who gives this plan's advice
   advice?: { from: number; to: number; text: string }[]; // dated tips, shown in the General's advice panel

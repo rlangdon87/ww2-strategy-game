@@ -792,9 +792,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       }
       // The main thrust: German mobile units drive on the plan's objective, infantry follow.
       // A unit can have its own first objective from the plan (XIX Panzer on Sedan), until that place falls.
-      const route = side === 'german' && state.turn <= 6 ? planOf(world, state, 'german')?.aiRoutes?.[u.id] : undefined;
-      // Only until it first falls: if the Allies take it back, the infantry behind deal with it and the panzers drive on.
-      const routePlace = route ? world.scenario.places.find((p) => p.name === route && state.owners[hexKey(p.hex!)] !== 'german' && state.captured?.[hexKey(p.hex!)] === undefined) : undefined;
+      // Round 11d: then its later legs from the plan (aiLegs), in order, up to the plan's aiAimUntil turn.
+      // Only until each first falls: if the Allies take it back, the infantry behind deal with it and the panzers drive on.
+      const routePlace = side === 'german' ? unitLegs(world, state, u.id).map((name) => openPlace(world, state, name)).find((p) => !!p) : undefined;
       const aim = routePlace ?? planPlace;
       if (aim && type.attackPerStep > 0 && !worn) {
         // Tanks measure the road, not the crow's flight: an unbridged river in the way is a long detour.
@@ -1126,14 +1126,27 @@ function markedTargets(world: World, state: GameState, seen: Unit[]): Map<string
   return out;
 }
 
-// Where the German computer is driving: the plan's current objective plus each unit route still open.
+// A German unit's own objectives from the plan, in order: its first route (turns 1-6), then its later legs (round 11d,
+// up to the plan's aiAimUntil turn).
+function unitLegs(world: World, state: GameState, id: string): string[] {
+  const plan = planOf(world, state, 'german');
+  if (!plan) return [];
+  const first = state.turn <= 6 && plan.aiRoutes?.[id] ? [plan.aiRoutes[id]] : [];
+  return [...first, ...(state.turn <= (plan.aiAimUntil ?? 6) ? plan.aiLegs?.[id] ?? [] : [])];
+}
+// A place Germany has never taken (a route leg still open).
+const openPlace = (world: World, state: GameState, name: string) =>
+  world.scenario.places.find((p) => p.name === name && state.owners[hexKey(p.hex!)] !== 'german' && state.captured?.[hexKey(p.hex!)] === undefined);
+
+// Where the German computer is driving: the plan's current objective plus each unit's route leg still open.
 function germanAims(world: World, state: GameState): Hex[] {
   const out: Hex[] = [];
   const t = state.aiPlan ? world.scenario.places.find((p) => p.name === state.aiPlan!.target)?.hex : undefined;
   if (t) out.push(t);
-  if (state.turn <= 6) for (const r of Object.values(planOf(world, state, 'german')?.aiRoutes ?? {})) {
-    const p = world.scenario.places.find((x) => x.name === r);
-    if (p && state.owners[hexKey(p.hex!)] !== 'german' && state.captured?.[hexKey(p.hex!)] === undefined) out.push(p.hex!);
+  const plan = planOf(world, state, 'german');
+  for (const id of new Set([...Object.keys(plan?.aiRoutes ?? {}), ...Object.keys(plan?.aiLegs ?? {})])) {
+    const p = unitLegs(world, state, id).map((name) => openPlace(world, state, name)).find((x) => !!x);
+    if (p) out.push(p.hex!);
   }
   return out;
 }
