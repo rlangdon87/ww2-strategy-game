@@ -725,6 +725,64 @@ await session('ux8', desktop, [
   }],
 ]);
 
+// Click check for the front view (round 11.20, commander play groundwork): in the campaign, the flag button by the
+// zoom buttons shows one token per army over the faded corps, yours with a strength bar; clicking a token goes back
+// to the corps, centred on that army. The quick battle (no armies in its data) has no flag button.
+await session('front', desktop, [
+  ['01-armies', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to read the army of each corps
+    await startBattle('france-1940', 'german')(page);
+    await pickPlan(page);
+    for (let i = 0; i < 2; i++) { await page.click('[data-action="zoom-out"]', { timeout: 3000 }); await page.waitForTimeout(250); }
+    const btn = page.locator('.zoom [data-action="front"]');
+    if (!(await btn.count())) { errors.push('front: no front view button in the campaign'); return; }
+    await btn.click({ timeout: 3000 });
+    await page.waitForTimeout(400);
+    const r = await page.evaluate(() => ({
+      mine: document.querySelectorAll('svg.map .army-token.mine').length,
+      bars: document.querySelectorAll('svg.map .army-token.mine .at-fill').length,
+      foeBars: document.querySelectorAll('svg.map .army-token.foe .at-fill').length,
+      dim: !!document.querySelector('svg.map .front-dim g.unit'),
+      plates: document.querySelectorAll('svg.map .plates').length,
+    }));
+    if (r.mine < 5) errors.push(`front: only ${r.mine} of your armies show as tokens`);
+    if (r.bars !== r.mine) errors.push('front: your army tokens have no strength bar');
+    if (r.foeBars) errors.push("front: enemy army tokens show a strength you can't know");
+    if (!r.dim) errors.push('front: the corps are not faded under the armies');
+    if (r.plates) errors.push('front: corps nameplates still show in the front view');
+  }],
+  ['02-open-army', async (page) => {
+    // The army token farthest from the middle of the screen, so a click that doesn't centre it shows.
+    const id = await page.evaluate(() => {
+      const r = document.querySelector('.mapwrap').getBoundingClientRect(), cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+      const d = (e) => { const b = e.getBoundingClientRect(); return Math.hypot(b.x + b.width / 2 - cx, b.y + b.height / 2 - cy); };
+      return [...document.querySelectorAll('svg.map .army-token.mine')].sort((a, b) => d(b) - d(a))[0]?.getAttribute('data-army') ?? null;
+    });
+    if (!id) { errors.push('front: no army token to open'); return; }
+    await page.locator(`svg.map .army-token[data-army="${id}"]`).dispatchEvent('click'); // a real click would scroll it into view first
+    await page.waitForTimeout(400);
+    const r = await page.evaluate((id) => {
+      const { ui } = window.__ww2, w = ui.world;
+      const ids = w.scenario.units.filter((u) => u.army === id).map((u) => u.id);
+      const wrap = document.querySelector('.mapwrap').getBoundingClientRect();
+      const near = ui.game.units.filter((u) => ids.includes(u.id) && u.onMap).map((u) => document.querySelector(`g.unit[data-hex="${u.hex[0]},${u.hex[1]}"]`)?.getBoundingClientRect()).filter(Boolean)
+        .some((b) => Math.abs(b.x + b.width / 2 - (wrap.x + wrap.width / 2)) < wrap.width * 0.2 && Math.abs(b.y + b.height / 2 - (wrap.y + wrap.height / 2)) < wrap.height * 0.2);
+      return { tokens: document.querySelectorAll('svg.map .army-token').length, near };
+    }, id);
+    if (r.tokens) errors.push('front: clicking an army token does not go back to the corps');
+    if (!r.near) errors.push("front: after clicking an army, none of its corps is near the middle of the screen");
+  }],
+  ['03-quick-none', async (page) => {
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('ww2-film', 'off'); localStorage.setItem('ww2-front', 'on'); });
+    await page.reload({ waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    if (await page.locator('.zoom [data-action="front"]').count()) errors.push('front: the quick battle (no armies in its data) shows the front view button');
+    if (await page.locator('svg.map .army-token').count()) errors.push('front: army tokens in a battle without armies');
+  }],
+]);
+
 await session('round13', desktop, [
   ['01-free-order', async (page) => {
     await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to hand the Allies their turning point

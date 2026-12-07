@@ -43,6 +43,7 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
     { id: 'gold', name: 'Gold', rule: 'you can', color: '#e0a526', rows: [
       { id: 'move', label: 'Can move here', marks: ['reach', 'reach-dim'], on: /class="reach"/, swatch: ground + hex('reach') },
       { id: 'atk', label: 'Can attack from here', marks: ['rmark'], on: /class="rmark atk"/, swatch: ground + hex('reach') + '<text class="rmark atk" x="0" y="1.4">⚔</text>' },
+      { id: 'army', label: 'Your army (front view)', marks: ['army-token', 'at-body', 'at-ico', 'at-name', 'at-bar', 'at-fill', 'front-layer', 'front-dim'], on: /class="army-token mine/, swatch: ground + '<rect class="at-body" x="-4.5" y="-2.4" width="9" height="4.8" rx="1.2" style="stroke-width:.3px"/><circle class="at-ico" cx="-2.6" cy="-.4" r=".6"/><circle class="at-ico" cx="-1.2" cy="-.4" r=".6"/><rect class="at-fill ok" x="-3.6" y="1.1" width="6" height=".5" rx=".25"/>' },
       { id: 'mv-dest', label: 'Where it would go', marks: ['mv-dest', 'mv-tag'], on: /class="mv-dest"/, swatch: ground + hex('mv-dest') },
       { id: 'grp', label: 'Group can move here', marks: [], on: /class="reach grp"/, swatch: ground + hex('reach grp') },
       { id: 'pursue', label: 'Can pursue here', marks: ['kn-pursue'], on: /class="kn-pursue"/, swatch: ground + `<g class="kn-pursue">${poly(R * 0.9)}<path d="M-1.6 -1.6 L0 0 L-1.6 1.6 M.2 -1.6 L1.8 0 L.2 1.6"/></g>` },

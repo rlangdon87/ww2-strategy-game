@@ -44,7 +44,7 @@ export function goalOf(world: World, game: GameState | null | undefined, side: '
 }
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 11.19';
+export const GAME_VERSION = 'Round 11.20';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -124,6 +124,7 @@ export interface UI {
   panels: boolean; // side panels shown
   scoreOpen: boolean;
   europe: boolean; // the Europe overview is open
+  front?: boolean; // the front view: army tokens over the corps (front.ts; remembered in localStorage)
   arrowMode: Intent | null; // picking the destination of a new arrow order
   group: Set<string>; // several of the player's units chosen together
   cards: Record<string, boolean>; // (unused since 9.6)

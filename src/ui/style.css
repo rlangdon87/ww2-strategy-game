@@ -1239,6 +1239,10 @@ svg.ic.gold { color: var(--accent); }
 .cmdr-h { font-size: 14px; }
 .opts-line { color: #cbd5e1; }
 .opts-line svg { vertical-align: -2px; }
+.hq-note { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.35; border-left: 3px solid #9ca3af; border-radius: 6px; padding: 6px 8px; margin: 6px 0; background: rgba(156, 163, 175, .1); }
+.hq-note svg { flex: none; margin-top: 1px; }
+.hq-note.bad { border-left-color: #d0574f; background: rgba(208, 87, 79, .12); }
+.hq-note.good { border-left-color: #22a35a; background: rgba(34, 163, 90, .12); }
 .cmdr-moment { display: flex; gap: 12px; align-items: center; border: 1px solid #a33a33; border-left: 4px solid #d0574f; border-radius: 8px; padding: 8px 10px; margin: 6px 0 8px; background: rgba(208, 87, 79, .1); animation: stamp-in .35s ease-out; }
 .cmdr-sig { font-size: 16px; font-weight: 800; }
 /* known results: the planner */
@@ -1462,3 +1466,19 @@ svg.map.mv-previewing > .supline, svg.map.mv-previewing > .supsrc, svg.map.mv-pr
 .study-place { fill: none; stroke-width: .8; opacity: .9; }
 .study-bar-ab .ab-sub b { color: #fff; }
 .actionbar.study-bar-ab .ab-sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+
+/* Front view (round 11.20, commander play groundwork): army tokens over faded corps. Dark tokens are yours (as on
+   the commander mockups); enemy armies are pale with the enemy's red-dashed rim, no strength shown. */
+.front-dim { opacity: .3; }
+.army-token { cursor: pointer; }
+.army-token .at-body { fill: rgba(31, 41, 55, .95); stroke: #cbd5e1; }
+.army-token.foe .at-body { fill: rgba(30, 58, 138, .92); stroke: #f87171; stroke-dasharray: 1.2 .8; }
+.army-token.foe.german .at-body { fill: rgba(55, 65, 81, .92); }
+.army-token .at-ico { fill: #e5e7eb; }
+.army-token .at-name { fill: #fff; font-weight: 700; dominant-baseline: auto; }
+.army-token .at-bar { fill: rgba(255, 255, 255, .18); }
+.army-token .at-fill.ok { fill: #22c55e; }
+.army-token .at-fill.low { fill: #f59e0b; }
+.army-token .at-fill.weak { fill: #ef4444; }
+.army-token:hover .at-body { stroke: #f5c542; }
+.zoom .front-btn.on { background: #f5c542; color: #1f2937; }

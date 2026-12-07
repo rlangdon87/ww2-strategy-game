@@ -1,3 +1,5 @@
+import { HELD_AT_SUPPLY } from '../engine/arrows';
+import { frontOn, renderFrontLayer } from './front';
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
@@ -229,7 +231,8 @@ export function renderMap(ui: UI): string {
       o.push(`<path class="intent ${a.intent}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}" marker-end="url(#arrow-${a.intent})"><title>${tip}</title></path>`);
     }
     o.push(`<circle class="intent-dest ${a.intent}${a.stalled ? ' stalled' : ''}" cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="${(g.R * 0.55).toFixed(1)}" pointer-events="none"/>`);
-    if (a.stalled) o.push(`<text class="intent-flag" x="${x1.toFixed(1)}" y="${(y1 - g.R * 0.9).toFixed(1)}" text-anchor="middle">stalled</text>`);
+    // Engine PR 112: an arrow held back so as not to outrun supply says so ("held: supply"), not just "stalled".
+    if (a.stalled) o.push(`<text class="intent-flag" x="${x1.toFixed(1)}" y="${(y1 - g.R * 0.9).toFixed(1)}" text-anchor="middle">${a.stalled === HELD_AT_SUPPLY ? 'held: supply' : 'stalled'}<title>${a.stalled}</title></text>`);
   }
   // Arrows for the enemy moves you could see during its last turn.
   if (ui.aiReport && !ui.studyView && (game.phase === 'command' || game.phase === 'move')) {
@@ -285,12 +288,15 @@ export function renderMap(ui: UI): string {
   const shown = liveUnits(game).filter((u) => visible.has(u.id)).sort((a, b) => a.hex[1] - b.hex[1] || a.hex[0] - b.hex[0]);
   o.push(unitArtDefs(shown.map((u) => ({ nation: artNation(u.nation, u.side), type: artType(u.type) })), fade ? [look, fade.prev] : [look], z, g.R));
   const views = new Map<string, UnitView>();
+  const frontView = frontOn(ui); // the front view: armies over faded corps (front.ts)
+  if (frontView) o.push('<g class="front-dim">');
   for (const u of shown) {
     const hl = sel?.id === u.id || ui.target === u.id || ui.attackers.has(u.id) || ui.group.has(u.id);
     const v = unitView(ui, u, hl);
     views.set(u.id, v);
     o.push(renderUnit(ui, u, v, attackable.has(u.id), look, fade));
   }
+  if (frontView) o.push('</g>');
   // Nameplates, above every unit. Zoomed in, every unit shows its number; the name joins it where it fits without
   // covering another unit or plate (selected units first, then yours), so a plate never hides a neighbour.
   // The full plate also shows on hover.
@@ -368,7 +374,7 @@ export function renderMap(ui: UI): string {
     modes.set(x.u.id, fits ? 'full' : 'chip');
     if (fits) taken.push({ id: x.u.id, box: x.p.full });
   }
-  o.push(`<g class="plates${fade ? ' fade-in' : ''}"${fade ? ` style="animation-delay:${-Math.round(fade.elapsed)}ms"` : ''}>${plates.map((x) => x.p.svg(modes.get(x.u.id)!)).join('')}</g>`);
+  if (!frontView) o.push(`<g class="plates${fade ? ' fade-in' : ''}"${fade ? ` style="animation-delay:${-Math.round(fade.elapsed)}ms"` : ''}>${plates.map((x) => x.p.svg(modes.get(x.u.id)!)).join('')}</g>`);
   o.push(...tagsSvg);
   // First sightings of a pontoon say what it is, beside the planks where nothing else is (never over a number).
   for (const [bx, by] of labelAt.slice(0, 2)) {
@@ -377,6 +383,7 @@ export function renderMap(ui: UI): string {
     if ([...taken.map((t) => t.box), ...tagBoxes].some((t) => overlaps(t, box))) continue;
     o.push(`<text class="fu-map" x="${bx.toFixed(2)}" y="${by.toFixed(2)}" style="font-size:${fs.toFixed(2)}px" pointer-events="none">${bridgeWord}</text>`);
   }
+  o.push(renderFrontLayer(ui));
   // The clarity layer (pins, ghosts, danger rings, replay) sits on top as its own layer.
   o.push(renderClarityLayer(ui));
   o.push(renderKnownTop(ui, knownCands)); // over labels: reserve "?" tags and pursuit
