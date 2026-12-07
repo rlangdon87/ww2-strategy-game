@@ -2465,6 +2465,15 @@
         "atEndOfTurn": 8,
         "points": 2
        }
+      },
+      {
+       "kind": "aiAim",
+       "places": [
+        "Boulogne",
+        "Calais",
+        "Dunkirk"
+       ],
+       "turns": 5
       }
      ],
      "aiWeight": 1,

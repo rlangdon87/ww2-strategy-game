@@ -337,6 +337,17 @@ function choosePlan(world: World, state: GameState): void {
   // How close the nearest two panzer units are to a place: progress means this number falls.
   const closeness = (h: Hex) => armour.map((u) => distance(u.hex, h)).sort((a, b) => a - b).slice(0, 2).reduce((s, d) => s + d, 0);
   const failed = plan?.failed ?? [];
+  // A card's order (Wheel north: the Channel ports) overrides the plan while it lasts: its places, in order.
+  if (aimOn(state)) {
+    const next = state.aiAim!.places.find((n) => !held(n));
+    if (next) {
+      if (plan?.target !== next) {
+        const p = world.scenario.places.find((x) => x.name === next)!;
+        state.aiPlan = { target: next, since: state.turn, dist: closeness(p.hex!), failed: failed.slice(-3) };
+      }
+      return;
+    }
+  }
   if (plan && !held(plan.target)) {
     const p = world.scenario.places.find((x) => x.name === plan.target)!;
     const d = closeness(p.hex!);
@@ -366,6 +377,9 @@ function choosePlan(world: World, state: GameState): void {
   const bp = best ? world.scenario.places.find((x) => x.name === best!.name) : undefined;
   state.aiPlan = best ? { target: best.name, since: state.turn, dist: closeness(bp!.hex!), failed: failed.slice(-3) } : undefined;
 }
+
+// A card's order to the German computer is in force (card effect aiAim).
+const aimOn = (state: GameState) => !!state.aiAim && state.turn <= state.aiAim.until;
 
 // A unit far from any friend, where it is easy to cut off.
 export function isExposed(world: World, state: GameState, u: Unit): boolean {
@@ -749,7 +763,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
   };
   // German armour on the drive to a far objective: the place it is driving to.
   const drivingTo = (u: Unit): Hex | undefined => {
-    if (side !== 'german' || !planPlace || state.turn > 8 || !world.rules.unitTypes[u.type].armour) return undefined;
+    if (side !== 'german' || !planPlace || (state.turn > 8 && !aimOn(state)) || !world.rules.unitTypes[u.type].armour) return undefined;
     return distance(u.hex, planPlace.hex!) > AI_TUNING.driveRange ? planPlace.hex : undefined;
   };
   // Units nearest the enemy or the goals move first, so the front is set before the rear fills in.
@@ -789,7 +803,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         // German headquarters follow the panzers: a mobile depot keeps the spearhead in supply.
         if (side === 'german' && armourNow.length) {
           // On the drive, the spearhead: the panzers nearest the plan's objective.
-          const lead = planPlace && state.turn <= 8 ? [...armourNow].sort((a, b) => distance(a.hex, planPlace.hex!) - distance(b.hex, planPlace.hex!)).slice(0, 2) : armourNow;
+          const lead = planPlace && (state.turn <= 8 || aimOn(state)) ? [...armourNow].sort((a, b) => distance(a.hex, planPlace.hex!) - distance(b.hex, planPlace.hex!)).slice(0, 2) : armourNow;
           const da = Math.min(...lead.map((a) => distance(a.hex, hex)));
           v -= Math.max(0, da - 3) * AI_TUNING.hqFollow;
         }
@@ -799,7 +813,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       for (const g of goals) {
         const dist = distance(hex, g.hex);
         // On the drive to the plan's objective, panzers leave side cities to the infantry behind them.
-        const sideShow = planPlace && side === 'german' && type.exploits && state.turn <= 8 && hexKey(g.hex) !== hexKey(planPlace.hex!) ? 0.4 : 1;
+        const sideShow = planPlace && side === 'german' && type.exploits && (state.turn <= 8 || aimOn(state)) && hexKey(g.hex) !== hexKey(planPlace.hex!) ? 0.4 : 1;
         if (!g.ours) v += ((g.vp * 3 * style.aggression * g.lure) / (1 + dist) + (dist === 0 ? g.vp * 4 : 0)) * sideShow;
         else {
           const near = seen.filter((e) => distance(e.hex, g.hex) <= (type.exploits ? 7 : 5));
@@ -988,7 +1002,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         // Schwerpunkt: German attacks on the road to the plan's objective come first, so the effort is massed there.
         const schwer = aims.some((h) => distance(h, e.hex) <= 2) ? AI_TUNING.germanFocusBonus : 0;
         // Armour on the drive that stops to fight a unit off to the side can't exploit afterwards.
-        const drivers = planHex && state.turn <= 8 ? g.filter((a) => world.rules.unitTypes[a.type].armour && distance(a.hex, planHex) > AI_TUNING.driveRange
+        const drivers = planHex && (state.turn <= 8 || aimOn(state)) ? g.filter((a) => world.rules.unitTypes[a.type].armour && distance(a.hex, planHex) > AI_TUNING.driveRange
           && distance(e.hex, planHex) >= distance(a.hex, planHex)).length : 0;
         const value = ev * (1 + e.steps * 0.2) + (place && !lastMove ? place.vp * 0.3 : 0) + (exposed ? 0.5 : 0) - g.length * 0.05 - wornIn * 0.4 - worn * 0.3
           + schwer + (inFocus ? 0.8 : 0) - drivers * AI_TUNING.driveFlankAttack;

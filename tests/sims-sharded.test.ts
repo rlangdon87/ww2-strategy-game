@@ -16,7 +16,7 @@ import quickJson from '../src/data/sedan-1940.json';
 import { playOut, runAiTurn } from '../src/engine/ai';
 import { combatObservers } from '../src/engine/combat';
 import { newGame, score, scoringFor } from '../src/engine/game';
-import { hexKey } from '../src/engine/hex';
+import { distance, hexKey } from '../src/engine/hex';
 import type { CombatMode, GameState, MapData, Rules, Scenario } from '../src/engine/types';
 import { makeWorld } from '../src/engine/world';
 
@@ -30,6 +30,7 @@ interface Rec extends Job {
   early?: string[];
   objectives?: { k: string; won: boolean }[];
   cards?: { id: string; turn: number }[];
+  wheel?: { turn: number; near: number; ports: string[] }; // audit: Wheel north chosen on turn; closest panzer to Calais 2 turns on; ports taken by the end
   fc?: number[]; // forecasts: [attacks, came true, hidden reserve possible, reserve joined, joined while hidden]
 }
 
@@ -98,9 +99,15 @@ function play0(job: Job): Rec {
   // The Channel coast: the first German turn that ends holding any of these ports (campaign only).
   const coast = w.scenario.places.filter((x) => COAST.includes(x.name));
   let guard = 0;
+  let near: number | undefined;
+  const calais = w.scenario.places.find((x) => x.name === 'Calais');
   while (!s.gameOver && guard++ < 200) {
     const side = s.side, turn = s.turn;
     runAiTurn(w, s, 'hard');
+    const wc = s.cardChoices?.find((c) => c.id === 'wheel' && c.option === 0);
+    if (calais && wc && near === undefined && side === 'german' && turn >= wc.turn + 2) {
+      near = Math.min(99, ...s.units.filter((u) => u.side === 'german' && u.onMap && w.rules.unitTypes[u.type].armour).map((u) => distance(u.hex, calais.hex!)));
+    }
     if (side === 'german') for (const p of early) if (first[p.name] === undefined && s.owners[hexKey(p.hex!)] === 'german') first[p.name] = turn;
     if (side === 'german' && first.coast === undefined && coast.some((p) => s.owners[hexKey(p.hex!)] === 'german')) first.coast = turn;
   }
@@ -113,10 +120,12 @@ function play0(job: Job): Rec {
       won: o.done === 'won',
     })),
     cards: (s.cardChoices ?? []).map((c) => ({ id: c.id, turn: c.turn })),
+    ...(wheelOn(s) ? { wheel: { turn: wheelOn(s)!.turn, near: near ?? 99, ports: ['Boulogne', 'Calais', 'Dunkirk'].filter((n) => { const p = w.scenario.places.find((x) => x.name === n); return p && s.captured?.[hexKey(p.hex!)] !== undefined; }) } } : {}),
   };
 }
 
 const COAST = ['Abbeville', 'Boulogne', 'Calais', 'Dunkirk'];
+const wheelOn = (s: GameState) => s.cardChoices?.find((c) => c.id === 'wheel' && c.option === 0);
 
 function reportMatchups(recs: Rec[]): string[] {
   const out: string[] = [];
@@ -186,6 +195,11 @@ function reportAudit(recs: Rec[]): string[] {
       x.games++; if (o.won) x.met++;
     }
     for (const [k, x] of Object.entries(objs)) out.push(`objective ${k}: met ${x.met}/${x.games}`);
+    const wh = mine.filter((r) => r.wheel);
+    if (wh.length) {
+      const n = (p: string) => wh.filter((r) => r.wheel!.ports.includes(p)).length;
+      out.push(`wheel north chosen ${wh.length}/${games}: closest panzer to Calais 2 turns later ${wh.map((r) => r.wheel!.near).sort((a, b) => a - b).join(',')} hexes; taken by the end: Boulogne ${n('Boulogne')}, Calais ${n('Calais')}, Dunkirk ${n('Dunkirk')}`);
+    }
     for (const c of w.scenario.cards ?? []) {
       const t = mine.flatMap((r) => r.cards!.filter((x) => x.id === c.id).map((x) => x.turn)).sort((x, y) => x - y);
       out.push(`card ${c.id} window ${c.window.join('-')} (${c.date}): fired ${t.length}/${games}, turns ${[...new Set(t)].join(',')}`);
