@@ -61,12 +61,16 @@ export function setReserve(world: World, state: GameState, unitId: string, on: b
     if (reserveBlock(world, state, u)) return false;
     u.reserveSet = state.turn;
     u.reserveSpotted = false;
+    u.reserveMoves = u.movesLeft;
     u.movesLeft = 0;
     return true;
   }
   if (u.reserveSet === undefined || u.side !== state.side || state.gameOver) return false;
+  // Released the same turn it was set: it gets its moves back.
+  if (u.reserveSet === state.turn && u.reserveMoves !== undefined) u.movesLeft = u.reserveMoves;
   delete u.reserveSet;
   delete u.reserveSpotted;
+  delete u.reserveMoves;
   return true;
 }
 

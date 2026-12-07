@@ -274,9 +274,8 @@ function loseStep(state: GameState, u: Unit, n = 1): void {
 
 // Moves the defender away from the attackers: one hex, or two if it has to pass through a friendly unit.
 // The new hex must be empty and not next to an attacker. Returns false if there is nowhere to go.
-function retreat(world: World, state: GameState, defender: Unit, attackers: Unit[]): boolean {
-  if (world.rules.unitTypes[defender.type].movement === 0) return false;
-  const zone = enemyZone(world, state, defender.side);
+function retreatOptions(world: World, state: GameState, defender: Unit, attackers: Unit[]): Hex[] {
+  if (world.rules.unitTypes[defender.type].movement === 0) return [];
   const mech = world.rules.unitTypes[defender.type].exploits;
   const canStep = (from: Hex, h: Hex) => {
     if (terrainAt(world, h).impassable) return false;
@@ -297,7 +296,13 @@ function retreat(world: World, state: GameState, defender: Unit, attackers: Unit
       options.push(h2);
     }
   }
+  return options;
+}
+
+function retreat(world: World, state: GameState, defender: Unit, attackers: Unit[]): boolean {
+  const options = retreatOptions(world, state, defender, attackers);
   if (!options.length) return false;
+  const zone = enemyZone(world, state, defender.side);
   const score = (h: Hex) =>
     (zone.has(hexKey(h)) ? -3 : 0) +
     (isSupplyEdge(world, defender.side, h) ? 2 : 0) +
@@ -429,7 +434,8 @@ function resolveCombatInner(world: World, state: GameState, attackers: Unit[], d
   const reserveHidden = !!reserve && known && !reserve.reserveSpotted;
   if (reserve && known) { delete reserve.reserveSet; delete reserve.reserveSpotted; }
   // A reserve that is itself attacked is committed to its own defence.
-  if (known && defender.reserveSet !== undefined && style !== 'probe') { delete defender.reserveSet; delete defender.reserveSpotted; }
+  const leftReserve = known && defender.reserveSet !== undefined && style !== 'probe';
+  if (leftReserve) { delete defender.reserveSet; delete defender.reserveSpotted; }
   const sfOrder = defender.defenceOrder === 'standFast' && canStandFast(defender);
   const full = preview.arms.tanks && preview.arms.infantry && preview.arms.support;
   // Conversion order: the probe table, then Stand fast, then no room to retreat.
@@ -448,6 +454,7 @@ function resolveCombatInner(world: World, state: GameState, attackers: Unit[], d
   } else if (sfOrder && full && raw !== standFastResult(raw)) {
     extra.push('full combined arms: its Stand fast order was ignored');
   }
+  if (leftReserve) extra.push(`${defender.name} leaves reserve to fight for its own hex`);
   const wasBroken = result === 'DB';
   let noRoom = false;
   // Known results: a reserve that joined takes the first step lost.
@@ -629,9 +636,23 @@ export const KNOWN_WORD: Record<CombatResult, string> = {
   AL: 'Thrown back', NE: 'Stalled', DR: 'Pushed back', DL: 'Holds with a loss', DLR: 'Pushed back with a loss', DL2: 'Holds, loses two steps', DB: 'Broken',
 };
 
+export const WIPED_OUT_WORD = 'Wiped out';
+
+// Steps the defender loses for a result, as resolveCombat applies it when no reserve joins: the result's own losses,
+// one more if it must retreat and has nowhere to go, and one more if it is shaken and driven back (a rout).
+export function defenderLossFor(world: World, state: GameState, defender: Unit, attackers: Unit[], r: CombatResult): number {
+  let loss = r === 'DL' || r === 'DLR' ? 1 : r === 'DL2' || r === 'DB' ? 2 : 0;
+  const retreats = r === 'DR' || r === 'DLR' || r === 'DB';
+  if (retreats && loss < defender.steps && !retreatOptions(world, state, defender, attackers).length) loss++;
+  if (retreats && loss < defender.steps && hasEffect(state, 'shaken', defender.id)) loss++;
+  return Math.min(loss, defender.steps);
+}
+
 export interface KnownForecast {
   result: CombatResult; // the one result for everything the viewer can see (Stand fast applied if it is known)
-  word: string; // KNOWN_WORD[result]
+  word: string; // KNOWN_WORD[result], or WIPED_OUT_WORD when the steps it loses destroy it
+  loss: number; // steps the defender loses, counting a shaken unit's rout and a blocked retreat
+  wipedOut: boolean; // loss >= the defender's steps
   outcome: AttackOutcome; // take the hex / hurt the defender / fail
   attack: number;
   defense: number;
@@ -701,11 +722,13 @@ export function knownForecast(world: World, attackers: Unit[], defender: Unit, s
     const r = sf(at(col - rMax, k.half));
     ifJoins = { result: r, word: KNOWN_WORD[r], outcome: outcomeOf(r, defender.steps) };
   }
-  const outcome = outcomeOf(result, defender.steps);
+  const loss = defenderLossFor(world, state, defender, attackers, result);
+  const wipedOut = !isFail(result) && loss >= defender.steps;
+  const outcome = wipedOut ? 'take' : outcomeOf(result, defender.steps);
   const chunks = preview.modifiers.filter((m) => m.shift !== 0 && m.kind !== 'cap')
     .sort((a, b) => Math.abs(b.shift) - Math.abs(a.shift) || Number(b.chosen) - Number(a.chosen)).slice(0, 3);
   return {
-    result, word: KNOWN_WORD[result], outcome, attack: preview.attack, defense: preview.defense, column: preview.column, columnLabel: preview.columnLabel,
+    result, word: wipedOut ? WIPED_OUT_WORD : KNOWN_WORD[result], loss, wipedOut, outcome, attack: preview.attack, defense: preview.defense, column: preview.column, columnLabel: preview.columnLabel,
     half: k.half, next, pursuit: k.pursuit,
     range: { worst, best: result, worstOutcome: outcomeOf(worst, defender.steps), bestOutcome: outcome },
     reserve: {
