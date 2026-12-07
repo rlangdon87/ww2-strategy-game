@@ -20,6 +20,19 @@ Before, every campaign played out the same way. Now each one tells a different s
 June 1940 or hold into 1941, Barbarossa can stall at the border or reach Leningrad, and Libya changes hands in
 about a third of games.
 
+## One card per side (politics step P3a, December 2026)
+
+Rob's choice: each season a side answers at most one card for all its powers, and history plays out for the rest.
+Every card due is on offer (`cardsOnOffer`, highest priority first, then the one whose window closes first). A card
+left alone waits while its window is open and plays its `default`, as history went, at its last chance: every season
+for a seasonal card, the `to` season for a dated one. Cards are played before the season's events, so a crisis card
+can head off the event it is about (measured: no change beyond noise).
+
+The computer draws the option it wants for each due card from the card's odds (once per campaign for a once-card, each
+season for a seasonal one) and answers the first card where that differs from the default. So a card now goes against
+history less often than its odds say when another card is due the same season: Plunder is picked in 33-36% of
+campaigns against odds of 45%. Mine the Leads is dealt in 74-77% of campaigns; Britain's gold runs out in 50%.
+
 ## Stalin's trust (politics step P2, December 2026)
 
 Stalin's trust in the pact is a fuse of three pips (`politics.trust` in `v2-start-1939.json`). It starts full. Each of
@@ -32,16 +45,16 @@ attacked instead of 50% (100% when worried and warned: the Warn Stalin flag, whi
 
 Tuning: with France's defeat as a burn too, or with on-time deliveries cancelling every burn, trust ran out before
 Barbarossa in 71% of campaigns or almost never. France's defeat is no longer a burn: it is not a German choice, and
-the fuse should be about the German player's trade-offs. Today the second year's Deliveries card is often crowded out
-by other German cards, so the fuse runs out in about 60% of campaigns. With one card per side (step P3), Deliveries
-is played every winter by default and the same rules give 34%, inside the target.
+the fuse should be about the German player's trade-offs. Before one card per side, the second year's Deliveries card
+was often crowded out by other German cards, so the fuse ran out in about 60% of campaigns. With one card per side
+(below), Deliveries plays every winter by default and the same rules give 34-37%, inside the target.
 
-| Measure (400 campaigns, seeds 1-400 / 401-800) | P1 | P2 | Target |
-| --- | --- | --- | --- |
-| Winner | Axis 37/37, Allies 44/42, draw 19/21 | Axis 36/35, Allies 44/43, draw 20/23 | each side 30-45% |
-| Trust when Germany attacks: 3 / 2 / 1 / 0 pips | | 16 / 7 / 20 / 57% and 15 / 7 / 16 / 62% | 0 pips in 20-50% (34% with P3's cards) |
-| Barbarossa in summer 1941 | 93% / 89% | 93% / 89% | over 85% |
-| Soviet regions taken (of 10); Moscow falls | 4.3; 13% | 4.2 / 4.3; 9% / 11% | about 5; Moscow holds |
+| Measure (400 campaigns, seeds 1-400 / 401-800) | P1 | P2 | P3a (one card per side) | Target |
+| --- | --- | --- | --- | --- |
+| Winner | Axis 37/37, Allies 44/42, draw 19/21 | Axis 36/35, Allies 44/43, draw 20/23 | Axis 38/38, Allies 42/43, draw 20/19 | each side 30-45% |
+| Trust when Germany attacks: 3 / 2 / 1 / 0 pips | | 16 / 7 / 20 / 57% and 15 / 7 / 16 / 62% | 17 / 21 / 29 / 34% and 15 / 19 / 30 / 37% | 0 pips in 20-50% |
+| Barbarossa in summer 1941 | 93% / 89% | 93% / 89% | 91% / 92% | over 85% |
+| Soviet regions taken (of 10); Moscow falls | 4.3; 13% | 4.2 / 4.3; 9% / 11% | 4.4 / 4.4; 12% / 9% | about 5; Moscow holds |
 
 Card duels with the fuse in (300 seeds): Deliveries 44%, Guarantee Romania 52%, Stand down or expand 45%.
 

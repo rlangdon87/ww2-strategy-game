@@ -67,12 +67,13 @@ class SeasonContext {
 
   run(orders: Orders): void {
     const { scenario } = this.world;
-    // Cards are dealt on the state the players saw when they wrote their orders, before this season's events.
+    // Cards are dealt and played on the state the players saw when they wrote their orders, before this season's
+    // events, so a crisis card can head off the event it is about.
     const offers = cardsOnOffer(this.world, this.state);
-    this.fireEvents();
-    this.report.events.push(...economySeasonStart(this.world, this.state));
     for (const side of ['axis', 'allies'] as Side[]) this.setMobilisation(side, orders[side]?.mobilisation);
     this.playCards(offers, orders);
+    this.fireEvents();
+    this.report.events.push(...economySeasonStart(this.world, this.state));
     this.collectIncome();
     this.report.events.push(...deployBuilds(this.state));
     for (const side of ['axis', 'allies'] as Side[]) this.spend(side, orders[side]);
