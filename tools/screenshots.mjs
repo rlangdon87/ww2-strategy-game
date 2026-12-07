@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 
 // require() so a globally installed Playwright works too (it honours NODE_PATH; import does not).
-const { chromium } = createRequire(import.meta.url)('playwright');
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
 
 const out = process.argv[2] || 'screenshots';
 const url = process.env.URL || 'http://localhost:4173/';
@@ -31,8 +31,10 @@ async function countWords(page, where) {
   }
 }
 
+// `viewport` is a size, or { device: 'iPhone 13' } to emulate a phone (touch, mobile viewport).
 async function session(name, viewport, steps) {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  const ctx = viewport.device ? await browser.newContext({ ...devices[viewport.device], deviceScaleFactor: 1 }) : null;
+  const page = ctx ? await ctx.newPage() : await browser.newPage({ viewport, deviceScaleFactor: 1 });
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   await page.goto(url, { waitUntil: 'networkidle' });
   await page.evaluate(() => localStorage.clear());
@@ -48,6 +50,7 @@ async function session(name, viewport, steps) {
     }
   }
   await page.close();
+  if (ctx) await ctx.close();
 }
 
 const click = (sel) => async (page) => { await page.click(sel, { timeout: 5000 }); };
@@ -122,6 +125,27 @@ await session('campaign', desktop, [
 await session('tablet', { width: 1024, height: 768 }, [
   ['01-start', async () => {}],
   ['02-map', async (page) => { await startBattle('sedan-1940', 'german')(page); await pickPlan(page); }],
+]);
+
+// Phone (fan feature S2): the map should keep at least 70% of the screen; panels open as a bottom sheet.
+await session('phone', { device: 'iPhone 13' }, [
+  ['01-start', async () => {}],
+  ['02-map', async (page) => { await startBattle('sedan-1940', 'german')(page); await pickPlan(page); }],
+  ['03-panels', async (page) => {
+    const x = page.locator('.sheet-x:visible');
+    if (await x.count()) await x.click({ timeout: 3000 });
+    await page.click('.panels-chip', { timeout: 5000 });
+  }],
+  ['04-move', async (page) => {
+    const x = page.locator('.sheet-x:visible');
+    if (await x.count()) await x.click({ timeout: 3000 });
+    await page.click('[data-action="next"]', { timeout: 5000 });
+    await page.locator('g.unit.mine').first().click({ timeout: 5000 });
+  }],
+  ['05-more', click('[data-action="more"]')],
+]);
+await session('phone-landscape', { device: 'iPhone 13 landscape' }, [
+  ['01-map', async (page) => { await startBattle('sedan-1940', 'german')(page); await pickPlan(page); }],
 ]);
 
 await browser.close();
