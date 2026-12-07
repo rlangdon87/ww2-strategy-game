@@ -304,15 +304,16 @@ function choosePlan(world: World, state: GameState): void {
   let best: { name: string; v: number } | null = null;
   // The opening plan says where the panzers aim first.
   const aim = planOf(world, state, 'german')?.aiTargets ?? [];
+  const aimUntil = planOf(world, state, 'german')?.aiAimUntil ?? 6;
   for (const p of world.scenario.places) {
     if (state.owners[hexKey(p.hex!)] === 'german') continue;
     // Places near forts don't tempt the panzers, unless the opening plan aims there (Sedan sits by the Maginot Line's end).
-    if (forts.some((f) => distance(f.hex, p.hex!) <= 3) && !(aim.includes(p.name) && state.turn <= 6)) continue;
-    const v = p.vp / (1 + distance(centre, p.hex!) / 5) * (failed.includes(p.name) ? 0.3 : 1) * (aim.includes(p.name) && state.turn <= 6 ? 3 : 1);
+    if (forts.some((f) => distance(f.hex, p.hex!) <= 3) && !(aim.includes(p.name) && state.turn <= aimUntil)) continue;
+    const v = p.vp / (1 + distance(centre, p.hex!) / 5) * (failed.includes(p.name) ? 0.3 : 1) * (aim.includes(p.name) && state.turn <= aimUntil ? 3 : 1);
     if (!best || v > best.v) best = { name: p.name, v };
   }
   // The opening plan's targets are taken in order: Sedan first, then on to the sea.
-  const next = state.turn <= 6 ? aim.find((n) => !held(n) && !failed.includes(n)) : undefined;
+  const next = state.turn <= aimUntil ? aim.find((n) => !held(n) && !failed.includes(n)) : undefined;
   if (next) best = { name: next, v: 99 };
   const bp = best ? world.scenario.places.find((x) => x.name === best!.name) : undefined;
   state.aiPlan = best ? { target: best.name, since: state.turn, dist: closeness(bp!.hex!), failed: failed.slice(-3) } : undefined;
