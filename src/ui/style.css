@@ -1448,3 +1448,22 @@ svg.map.mv-previewing > .supline, svg.map.mv-previewing > .supsrc, svg.map.mv-pr
 .pvr-tag rect { fill: #5b21b6; }
 .pvr-tag.stalled rect { fill: #6b7280; }
 .pvr-tag text { font-size: 2.2px; font-weight: 800; fill: #fff; text-anchor: middle; }
+
+/* ---------- round 11.15: the move that would have won (study.ts) ---------- */
+.study-card { margin: 10px 0 12px; padding: 10px 12px; border-radius: 10px; background: rgba(124, 58, 237, .12); border: 1px solid rgba(124, 58, 237, .45); }
+.study-card .card-h { margin-bottom: 4px; }
+.study-card p { margin: 4px 0 8px; }
+.study-short { font-size: 17px; font-weight: 800; }
+.study-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .12); overflow: hidden; margin: 6px 0 4px; }
+.study-bar i { display: block; height: 100%; background: #7c3aed; transition: width .3s; }
+.study-change { fill: none; stroke: #7c3aed; stroke-width: .9; }
+.study-change.not { stroke-dasharray: 1.6 1.1; opacity: .85; }
+.study-tag { font-weight: 800; text-anchor: middle; paint-order: stroke; stroke: rgba(255, 250, 238, .92); stroke-width: .55px; }
+.study-tag.chg { fill: #5b21b6; }
+.study-tag.plc { fill: #1f2937; }
+.study-move { stroke-linecap: round; opacity: .95; }
+.study-atk { text-anchor: middle; fill: #1f2937; paint-order: stroke; stroke: rgba(255, 250, 238, .9); stroke-width: .5px; }
+.study-reserve { fill: none; stroke: #5bc0eb; stroke-width: .7; stroke-dasharray: 1.4 1; }
+.study-place { fill: none; stroke-width: .8; opacity: .9; }
+.study-bar-ab .ab-sub b { color: #fff; }
+.actionbar.study-bar-ab .ab-sub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
