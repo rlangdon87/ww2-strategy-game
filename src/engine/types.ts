@@ -222,6 +222,9 @@ export type PlanEffect =
   | ({ kind: 'focusBonus'; side?: Side; shift: number } & Span)
   | ({ kind: 'freeze'; filter: UnitFilter; mayAttack?: boolean } & Span)
   | ({ kind: 'noAttack'; filter: UnitFilter } & Span)
+  // Units in the filter may not enter, or attack into, the hexes of `area`; with `bank`, only the hexes of the area on
+  // that place's side of that river (reached from it without crossing the river). E.g. no French units across the Meuse.
+  | ({ kind: 'keepOut'; filter: UnitFilter; area: Area; bank?: { river: string | string[]; of: string | Hex } } & Span)
   | ({ kind: 'moveBonus'; filter: UnitFilter; amount: number } & Span)
   | { kind: 'steps'; filter: UnitFilter; delta: number; max?: number }
   | { kind: 'arrival'; ids: string[]; delta: number }
@@ -341,7 +344,7 @@ export type Intent = 'bold' | 'cautious';
 export interface Arrow { id: string; side: Side; unitIds: string[]; target: Hex; intent: Intent; turn: number; stalled?: string }
 
 export interface Mod {
-  kind: 'orderCost' | 'freeOrder' | 'blockOrder' | 'cpBase' | 'columnShift' | 'focusBonus' | 'freeze' | 'noAttack' | 'moveBonus' | 'surrenderNeed' | 'surrenderBonus' | 'placeVp';
+  kind: 'orderCost' | 'freeOrder' | 'blockOrder' | 'cpBase' | 'columnShift' | 'focusBonus' | 'freeze' | 'noAttack' | 'keepOut' | 'moveBonus' | 'surrenderNeed' | 'surrenderBonus' | 'placeVp';
   side: Side;
   from: number;
   to: number;
@@ -353,6 +356,7 @@ export interface Mod {
   filter?: UnitFilter;
   defence?: boolean;
   mayAttack?: boolean;
+  hexes?: string[]; // keepOut: the hex keys units may not enter or attack into
 }
 
 export interface Surrender {

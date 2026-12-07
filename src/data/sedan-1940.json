@@ -1175,6 +1175,28 @@
    "mayAttack": true,
    "from": 1,
    "to": 2
+  },
+  {
+   "kind": "keepOut",
+   "filter": {
+    "side": "allied"
+   },
+   "area": {
+    "near": "Sedan",
+    "radius": 6
+   },
+   "bank": {
+    "river": [
+     "Meuse",
+     "Chiers"
+    ],
+    "of": [
+     24,
+     32
+    ]
+   },
+   "from": 1,
+   "to": 2
   }
  ],
  "whatIfs": [

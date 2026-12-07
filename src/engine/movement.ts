@@ -1,5 +1,5 @@
 import { type Hex, distance, hexKey, neighbors } from './hex';
-import { moveMod } from './plans';
+import { activeMods, keptOut, moveMod } from './plans';
 import type { GameState, Unit } from './types';
 import { suppliedHexes } from './supply';
 import { type World, enemyOf, enemyZone, liveUnits, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
@@ -15,7 +15,7 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
   if (state.phase === 'move' && rail && budget > 0 && budget === unitMaxMoves(world, unit, state)) {
     for (const key of suppliedHexes(world, state, unit.side)) {
       const hex = key.split(',').map(Number) as Hex;
-      if (!unitAt(state, hex) && !zone.has(key) && distance(unit.hex, hex) <= (rail.bonus ?? 99)) result.set(key, { hex, cost: budget });
+      if (!unitAt(state, hex) && !zone.has(key) && !keptOut(world, state, unit, hex) && distance(unit.hex, hex) <= (rail.bonus ?? 99)) result.set(key, { hex, cost: budget });
     }
     return result;
   }
@@ -29,6 +29,7 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
   const quick = !delayNations.includes(unit.nation ?? '') || !!unit.traits?.includes('radio');
   const breakout = ((state.phase === 'exploit' && !!mv.exploitZocBreakout) || (state.phase === 'move' && !!mv.moveZocBreakout && quick)) && !!world.rules.unitTypes[unit.type].armour;
   const zoneCount = breakout ? enemyZoneCount(world, state, unit.side) : undefined;
+  const keepOut = activeMods(state, 'keepOut').length > 0;
   const best = new Map<string, number>([[startKey, 0]]);
   const queue: { hex: Hex; cost: number; rivers: number }[] = [{ hex: unit.hex, cost: 0, rivers: 0 }];
 
@@ -46,6 +47,7 @@ export function reachableHexes(world: World, state: GameState, unit: Unit): Map<
       // Friendly units can be passed through, but a move can't end on one (one unit per hex).
       const t = terrainAt(world, next);
       if (t.impassable) continue;
+      if (keepOut && keptOut(world, state, unit, next)) continue;
       let stepCost = t.moveCost;
       const river = riverBetween(world, hex, next);
       if (river && unbridgedRiver(world, state, hex, next)) {
