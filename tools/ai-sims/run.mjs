@@ -5,6 +5,7 @@
 //
 // A config is comma-separated key=value pairs:
 //   scn=quick|campaign  combat=known|dice  diff=easy|normal|hard  cmdG=rundstedt|guderian  cmdA=gamelin|georges
+//   diffG=, diffA= (one side's level, over diff)
 //   allied=ai|static (static: the Allies hold a still line and hide reserves, like a careful person)  label=<name>
 // Defaults: scn=quick, combat=known, diff=hard. Every German plan meets every Allied plan, n games each.
 //   node tools/ai-sims/run.mjs 10 scn=quick scn=quick,combat=dice

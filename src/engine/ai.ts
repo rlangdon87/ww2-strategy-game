@@ -78,6 +78,8 @@ export const AI_TUNING = {
   cutCap: 8, // at most this much
   cutTries: 40, // hexes tried for that each phase
   decoys: 1, // Hard, known results: Allied decoys held still for each real reserve (at most 3)
+  tankGuard: 0, // a rigid commander's tanks, early on: how strongly they are drawn to guard our own cities (1 = like everyone else)
+  rigidAnyCity: false, // Gamelin's signature fires on any Allied city under threat (the first round 12 version), not just the known axis
   weakestBonus: 2, // how much a reserve prefers to back up our most threatened objective
   portsOnTheWay: true, // on the coast, the German drive takes the Channel ports on its way (round 12 AI)
   counterstroke: true,
@@ -340,10 +342,14 @@ function signatureBeforeOrders(world: World, state: GameState): void {
     }
   } else if (c.style === 'rigid' && side === 'allied') {
     // Gamelin, 17 May ("conquer or die"): once the breach is plain, every unit touching the enemy stands fast and
-    // Rail reserves is free this turn. Fires when the counter-plan starts, or when a German unit is within 2 hexes of an
-    // Allied city on the revealed axis.
+    // Rail reserves is free this turn. Fires when the counter-plan starts, or when the German plan is known and a German
+    // unit is within 2 hexes of an Allied city on its axis. (Not before: in the quick battle a trigger on any city sent
+    // the reserves by rail onto Montcornet on 15 May, two days before the order and long before the French saw the axis.)
     const enemies = liveUnits(state, 'german');
-    const breach = counterPlanOn(state) || world.scenario.places.some((p) => p.vp > 0 && state.owners[hexKey(p.hex!)] === 'allied' && enemies.some((e) => distance(e.hex, p.hex!) <= 2)) && state.turn >= 2;
+    const gp = state.planRevealed?.german ? planOf(world, state, 'german') : undefined;
+    const axis = new Set([...(gp?.aiTargets ?? []), ...((gp?.objective as { hold?: string[] } | undefined)?.hold ?? [])]);
+    const breach = counterPlanOn(state) || (AI_TUNING.rigidAnyCity ? world.scenario.places.some((p) => p.vp > 0 && state.owners[hexKey(p.hex!)] === 'allied' && enemies.some((e) => distance(e.hex, p.hex!) <= 2))
+      : world.scenario.places.some((p) => axis.has(p.name) && state.owners[hexKey(p.hex!)] === 'allied' && enemies.some((e) => distance(e.hex, p.hex!) <= 2))) && state.turn >= 2;
     if (breach) {
       let held = 0;
       for (const u of liveUnits(state, side)) {
@@ -1077,7 +1083,10 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
           const near = seen.filter((e) => distance(e.hex, g.hex) <= (type.exploits ? 7 : 5));
           if (near.length) {
             // Panzers on the drive leave guarding the cities behind them to the infantry, too.
-            const guard = driveAim ? AI_TUNING.driveGuard : 1;
+            // A rigid commander (Gamelin) keeps his tank reserves where they stand in the first turns, until the German
+            // axis is plain: they don't race off to garrison a town far behind the front (as the French reserves didn't
+            // reach Montcornet before Kempf on 16 May).
+            const guard = driveAim ? AI_TUNING.driveGuard : side === 'allied' && type.armour && state.turn < K.holdReserves && !counterPlanOn(state) ? AI_TUNING.tankGuard : 1;
             v += ((g.vp * 2 * style.caution * Math.min(near.length, 3)) / (1 + dist) + (dist === 0 ? g.vp * 3 : 0)) * guard;
             // Stand between the enemy and the objective.
             const ed = Math.min(...near.map((e) => distance(e.hex, g.hex)));
