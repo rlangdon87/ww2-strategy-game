@@ -79,18 +79,21 @@ export function renderTug(ui: UI, from: number, pulse: boolean): string {
   const me = viewer(game);
   const pa = tugPct(world, r.a), pg = tugPct(world, r.g), now = tugPct(world, sc.total);
   const pts = fmtPts(sc.total);
-  const win = me === 'german' ? `win at +${r.g}` : `win at ${fmtPts(r.a)} or less`;
-  return `<button class="goalbar tug${pulse ? ' pulse' : ''}" data-action="score" title="Score now ${pts} (${sc.grade}). Germany wins at +${r.g} or more, the Allies at ${fmtPts(r.a)} or less, after turn ${world.scenario.turns}. Click for the breakdown." data-budget="10" data-panel="tug">
-    <span class="tug-side" style="--side:${sideColor(world, 'allied')}">${sideName(world, 'allied')}</span>
+  // The notch marks the score you need: Germany at the right-hand zone's edge, the Allies at the left-hand one's.
+  const goal = me === 'german' ? r.g : r.a;
+  const notch = me === 'german' ? pg : pa;
+  const winWord = me === 'german' ? `win ≥ +${r.g}` : `win ≤ ${r.a === 0 ? '0' : fmtPts(r.a)}`;
+  const close = Math.abs(now - notch) < 16;
+  return `<button class="goalbar tug${pulse ? ' pulse' : ''}" data-action="score" title="Score now ${pts} (${sc.grade}). You need ${me === 'german' ? `+${goal} or more` : `${fmtPts(goal)} or less`} after turn ${world.scenario.turns}: Germany wins at +${r.g}, the Allies at ${fmtPts(r.a)}. Click for the breakdown." data-budget="10" data-panel="tug">
+    <span class="tug-side a" style="--side:${sideColor(world, 'allied')}">${sideName(world, 'allied')}</span>
     <span class="tug-track">
       <span class="tz a" style="width:${pa}%;--side:${sideColor(world, 'allied')}"></span>
       <span class="tz d" style="left:${pa}%;width:${pg - pa}%"></span>
       <span class="tz g" style="left:${pg}%;width:${100 - pg}%;--side:${sideColor(world, 'german')}"></span>
-      <span class="tug-mark" style="left:${from}%" data-to="${now}"></span>
+      <span class="tug-notch" style="left:${notch}%">${close ? '' : `<span class="tug-goal">${winWord}</span>`}</span>
+      <span class="tug-mark" style="left:${from}%" data-to="${now}"><span class="tug-now">${firstUse('tug', 'you')} ${pts}${close ? ` <span class="tug-goal-in">· ${winWord}</span>` : ''}</span></span>
     </span>
-    <span class="tug-side" style="--side:${sideColor(world, 'german')}">${sideName(world, 'german')}</span>
-    <span class="tug-cap">▲ ${firstUse('tug', 'you are here')} ${pts} · ${win}</span>
-    <span class="why">${ui.scoreOpen ? '▴' : '▾'}</span>
+    <span class="tug-side g" style="--side:${sideColor(world, 'german')}">${sideName(world, 'german')}</span>
   </button>`;
 }
 

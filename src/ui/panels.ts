@@ -228,21 +228,28 @@ export function renderTopBar(ui: UI): string {
   const from = Math.max(1, Math.min(game.turn - 1, turns - 5));
   const track = Array.from({ length: Math.min(6, turns) }, (_, i) => from + i).map((t) => {
     const cls = t === game.turn ? 'now' : t < game.turn ? 'past' : '';
-    const marks = `${arrivals.has(t) ? '<i class="mk own" title="Your reinforcements arrive"></i>' : ''}${enemyArrivals.has(t) ? '<i class="mk foe" title="Enemy reinforcements expected"></i>' : ''}`;
-    return `<span class="d ${cls}">${dateOf(world, t)}${marks}</span>`;
+    // Reinforcements: a small badge on the date, green + for yours, red ! for the enemy's.
+    const tip = [arrivals.has(t) ? 'your reinforcements arrive' : '', enemyArrivals.has(t) ? 'enemy reinforcements expected' : ''].filter(Boolean).join('; ');
+    const marks = `${arrivals.has(t) ? '<i class="mk own">+</i>' : ''}${enemyArrivals.has(t) ? '<i class="mk foe">!</i>' : ''}`;
+    return `<span class="d ${cls}${marks ? ' has-mk' : ''}"${tip ? ` title="${dateOf(world, t)}: ${tip}"` : ''}>${dateOf(world, t)}${marks ? `<span class="mks">${marks}</span>` : ''}</span>`;
   }).join('');
   const idx = PHASES.findIndex((p) => p.id === game.phase);
   const tug = noteTug(world, game);
+  // Three groups: where you are (battle, date, turn, step) on the left, the victory meter in the middle,
+  // and the tools (full screen, How to play, Menu) on the right.
   return `<header class="topbar">
-    <h1>${world.scenario.name}</h1>
-    <div class="track">${track}<span class="muted">· turn ${game.turn} of ${turns}</span></div>
-    <span class="phase-pill" title="${PHASES[idx].help}">${idx + 1}/4 ${PHASES[idx].label}</span>
-    <ol class="stepper">${PHASES.map((p, i) => `<li class="${i < idx ? 'done' : i === idx ? 'now' : ''}" title="${p.help}"><span>${i + 1}</span>${p.label}</li>`).join('')}</ol>
-    ${renderTug(ui, tug.from, tug.moved || tug.flipped)}
-    <button class="ghost" data-action="fullscreen" title="${document.fullscreenElement ? 'Leave full screen (Esc)' : 'Fill the whole screen'}">${document.fullscreenElement ? '⤡' : '⤢'}</button>
+    <div class="tb-left">
+      <h1>${world.scenario.name}</h1>
+      <div class="track">${track}<span class="turn-of">turn ${game.turn}/${turns}</span></div>
+      <span class="phase-pill" title="${PHASES[idx].help}">${idx + 1}/4 ${PHASES[idx].label}</span>
+      <ol class="stepper">${PHASES.map((p, i) => `<li class="${i < idx ? 'done' : i === idx ? 'now' : ''}" title="${p.help}"><span>${i + 1}</span>${p.label}</li>`).join('')}</ol>
+    </div>
+    <div class="tb-mid">${renderTug(ui, tug.from, tug.moved || tug.flipped)}</div>
+    <div class="tb-right">
+    <button class="ghost icon-btn" data-action="fullscreen" aria-label="${document.fullscreenElement ? 'Leave full screen' : 'Full screen'}" title="${document.fullscreenElement ? 'Leave full screen (Esc)' : 'Full screen'}">${ic(document.fullscreenElement ? 'shrink' : 'expand', 17)}</button>
     <button class="ghost howto-btn" data-action="howto">How to play</button>
     <div class="menu-wrap">
-      <button class="ghost" data-action="menu" aria-label="Menu">Menu</button>
+      <button class="ghost menu-btn ${ui.menu ? 'on' : ''}" data-action="menu" aria-label="Menu" aria-expanded="${ui.menu ? 'true' : 'false'}">${ic('menu', 16)}<span>Menu</span></button>
       ${ui.menu ? `<div class="menu">
         <button data-action="howto">How to play</button>
         <button data-action="log">${ui.log ? 'Hide' : 'Show'} battle log</button>
@@ -256,6 +263,7 @@ export function renderTopBar(ui: UI): string {
         <a class="menu-link" href="${feedbackUrl(ui)}" target="_blank" rel="noopener">Send feedback or report a bug</a>
         <button data-action="new" class="${ui.confirmNew ? 'danger' : ''}">${ui.confirmNew ? 'Click again to quit this game' : 'New game'}</button>
       </div>` : ''}
+    </div>
     </div>
   </header>`;
 }

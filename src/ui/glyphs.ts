@@ -36,6 +36,9 @@ export const GLYPH: Record<string, string> = {
   hand: '<path d="M8 21v-9.5L5.5 9a1.6 1.6 0 012.3-2.2L9 8V4.5a1.5 1.5 0 013 0V3.5a1.5 1.5 0 013 0v1a1.5 1.5 0 013 0V15a6 6 0 01-6 6z" fill="currentColor"/>',
   pip: '<path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="currentColor"/>',
   // A command-point pip guarded by a headquarters (small flag on it), and the same pip cracked when that HQ is lost.
+  expand: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  shrink: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>',
   boxSelect: '<rect x="3" y="3" width="15" height="15" rx="1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.2"/><path d="M13 12l8 3-3.4 1.3 2.6 3.4-1.6 1.2-2.6-3.4L14 20z" fill="currentColor"/>',
   hqPip: '<path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="currentColor"/><path d="M9.5 17V7.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M10 7.5h5.5l-1.4 2 1.4 2H10z" fill="#fff"/>',
   crackedPip: '<path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12.5 3l-2.5 6 3.5 3-3 4.5 1 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
