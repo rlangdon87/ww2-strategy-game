@@ -5,11 +5,17 @@
 //   npx vite-node tools/v2/sims.ts -- --rules '{"combat":{"noise":0.6}}' --scenario '{"initiative":"axis"}'
 //   npx vite-node tools/v2/sims.ts -- --trace 7          one campaign, season by season
 //   npx vite-node tools/v2/sims.ts -- --json out.json    also save the per-campaign rows
+//   npx vite-node tools/v2/sims.ts -- --battles dice     fight theatre Majors with the old dice instead of the tables
 //
 // --rules and --scenario are JSON patches deep-merged over src/v2/data/*.json (arrays are replaced),
 // so a value can be tried without editing the files. Campaigns take a few milliseconds each.
+//
+// By default a Major offensive into a theatre (France 1940) is auto-resolved from the outcome tables that computer-
+// played battles built (src/v2/data/battle-outcomes-*.json), as the real game will; `--battles dice` uses the dice.
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { planNeutralOrders, planOrders } from '../../src/v2/ai';
+import { autoResolve, outcomeTables } from '../../src/v2/bridge/outcomes';
 import { seasonOf } from '../../src/v2/calendar';
 import { loadMap, type RegionDataFile } from '../../src/v2/map';
 import { defaultRules, type Rules } from '../../src/v2/rules';
@@ -39,9 +45,19 @@ function arg(name: string): string | undefined {
 const mapData = JSON.parse(readFileSync(new URL('../../src/data/europe-regions.json', import.meta.url), 'utf8')) as RegionDataFile;
 const rules = merge<Rules>(defaultRules, JSON.parse(arg('rules') ?? '{}'));
 const scenario = merge<Scenario>(start1939, JSON.parse(arg('scenario') ?? '{}'));
-const world: World = { map: loadMap(mapData), rules, scenario };
+const battles = arg('battles') ?? 'table';
+const world: World = { map: loadMap(mapData), rules, scenario, battle: battles === 'table' ? autoResolve() : undefined };
+
+if (battles === 'table') {
+  const sha = (file: string) => createHash('sha256').update(readFileSync(new URL(`../../${file}`, import.meta.url))).digest('hex').slice(0, 12);
+  for (const t of Object.values(outcomeTables)) {
+    const stale = sha('src/data/rules.json') !== t.builtFrom.rules || sha(`src/data/${t.theatre}.json`) !== t.builtFrom.scenario;
+    if (stale) console.log(`(warning: the ${t.theatre} outcome table was built ${t.builtFrom.date} from older battle rules or scenario; rebuild it, see BALANCE.md)`);
+  }
+}
 
 /** Regions that count as "how far into the Soviet Union": its 1939 lands plus what it took under the pact. */
+const FRANCE_THEATRE = new Set(['netherlands', 'belgium', 'luxembourg', 'france_north', 'france_east', 'paris']);
 const SOVIET = world.map.regionIds.filter((id) => world.map.regions[id].nation === 'ussr' || id === 'east_poland' || id === 'baltic_states');
 
 interface Row {
@@ -58,6 +74,7 @@ interface Row {
   moscow: boolean;
   leningrad: boolean;
   lowCountries: number | null;
+  franceBattles: string[];
   balkansAxis: number;
   egyptLost: boolean;
   libyaLost: boolean;
@@ -69,7 +86,7 @@ function play(seed: number, trace = false): Row {
   let s: CampaignState = initialState(world.map, scenario, rules, seed);
   const row: Row = {
     seed, winner: '', reason: '', margin: 0, turns: 0, franceFalls: null, italyJoins: null, barbarossa: null,
-    sovietLost: 0, sovietLostPeak: 0, moscow: false, leningrad: false, lowCountries: null, balkansAxis: 0,
+    sovietLost: 0, sovietLostPeak: 0, moscow: false, leningrad: false, lowCountries: null, franceBattles: [], balkansAxis: 0,
     egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [],
   };
   const sovietLost = (st: CampaignState) => SOVIET.filter((r) => regionSide(st, r) === 'axis').length;
@@ -80,6 +97,9 @@ function play(seed: number, trace = false): Row {
     if (row.italyJoins === null && s.nations.italy.alignment === 'axis') row.italyJoins = turn;
     if (row.barbarossa === null && s.nations.ussr.alignment === 'allies') row.barbarossa = turn;
     if (row.lowCountries === null && ['belgium', 'netherlands'].every((r) => regionSide(s, r) === 'axis')) row.lowCountries = turn;
+    for (const b of s.reports[s.reports.length - 1].battles) {
+      if (b.major && b.attacker === 'germany' && FRANCE_THEATRE.has(b.target)) row.franceBattles.push(`${seasonOf(turn).label} ${b.band}`);
+    }
     row.sovietLostPeak = Math.max(row.sovietLostPeak, sovietLost(s));
     row.axisIndustry.push(industryOfSide(s, world.map, 'axis'));
     if (trace) printSeason(s);
@@ -134,6 +154,15 @@ function histogram(rows: Row[], key: (r: Row) => number | null): string {
   return order.filter((o) => counts.has(o)).map((o) => `${o} ${pct(counts.get(o)!, rows.length)}`).join(', ');
 }
 
+function firstBattles(rows: Row[]): string {
+  const counts = new Map<string, number>();
+  for (const r of rows) {
+    const band = r.franceBattles[0]?.split(' ').pop() ?? 'none';
+    counts.set(band, (counts.get(band) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pct(v, rows.length)}`).join(', ');
+}
+
 function summary(rows: Row[]): string {
   const n = rows.length;
   const count = (f: (r: Row) => boolean) => rows.filter(f).length;
@@ -144,7 +173,7 @@ function summary(rows: Row[]): string {
   const curve = Array.from({ length: rules.campaign.turns }, (_, t) => Math.round(avg(rows.filter((r) => r.axisIndustry.length > t).map((r) => r.axisIndustry[t]))));
   const barb = rows.filter((r) => r.barbarossa !== null);
   return [
-    `${n} AI-vs-AI campaigns`,
+    `${n} AI-vs-AI campaigns (theatre battles: ${battles === 'table' ? 'outcome tables' : 'dice'})`,
     `Winner: Axis ${pct(count((r) => r.winner === 'axis'), n)}, Allies ${pct(count((r) => r.winner === 'allies'), n)}, draw ${pct(count((r) => r.winner === 'draw'), n)}`,
     `How: ${[...reasons].sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${pct(v, n)}`).join('; ')}`,
     `Axis industry minus history at the end: median ${q(0.5)}, middle half ${q(0.25)} to ${q(0.75)}, range ${margins[0]} to ${margins[n - 1]}`,
@@ -152,6 +181,7 @@ function summary(rows: Row[]): string {
     `France falls: ${histogram(rows, (r) => r.franceFalls)}`,
     `France holds out past summer 1940: ${pct(count((r) => r.franceFalls === null || r.franceFalls > 4), n)}; into 1941 (past autumn 1940): ${pct(count((r) => r.franceFalls === null || r.franceFalls > 5), n)}`,
     `Low Countries both taken: ${histogram(rows, (r) => r.lowCountries)}`,
+    `German Major offensives in the west: average ${avg(rows.map((r) => r.franceBattles.length)).toFixed(1)} per campaign; first one ${firstBattles(rows)}`,
     `Italy joins the Axis: ${histogram(rows, (r) => r.italyJoins)}`,
     `USSR at war: ${histogram(rows, (r) => r.barbarossa)}`,
     `Soviet regions in Axis hands at the end (of ${SOVIET.length}), when at war: average ${avg(barb.map((r) => r.sovietLost)).toFixed(1)}, peak average ${avg(barb.map((r) => r.sovietLostPeak)).toFixed(1)}; `

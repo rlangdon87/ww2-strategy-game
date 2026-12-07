@@ -1,7 +1,7 @@
 # v2 balance report
 
 How the grand-strategy campaign plays when the computer runs both sides, and what was tuned to get there.
-Run it yourself: `npx vite-node tools/v2/sims.ts -- --n 400` (about 20 seconds). Try a value without editing
+Run it yourself: `npx vite-node tools/v2/sims.ts -- --n 400` (about 20 seconds; `-- --battles dice` for the old dice). Try a value without editing
 files: `-- --rules '{"combat":{"noise":0.5}}'`. Watch one campaign season by season: `-- --trace 7 --armies`.
 
 ## Where it stands (400 campaigns, December 2026)
@@ -19,6 +19,40 @@ files: `-- --rules '{"combat":{"noise":0.5}}'`. Watch one campaign season by sea
 Before, every campaign played out the same way. Now each one tells a different story: France can collapse in
 June 1940 or hold into 1941, Barbarossa can stall at the border or reach Leningrad, and Libya changes hands in
 about a third of games.
+
+## The France offensive from the outcome table (December 2026)
+
+Germany's Major offensives into France and the Low Countries are now auto-resolved from a table of real
+computer-played Battle of France games, instead of the dice (`src/v2/data/battle-outcomes-france.json`,
+4,050 battles: 135 starting situations x 30). Same 400 campaigns, dice against table:
+
+| Measure | Dice | Outcome table |
+| --- | --- | --- |
+| Winner | Axis 32%, Allies 36%, draw 32% | Axis 34%, Allies 41%, draw 25% |
+| France falls in spring 1940 (the battle season, as in history) | 1% | 30% |
+| France falls by the end of 1940 | 84% | 86% |
+| First German offensive in the west | German win 57%, loss 30% | German win 44%, loss 43% (decisive 19%) |
+| Axis Industry against real Dec 1941 (median) | 0 | -1 (middle half -9 to +3) |
+
+The war now can end in France in the first spring, as it did, or bog down into a second try. When the first
+offensive fails, Germany's second try wins in about 6 campaigns in 10, mostly in summer or autumn 1940.
+
+What the table says about the battle itself (computer Germany on normal against computer Allies on easy, the
+levels that come closest to history):
+
+- At historical strength with the Low Countries still neutral, Germany wins 46% and France asks for terms in 43%.
+  With half again as many troops (1.45x) Germany wins 75%; at 0.7x, 16%.
+- French will matters: low will (3) gives an armistice in 54% of battles, high will (7) in 36%.
+- Air power, which adds one order a turn to a side, makes no visible difference. The battle's computer does not
+  seem to gain from extra orders; worth a look in the engine's AI before air means something here.
+- If the Low Countries already fell in an earlier season, Germany never wins decisively: the battle's score only
+  counts places taken during the battle. A fix is to lower the score lines by the Low Countries' points; it needs a
+  table rebuild.
+
+Rebuilding the table: change `tools/v2/battle-table.json` (bump `run` to rebuild with no other change) and push, or
+run the "v2 battle outcome table" workflow by hand. It takes about 45 minutes on 12 GitHub machines. Then
+`node tools/v2/fetch-table.mjs <run id> src/v2/data/battle-outcomes-france.json`. The sims print a warning when the
+battle rules or France scenario changed since the table was built. Rebuild after any engine AI or rules change.
 
 ## What was wrong
 
@@ -72,8 +106,8 @@ Computer opponent (`src/v2/ai.ts`, knobs under `ai` in the rules file):
 
 ## Known gaps
 
-- Combat is still the placeholder auto-resolve. The battle bridge will replace the France 1940 result with
-  the outcome spread of the real Battle of France.
+- Combat outside France 1940 is still the placeholder auto-resolve; other theatres get their own battle and
+  table later. A repeat France battle still starts the Germans at the 1940 border.
 - No invasions across the sea, so Britain cannot fall to Sea Lion and Norway cannot be reached; Britain makes
   peace in about 1% of campaigns, through lost battles.
 - The Soviet computer piles new armies into Moscow and sometimes leaves Kiev thin.

@@ -1,12 +1,12 @@
 // Plays a theatre's zoom-in battle headless (computer against computer) and turns the result into campaign terms.
-// Uses only the battle engine's public functions: makeWorld, newGame, playOut, score.
+// Uses only the battle engine's public functions: makeWorld, newGame, runAiTurn (as playOut does), score.
 // Design: https://claude.ai/artifact/F9nW9hVD3u6QqL1NSzqSe9
 import rulesJson from '../../data/rules.json';
 import france1940 from '../../data/france-1940.json';
 import france1940Map from '../../data/france-1940-map.json';
 import franceHexRegions from '../../data/france-hex-regions.json';
-import { playOut } from '../../engine/ai';
-import { newGame } from '../../engine/game';
+import { runAiTurn } from '../../engine/ai';
+import { newGame, score } from '../../engine/game';
 import type { GameState as BattleState, MapData, Rules as BattleRules, Scenario as BattleScenario } from '../../engine/types';
 import { makeWorld, type World as BattleWorld } from '../../engine/world';
 import type { BattleResolver, World } from '../season';
@@ -53,15 +53,31 @@ export function finishBattle(world: World, state: CampaignState, th: Theatre, re
   return readBattle(world, state, th, req, setup, bw, bs, battleTemplates[th.battle].hexRegions, source);
 }
 
-/** Plays the whole battle computer against computer. A France campaign battle takes about 14 seconds. */
-export function playBattle(world: World, state: CampaignState, th: Theatre, req: BattleRequest, difficulty: 'easy' | 'normal' | 'hard' = 'normal'): PlayedBattle {
+type Level = 'easy' | 'normal' | 'hard';
+
+/**
+ * Plays a battle to the end with the computer on both sides, each at its own level (like the engine's playOut, which
+ * uses one level for both). Returns the score after `earlyTurn` turns (or at the end, if it ends sooner): it ties a
+ * full battle to the quick Sedan battle, which covers about its first five turns.
+ */
+export function playComputer(bw: BattleWorld, bs: BattleState, levels: Record<'german' | 'allied', Level>, earlyTurn = 5): { early: number } {
+  let early: number | undefined;
+  for (let guard = 0; !bs.gameOver && guard < 400; guard++) {
+    runAiTurn(bw, bs, levels[bs.side]);
+    if (early === undefined && bs.turn > earlyTurn) early = score(bw, bs).total;
+  }
+  return { early: early ?? score(bw, bs).total };
+}
+
+/** Plays the whole battle computer against computer, at the theatre's levels. A France battle takes about 15 seconds. */
+export function playBattle(world: World, state: CampaignState, th: Theatre, req: BattleRequest, levels: Record<'german' | 'allied', Level> = th.computer): PlayedBattle {
   const { setup, world: bw, state: bs } = startBattle(world, state, th, req);
-  playOut(bw, bs, difficulty);
+  playComputer(bw, bs, levels);
   return { setup, world: bw, state: bs, outcome: finishBattle(world, state, th, req, setup, bw, bs, 'computer') };
 }
 
 export interface ComputerBattleOptions {
-  difficulty?: 'easy' | 'normal' | 'hard';
+  levels?: Record<'german' | 'allied', Level>;
   theatres?: Theatre[];
   /** Called after each battle, e.g. to print it. */
   onBattle?: (played: PlayedBattle, state: CampaignState, req: BattleRequest) => void;
@@ -72,7 +88,7 @@ export function computerBattles(opts: ComputerBattleOptions = {}): BattleResolve
   return (world, state, req) => {
     const th = theatreFor(state, req, opts.theatres ?? allTheatres);
     if (!th) return null;
-    const played = playBattle(world, state, th, req, opts.difficulty);
+    const played = playBattle(world, state, th, req, opts.levels ?? th.computer);
     opts.onBattle?.(played, state, req);
     return played.outcome;
   };
