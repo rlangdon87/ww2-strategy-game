@@ -1,5 +1,5 @@
 # AI lane sims batch (see .github/workflows/ai-sims.yml). One batch per line: <games per plan pairing> <config> ...
-# New baselines on main after PR 83 (AI) and PR 86 (supply through captured ground), and which level pairing is closest to 1940
-# (path to 10: Abbeville ~T4, Dunkirk ~T9 in the historical plans).
-8 scn=campaign scn=campaign,diff=normal scn=campaign,diffG=normal,diffA=easy scn=campaign,diffG=hard,diffA=easy scn=campaign,diffG=hard,diffA=normal scn=campaign,cmdA=georges scn=campaign,diffG=normal,diffA=easy,tune=tankGuard:1;rigidAnyCity:true,label=campaign-Gn-Ae-pr77
-10 scn=quick scn=quick,diff=normal scn=quick,diffG=normal,diffA=easy scn=quick,cmdA=georges scn=quick,allied=static
+# Gamelin's "conquer or die" from turn 3 on any threatened city (default) vs only on the known axis (rigidAnyCityTurn:99, PR 83),
+# and the pocket search off (cutValue:0). Hard, and the wider-war lane's pairing (German Normal, Allied Easy).
+8 scn=campaign scn=campaign,tune=rigidAnyCityTurn:99,label=campaign-axis-only scn=campaign,tune=cutValue:0,label=campaign-nocut scn=campaign,diffG=normal,diffA=easy scn=campaign,diffG=normal,diffA=easy,tune=rigidAnyCityTurn:99,label=Gn-Ae-axis-only scn=campaign,diffG=normal,diffA=easy,tune=cutValue:0,label=Gn-Ae-nocut
+10 scn=quick scn=quick,tune=rigidAnyCityTurn:99,label=quick-axis-only scn=quick,tune=cutValue:0,label=quick-nocut

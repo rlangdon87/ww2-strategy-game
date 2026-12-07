@@ -12,7 +12,7 @@ import { availableInitiatives, initiativeTargets, orderCost, playInitiative, pon
 import { reachableHexes, unitMaxMoves } from './movement';
 import { streamSeed } from './rng';
 import { suppliedHexes } from './supply';
-import type { CombatResult, GameState, ScriptStep, ScriptTarget, Side, Unit } from './types';
+import type { CombatResult, GameState, Place, ScriptStep, ScriptTarget, Side, Unit } from './types';
 import { canPrepare, canRegainStep, canStandFast, delayedAttacker, hasFirePlan, hasTrait, markPreparing, preparedBy, traitsKnown, tr, wears } from './tactics';
 import { type World, enemyOf, hasEffect, liveUnits, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
@@ -79,7 +79,7 @@ export const AI_TUNING = {
   cutTries: 40, // hexes tried for that each phase
   decoys: 1, // Hard, known results: Allied decoys held still for each real reserve (at most 3)
   tankGuard: 0, // a rigid commander's tanks, early on: how strongly they are drawn to guard our own cities (1 = like everyone else)
-  rigidAnyCity: false, // Gamelin's signature fires on any Allied city under threat (the first round 12 version), not just the known axis
+  rigidAnyCityTurn: 3, // from this turn Gamelin's signature fires when any Allied city is threatened, axis known or not (2 = PR 77, 99 = PR 83)
   weakestBonus: 2, // how much a reserve prefers to back up our most threatened objective
   portsOnTheWay: true, // on the coast, the German drive takes the Channel ports on its way (round 12 AI)
   counterstroke: true,
@@ -342,14 +342,17 @@ function signatureBeforeOrders(world: World, state: GameState): void {
     }
   } else if (c.style === 'rigid' && side === 'allied') {
     // Gamelin, 17 May ("conquer or die"): once the breach is plain, every unit touching the enemy stands fast and
-    // Rail reserves is free this turn. Fires when the counter-plan starts, or when the German plan is known and a German
-    // unit is within 2 hexes of an Allied city on its axis. (Not before: in the quick battle a trigger on any city sent
-    // the reserves by rail onto Montcornet on 15 May, two days before the order and long before the French saw the axis.)
+    // Rail reserves is free this turn. Fires when the counter-plan starts; from turn 2 when the German plan is known and
+    // a German unit is within 2 hexes of an Allied city on its axis; and from turn 3 (16-18 May in the campaign) when a
+    // German unit nears any Allied city. (A trigger on any city from turn 2 sent the quick battle's reserves by rail onto
+    // Montcornet on 15 May, two days before the order and long before the French saw the axis.)
     const enemies = liveUnits(state, 'german');
     const gp = state.planRevealed?.german ? planOf(world, state, 'german') : undefined;
     const axis = new Set([...(gp?.aiTargets ?? []), ...((gp?.objective as { hold?: string[] } | undefined)?.hold ?? [])]);
-    const breach = counterPlanOn(state) || (AI_TUNING.rigidAnyCity ? world.scenario.places.some((p) => p.vp > 0 && state.owners[hexKey(p.hex!)] === 'allied' && enemies.some((e) => distance(e.hex, p.hex!) <= 2))
-      : world.scenario.places.some((p) => axis.has(p.name) && state.owners[hexKey(p.hex!)] === 'allied' && enemies.some((e) => distance(e.hex, p.hex!) <= 2))) && state.turn >= 2;
+    const threatened = (p: Place) => p.vp > 0 && state.owners[hexKey(p.hex!)] === 'allied' && enemies.some((e) => distance(e.hex, p.hex!) <= 2);
+    const breach = counterPlanOn(state)
+      || (state.turn >= 2 && world.scenario.places.some((p) => axis.has(p.name) && threatened(p)))
+      || (state.turn >= AI_TUNING.rigidAnyCityTurn && world.scenario.places.some(threatened));
     if (breach) {
       let held = 0;
       for (const u of liveUnits(state, side)) {
@@ -825,12 +828,24 @@ function cutMap(world: World, state: GameState): Map<string, number> {
     }
   }
   const tries = [...cand.values()].sort((a, b) => b.depth - a.depth).slice(0, AI_TUNING.cutTries);
-  for (const { hex } of tries) {
-    const ghost = { ...inNow[0], id: '__cut', side: 'german' as Side, hex, steps: 1, onMap: true };
-    const sup = suppliedHexes(world, { ...state, units: [...state.units, ghost] }, 'allied');
-    const cut = inNow.filter((u) => !sup.has(hexKey(u.hex))).reduce((t, u) => t + u.steps, 0);
-    if (cut) out.set(hexKey(hex), cut);
-  }
+  // Ghost German units on a group of hexes: the Allied units that group would cut off. Blocking more hexes can only
+  // cut more, so a group that cuts nobody clears all its hexes with one supply trace, and only groups that cut
+  // someone are split further (one trace per hex used to be most of the computer's campaign turn).
+  const cutBy = (group: { hex: Hex }[]) => {
+    const ghosts = group.map(({ hex }, i) => ({ ...inNow[0], id: `__cut${i}`, side: 'german' as Side, hex, steps: 1, onMap: true }));
+    const sup = suppliedHexes(world, { ...state, units: [...state.units, ...ghosts] }, 'allied');
+    return inNow.filter((u) => !sup.has(hexKey(u.hex)));
+  };
+  const split = (group: { hex: Hex }[]): void => {
+    if (!group.length) return;
+    const cut = cutBy(group);
+    if (!cut.length) return;
+    if (group.length === 1) { out.set(hexKey(group[0].hex), cut.reduce((t, u) => t + u.steps, 0)); return; }
+    const mid = group.length >> 1;
+    split(group.slice(0, mid));
+    split(group.slice(mid));
+  };
+  split(tries);
   return out;
 }
 
