@@ -26,8 +26,17 @@ describe('what it takes to win (round 13: the pace projection misled a newcomer)
     const need = marks(sedan, g).germanVictoryAt - score(sedan, g).total;
     expect(n.gap).toBe(need);
     expect(n.text).toMatch(new RegExp(`^Need \\+${need} in 5 turns: `));
-    expect(n.text).toMatch(/Sedan \+\d/); // the nearest objective first
-    expect(n.text).toMatch(/or destroy \d+ more enemy steps\.$/);
+    expect(n.text).toMatch(/: take [A-Z][a-z]+ \+\d/); // places in reach first
+    expect(n.text).toMatch(/destroy \d+ more enemy steps?( \(or \d+ alone\))?\.$/);
+  });
+
+  it('adds up: when the places fall short, the steps make up the rest instead of reading as a choice', () => {
+    const g = game(sedan, 'german');
+    const n = needToDo(sedan, g, 'german')!;
+    const m = n.text.match(/: take (.*?)(, or|, and) destroy (\d+)/);
+    expect(m).toBeTruthy();
+    const sum = [...m![1].matchAll(/\+(\d+)/g)].reduce((t, x) => t + Number(x[1]), 0);
+    if (sum < n.gap) expect(m![2]).toBe(', and'); else expect(m![2]).toBe(', or');
   });
 
   it('says so when the score already wins, without promising anything', () => {

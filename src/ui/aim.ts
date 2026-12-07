@@ -3,7 +3,7 @@
 // Hover or tap any of them and the map lights up (focus.ts). The victory tug meter replaces the score sentence.
 import { capSteps, score, stepPoints, tempoInReach } from '../engine/game';
 import { distance, hexKey } from '../engine/hex';
-import { planOf } from '../engine/plans';
+import { moveMod, planOf } from '../engine/plans';
 import { type World, enemyOf, liveUnits } from '../engine/world';
 import type { GameState, Side } from '../engine/types';
 import { type UI, dateOf, sideColor, sideName, marks, marksNote, viewer, visibleIds } from './core';
@@ -182,24 +182,44 @@ export function needToDo(world: World, game: GameState, me: Side): { gap: number
   const gap = ger ? need - now : now - need;
   if (gap <= 0) return { gap, text: ger ? `Enough to win now (${fmtPts(now)}, need +${need}): hold on to it to the end.` : `Winning now: keep Germany at ${fmtPts(need)} or less to the end.` };
   const left = Math.max(1, world.scenario.turns - game.turn + 1);
-  const mine = liveUnits(game, me).filter((u) => { const t = world.rules.unitTypes[u.type]; return t.attackPerStep > 0 && t.movement > 0 && !t.hq; });
-  const near = (h: [number, number]) => Math.min(99, ...mine.map((u) => distance(u.hex, h)));
+  // Units that can go and take places this turn (not ones the opening holds in place, like Army Group C at Metz).
+  const mine = liveUnits(game, me).filter((u) => { const t = world.rules.unitTypes[u.type]; return t.attackPerStep > 0 && t.movement > 0 && !t.hq && !moveMod(world, game, u).frozen; });
+  // Turns away for the fastest unit (a panzer corps 10 hexes off is nearer than a foot corps 4 hexes off).
+  const near = (h: [number, number]) => Math.min(99, ...mine.map((u) => Math.ceil(distance(u.hex, h) / Math.max(1, world.rules.unitTypes[u.type].movement))));
+  const goals = new Set(((planOf(world, game, me) as { goals?: { place?: string | null }[] } | undefined)?.goals ?? []).map((x) => x.place).filter(Boolean));
+  // Worth = points per turn away, a plan goal counting half again: near and rich first, the plan's places ahead.
   const places = world.scenario.places.filter((p) => p.hex && game.owners[hexKey(p.hex)] !== me)
     .map((p) => ({ name: p.name, d: near(p.hex!), v: p.vp + (ger && p.early && game.turn <= p.early.by && !game.early?.includes(p.name) ? p.early.vp : 0) }))
-    .filter((p) => p.v > 0 && p.d <= 12).sort((a, b) => a.d - b.d || b.v - a.v);
+    .filter((p) => p.v > 0 && p.d <= Math.min(left, 3)) // the next three turns: what to do now, not the whole war
+    .map((p) => ({ ...p, w: (p.v / (p.d + 1)) * (goals.has(p.name) ? 1.5 : 1) }))
+    .sort((a, b) => b.w - a.w || a.d - b.d);
   const pick: typeof places = [];
   for (const p of places) { if (pick.reduce((t, x) => t + x.v, 0) >= gap || pick.length >= 3) break; pick.push(p); }
-  // Enemy steps to destroy for the whole gap (full points up to the cap, then half).
-  const lost = { ...game.stepsLost };
-  const pts = () => (ger ? stepPoints(world, { ...game, stepsLost: lost } as GameState) : capSteps(world, lost.german));
-  const base = pts();
-  let k = 0;
-  while (k < 16 && pts() - base < gap) { k++; if (ger) lost.allied++; else lost.german++; }
-  const hits = pts() - base >= gap ? k : 0;
+  pick.sort((a, b) => a.d - b.d || b.v - a.v);
+  // Enemy steps to destroy for a share of the gap (full points up to the cap, then half); 0 = out of reach.
+  const stepsFor = (want: number) => {
+    const lost = { ...game.stepsLost };
+    const pts = () => (ger ? stepPoints(world, { ...game, stepsLost: lost } as GameState) : capSteps(world, lost.german));
+    const base = pts();
+    let k = 0;
+    while (k < 16 && pts() - base < want) { k++; if (ger) lost.allied++; else lost.german++; }
+    return pts() - base >= want ? k : 0;
+  };
+  const steps = (k: number) => `${k} more enemy step${k > 1 ? 's' : ''}`;
+  const hits = stepsFor(gap);
   const routes = pick.map((p) => `${p.name} ${fmtPts(ger ? p.v : -p.v)}`);
-  const kill = hits ? `destroy ${hits} more enemy step${hits > 1 ? 's' : ''}` : '';
-  const list = routes.length && kill ? `${routes.join(', ')}, or ${kill}` : routes.join(', ') || kill || 'take cities and destroy enemy units';
-  return { gap, text: `Need ${ger ? '+' : '−'}${gap} in ${left} turn${left > 1 ? 's' : ''}: ${ger ? '' : routes.length ? 'retake ' : ''}${list}.` };
+  const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
+  const short = gap - pick.reduce((t, x) => t + x.v, 0);
+  const take = `${ger ? 'take' : 'retake'} ${and(routes)}`;
+  let list: string;
+  if (!routes.length) list = hits ? `destroy ${steps(hits)}` : 'take cities and destroy enemy units';
+  else if (short <= 0) list = hits ? `${take}, or destroy ${steps(hits)}` : take;
+  else {
+    // The places alone fall short: say what makes up the rest, so the list never reads as alternatives.
+    const rest = stepsFor(short);
+    list = rest ? `${take}, and destroy ${steps(rest)}${hits ? ` (or ${hits} alone)` : ''}` : `${take}, and destroy enemy units`;
+  }
+  return { gap, text: `Need ${ger ? '+' : '−'}${gap} in ${left} turn${left > 1 ? 's' : ''}: ${list}.` };
 }
 
 // The to-do in words, for the Since card, the score and the goal panels (the name stays for its callers).
