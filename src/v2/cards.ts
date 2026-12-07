@@ -24,6 +24,8 @@ export type CardEffect =
   }
   | { kind: 'event'; id: string; chance: number; delay: number; text: string; if?: EventCondition; then: CampaignEvent['then'] }
   | { kind: 'gold'; nation: string; amount: number }
+  | { kind: 'fleetLosses'; nation: string; share: number }
+  | { kind: 'noMajor'; nation: string; why: string }
   | { kind: 'evacuate'; nation: string; regions: number; share: number; leftBehind: number }
   | { kind: 'occupation'; of: string; share: number; step: number; min: number; max: number };
 
@@ -131,6 +133,14 @@ function applyEffect(world: World, state: CampaignState, eco: EconomyState, card
     } else {
       (eco.pending ??= []).push({ id: e.id, card: card.id, turn: state.turn + e.delay, chance: e.chance, text: e.text, if: e.if, then: e.then });
     }
+  } else if (e.kind === 'fleetLosses') {
+    // A share of every fleet's strength is lost, rounded to whole points, never below one point.
+    for (const u of state.units.filter((x) => x.nation === e.nation && x.kind === 'fleet')) {
+      const lost = Math.min(u.strength - 1, Math.round(u.strength * e.share));
+      if (lost > 0) { u.strength -= lost; u.full -= lost; }
+    }
+  } else if (e.kind === 'noMajor') {
+    (eco.noMajor ??= []).push({ nation: e.nation, turn: state.turn, why: e.why });
   } else if (e.kind === 'gold') {
     const gold = (eco.gold ??= {});
     const amount = Math.min(e.amount, gold[e.nation] ?? 0);
@@ -267,6 +277,11 @@ export function economySeasonEnd(world: World, state: CampaignState): string[] {
     }
   }
   return notes;
+}
+
+/** Why a power has no Major offensive this season because a card spent it, or undefined. */
+export function majorSpent(state: CampaignState, nationId: string): string | undefined {
+  return state.economy?.noMajor?.find((x) => x.nation === nationId && x.turn === state.turn)?.why;
 }
 
 /** Has Lend-Lease begun (imports no longer cost gold)? */

@@ -31,6 +31,7 @@ export function initialState(map: StrategicMap, scenario: Scenario, rules: Rules
       mobilisation: (major?.mobilisation ?? 'peace') as Mobilisation,
       will: major?.will ?? null,
       capitalLostWill: major?.capitalLostWill ?? 2,
+      ...(major?.willLossShare !== undefined ? { willLossShare: major.willLossShare } : {}),
       bank: 0,
       lastIncome: 0,
       tradeWith: major?.tradeWith ?? [],

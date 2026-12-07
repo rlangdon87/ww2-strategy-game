@@ -1,7 +1,7 @@
 // The Industry-points economy: income = industry held x mobilisation share, adjusted for
 // resources, imports and tribute; purchases and repairs spend from the same bank.
 import { seasonOf } from './calendar';
-import { enemyDominates, heldRegions, isLand, isNaval, regionSide, sideOf, unitById } from './state';
+import { heldRegions, isLand, isNaval, regionSide, sideOf, unitById } from './state';
 import { suppliedRegions } from './supply';
 import { cardIncome, importsPaid, occupiedShare, regionIndustry, relocatedIndustry } from './cards';
 import type { Rules } from './rules';
@@ -29,14 +29,14 @@ export function resourceAccess(state: CampaignState, map: StrategicMap, scenario
   let hasIron = true;
   if (iron.needs.includes(nationId)) {
     const source = iron.regions.some((r) => canReach(state, nationId, r));
-    // Winter: the Gulf of Bothnia freezes and ore goes by rail to Narvik, then down the Norwegian coast.
-    // Summer: by ship across the Baltic.
+    // Winter: the Gulf of Bothnia freezes and ore goes by rail to Narvik, then down the Norwegian coast, where the
+    // enemy can cut it by holding northern Norway, or by mining Norway's neutral waters (the Leads).
+    // Summer: by ship across the Baltic, out of the enemy's reach (the Soviet Baltic Fleet was mined in from 1941).
     let route = true;
     if (seasonOf(state.turn).season === 'winter') {
       const narvik = regionSide(state, iron.winterRoute);
-      route = narvik === side || narvik === 'neutral';
-    } else if (side !== 'neutral') {
-      route = !enemyDominates(state, iron.summerRoute, side);
+      const mined = !!state.flags['leads-mined'] && narvik === 'neutral';
+      route = (narvik === side || narvik === 'neutral') && !mined;
     }
     hasIron = source && route;
   }
@@ -71,7 +71,7 @@ export function incomeFor(state: CampaignState, map: StrategicMap, rules: Rules,
     ironPenalty = industry * (1 - rules.resources.ironCutIndustryFactor);
     industry -= ironPenalty;
   }
-  const share = rules.mobilisation[nation.mobilisation].share;
+  const share = mobilisationShare(state, rules, nationId);
   const base = Math.round(industry * share);
 
   let imports = 0;
@@ -96,8 +96,21 @@ export function incomeFor(state: CampaignState, map: StrategicMap, rules: Rules,
   return { homeIndustry, occupiedIndustry, share, base, ironPenalty, imports, tribute, cards, total: before + cards };
 }
 
-export function canChangeMobilisation(from: Mobilisation, to: Mobilisation, wonBattleLastSeason: boolean): boolean {
+/** The share of industry a power's mobilisation turns into IP this season: total war pays only part of its gain in
+ *  its first season (rules.mobilisation.total.firstSeasonGain). */
+export function mobilisationShare(state: CampaignState, rules: Rules, nationId: string): number {
+  const n = state.nations[nationId];
+  const level = rules.mobilisation[n.mobilisation];
+  const ramp = level.firstSeasonGain;
+  if (ramp === undefined || n.totalSince !== state.turn || n.mobilisation !== 'total') return level.share;
+  const war = rules.mobilisation.war.share;
+  return war + (level.share - war) * ramp;
+}
+
+export function canChangeMobilisation(from: Mobilisation, to: Mobilisation, wonBattleLastSeason: boolean, atWar = false): boolean {
   if (from === to) return true;
+  // Peace is gone once a power is at war.
+  if (to === 'peace' && atWar) return false;
   // Total war can only be stepped down after a victory.
   if (from === 'total' && !wonBattleLastSeason) return false;
   return true;
