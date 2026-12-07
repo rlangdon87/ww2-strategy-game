@@ -24,6 +24,7 @@ import { attackWarning, whyCantAttack } from './map';
 import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderStatus, scoreDiff, scoreRows } from './panels';
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
 import { drawFocus } from './focus';
+import { canPreview, previewKey } from './move-preview';
 import { hqCanMove, isHq } from './hq';
 import { isMuted, moveCue, orderCue, play, playReveal, quietFrame, setBusVolume, setMuted, setVolume } from './sfx';
 import { canRestart, clearTurns, goBackTo, loadTurns, pinTurnStart, restartsAfterRecon, turnsBack } from './turns';
@@ -171,6 +172,8 @@ export function hoverKey(ui: UI, el: Element): string | null {
   if (ui.target || ui.lastOutcome) return null;
   const hq = ui.selected ? game.units.find((x) => x.id === ui.selected) : undefined;
   if (isHq(world, hq) && hq.side === game.side && hqCanMove(game, hq) && reachableHexes(world, game, hq).has(hexKey(hex))) return `hqmove:${hq.id}@${hex[0]},${hex[1]}`;
+  // Round 11.12: any other unit of yours previews the move (supply line, enemy reach, who gets cut off).
+  if (canPreview(world, game, hq, hex)) return previewKey(hq!, hex);
   const u = unitAt(game, hex);
   if (u && u.side !== viewer(game) && visibleIds(ui).has(u.id)) return `foe:${u.id}`;
   return null;

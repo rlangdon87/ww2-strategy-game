@@ -43,6 +43,7 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
     { id: 'gold', name: 'Gold', rule: 'you can', color: '#e0a526', rows: [
       { id: 'move', label: 'Can move here', marks: ['reach', 'reach-dim'], on: /class="reach"/, swatch: ground + hex('reach') },
       { id: 'atk', label: 'Can attack from here', marks: ['rmark'], on: /class="rmark atk"/, swatch: ground + hex('reach') + '<text class="rmark atk" x="0" y="1.4">⚔</text>' },
+      { id: 'mv-dest', label: 'Where it would go', marks: ['mv-dest'], on: /class="mv-dest"/, swatch: ground + hex('mv-dest') },
       { id: 'grp', label: 'Group can move here', marks: [], on: /class="reach grp"/, swatch: ground + hex('reach grp') },
       { id: 'pursue', label: 'Can pursue here', marks: ['kn-pursue'], on: /class="kn-pursue"/, swatch: ground + `<g class="kn-pursue">${poly(R * 0.9)}<path d="M-1.6 -1.6 L0 0 L-1.6 1.6 M.2 -1.6 L1.8 0 L.2 1.6"/></g>` },
       { id: 'cutspot', label: 'Cut their supply here', marks: ['cut-spot'], on: /class="cut-spot"/, swatch: ground + `<g class="cut-spot">${poly(R * 0.8)}</g>` },
@@ -62,6 +63,7 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
       { id: 'pocket', label: 'Out of supply', marks: ['pocket'], on: new RegExp(`class="pocket"|${badgeOn(BADGES.supply).source}`), swatch: ground + hex('pocket', R * 0.97) + dot(BADGES.supply) },
       { id: 'exposed', label: 'Out on a limb', marks: [], on: badgeOn(BADGES.exposed), swatch: ground + dot(BADGES.exposed) },
       { id: 'ns', label: 'Move ends cut off', marks: [], on: /class="reach ns"/, swatch: ground + hex('reach ns') },
+      { id: 'mv-cut', label: 'Cut off by this move', marks: ['mv-cut'], on: /class="mv-cut"/, swatch: ground + `<g class="mv-cut"><circle cx="0" cy="0" r="${(R * 0.8).toFixed(2)}"/></g>` },
       { id: 'cut', label: 'Supply route cut', marks: ['supblock', 'cuts', 'cut-risk'], on: /class="supline cut"|class="supblock"|class="cuts"|class="cut-risk"/, swatch: ground + '<polyline class="supline cut" points="-5,3 -1,0 2,-1"/><text class="supblock" x="3" y=".6">✕</text>' },
     ] },
     { id: 'green', name: 'Green', rule: 'supplied', color: '#2e8b57', rows: [
@@ -124,7 +126,7 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
 // be a Key row's mark or listed here.
 export const NOT_MARKS: Record<string, string> = Object.fromEntries(Object.entries({
   'labels and art': 'hex deco city ctag tag tag-b tag-bt tag-strike when ctx-city ctx-frame ctx-label eu-city eu-front eu-here eu-label fu-map hq-label cut-fu cut-n art unit plates uplate ua-body ua-name ua-num ua-edge ua-badge pchip pfull',
-  'layer groups': 'danger-layer supply-layer hq-layer kn-top plan-layer plan-sketch',
+  'layer groups': 'danger-layer supply-layer hq-layer kn-top plan-layer plan-sketch mv-preview',
   'hover, replay and pointers': 'hl-arrow hl-cover hl-dim hl-edge hl-glow hl-link hl-mark hl-ring hl-step hl-target hl-target-c odds-badge known-pill luck-pill slice replay-from replay-move replay-ring show-hex vacated pin',
   'words on the map': 'hq-tick hq-warn',
 }).flatMap(([why, list]) => list.split(' ').map((c) => [c, why])));
