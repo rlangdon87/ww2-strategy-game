@@ -24,12 +24,71 @@ TRAITS = {
 }
 ARMS = {"a-cc": ["tanks", "infantry"], "a-1dlm": ["tanks", "infantry"]}
 
+# Divisions inside each corps (path to 10, Stage 3), as on 10 May 1940 or on arrival. Only lists that the orders of battle
+# agree on are given; a corps whose make-up the sources dispute (German IV/IX/XI/XXVII/II/V/XIII/XL/XLIV, French I and
+# Colonial Corps) has no list rather than a guessed one. Sources: Ellis, The War in France and Flanders, App. I (BEF);
+# Frieser, The Blitzkrieg Legend; the 10 May 1940 orders of battle (Niehorster, Belgian and French army lists).
+# Hover/plate text only: the engine does not read it, and newGame does not copy it into saves.
+DIVISIONS = {
+    # German: Army Group B
+    "g-x": ["207th Infantry Division", "227th Infantry Division", "Leibstandarte SS Adolf Hitler (regiment)"],
+    "g-xxvi": ["254th Infantry Division", "256th Infantry Division", "SS-Verfügungsdivision"],
+    "g-iv": ["15th Infantry Division", "205th Infantry Division"],
+    "g-xvi": ["3rd Panzer Division", "4th Panzer Division"],
+    # German: Army Group A
+    "g-viii": ["8th Infantry Division", "28th Infantry Division", "87th Infantry Division", "267th Infantry Division"],
+    "g-xv": ["5th Panzer Division", "7th Panzer Division (Rommel)"],
+    "g-iii": ["3rd Infantry Division", "23rd Infantry Division", "52nd Infantry Division"],
+    "g-xli": ["6th Panzer Division", "8th Panzer Division"],
+    "g-xviii": ["5th Infantry Division", "21st Infantry Division", "25th Infantry Division", "1st Mountain Division"],
+    "g-xix": ["1st Panzer Division", "2nd Panzer Division", "10th Panzer Division", "Grossdeutschland Infantry Regiment"],
+    "g-xiv": ["2nd Motorised Division", "13th Motorised Division", "29th Motorised Division"],
+    "g-vi": ["16th Infantry Division", "24th Infantry Division"],
+    "g-vii": ["36th Infantry Division", "68th Infantry Division"],
+    "g-xxiii": ["26th Infantry Division", "34th Infantry Division", "58th Infantry Division", "76th Infantry Division"],
+    # Dutch field army
+    "a-nl1": ["1st Division", "3rd Division"],
+    "a-nl2": ["2nd Division", "4th Division"],
+    "a-nl3": ["5th Division", "6th Division"],
+    "a-nl4": ["7th Division", "8th Division"],
+    # Belgian army
+    "a-be1": ["4th Infantry Division", "7th Infantry Division"],
+    "a-be2": ["6th Infantry Division", "9th Infantry Division"],
+    "a-be3": ["2nd Infantry Division", "3rd Infantry Division"],
+    "a-be4": ["12th Infantry Division", "15th Infantry Division", "18th Infantry Division"],
+    "a-be5": ["13th Infantry Division", "17th Infantry Division"],
+    "a-be6": ["5th Infantry Division", "10th Infantry Division"],
+    "a-be7": ["8th Infantry Division", "2nd Chasseurs Ardennais Division"],
+    "a-be-cav": ["2nd Cavalry Division", "1st Infantry Division", "14th Infantry Division"],
+    "a-be-ch": ["1st Chasseurs Ardennais Division", "1st Cavalry Division"],
+    # French 7th Army, BEF, French 1st Army
+    "a-7-xvi": ["9e DIM", "60e DI", "68e DI"],
+    "a-bef1": ["1st Division (Alexander)", "2nd Division", "48th (South Midland) Division"],
+    "a-bef2": ["3rd Division (Montgomery)", "4th Division", "50th (Northumbrian) Division"],
+    "a-bef3": ["42nd (East Lancashire) Division", "44th (Home Counties) Division"],
+    "a-cc": ["2e DLM", "3e DLM"],
+    "a-1-iii": ["2e DINA", "1re DIM"],
+    "a-1-iv": ["Moroccan Division", "15e DIM (Juin)"],
+    "a-1-v": ["5e DINA", "12e DIM", "101e DIF"],
+    # French 9th, 2nd, 3rd and 4th Armies
+    "a-9-ii": ["5e DIM", "4e DLC"],
+    "a-9-xi": ["18e DI", "22e DI", "1re DLC"],
+    "a-9-xli": ["61e DI", "102e DIF"],
+    "a-2-x": ["55e DI", "71e DI", "3e DINA"],
+    "a-2-xviii": ["41e DI", "1re DIC", "3e DIC"],
+    "a-3-xxiv": ["51e DI"],
+    "a-3-xlii": ["20e DI", "58e DI"],
+    "a-3-vi": ["26e DI", "42e DI"],
+    "a-4-xx": ["52e DI", "82e DIA"],
+}
+
 def U(id, name, side, type, at, quality="regular", steps=None, turn=None):
     u = {"id": id, "name": name, "side": side, "type": type, "quality": quality, "at": list(at)}
     if steps: u["steps"] = steps
     if turn: u["arrivesTurn"] = turn
     if id in TRAITS: u["traits"] = TRAITS[id]
     if id in ARMS: u["arms"] = ARMS[id]
+    if id in DIVISIONS: u["divisions"] = list(DIVISIONS[id])
     u["nation"] = "de" if side == "german" else "nl" if id.startswith("a-nl") else "be" if id.startswith("a-be-") or id[:5] in ("a-be1", "a-be2", "a-be3", "a-be4", "a-be5", "a-be6", "a-be7") else "uk" if id.startswith("a-bef") else "fr"
     return u
 
@@ -585,9 +644,9 @@ quick_units = [dict(u) for u in quick_units] + [
 # X Corps' own front-line division at Sedan is the 55e DI, its own counter here: the X Corps counter is the rest of the corps.
 # Likewise Libaud's XLI Corps (9th Army) held Montherme with the 102e DIF, its own counter here, and the 61e DI beside it.
 for u in quick_units:
-    if u["id"] == "a-2-x": u["name"] = "X Corps (71e DI, 3e DINA)"
+    if u["id"] == "a-2-x": u["name"] = "X Corps (71e DI, 3e DINA)"; u["divisions"] = ["71e DI", "3e DINA"]
     if u["id"] == "a-55di": u["name"] = "55e DI (X Corps, Sedan)"
-    if u["id"] == "a-9-xli": u["name"] = "61e DI (Libaud's corps, 9th Army)"
+    if u["id"] == "a-9-xli": u["name"] = "61e DI (Libaud's corps, 9th Army)"; u.pop("divisions", None)
     if u["id"] == "a-102dif": u["name"] = "102e DIF (Libaud's corps, Monthermé)"
 # On 12 May the panzers are already through the Ardennes and at the Meuse.
 moves = {"g-xix": (5.10, 49.74), "g-xli": (4.85, 49.92), "g-xiv": (5.45, 49.80), "g-vi": (5.40, 49.95), "g-xviii": (5.20, 50.05)}
