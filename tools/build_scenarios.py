@@ -657,6 +657,23 @@ campaign["history"] = {
         12: front_hexes([(1.6, 48.8), (2.35, 48.75), (3.0, 48.6), (3.9, 48.6), (4.4, 48.75), (4.95, 48.65), (5.4, 49.0), (5.8, 49.4), (6.2, 49.4), (6.75, 49.15)]),
     },
 }
+# Path to 10 (round 11 historian): what 1940 cost, for the verdict to set beside the player's own losses, and when the
+# smaller nations gave up, as targets for the engine's surrender rules and sims (turn numbers, as in "taken").
+# losses: Battle of France, 10 May to 25 June 1940 (Wikipedia, "Battle of France", infobox; German figures as in
+#   Frieser, The Blitzkrieg Legend). Allied = France, Britain, Belgium and the Netherlands together. Estimates of the
+#   Allied dead vary (French dead alone are put at anywhere from about 58,000 to 90,000), so the verdict should say
+#   "about" and round. The campaign ends with turn 15 (22-24 June), when the armistice was signed (22 June).
+# evacuated: Operation Dynamo lifted 338,226 men from Dunkirk between 26 May and 4 June (turns 6 to 9).
+# surrendered: the Netherlands, Winkelman's order on the evening of 14 May after the Rotterdam bombing, signed on
+#   15 May (turn 2; Zeeland fought on to 17 May); Belgium, Leopold III at 04:00 on 28 May (turn 7); France, the
+#   armistice of 22 June (turn 15, in force on 25 June).
+campaign["history"]["losses"] = {
+    "german": {"killed": 27074, "wounded": 111034, "missing": 18384},
+    "allied": {"killed": 73000, "wounded": 240000, "missing": 15000, "prisoners": 1756000},
+    "text": "In 1940 Germany lost about 156,000 men, 27,000 of them killed. The Allies lost about 2.1 million, and 1.76 million of those were taken prisoner.",
+}
+campaign["history"]["evacuated"] = {"Dunkirk": {"men": 338226, "turns": [6, 9]}}
+campaign["history"]["surrendered"] = {"nl": 2, "be": 7, "fr": 15}
 quick["history"] = {
     "taken": {"Sedan": 1, "Charleville": 2, "Montcornet": 2, "Stonne": 2, "Laon": 3},
     "front": {

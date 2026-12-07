@@ -3837,6 +3837,34 @@
     "35,41",
     "35,42"
    ]
+  },
+  "losses": {
+   "german": {
+    "killed": 27074,
+    "wounded": 111034,
+    "missing": 18384
+   },
+   "allied": {
+    "killed": 73000,
+    "wounded": 240000,
+    "missing": 15000,
+    "prisoners": 1756000
+   },
+   "text": "In 1940 Germany lost about 156,000 men, 27,000 of them killed. The Allies lost about 2.1 million, and 1.76 million of those were taken prisoner."
+  },
+  "evacuated": {
+   "Dunkirk": {
+    "men": 338226,
+    "turns": [
+     6,
+     9
+    ]
+   }
+  },
+  "surrendered": {
+   "nl": 2,
+   "be": 7,
+   "fr": 15
   }
  },
  "whatIfs": [
