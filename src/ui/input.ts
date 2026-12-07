@@ -18,7 +18,7 @@ import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } fro
 import { SCENARIOS } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { type Report, UI, clearUndo, dateOf, enterFullscreen, humanSide, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, viewer, visibleIds } from './core';
+import { type Report, UI, clearUndo, dateOf, humanSide, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, viewer, visibleIds } from './core';
 import { attackWarning, whyCantAttack } from './map';
 import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderStatus, scoreDiff, scoreRows } from './panels';
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
@@ -347,7 +347,6 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'pick-diff': ui.pick.difficulty = attr('diff') as 'easy' | 'normal' | 'hard'; return;
     case 'begin':
       if (ui.pick.scn) {
-        enterFullscreen();
         startScenario(ui, ui.pick.scn);
         if (ui.world?.scenario.plans && ui.pick.side !== 'both') ui.overlay = 'plan';
       }
@@ -372,7 +371,6 @@ export function handleAction(ui: UI, action: string, el: Element) {
       return;
     }
     case 'tutorial':
-      enterFullscreen();
       ui.pick = { scn: 'sedan-1940', side: 'german', difficulty: 'easy' };
       startScenario(ui, 'sedan-1940', 1940); // the same opening every time
       ui.tutorial = 0;
