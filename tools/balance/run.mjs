@@ -1,0 +1,91 @@
+#!/usr/bin/env node
+// Balance analyst's batch runner: plays thousands of instrumented AI-vs-AI games on every core.
+//
+//   node tools/balance/run.mjs tools/balance/specs/baseline.json            plays every config in the spec
+//   node tools/balance/run.mjs '[{"name":"x","scn":"quick","n":20}]'         an inline spec
+//
+// Output: one JSON line per game in OUT (default balance-out/<spec name>.jsonl), read by tools/balance/report.mjs.
+// Options: JOBS=<workers> (default: cores), SHARD=<k>/<m> plays only every m-th game from k (for CI machines),
+// ONLY=<config name,...> plays only those configs.
+// The engine is bundled with esbuild and three functions are wrapped in memory to report every roll, order and card;
+// nothing in src/ changes.
+import { build } from 'esbuild';
+import { Worker } from 'node:worker_threads';
+import { cpus, tmpdir } from 'node:os';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const arg = process.argv[2];
+if (!arg) { console.error('usage: node tools/balance/run.mjs <spec.json | inline JSON>'); process.exit(2); }
+const inline = arg.trim().startsWith('[');
+let configs = JSON.parse(inline ? arg : readFileSync(arg, 'utf8'));
+if (process.env.ONLY) { const only = process.env.ONLY.split(','); configs = configs.filter((c) => only.includes(c.name)); }
+const out = process.env.OUT || join('balance-out', `${inline ? 'inline' : basename(arg, '.json')}.jsonl`);
+mkdirSync(dirname(out), { recursive: true });
+
+// Wrap three engine functions so the harness hears about every roll, order and card.
+const WRAP = {
+  'combat.ts': `\n;{ const __o = resolveCombat; resolveCombat = function (world, state, attackers, defender, style0) {
+    const before = { d: defender.steps, a: attackers.map((u) => u.steps) };
+    const out = __o(world, state, attackers, defender, style0);
+    globalThis.__BAL?.combat?.(world, state, attackers, defender, before, out);
+    return out; }; }\n`,
+  'initiatives.ts': `\n;{ const __o = playInitiative; playInitiative = function (world, state, id, target) {
+    const tu = target ? unitAt(state, target) : undefined; const before = tu?.steps;
+    const res = __o(world, state, id, target);
+    globalThis.__BAL?.order?.(world, state, id, tu, before, res);
+    return res; }; }\n`,
+};
+const wrapPlugin = {
+  name: 'balance-wrap',
+  setup(b) {
+    b.onLoad({ filter: /src[\\/]engine[\\/](combat|initiatives)\.ts$/ }, (args) => {
+      const src = readFileSync(args.path, 'utf8');
+      const key = basename(args.path);
+      const fn = key === 'combat.ts' ? 'resolveCombat' : 'playInitiative';
+      if (!new RegExp(`export function ${fn}\\(`).test(src)) throw new Error(`balance-wrap: ${fn} not found in ${key}`);
+      return { contents: src + WRAP[key], loader: 'ts' };
+    });
+  },
+};
+
+const tmp = mkdtempSync(join(tmpdir(), 'balance-'));
+const bundle = join(tmp, 'harness.mjs');
+await build({
+  entryPoints: [join(here, 'harness.ts')], bundle: true, format: 'esm', platform: 'node', outfile: bundle,
+  plugins: [wrapPlugin], logLevel: 'error', define: { __BUILD__: '"balance"' },
+});
+const workerFile = join(tmp, 'worker.mjs');
+writeFileSync(workerFile, `import { parentPort } from 'node:worker_threads';
+import { play } from ${JSON.stringify(bundle)};
+parentPort.on('message', (job) => { if (!job) process.exit(0); let rec; try { rec = play(job); } catch (e) { rec = { error: String(e && e.stack || e), job: { ...job, cfg: job.cfg.name } }; } parentPort.postMessage(rec); });
+`);
+const { jobsFor } = await import(bundle);
+
+let jobs = configs.flatMap((c) => jobsFor(c));
+const [k, m] = (process.env.SHARD ?? '0/1').split('/').map(Number);
+jobs = jobs.filter((_, i) => i % m === k);
+// Longest first: campaign games take ~10x a quick game, so start them early.
+jobs.sort((a, b) => (b.cfg.scn === 'campaign') - (a.cfg.scn === 'campaign'));
+const nWorkers = Math.min(jobs.length, Math.max(1, Number(process.env.JOBS) || cpus().length));
+const t0 = Date.now();
+let next = 0, done = 0, errors = 0;
+if (!process.env.APPEND && existsSync(out)) writeFileSync(out, '');
+console.error(`${jobs.length} games, ${nWorkers} workers -> ${out}`);
+await Promise.all(Array.from({ length: nWorkers }, () => new Promise((res) => {
+  const w = new Worker(workerFile);
+  const feed = () => { if (next < jobs.length) w.postMessage(jobs[next++]); else { w.postMessage(null); } };
+  w.on('message', (rec) => {
+    done++;
+    if (rec.error) { errors++; if (errors <= 3) console.error(rec.error, JSON.stringify(rec.job)); }
+    else appendFileSync(out, JSON.stringify(rec) + '\n');
+    if (done % 200 === 0 || done === jobs.length) console.error(`  ${done}/${jobs.length} (${Math.round((Date.now() - t0) / 1000)} s)`);
+    feed();
+  });
+  w.on('exit', res);
+  w.on('error', (e) => { console.error(e); res(); });
+  feed();
+})));
+console.error(`done: ${done - errors} games, ${errors} errors, ${Math.round((Date.now() - t0) / 1000)} s`);

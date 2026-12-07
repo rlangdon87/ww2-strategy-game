@@ -1,0 +1,75 @@
+name: Balance batch (mass sims)
+# Big instrumented AI-vs-AI batches for balance analysis (tools/balance), split over 12 machines.
+# Run by hand (Actions tab > this workflow > Run workflow, naming spec files), or push a change to
+# tools/balance/specs/ci.txt, which lists the spec files to play. Not run on ordinary pull requests.
+# Each machine prints its results (tar.gz, base64) between BAL-BEGIN and BAL-END in its log, and uploads them;
+# the summary job merges them and writes the report to the run's summary page.
+on:
+  workflow_dispatch:
+    inputs:
+      specs:
+        description: Spec files under tools/balance/specs, space-separated (blank = the list in ci.txt)
+        default: ''
+  push:
+    paths:
+      - tools/balance/specs/ci.txt
+permissions:
+  contents: read
+concurrency:
+  group: balance-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Play this machine's share of the games
+        env:
+          SPECS: ${{ inputs.specs }}
+        run: |
+          [ -n "$SPECS" ] || SPECS=$(cat tools/balance/specs/ci.txt)
+          for s in $SPECS; do
+            SHARD=${{ matrix.shard }}/12 OUT="balance-out/$(basename "$s" .json)-${{ matrix.shard }}.jsonl" node tools/balance/run.mjs "tools/balance/specs/$s"
+          done
+      - name: Print the results for the analyst
+        run: |
+          echo "BAL-BEGIN"
+          tar czf - balance-out | base64 -w 200
+          echo "BAL-END"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: balance-${{ matrix.shard }}
+          path: balance-out/
+          retention-days: 7
+
+  summary:
+    needs: play
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: balance-*
+          path: balance-out/
+          merge-multiple: true
+      - name: Merge and report
+        run: |
+          for f in $(ls balance-out/*.jsonl | sed -E 's/-[0-9]+\.jsonl$//' | sort -u); do cat "$f"-*.jsonl > "$f.jsonl"; rm "$f"-*.jsonl; done
+          ls -la balance-out
+          { echo "## Balance batch"; node tools/balance/report.mjs summary balance-out/*.jsonl; } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: balance-merged
+          path: balance-out/
+          retention-days: 14

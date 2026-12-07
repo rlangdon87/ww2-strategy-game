@@ -1,0 +1,204 @@
+[
+ {
+  "name": "q-nocards",
+  "scn": "quick",
+  "n": 100
+ },
+ {
+  "name": "c-nocards",
+  "scn": "campaign",
+  "n": 15
+ },
+ {
+  "name": "q-no-stuka",
+  "scn": "quick",
+  "n": 100,
+  "disable": [
+   "stuka"
+  ]
+ },
+ {
+  "name": "q-no-schwerpunkt",
+  "scn": "quick",
+  "n": 100,
+  "disable": [
+   "schwerpunkt"
+  ]
+ },
+ {
+  "name": "q-no-blitz",
+  "scn": "quick",
+  "n": 100,
+  "disable": [
+   "blitz"
+  ]
+ },
+ {
+  "name": "q-no-pontoon",
+  "scn": "quick",
+  "n": 100,
+  "disable": [
+   "pontoon"
+  ]
+ },
+ {
+  "name": "q-no-luftwaffe-cover",
+  "scn": "quick",
+  "n": 100,
+  "disable": [
+   "luftwaffe-cover"
+  ]
+ },
+ {
+  "name": "q-no-raf",
+  "scn": "quick",
+  "n": 100,
+  "disable": [
+   "raf"
+  ]
+ },
+ {
+  "name": "q-no-digin",
+  "scn": "quick",
+  "n": 100,
+  "disable": [
+   "digin"
+  ]
+ },
+ {
+  "name": "q-no-rail",
+  "scn": "quick",
+  "n": 100,
+  "disable": [
+   "rail"
+  ]
+ },
+ {
+  "name": "q-no-counter",
+  "scn": "quick",
+  "n": 100,
+  "disable": [
+   "counter"
+  ]
+ },
+ {
+  "name": "q-no-blow",
+  "scn": "quick",
+  "n": 100,
+  "disable": [
+   "blow"
+  ]
+ },
+ {
+  "name": "q-no-raf-cover",
+  "scn": "quick",
+  "n": 100,
+  "disable": [
+   "raf-cover"
+  ]
+ },
+ {
+  "name": "c-no-stuka",
+  "scn": "campaign",
+  "n": 15,
+  "disable": [
+   "stuka"
+  ]
+ },
+ {
+  "name": "c-no-schwerpunkt",
+  "scn": "campaign",
+  "n": 15,
+  "disable": [
+   "schwerpunkt"
+  ]
+ },
+ {
+  "name": "c-no-blitz",
+  "scn": "campaign",
+  "n": 15,
+  "disable": [
+   "blitz"
+  ]
+ },
+ {
+  "name": "c-no-paras",
+  "scn": "campaign",
+  "n": 15,
+  "disable": [
+   "paras"
+  ]
+ },
+ {
+  "name": "c-no-pontoon",
+  "scn": "campaign",
+  "n": 15,
+  "disable": [
+   "pontoon"
+  ]
+ },
+ {
+  "name": "c-no-luftwaffe-cover",
+  "scn": "campaign",
+  "n": 15,
+  "disable": [
+   "luftwaffe-cover"
+  ]
+ },
+ {
+  "name": "c-no-raf",
+  "scn": "campaign",
+  "n": 15,
+  "disable": [
+   "raf"
+  ]
+ },
+ {
+  "name": "c-no-digin",
+  "scn": "campaign",
+  "n": 15,
+  "disable": [
+   "digin"
+  ]
+ },
+ {
+  "name": "c-no-rail",
+  "scn": "campaign",
+  "n": 15,
+  "disable": [
+   "rail"
+  ]
+ },
+ {
+  "name": "c-no-counter",
+  "scn": "campaign",
+  "n": 15,
+  "disable": [
+   "counter"
+  ]
+ },
+ {
+  "name": "c-no-blow",
+  "scn": "campaign",
+  "n": 15,
+  "disable": [
+   "blow"
+  ]
+ },
+ {
+  "name": "c-no-raf-cover",
+  "scn": "campaign",
+  "n": 15,
+  "disable": [
+   "raf-cover"
+  ]
+ },
+ {
+  "name": "c-no-evacuate",
+  "scn": "campaign",
+  "n": 15,
+  "disable": [
+   "evacuate"
+  ]
+ }
+]
