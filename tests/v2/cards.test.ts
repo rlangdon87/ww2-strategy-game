@@ -1,4 +1,4 @@
-// Economy layer step E2: economic cards. Dealing (window, condition, one per power a season), playing (orders,
+// Economy layer step E2: economic cards. Dealing (window, condition, one answered per side a season), playing (orders,
 // default, refusal), the three effect kinds, the computer's answers and the card preview.
 import { describe, expect, it } from 'vitest';
 import { planOrders } from '../../src/v2/ai';
@@ -33,9 +33,10 @@ function afterFrance(w: World, turn = 4): CampaignState {
   return s;
 }
 
-/** Cards dealt this season to one power (Germany unless named). */
-const offerIds = (s: CampaignState, nation = 'germany') => cardsOnOffer(world!, s).filter((o) => o.nation === nation).map((o) => o.card.id);
-const germanCards = (s: CampaignState) => (s.reports.at(-1)!.cards ?? []).filter((c) => c.nation === 'germany');
+/** Economic cards dealt this season to one power (Germany unless named); crisis cards have their own tests. */
+const ECONOMIC = new Set(economicCards.map((c) => c.id));
+const offerIds = (s: CampaignState, nation = 'germany') => cardsOnOffer(world!, s, economicCards).filter((o) => o.nation === nation).map((o) => o.card.id);
+const germanCards = (s: CampaignState) => (s.reports.at(-1)!.cards ?? []).filter((c) => c.nation === 'germany' && ECONOMIC.has(c.card));
 
 describe.skipIf(!world)('economic cards (E2)', () => {
   const w = world!;
@@ -46,16 +47,26 @@ describe.skipIf(!world)('economic cards (E2)', () => {
     expect(offerIds(s, 'uk')).toEqual(['britains-gold']);
   });
 
-  it('deals one card per power a season: the occupation first, then the army for the East', () => {
+  it('lists every card due, highest priority first; one is answered and the rest go as history did when their window closes', () => {
     const s = afterFrance(w);
     s.economy!.played['guarantee-romania'] = [{ turn: 3, nation: 'germany', option: 'b' }];
-    expect(offerIds(s)).toEqual(['plunder-or-harness']);
+    expect(offerIds(s)).toEqual(['plunder-or-harness', 'stand-down-or-expand']);
+    expect(cardsOnOffer(w, s, economicCards).filter((o) => o.nation === 'germany').map((o) => o.last)).toEqual([true, false]);
     const next = runSeason(w, s, {});
+    // Left alone: the occupation goes as history did now; the army for the East stays on offer until spring 1941.
     expect(germanCards(next)).toEqual([{ card: 'plunder-or-harness', nation: 'germany', option: 'b' }]);
     expect(offerIds(next)).toEqual(['stand-down-or-expand']);
     const later = runSeason(w, next, { axis: { cards: { 'stand-down-or-expand': 'b' } } });
-    expect(germanCards(later)[0].option).toBe('b');
+    expect(germanCards(later)[0]).toMatchObject({ card: 'stand-down-or-expand', option: 'b', chosen: true });
     expect(offerIds(later)).toEqual(['deliveries-to-stalin']);
+  });
+
+  it('plays a card left alone with its default in the last season of its window', () => {
+    const s = afterFrance(w, 7);
+    s.economy!.played['plunder-or-harness'] = [{ turn: 4, nation: 'germany', option: 'a' }];
+    expect(cardsOnOffer(w, s).find((o) => o.card.id === 'stand-down-or-expand')!.last).toBe(true);
+    const t = runSeason(w, s, {});
+    expect(germanCards(t)).toEqual([{ card: 'stand-down-or-expand', nation: 'germany', option: 'a' }]);
   });
 
   it('closes the East card once its window passes or the Soviet Union is at war', () => {
@@ -128,22 +139,34 @@ describe.skipIf(!world)('economic cards (E2)', () => {
     expect(strength(t2, 'armour')).toBeGreaterThanOrEqual(strength(t, 'armour') + 2);
   });
 
-  it('refuses a card that was not dealt, and the wrong side answering', () => {
+  it('refuses a second card from the same side, and the wrong side answering', () => {
     const s = afterFrance(w);
     s.economy!.played['guarantee-romania'] = [{ turn: 3, nation: 'germany', option: 'b' }];
-    const t = runSeason(w, s, { axis: { cards: { 'stand-down-or-expand': 'a' } }, allies: { cards: { 'plunder-or-harness': 'a' } } });
-    expect(t.reports.at(-1)!.rejected.filter((r) => r.startsWith('card '))).toHaveLength(2);
-    expect(germanCards(t)).toEqual([{ card: 'plunder-or-harness', nation: 'germany', option: 'b' }]);
+    const t = runSeason(w, s, {
+      axis: { cards: { 'stand-down-or-expand': 'b', 'plunder-or-harness': 'a' } },
+      allies: { cards: { 'plunder-or-harness': 'b' } },
+    });
+    const refused = t.reports.at(-1)!.rejected.filter((r) => r.startsWith('card '));
+    expect(refused).toHaveLength(2);
+    expect(refused.join(' ')).toContain('one card a season');
+    // The first card in the game's order counts: the occupation, answered.
+    expect(germanCards(t)).toEqual([{ card: 'plunder-or-harness', nation: 'germany', option: 'a', chosen: true }]);
   });
 
-  it('the computer answers its own cards, from the seed, and plays both options across campaigns', () => {
+  it('the computer answers at most one card of its own, where it wants to change history, and both options happen', () => {
     const s = afterFrance(w);
     s.economy!.played['guarantee-romania'] = [{ turn: 3, nation: 'germany', option: 'b' }];
     expect(Object.keys(planCards(w, s, 'allies'))).not.toContain('plunder-or-harness');
-    expect(Object.keys(planOrders(w, s, 'axis').cards ?? {})).toEqual(['plunder-or-harness']);
     const picks = new Set<string>();
-    for (let seed = 1; seed <= 40; seed++) picks.add(planCards(w, { ...s, seed }, 'axis')['plunder-or-harness']);
-    expect([...picks].sort()).toEqual(['a', 'b']);
+    for (let seed = 1; seed <= 40; seed++) {
+      const cards = planCards(w, { ...s, seed, startSeed: seed }, 'axis');
+      expect(Object.keys(cards).length).toBeLessThanOrEqual(1);
+      for (const [id, option] of Object.entries(cards)) expect(option).not.toBe(economicCards.find((c) => c.id === id)!.default);
+      picks.add(cards['plunder-or-harness'] ?? 'history');
+    }
+    expect([...picks].sort()).toEqual(['a', 'history']);
+    // A forced option (the sims' duels) takes the side's card.
+    expect(planCards(w, s, 'axis', economicCards, { 'stand-down-or-expand': 'b' })).toEqual({ 'stand-down-or-expand': 'b' });
   });
 
   it('deals Deliveries to Stalin each winter of the pact', () => {
@@ -316,7 +339,7 @@ describe.skipIf(!world)('economic cards (E2)', () => {
     const s = initialState(w.map, w.scenario, w.rules, 1);
     s.turn = 3;
     expect(offerIds(s)).toEqual(['narvik']);
-    expect(offerIds(s, 'uk')).toEqual(['mine-the-leads']);
+    expect(offerIds(s, 'uk')).toContain('mine-the-leads');
     const fleet = (st: CampaignState) => st.units.filter((u) => u.nation === 'germany' && u.kind === 'fleet').reduce((t, u) => t + u.strength, 0);
     const t = runSeason(w, s, { axis: { cards: { narvik: 'a' } }, allies: { cards: { 'mine-the-leads': 'b' } } });
     expect(t.regions.north_norway.controller).toBe('germany');

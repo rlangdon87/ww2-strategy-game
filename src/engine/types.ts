@@ -42,6 +42,7 @@ export interface Rules {
     defenderOutOfSupplyShift: number;
     depotAfterTurns?: number;
     surrenderAfterTurns?: number;
+    airSupply?: Partial<Record<Side, number>>; // extra turns cut off before step loss and surrender, mech units only
     portRange?: number; // supply cities (ports) hand out supply this many hexes inland
     zoneBlocksOwnGround?: boolean; // false: an enemy zone does not block supply on ground this side has captured
     enemyGroundCost?: number; // supply trace cost of one hex of enemy-held ground (default 2)
@@ -478,6 +479,10 @@ export interface GameState {
   options?: GameOptions;
   seed?: number; // the game's seed: with it, luck comes from separate per-side streams (see rng.ts). Older saves have none.
   rngCount?: Record<string, number>; // draws taken so far from each stream ("german:combat" ...)
+  // Commander play: the operations each side's staff runs, and the units held back as the staff reserve (not the hidden
+  // reserves of reserves.ts). Set by the screens; the engine never sets them.
+  ops?: Operation[];
+  staffReserve?: Partial<Record<Side, string[]>>;
   hqDown?: string[]; // headquarters whose loss (destroyed or cut off) has been announced, so it is said once
   knownAcc?: Record<string, number>; // known results: running chance totals per side and kind (rng.ts knownChance)
   luckStreak?: Partial<Record<Side, number>>; // steady luck: good-odds attacks in a row that failed
@@ -487,4 +492,25 @@ export interface GameState {
   pursuit?: { hex: Hex; left: number; side: Side; turn: number; from?: Hex }; // known mode: a Broken result's pursuit, from the vacated hex
   aiAim?: { places: string[]; until: number }; // a card's order to the German computer (card effect aiAim)
   unitStats?: Record<string, UnitStats>; // unit id -> its service record (older saves: missing, read as {}) // one char per hex (row * cols + col): g german, a allied, - none
+}
+
+// Commander play ("Command the front"): an operation is a job, a target and how hard to push, run by the staff (ai-staff.ts).
+export type OpJob = 'breakthrough' | 'pin' | 'take' | 'hold' | 'fallBack';
+export type Push = 'careful' | 'steady' | 'allout';
+// When it starts: now, or on a given turn (Rob 2026-12-07: no links between arrows).
+export type OpWhen = { kind: 'now' } | { kind: 'turn'; turn: number };
+
+export interface Operation {
+  id: string;
+  side: Side;
+  job: OpJob;
+  // A place name, a hex, or 'auto': the staff picks the target each turn (the computer's own plan, re-aimed as it goes).
+  target: string | Hex | 'auto';
+  unitIds: string[];
+  push: Push;
+  when?: OpWhen; // default: now
+  until?: number; // last turn the operation runs; after it, its units hold
+  support?: string[]; // order ids the staff may spend for it (not used yet)
+  main?: boolean; // the side's main effort
+  name?: string; // codename, text only
 }

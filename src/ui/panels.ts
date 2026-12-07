@@ -17,7 +17,7 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS, hasGuided, hasGuidedAllies } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { PAD, PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, marks, marksNote, viewer, visibleIds, isPhone, isKnownGame, minZoom } from './core';
+import { PAD, PHASES, UI, clampPan, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, marks, marksNote, viewer, visibleIds, isPhone, isKnownGame, minZoom } from './core';
 import {
   GLOSS, LESSON_TEXT, buildReplay, daysPerTurn, exposedUnits, exposureIfMoved, exposureText, fmtPts, forMe, gl, glossify, helpersFor, inTown,
   isHeld, nationWord, noteLessonShown, rollCall, stuckReason, threatsTo, townName,
@@ -31,7 +31,7 @@ import { maybeAutoStudy, renderStudyBar } from './study';
 import { buildFilm, filmAllowed, filmPref, renderFilmBar } from './film';
 import { renderCabinet } from './medals';
 import { animateTug, noteTug, projectText, renderAdvice, renderAimStrip, renderGoal, renderTug } from './aim';
-import { renderOrdersHand } from './orders';
+import { renderOrdersHand, freeOrders } from './orders';
 import { renderPlanner, renderResult, shortName, typeIcon } from './combat-ui';
 import { phaseTip, tipChip } from './tips';
 import { dangerAt, dangerText } from './danger';
@@ -49,8 +49,11 @@ import { keepClear } from './keep-clear';
 import { placePlanView, planBackdrop, planView } from './plan-sketch';
 import { anyCoachSeen, coachFrame } from './known-coach';
 import { signatureMoment } from './options';
+import { renderHqNotes } from './hq-note';
+import { frontAvailable, frontOn } from './front';
 import { pursueCard, reserveButton, reserveLine, reservePill } from './known-ui';
 import { objMet, objPlaces, objText, objVerb, renderBriefing, renderCard, renderGameOver, renderHandoff, renderHowTo, renderPlanPick, renderReport, renderStart } from './screens';
+import { lastDay } from './verdict';
 export { renderReport };
 // ---------- guided first battle ----------
 export interface CoachStep { title: string; text: string; done?: (g: GameState) => boolean; manual?: boolean; spot?: string }
@@ -126,7 +129,7 @@ export function render(ui: UI) {
       ${reservePill(ui)}
       <div class="left-col dock${dockOpen(ui) && !ui.replay && !ui.film ? ' has-open' : ''}${ui.sheetBig ? ' big' : ''}">${ui.film ? '' : renderDock(ui)}</div>
       <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderResult(ui) : ui.pursuer ? pursueCard(ui) : ''}${ui.target ? renderPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
-      <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="supply" class="sup-btn${ui.showSupply ? ' on' : ''}" aria-pressed="${ui.showSupply ? 'true' : 'false'}" title="${ui.showSupply ? 'Hide supply' : 'Supply: where yours reaches, and where you could cut the enemy\'s'}" aria-label="Supply">${ic('supply', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="danger" class="sup-btn dz-btn${ui.showDanger ? ' on' : ''}" aria-pressed="${ui.showDanger ? 'true' : 'false'}" title="${ui.showDanger ? 'Hide danger' : 'Danger: where the enemy units you can see could attack next turn'}" aria-label="Danger">${ic('warn', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button><button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
+      <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="supply" class="sup-btn${ui.showSupply ? ' on' : ''}" aria-pressed="${ui.showSupply ? 'true' : 'false'}" title="${ui.showSupply ? 'Hide supply' : 'Supply: where yours reaches, and where you could cut the enemy\'s'}" aria-label="Supply">${ic('supply', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="danger" class="sup-btn dz-btn${ui.showDanger ? ' on' : ''}" aria-pressed="${ui.showDanger ? 'true' : 'false'}" title="${ui.showDanger ? 'Hide danger' : 'Danger: where the enemy units you can see could attack next turn'}" aria-label="Danger">${ic('warn', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button>${frontAvailable(world) && !ui.reviewing ? `<button data-action="front" class="sup-btn front-btn${frontOn(ui) ? ' on' : ''}" aria-pressed="${frontOn(ui) ? 'true' : 'false'}" title="${frontOn(ui) ? 'Back to the corps' : 'Front view: your armies, not each corps'}" aria-label="Front view">${ic('flag', 20)}</button>` : ''}<button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
       ${ui.key ? renderKey(ui, mapSvg) : '<button class="key-toggle" data-action="key">Key</button>'}
       <div class="status" id="status"></div>
       ${ui.toast ? `<div class="toast">${ui.toast}</div>` : ''}
@@ -168,6 +171,8 @@ export function render(ui: UI) {
   }
   ui.scroll = null;
   if (planFit) placePlanView(ui, wrap, planFit);
+  clampPan(ui, wrap);
+  wrap.addEventListener('scroll', () => clampPan(ui, wrap), { passive: true });
   fitActionBar();
   placeUnitCard(ui);
   keepClear(ui); // round 11.8: the selected unit and its target never sit under the HUD
@@ -195,7 +200,8 @@ export function fitActionBar(): void {
     wrap.hidden = !menu.children.length;
     return;
   }
-  const minText = Math.min(300, bar.clientWidth * 0.3);
+  // A confirmation ("Press the button again to ...") gets more room, so it reads in full (round 13 UX).
+  const minText = text.querySelector('.ab-sub b') ? Math.min(460, bar.clientWidth * 0.45) : Math.min(300, bar.clientWidth * 0.3);
   const tight = () => text.clientWidth < minText || bar.scrollWidth > bar.clientWidth + 1;
   while (inline.lastElementChild && tight()) {
     menu.insertBefore(inline.lastElementChild, menu.firstChild);
@@ -224,11 +230,11 @@ export function aimOf(world: World, game: GameState, me: Side): Aim {
   // A place you own but need a unit in (in supply) says so.
   const why = (n: string) => { const p = world.scenario.places.find((x) => x.name === n); return p && game.owners[hexKey(p.hex!)] === me ? `${n} (needs a unit in it, in supply)` : n; };
   const list = objPlaces(o, '+');
-  const when = o.reach ? (o.atEndOfTurn === 'end' ? 'by the end' : `by ${dateOf(world, o.atEndOfTurn)}`) : o.atEndOfTurn === 'end' ? 'at the end' : `on ${dateOf(world, o.atEndOfTurn)}`;
+  const when = o.reach ? (o.atEndOfTurn === 'end' ? 'by the end' : `by ${lastDay(world, o.atEndOfTurn)}`) : o.atEndOfTurn === 'end' ? 'at the end' : `on ${lastDay(world, o.atEndOfTurn)}`;
   const left = typeof o.atEndOfTurn === 'number' ? o.atEndOfTurn - game.turn : world.scenario.turns - game.turn;
   // Not holding it yet is normal early on: only call it off track when the deadline is this turn or next.
   const status = o.done === 'won' ? 'done' : o.done === 'failed' ? 'missed' : ok ? 'on' : left <= 1 ? 'off' : 'due';
-  return { left, places: list, when: o.atEndOfTurn === 'end' ? 'end' : dateOf(world, o.atEndOfTurn), pts: fmtPts(o.points), label: o.label, goal: `${objVerb(o)} ${list}${o.supplied ? ' (in supply)' : ''} ${when} (${fmtPts(o.points)})`, status, missing: (o.any || o.count) && ok ? [] : missing.map(why) };
+  return { left, places: list, when: o.atEndOfTurn === 'end' ? 'end' : lastDay(world, o.atEndOfTurn), pts: fmtPts(o.points), label: o.label, goal: `${objVerb(o)} ${list}${o.supplied ? ' (in supply)' : ''} ${when} (${fmtPts(o.points)})`, status, missing: (o.any || o.count) && ok ? [] : missing.map(why) };
 }
 
 // The unit card sits beside the selected counter: to its left, or to its right near the left edge.
@@ -395,17 +401,9 @@ export function scoreRowHtml([t, v]: ScoreRow, me: Side): string {
 export function renderScore(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   const sc = score(world, game), s = marks(world, game);
-  const left = Math.max(0, world.scenario.turns - game.turn + 1);
-  const ger = viewer(game) === 'german';
-  const gap = ger ? s.germanVictoryAt - sc.total : sc.total - s.alliedVictoryAt;
-  const pace = gap <= 0
-    ? (ger ? `You are on course to win. Hold on to what you have: cities can be retaken.` : `You are on course to win. Keep Germany at ${fmtPts(s.alliedVictoryAt)} or less.`)
-    : (ger ? `You need ${gap} more point${gap > 1 ? 's' : ''} in ${left} turn${left > 1 ? 's' : ''}: about ${Math.ceil(gap / Math.max(1, left))} a turn. Cities are the fastest way.`
-           : `Germany is ${gap} point${gap > 1 ? 's' : ''} over your limit. Retake cities or destroy German units.`);
   return `<div class="card"><div class="card-h">Score ${sc.total >= 0 ? '+' : ''}${sc.total} <button class="link" data-action="score">close</button></div>
     <table class="obj">${scoreRows(world, game).map((r) => scoreRowHtml(r, viewer(game))).join('')}</table>
-    <div class="small"><b>${pace}</b></div>
-    ${projectText(world, game, ui.trail) ? `<div class="small">${projectText(world, game, ui.trail)}</div>` : ''}
+    ${projectText(world, game, ui.trail) ? `<div class="small"><b>${projectText(world, game, ui.trail)}</b></div>` : ''}
     <div class="small muted">Germany wins at +${s.germanVictoryAt} or more, the Allies at ${fmtPts(s.alliedVictoryAt)} or less, counted after turn ${world.scenario.turns}. ${marksNote(world, game)}</div></div>`;
 }
 
@@ -437,7 +435,7 @@ export function renderDock(ui: UI): string {
   const open = dockOpen(ui);
   if (open === 'units' && live) bodies.units = renderRollCall(ui);
   const tabs = DOCK_TABS.filter(([k]) => bodies[k]);
-  const badge = (k: string) => k === 'orders' && game.phase === 'command' && game.side === viewer(game) ? ` <span class="cp-n">${game.commandPoints[viewer(game)]}</span>`
+  const badge = (k: string) => k === 'orders' && game.phase === 'command' && game.side === viewer(game) ? ` <span class="cp-n">${game.commandPoints[viewer(game)]}</span>${freeOrders(ui).length ? ' <span class="ot-free tab-free" title="A free order is waiting: play it from Orders">FREE</span>' : ''}`
     : k === 'units' && rc?.toAct.length ? ` <span class="cp-n">${rc.toAct.length}</span>` : '';
   // While the replay plays, the panels step aside so the map is clear.
   // Phones: one "Panels" chip; an open panel becomes a bottom sheet with a handle (40% or 85% high) and a close button.
@@ -454,7 +452,7 @@ export function renderObjectives(ui: UI): string {
   return foldCard(ui, 'obj', 'Objectives', `
     <table class="obj">${places.map((p) => {
       const owner = game.owners[hexKey(p.hex!)];
-      return `<tr><td>${p.name}${earlyOpen(world, game, p) ? ` <span class="muted" title="Tempo bonus: Germany gets +${p.early!.vp} more, kept for good, if it holds ${p.name} at the end of its turn by ${dateOf(world, p.early!.by)}.">⏱ +${p.early!.vp} by ${dateOf(world, p.early!.by)}</span>` : game.early?.includes(p.name) ? ' <span class="muted">⏱ bonus won</span>' : ''}</td><td class="num">${p.vp}</td><td><i class="dot" style="background:${sideColor(world, owner)}"></i>${sideName(world, owner)}</td></tr>`;
+      return `<tr><td>${p.name}${earlyOpen(world, game, p) ? ` <span class="muted" title="Tempo bonus: Germany gets +${p.early!.vp} more, kept for good, if it holds ${p.name} at the end of its turn by ${lastDay(world, p.early!.by)}.">⏱ +${p.early!.vp} by ${lastDay(world, p.early!.by)}</span>` : game.early?.includes(p.name) ? ' <span class="muted">⏱ bonus won</span>' : ''}</td><td class="num">${p.vp}</td><td><i class="dot" style="background:${sideColor(world, owner)}"></i>${sideName(world, owner)}</td></tr>`;
     }).join('')}</table>
     <div class="small muted">Strength destroyed: Allied ${game.stepsLost.allied}, German ${game.stepsLost.german}.${game.evacuatedSteps ? ` Evacuated by sea: ${game.evacuatedSteps} Allied strength (+${Math.floor(game.evacuatedSteps / 2)} Allies).` : ''}</div>
     ${(world.scenario.surrender ?? []).map((s) => {
@@ -463,6 +461,18 @@ export function renderObjectives(ui: UI): string {
       return `<div class="small ${out ? '' : 'muted'}">${s.name}: ${out ? `<b>surrendered</b> (+${s.vp} Germany)` : `surrenders if Germany holds ${s.need} of ${s.cities.join(', ')} (${held} now)`}</div>`;
     }).join('')}
     ${world.scenario.places.some((p) => p.name === 'Paris') ? '<div class="small muted">France asks for an armistice if Germany holds Paris and has enough points to win.</div>' : ''}`);
+}
+
+// The Attack bar names only what the selected unit can do (round 13 bug tester: it said "click an enemy outlined in
+// red" for a unit that couldn't attack, and the click then planned an attack with another unit).
+export function combatTip(world: World, game: GameState, sel: Unit, seen: Set<string>): string {
+  const foes = liveUnits(game, enemyOf(sel.side)).filter((e) => seen.has(e.id));
+  if (foes.some((e) => eligibleAttackers(world, game, e).some((a) => a.id === sel.id))) return 'click an enemy outlined in red to attack';
+  const t = world.rules.unitTypes[sel.type];
+  const why = t.hq || t.attackPerStep <= 0 ? 'it has no attack' : sel.garrison ? "garrisons don't attack"
+    : !foes.some((e) => distance(e.hex, sel.hex) === 1) ? 'no enemy beside it' : 'not from here this turn';
+  const others = foes.some((e) => eligibleAttackers(world, game, e).length);
+  return `can't attack: ${why}${others ? '. Red outlines: targets for your other units' : ''}`;
 }
 
 export function renderActionBar(ui: UI): string {
@@ -487,7 +497,7 @@ export function renderActionBar(ui: UI): string {
     const preparing = sel.preparing && sel.preparing.turn === game.turn;
     const tip = game.gameOver ? 'the battle is over' : !mineSel ? 'enemy unit' : preparing ? 'preparing an attack for next turn' : game.phase === 'move' || game.phase === 'exploit'
       ? (sel.movesLeft ? 'click a gold hex to move' : 'finished moving')
-      : game.phase === 'combat' ? (sel.hasAttacked ? 'already attacked' : 'click an enemy outlined in red to attack') : 'orders step: units move next';
+      : game.phase === 'combat' ? (sel.hasAttacked ? 'already attacked' : combatTip(world, game, sel, visibleIds(ui))) : 'orders step: units move next';
     title = `${sel.name}: ${tip}`;
     // Everything else goes in a small card beside the counter.
     // The unit plate: four short lines in a fixed spot above the bottom bar, never over the map's gold hexes.
@@ -803,7 +813,7 @@ export function renderSince(ui: UI): string {
   const change = s.delta ? `, ${s.delta > 0 ? 'up' : 'down'} ${Math.abs(s.delta)}` : ', no change';
   const tone = s.mine > 0 ? 'good' : s.mine < 0 ? 'bad' : '';
   const need = ger ? `you need +${S.germanVictoryAt} when turn ${world.scenario.turns} ends` : `keep Germany at ${fmtPts(S.alliedVictoryAt)} or less`;
-  if (s.quiet) return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ''}</div><div class="small">A quiet enemy turn: no enemy moves seen, and the score did not change (${scoreWord}).</div></div>`;
+  if (s.quiet) return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ''}</div><div class="small">A quiet enemy turn: no enemy moves seen, and the score did not change (${scoreWord}).</div>${renderHqNotes(world, game, rep.logFrom, viewer(game))}</div>`;
   if (s.lesson && !(s as { noted?: boolean }).noted) { noteLessonShown(s.lesson); (s as { noted?: boolean }).noted = true; }
   const steps = buildReplay(world, game, s.side, rep.logFrom, rep.moves, visibleIds(ui), rep.snap);
   // The enemy-turn film can play again until you act (round 11.16).
@@ -811,6 +821,7 @@ export function renderSince(ui: UI): string {
   return `<div class="card since"><div class="card-h">Since your last turn${s.fromDate ? ` · ${s.fromDate} → ${s.toDate}` : ` · ${s.toDate}`}</div>
     <div class="since-score"><b>${scoreWord}${change}</b>${tone ? ` <span class="fy ${tone}">${tone === 'good' ? 'good' : 'bad'} for you</span>` : ''}${isGuided(ui) ? '' : `<div class="small muted">in the enemy's turn · ${need}</div>`}${projectText(world, game, ui.trail) ? `<div class="small since-proj">${projectText(world, game, ui.trail)}</div>` : ''}${since1940(ui)}</div>
     ${signatureMoment(world, game, rep.logFrom)}
+    ${renderHqNotes(world, game, rep.logFrom, viewer(game))}
     <ol class="since-lines">${s.lines.map((l) => `<li class="${l.tone}">${l.n ? `<span class="pin-n ${l.tone}">${l.n}</span>` : '<span class="pin-n none">·</span>'}<div><b>${l.title}</b>${l.text ? ` · ${glossify(l.text)}` : ''}</div>${l.cost ? `<span class="cost-n ${l.cost < 0 ? 'bad' : 'good'}">${fmtPts(l.cost)}</span>` : ''}</li>`).join('')}</ol>
     ${s.extra.length ? `<div class="small muted">Also: ${s.extra.join('; ')}.</div>` : ''}
     ${s.lesson ? `<div class="lesson">💡 <b>Lesson:</b> ${LESSON_TEXT[s.lesson]} <span class="muted">(This fades once you have avoided it twice.)</span></div>` : ''}
