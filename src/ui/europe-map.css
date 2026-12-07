@@ -1,0 +1,46 @@
+/* The land beyond the battle (lamp-lit, countries in the Europe view's colours) and the Europe view. */
+
+/* The map's drawing reaches past its box, so land carries on under the side buttons and the bottom bar. */
+svg.map { overflow: visible; }
+
+.bz-border { fill: none; stroke: #fff; stroke-width: .7; stroke-opacity: .8; stroke-linejoin: round; }
+.bz-lake { fill: #b9d4df; }
+.bz-river { fill: none; stroke: #a9cbe0; stroke-linecap: round; stroke-linejoin: round; }
+.bz-river.r0 { stroke-width: 1.1; } .bz-river.r1 { stroke-width: .8; } .bz-river.r2 { stroke-width: .55; }
+.bz-ghost { fill: none; stroke: #6e6252; stroke-width: .35; pointer-events: none; }
+.bz-dot { fill: #1d2430; }
+.bz-city { font-weight: 600; fill: #1d2430; text-anchor: middle; paint-order: stroke; stroke: rgba(255, 255, 255, .8); }
+.bz-city.cap { font-weight: 800; }
+.bz-name { fill: #1d2430; text-anchor: middle; font-weight: 800; letter-spacing: .25em; paint-order: stroke; stroke: rgba(255, 255, 255, .75); stroke-width: .22em; opacity: .85; }
+.bz-name.sea { fill: #2f5f80; font-style: italic; font-weight: 600; letter-spacing: .12em; stroke: none; }
+
+/* The Europe view (board-game style): full screen under the top bar. */
+.overlay.war { padding: 0; place-items: stretch; }
+.war-wrap { position: absolute; inset: 52px 0 0 0; background: #9fc3d9; }
+.war-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.war-top { position: absolute; top: 14px; left: 18px; display: flex; gap: 12px; align-items: center; background: #1d2430; color: #fff; padding: 8px 14px; border-radius: 12px; font-size: 15px; z-index: 1; }
+.war-top span { color: #c9d3dd; }
+.war-top .link { color: #ffb02e; margin-left: 10px; }
+.war-legend { position: absolute; left: 18px; bottom: 16px; z-index: 1; display: grid; grid-template-columns: repeat(2, auto); gap: 6px 22px; background: #fff; color: #1d2430; padding: 12px 16px; border-radius: 14px; font-size: 13px; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
+.war-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.war-legend i { width: 15px; height: 15px; border-radius: 4px; display: inline-block; }
+.war-legend i.glow { background: #efe8d4; border: 3px solid #ff9f0a; box-shadow: 0 0 6px #ffb02e; }
+.war-legend i.fort { background: #1d2430; clip-path: polygon(0 30%, 30% 30%, 30% 0, 45% 0, 45% 30%, 55% 30%, 55% 0, 70% 0, 70% 30%, 100% 30%, 100% 100%, 0 100%); border-radius: 0; }
+.war-legend .chip { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #1d2430; display: inline-grid; place-items: center; font-size: 11px; }
+.war-region { stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
+.war-glow { fill: none; stroke: #ffb02e; stroke-width: 44; stroke-opacity: .35; stroke-linejoin: round; }
+.war-edge { fill: none; stroke: #ff9f0a; stroke-width: 10; stroke-linejoin: round; }
+.war-chip { fill: #fff; stroke: #1d2430; stroke-width: 4; }
+.war-chip-n { font: 800 38px Inter, Arial, sans-serif; fill: #1d2430; text-anchor: middle; }
+.war-res { stroke: #fff; stroke-width: 4; }
+.war-fort { fill: #1d2430; stroke: #fff; stroke-width: 3; }
+.war-lbl { font-family: Inter, Arial, sans-serif; font-weight: 800; fill: #1d2430; text-anchor: middle; letter-spacing: 6px; paint-order: stroke; stroke: #fff; stroke-width: 10px; pointer-events: none; }
+.war-lbl.s0 { font-size: 30px; } .war-lbl.s1 { font-size: 36px; } .war-lbl.s2 { font-size: 44px; } .war-lbl.s3 { font-size: 56px; } .war-lbl.s4 { font-size: 74px; }
+.war-sea { font: italic 600 50px Inter, Arial, sans-serif; fill: #2f5f80; text-anchor: middle; letter-spacing: 4px; pointer-events: none; }
+.war-banner { cursor: pointer; }
+.war-banner rect { fill: #1d2430; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .35)); }
+.war-banner .t { font: 800 50px Inter, Arial, sans-serif; fill: #ffb02e; text-anchor: middle; letter-spacing: 3px; }
+.war-banner .s { font: 500 36px Inter, Arial, sans-serif; fill: #fff; text-anchor: middle; }
+.war-pill rect { fill: #fff; stroke: #1d2430; stroke-width: 3; stroke-dasharray: 9 7; opacity: .9; }
+.war-pill .n { font: 700 34px Inter, Arial, sans-serif; fill: #1d2430; text-anchor: middle; }
+.war-pill .w { font: 500 25px Inter, Arial, sans-serif; fill: #55606e; text-anchor: middle; }

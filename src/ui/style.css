@@ -298,28 +298,7 @@ svg.map { flex: none; margin: auto; }
 .verdict.bad { background: rgba(217, 83, 79, .2); }
 .mods-d summary { cursor: pointer; color: var(--muted); margin: 4px 0; }
 
-.ctx-label { fill: #9a8f78; text-anchor: middle; font-weight: 700; letter-spacing: .25em; pointer-events: none; opacity: .8; }
-.ctx-label.s3 { font-size: 16px; } .ctx-label.s2 { font-size: 11px; } .ctx-label.s1 { font-size: 7px; }
-.ctx-label.s0 { font-size: 9px; font-style: italic; fill: #7f9eab; letter-spacing: .1em; font-weight: 600; }
-.ctx-city circle { fill: #a39880; } .ctx-city text { font-size: 4px; fill: #8a7f6c; text-anchor: middle; }
-.ctx-frame { fill: none; stroke: #6e6252; stroke-width: 1.2; stroke-dasharray: 6 3; pointer-events: none; }
-
-.dialog.europe { width: auto; max-width: 94vw; }
-.dialog.europe svg { height: 72vh; width: auto; max-width: 100%; display: block; margin: 0 auto; border-radius: 8px; }
-.dialog.europe text { paint-order: stroke; stroke: rgba(240, 236, 224, .7); stroke-width: 5px; stroke-linejoin: round; }
-.eu-label { font-size: 58px; fill: #9a8f78; text-anchor: middle; font-weight: 700; letter-spacing: .2em; }
-.eu-city { font-size: 54px; paint-order: stroke; stroke: rgba(244, 238, 220, .85); stroke-width: 8px; fill: #5a4f40; text-anchor: middle; }
-.eu-city.in { font-size: 44px; font-weight: 700; fill: #3b3125; }
-.eu-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin-top: 8px; }
-.eu-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.eu-sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; }
-.eu-sw.here { background: #f4eedc; border: 2px solid #b3261e; }
-.eu-sw.out { background: repeating-linear-gradient(45deg, #cfc8b6 0 3px, #a8a294 3px 5px); }
-.eu-sw.front { border-radius: 50%; background: rgba(123, 97, 255, .25); border: 2px dashed #7b61ff; }
-.eu-here { font-size: 58px; paint-order: stroke; stroke: rgba(255, 255, 255, .85); stroke-width: 10px; fill: #b3261e; font-weight: 800; text-anchor: middle; }
-.eu-front circle { fill: rgba(123, 97, 255, .25); stroke: #7b61ff; stroke-width: 4; stroke-dasharray: 8 5; }
-.eu-front text { font-size: 64px; paint-order: stroke; stroke: rgba(255, 255, 255, .8); stroke-width: 10px; fill: #4b3fa0; font-weight: 700; text-anchor: middle; }
-.eu-front text.when { font-size: 48px; font-weight: 500; }
+/* The land beyond the battle and the Europe view: src/ui/europe-map.css */
 
 .selbox { position: fixed; border: 1.5px dashed #e0a526; background: rgba(224, 165, 38, .12); pointer-events: none; z-index: 30; }
 .selbtns { display: flex; gap: 4px; }
