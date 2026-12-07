@@ -3600,11 +3600,12 @@
      "places": [
       "Paris"
      ],
-     "radius": 8
+     "radius": 4
     },
     "alliedHolds": [
      "Paris"
-    ]
+    ],
+    "turnFrom": 9
    }
   }
  ],
@@ -5245,6 +5246,18 @@
     ]
    },
    "mayAttack": false,
+   "from": 1,
+   "to": 11
+  },
+  {
+   "kind": "noAttack",
+   "filter": {
+    "side": "german",
+    "area": {
+     "near": "Metz",
+     "radius": 1
+    }
+   },
    "from": 1,
    "to": 11
   }
