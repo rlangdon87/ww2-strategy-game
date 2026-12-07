@@ -9,6 +9,8 @@
 //   pushG=, pushA=careful|steady|allout (commander play: that side's default operations run by the staff at this push)
 //   targetG=<place> (commander play: the German main operation drives for this place instead of the computer's pick)
 //   pushKnobs=<push>.<knob>:<value>;... (commander play: what a push level changes, e.g. allout.oddsShift:-2)
+//   cpG=, cpA=<n> extra command points a turn for that side, in place of its level's (Hard Germany gets 1, so cpG=0
+//     compares the computer fairly with the staff; the staff gets none, cpG=1 gives it Hard's point)
 //   allied=ai|static (static: the Allies hold a still line and hide reserves, like a careful person)  label=<name>
 // Defaults: scn=quick, combat=known, diff=hard. Every German plan meets every Allied plan, n games each.
 //   node tools/ai-sims/run.mjs 10 scn=quick scn=quick,combat=dice

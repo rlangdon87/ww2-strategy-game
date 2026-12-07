@@ -80,6 +80,12 @@ export const AI_TUNING = {
   cutValue: 0,
   cutCap: 8, // at most this much
   cutTries: 40, // hexes tried for that each phase
+  driveFoot: true, // commander play: an operation's push (drive) also hurries its infantry along the aim
+  driveAside: true, // ...and makes its panzers pass by enemies off to the side
+  driveSteady: true, // ...and strengthens the panzers' steady pull toward a far aim
+  driveOp: true, // ...and strengthens the pull of the operation's own target
+  driveMain: true, // ...and strengthens the panzers' pull toward their aim (near it most)
+  driveInExploit: false, // ...also in the exploitation move after the fighting (off: panzers ran past Sedan before it was held)
   opPull: 30, // commander play: how hard an operation's target place pulls its units (a 10-point city pulls 30)
   garrisonRange: 3, // round 13: our cities this close to enemy ground keep a garrison even with no enemy in sight...
   garrisonValue: 3, // ...worth this much per point of the city to the unit standing in it
@@ -1382,7 +1388,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       if (opHex) {
         const pin = op?.job === 'pin';
         const dist = pin ? Math.abs(distance(hex, opHex) - 1) : distance(hex, opHex);
-        v += (AI_TUNING.opPull * (keepOff ? 1 : style.aggression * knobs.drive)) / (1 + dist) + (dist === 0 && !pin ? AI_TUNING.opPull : 0);
+        v += (AI_TUNING.opPull * (keepOff ? 1 : style.aggression * (AI_TUNING.driveOp ? knobs.drive : 1))) / (1 + dist) + (dist === 0 && !pin ? AI_TUNING.opPull : 0);
       }
       // Enemies: the attacker wants to touch weak ones; everyone fears strong stacks next to them.
       const adj = seen.filter((e) => distance(e.hex, hex) === 1);
@@ -1418,7 +1424,7 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
           if (mech && unbridgedRiver(world, state, hex, e.hex)) continue; // tanks can't attack over a river
           if (world.rules.unitTypes[e.type].movement === 0 && e.inSupply) continue; // forts are not worth touching
           // Panzers on the drive don't stop to fight units off to the side: only ones in the way.
-          const aside = driveAim && distance(e.hex, driveAim) >= distance(hex, driveAim) ? AI_TUNING.driveFlankValue / knobs.drive : 1;
+          const aside = driveAim && distance(e.hex, driveAim) >= distance(hex, driveAim) ? AI_TUNING.driveFlankValue / (AI_TUNING.driveAside ? knobs.drive : 1) : 1;
           v += style.aggression * (attackStrength(world, u, state) / Math.max(1, defenseStrength(world, e))) * 0.8 * rushed * aside;
         }
       }
@@ -1431,9 +1437,11 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       if (aim && type.attackPerStep > 0 && !worn) {
         // Tanks measure the road, not the crow's flight: an unbridged river in the way is a long detour.
         const d = type.exploits && side === 'german' ? roadDistance(aim.hex!, hex) : distance(hex, aim.hex!);
-        v += (type.exploits ? (state.turn <= 6 ? 12 : 6) : 2.5) * style.aggression * knobs.drive / (1 + d / 2);
+        const pushOn = !exploit || AI_TUNING.driveInExploit;
+        const drive = pushOn && ((type.exploits && AI_TUNING.driveMain) || (!type.exploits && AI_TUNING.driveFoot)) ? knobs.drive : 1;
+        v += (type.exploits ? (state.turn <= 6 ? 12 : 6) : 2.5) * style.aggression * drive / (1 + d / 2);
         // Mission command: the panzers keep driving even when the goal is far off (a steady pull, not just near it).
-        if (side === 'german' && type.exploits) v -= d * 0.6 * style.aggression * knobs.drive;
+        if (side === 'german' && type.exploits) v -= d * 0.6 * style.aggression * (pushOn && AI_TUNING.driveSteady ? knobs.drive : 1);
       }
       // Round 12 AI: German armour closes pockets: a hex that cuts Allied units off from supply.
       if (side === 'german' && type.exploits && type.attackPerStep > 0 && !worn) v += Math.min(AI_TUNING.cutCap, cutAt(hex) * AI_TUNING.cutValue);
