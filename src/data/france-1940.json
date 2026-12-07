@@ -1328,7 +1328,7 @@
     "name": "Gelb I",
     "aiWeight": 30,
     "blurb": "The 1914 road: all four panzer corps through central Belgium.",
-    "gain": "Schwerpunkt is free north of Namur on turns 1 to 3; Stuka strike costs 1 less on turns 1 and 2; your massed panzers attack one column better in Belgium on turns 1 and 2; from turn 6, Belgium gives up when you hold 2 of its cities (not 3).",
+    "gain": "Schwerpunkt is free north of Namur on turns 1 to 3; Stuka strike costs 1 less on turns 1 and 2; your massed panzers attack one column better in Belgium on turns 1 and 2; Belgium is worth 4 more points if it gives up, and from turn 7 it gives up when you hold 2 of its cities (not 3).",
     "give": "Only infantry and XIV Motorised in the Ardennes.",
     "watch": "A full Allied line on the Dyle, head-on on open ground.",
     "setup": {
@@ -1395,8 +1395,13 @@
       }
      },
      {
+      "kind": "surrenderBonus",
+      "nation": "be",
+      "points": 4
+     },
+     {
       "kind": "later",
-      "delay": 5,
+      "delay": 6,
       "effects": [
        {
         "kind": "surrenderNeed",

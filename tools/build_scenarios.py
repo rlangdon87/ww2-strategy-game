@@ -183,13 +183,16 @@ CAMPAIGN_PLANS = {
          "history": "Manstein's plan, issued 24 February 1940. It worked: the best Allied armies walked into Belgium and were cut off."},
         {"id": "g2", "name": "Gelb I", "aiWeight": 30,
          "blurb": "The 1914 road: all four panzer corps through central Belgium.",
-         "gain": "Schwerpunkt is free north of Namur on turns 1 to 3; Stuka strike costs 1 less on turns 1 and 2; your massed panzers attack one column better in Belgium on turns 1 and 2; from turn 6, Belgium gives up when you hold 2 of its cities (not 3).", "give": "Only infantry and XIV Motorised in the Ardennes.",
+         "gain": "Schwerpunkt is free north of Namur on turns 1 to 3; Stuka strike costs 1 less on turns 1 and 2; your massed panzers attack one column better in Belgium on turns 1 and 2; Belgium is worth 4 more points if it gives up, and from turn 7 it gives up when you hold 2 of its cities (not 3).", "give": "Only infantry and XIV Motorised in the Ardennes.",
          "watch": "A full Allied line on the Dyle, head-on on open ground.",
          "setup": {"at": {"g-xix": H(6.40, 50.85), "g-xli": H(6.30, 50.72), "g-xv": H(6.35, 50.55)}},
          "effects": [{"kind": "freeOrder", "id": "schwerpunkt", "from": 1, "to": 3, "area": area(["Brussels", "Gembloux", "Liege", "Maastricht", "Leuven", "Namur", "Antwerp"], 4)},
                      {"kind": "orderCost", "id": "stuka", "delta": -1, "from": 1, "to": 2},
                      {"kind": "columnShift", "shift": 1, "from": 1, "to": 2, "attacker": {"mech": True}, "area": area(["Brussels", "Gembloux", "Liege", "Maastricht", "Leuven", "Namur", "Antwerp"], 4)},
-                     {"kind": "later", "delay": 5, "effects": [{"kind": "surrenderNeed", "nation": "be", "delta": -1}]}],
+                     {"kind": "surrenderBonus", "nation": "be", "points": 4},
+                     # Round 11d: Belgium's will breaks by 28 May (turn 7). Sims, 18 games each: from turn 6 Gelb I averaged
+                     # +30, from turn 7 +5, never -3 (Normal AI v AI).
+                     {"kind": "later", "delay": 6, "effects": [{"kind": "surrenderNeed", "nation": "be", "delta": -1}]}],
          "objective": {"label": "Knock out Belgium", "hold": ["Brussels", "Antwerp"], "any": True, "atEndOfTurn": 7, "points": 4},
          "reveal": {"unitsNear": {"places": ["Gembloux", "Brussels"], "radius": 3, "mech": True}},
          "aiTargets": ["Brussels", "Antwerp", "Lille", "Dunkirk"], "aiAimUntil": 10,
