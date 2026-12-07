@@ -55,7 +55,7 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
     seed,
     ordersUsed: {},
     unitStats: {},
-    options: { ...options, steadyLuck: options?.steadyLuck ?? ai?.difficulty === 'easy', ...(options?.commanders ? { commanders: { ...options.commanders } } : {}) },
+    options: { ...options, steadyLuck: options?.steadyLuck ?? ai?.difficulty === 'easy', ...(options?.commanders ? { commanders: { ...options.commanders } } : {}), ...(!options?.combat && scenario.combat === 'known' ? { combat: 'known' as const } : {}) },
   };
   if (scenario.plans) {
     state.plans = {};
@@ -66,6 +66,16 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
         : list.find((p) => p.id === want)?.id ?? (list.find((p) => p.historical) ?? list[0])?.id;
     }
     setupPlans(world, state);
+  }
+  // Known results: units the scenario starts in reserve, ready on the first enemy turn.
+  if (isKnown(state)) {
+    for (const su of scenario.units) {
+      const u = su.reserve ? state.units.find((x) => x.id === su.id && x.onMap) : undefined;
+      if (!u) continue;
+      const delay = rules.combat.known?.reserveDelay?.[u.side] ?? (u.side === 'allied' ? 1 : 0);
+      u.reserveSet = scenario.firstSide === u.side ? 1 - delay : -delay;
+      u.reserveSpotted = false;
+    }
   }
   // A scenario's own opening effects (the wider-war bridge): applied once, after the plans.
   if (scenario.startEffects?.length) applyEffects(world, state, scenario.firstSide, scenario.startEffects, scenario.name);
@@ -211,7 +221,7 @@ function checkSurrenders(world: World, state: GameState): void {
     const gone = state.units.filter((u) => u.nation === s.nation && u.onMap);
     for (const u of gone) u.onMap = false;
     const extra = surrenderBonus(state, s.nation);
-    if (extra) (state.bonus ??= []).push({ side: 'german', points: extra, label: `${s.name} fought on, then fell` });
+    if (extra) (state.bonus ??= []).push({ side: 'german', points: extra, label: `${s.name} out of the war` });
     log(state, `${s.name} surrenders. ${gone.length ? `${gone.map((u) => u.name).join(', ')} lay down their arms. ` : ''}Germany gains ${s.vp + extra} points.`);
   }
 }

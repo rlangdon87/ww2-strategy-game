@@ -117,6 +117,7 @@ export interface ScenarioUnit {
   nation?: string;
   traits?: Trait[];
   arms?: ArmsSlot[]; // slots it lights by itself (a DLM lights both)
+  reserve?: boolean; // known results: starts in reserve, ready on the first enemy turn (counts against the HQ cap)
 }
 
 export interface Place {
@@ -168,6 +169,7 @@ export interface Scenario {
   cards?: CardDef[]; // turning-point cards
   bridgesBlown?: string[]; // edge keys of bridges already down when the battle starts
   script?: ScenarioScript; // a guided battle: the computer's turns as written, and fixed dice
+  combat?: CombatMode; // the battle's own combat setting (guided battles); newGame uses it when options set none
   startEffects?: PlanEffect[]; // applied once at the start, after the opening plans (v2 bridge)
   scoring: ScoringMarks & { germanPointsPerAlliedStep?: number; maxStepPoints?: number; pocketBonus?: number; known?: Partial<ScoringMarks> };
 }
