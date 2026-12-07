@@ -12,7 +12,7 @@ import type { CampaignEvent, EventCondition } from './scenario';
 import { landNeighbours } from './map';
 import { enemyOf, landUnitsAt, sideOf } from './state';
 import type { World } from './season';
-import type { CampaignState, CardOptionId, EconomyState, LandKind, SeasonName, Side, TradeAgreement } from './types';
+import type { CampaignState, CardOptionId, EconomyState, LandKind, SeasonName, Side, StrategicMap, TradeAgreement } from './types';
 
 export type CardEffect =
   | { kind: 'income'; nation: string; amount: number; seasons: number }
@@ -23,6 +23,8 @@ export type CardEffect =
     seasons: number; suspendChance: number; shortage: number;
   }
   | { kind: 'event'; id: string; chance: number; delay: number; text: string; if?: EventCondition; then: CampaignEvent['then'] }
+  | { kind: 'gold'; nation: string; amount: number }
+  | { kind: 'evacuate'; nation: string; regions: number; share: number; leftBehind: number }
   | { kind: 'occupation'; of: string; share: number; step: number; min: number; max: number };
 
 export interface CardOption {
@@ -41,6 +43,8 @@ export interface EconomicCard {
   priority?: number;
   /** Dealt only in these seasons (default: any). */
   seasons?: SeasonName[];
+  /** Dealt only while a power still has gold before Lend-Lease, or has industry the enemy threatens. */
+  requires?: { goldBeforeLendLease?: string; threatenedIndustry?: string };
   from?: string;
   to?: string;
   if?: EventCondition;
@@ -71,7 +75,7 @@ export function economyOf(state: CampaignState): EconomyState {
   return state.economy;
 }
 
-function qualifies(state: CampaignState, card: EconomicCard): boolean {
+function qualifies(world: World, state: CampaignState, card: EconomicCard): boolean {
   const n = state.nations[card.nation];
   if (!n?.major || n.status !== 'active' || sideOf(state, card.nation) === 'neutral') return false;
   if (card.from && state.turn < turnOf(card.from)) return false;
@@ -80,16 +84,19 @@ function qualifies(state: CampaignState, card: EconomicCard): boolean {
   const played = state.economy?.played[card.id] ?? [];
   if (card.repeat === 'once' && played.length) return false;
   if (played.some((p) => p.turn === state.turn)) return false;
+  const req = card.requires;
+  if (req?.goldBeforeLendLease && (lendLeaseBegun(state) || (state.economy?.gold?.[req.goldBeforeLendLease] ?? 0) <= 0)) return false;
+  if (req?.threatenedIndustry && !threatenedIndustry(world, state, req.threatenedIndustry).length) return false;
   return conditionMet(state, card.if);
 }
 
 /** Cards dealt this season: at most one per power, the highest priority, then the one whose window closes first. */
-export function cardsOnOffer(state: CampaignState, list: EconomicCard[] = economicCards): CardOffer[] {
+export function cardsOnOffer(world: World, state: CampaignState, list: EconomicCard[] = economicCards): CardOffer[] {
   const deadline = (c: EconomicCard) => (c.to ? turnOf(c.to) : Infinity);
   const before = (x: EconomicCard, y: EconomicCard) => (x.priority ?? 0) - (y.priority ?? 0) || deadline(y) - deadline(x);
   const best = new Map<string, EconomicCard>();
   for (const card of list) {
-    if (!qualifies(state, card)) continue;
+    if (!qualifies(world, state, card)) continue;
     const held = best.get(card.nation);
     if (!held || before(card, held) > 0) best.set(card.nation, card);
   }
@@ -123,6 +130,17 @@ function applyEffect(world: World, state: CampaignState, eco: EconomyState, card
       if (conditionMet(state, e.if)) applyEventOutcome(state, map, e.then);
     } else {
       (eco.pending ??= []).push({ id: e.id, card: card.id, turn: state.turn + e.delay, chance: e.chance, text: e.text, if: e.if, then: e.then });
+    }
+  } else if (e.kind === 'gold') {
+    const gold = (eco.gold ??= {});
+    const amount = Math.min(e.amount, gold[e.nation] ?? 0);
+    if (amount <= 0) return;
+    gold[e.nation] -= amount;
+    eco.income.push({ nation: e.nation, amount, fromTurn: state.turn, untilTurn: state.turn, card: card.id });
+  } else if (e.kind === 'evacuate') {
+    const list = (eco.evacuated ??= []);
+    for (const region of threatenedIndustry(world, state, e.nation).slice(0, e.regions)) {
+      list.push({ region, nation: e.nation, turn: state.turn, share: e.share, leftBehind: e.leftBehind, card: card.id });
     }
   } else if (e.kind === 'demobilise') {
     // Strength points go home from the biggest army groups away from the enemy first, never below one point.
@@ -200,6 +218,7 @@ export function economySeasonStart(world: World, state: CampaignState): string[]
   const eco = state.economy;
   if (!eco) return [];
   const notes: string[] = [];
+  if (eco.lendLeaseTurn === state.turn) notes.push('The United States passes Lend-Lease: Britain no longer pays gold for its imports.');
   const due = (eco.pending ?? []).filter((p) => p.turn <= state.turn);
   eco.pending = (eco.pending ?? []).filter((p) => p.turn > state.turn);
   for (const p of due) {
@@ -228,17 +247,83 @@ export function occupiedShare(state: CampaignState, rules: Rules, homeNation: st
   return state.economy?.occupation[homeNation]?.share ?? rules.occupiedIndustryShare;
 }
 
-/** End of season: plundered output runs down, harnessed output grows. */
-export function stepOccupation(state: CampaignState): void {
-  for (const o of Object.values(state.economy?.occupation ?? {})) {
+/**
+ * End of season: plundered output runs down, harnessed output grows, and imports bought with gold before Lend-Lease
+ * are paid for. Returns lines for the season report.
+ */
+export function economySeasonEnd(world: World, state: CampaignState): string[] {
+  const eco = state.economy;
+  if (!eco) return [];
+  for (const o of Object.values(eco.occupation)) {
     o.share = Math.round(Math.min(o.max, Math.max(o.min, o.share + o.step)) * 100) / 100;
   }
+  const notes: string[] = [];
+  const g = world.rules.gold;
+  if (g && eco.gold && !lendLeaseBegun(state)) {
+    for (const [n, left] of Object.entries(eco.gold)) {
+      if (left <= 0 || state.nations[n]?.status !== 'active') continue;
+      eco.gold[n] = Math.max(0, left - g.importsCost);
+      if (eco.gold[n] === 0) notes.push(`${state.nations[n].name} has spent the last of its gold: no more imports until Lend-Lease.`);
+    }
+  }
+  return notes;
+}
+
+/** Has Lend-Lease begun (imports no longer cost gold)? */
+export function lendLeaseBegun(state: CampaignState): boolean {
+  const t = state.economy?.lendLeaseTurn;
+  return t !== undefined && state.turn >= t;
+}
+
+/** The season Lend-Lease begins in this campaign, drawn from its seed between the rules' two seasons. */
+export function drawLendLease(rules: Rules, seed: number): number | undefined {
+  if (!rules.gold) return undefined;
+  const [a, b] = rules.gold.lendLease.map(turnOf);
+  return a + Math.floor(hashRandom(seed, 'lend-lease') * (b - a + 1));
+}
+
+/** Does a power's gold buy its imports this season? (Always, without the gold rule or once Lend-Lease has begun.) */
+export function importsPaid(state: CampaignState, nationId: string): boolean {
+  const gold = state.economy?.gold?.[nationId];
+  return gold === undefined || lendLeaseBegun(state) || gold > 0;
+}
+
+/**
+ * A power's home regions with industry that the enemy can reach next season (enemy-held next door, or enemy armies
+ * next door), richest first, leaving out those already evacuated.
+ */
+export function threatenedIndustry(world: World, state: CampaignState, nationId: string): string[] {
+  const side = sideOf(state, nationId);
+  if (side === 'neutral') return [];
+  const enemy = enemyOf(side);
+  const gone = new Set((state.economy?.evacuated ?? []).map((e) => e.region));
+  const { map } = world;
+  return map.regionIds
+    .filter((id) => map.regions[id].nation === nationId && state.regions[id].controller === nationId && map.regions[id].industry > 0 && !gone.has(id))
+    .filter((id) => landNeighbours(map, id).some((r) => sideOf(state, state.regions[r].controller) === enemy
+      || landUnitsAt(state, r).some((u) => sideOf(state, u.nation) === enemy)))
+    .sort((a, b) => map.regions[b].industry - map.regions[a].industry || a.localeCompare(b));
+}
+
+/** What a region's industry pays whoever holds it, after any evacuation (the map's figure otherwise). */
+export function regionIndustry(map: StrategicMap, state: CampaignState, regionId: string): number {
+  const base = map.regions[regionId].industry;
+  const ev = state.economy?.evacuated?.find((e) => e.region === regionId);
+  if (!ev) return base;
+  return state.turn === ev.turn ? 0 : base * ev.leftBehind;
+}
+
+/** Industry a power draws from factories it moved east, from the season after they moved. */
+export function relocatedIndustry(map: StrategicMap, state: CampaignState, nationId: string): number {
+  return (state.economy?.evacuated ?? [])
+    .filter((e) => e.nation === nationId && state.turn > e.turn)
+    .reduce((t, e) => t + map.regions[e.region].industry * e.share, 0);
 }
 
 /** The computer's answers to the cards it is dealt: each card's own odds, drawn from the seed. */
 export function planCards(world: World, state: CampaignState, side: Side, list: EconomicCard[] = economicCards): Record<string, CardOptionId> {
   const out: Record<string, CardOptionId> = {};
-  for (const offer of cardsOnOffer(state, list)) {
+  for (const offer of cardsOnOffer(world, state, list)) {
     if (offer.side !== side) continue;
     out[offer.card.id] = hashRandom(state.seed, `card:${offer.card.id}:${state.turn}`) < offer.card.ai.a ? 'a' : 'b';
   }

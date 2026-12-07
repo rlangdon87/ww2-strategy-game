@@ -3,6 +3,7 @@ import { loadMap, type RegionDataFile } from './map';
 import type { Alignment, CampaignState, Mobilisation, NationState, StrategicMap, Unit, UnitKind } from './types';
 import type { Rules } from './rules';
 import type { Scenario } from './scenario';
+import { drawLendLease } from './cards';
 
 export interface Campaign {
   map: StrategicMap;
@@ -80,6 +81,9 @@ export function initialState(map: StrategicMap, scenario: Scenario, rules: Rules
     flags: { ...(scenario.flags ?? {}) },
     reports: [],
     over: false,
-    economy: { played: {}, income: [], occupation: {} },
+    economy: {
+      played: {}, income: [], occupation: {},
+      ...(rules.gold ? { gold: { ...rules.gold.reserve }, lendLeaseTurn: drawLendLease(rules, seed) } : {}),
+    },
   };
 }

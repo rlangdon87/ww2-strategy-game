@@ -13,7 +13,7 @@ import { suppliedRegions } from './supply';
 import type { Rules } from './rules';
 import type { Scenario } from './scenario';
 import { applyEventOutcome, changeWill, conditionMet } from './events';
-import { cardsOnOffer, economySeasonStart, playCard, stepOccupation, type CardOffer } from './cards';
+import { cardsOnOffer, economySeasonEnd, economySeasonStart, playCard, type CardOffer } from './cards';
 import type {
   Alignment, Attack, BattleOutcome, BattleReport, BattleRequest, CampaignState, Move, SeasonReport, Side, SideOrders, StrategicMap, Unit,
 } from './types';
@@ -66,7 +66,7 @@ class SeasonContext {
   run(orders: Orders): void {
     const { scenario } = this.world;
     // Cards are dealt on the state the players saw when they wrote their orders, before this season's events.
-    const offers = cardsOnOffer(this.state);
+    const offers = cardsOnOffer(this.world, this.state);
     this.fireEvents();
     this.report.events.push(...economySeasonStart(this.world, this.state));
     for (const side of ['axis', 'allies'] as Side[]) this.setMobilisation(side, orders[side]?.mobilisation);
@@ -81,7 +81,7 @@ class SeasonContext {
       this.attackAll(side, orders[side]?.attacks ?? []);
     }
     this.resolve();
-    stepOccupation(this.state);
+    this.report.events.push(...economySeasonEnd(this.world, this.state));
     this.state.reports.push(this.report);
     if (!this.state.over) this.state.turn += 1;
   }

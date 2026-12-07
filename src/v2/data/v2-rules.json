@@ -69,6 +69,7 @@
   "supply": {"attrition": 1},
   "resources": {"ironCutIndustryFactor": 0.8},
   "shipping": {"start": 8, "fullAt": 8, "halfAt": 4, "importBonus": {"uk": 3}},
+  "gold": {"_readme": "Britain pays gold for its imports until Lend-Lease (cash and carry): importsCost a season from the reserve; with none left the imports stop. Lend-Lease begins in a season between the two given, drawn from the campaign seed. The Britain's gold card turns gold into IP.", "reserve": {"uk": 12}, "importsCost": 1, "lendLease": ["1940-winter", "1941-summer"]},
   "victory": {"drawMargin": 2},
   "weather": {
     "_readme": "Attack multipliers by season. Harsh: attacks into these countries, except by armies at home in that climate. Mild: everywhere else.",

@@ -147,6 +147,13 @@ export interface EconomyState {
   agreements?: TradeAgreement[];
   /** Events a card set off for a later season, which happen with their chance (absent in older saves). */
   pending?: PendingEvent[];
+  /** Gold reserves before Lend-Lease, in IP (absent in older saves: no gold rule). */
+  gold?: Record<string, number>;
+  /** The season Lend-Lease begins, drawn at the start and not shown to the player. */
+  lendLeaseTurn?: number;
+  /** Factories moved east: the region pays nothing the season they move, `leftBehind` of its industry after that,
+   *  and its nation draws `share` of the industry from the east from the next season on, wherever the front goes. */
+  evacuated?: { region: string; nation: string; turn: number; share: number; leftBehind: number; card: string }[];
 }
 
 /**
