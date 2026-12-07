@@ -4,7 +4,7 @@
   "mobilisation": {
     "peace": {"share": 0.15, "willCost": 0},
     "war": {"share": 0.35, "willCostIfLosing": 1},
-    "total": {"share": 0.55, "willCost": 1}
+    "total": {"share": 0.55, "willCostIfLosing": 1, "willCostOnSwitch": 1, "firstSeasonGain": 0.5, "lostMajorExtraWill": 1}
   },
   "occupiedIndustryShare": 0.5,
   "tributeShare": 0.25,
@@ -94,6 +94,12 @@
     "strengthValue": 0.6,
     "armourEvery": {"default": 3, "germany": 2, "ussr": 4, "italy": 5},
     "stagingLead": 3,
-    "newUnitsPerSeason": 2
+    "newUnitsPerSeason": 2,
+    "totalWar": {
+      "uk": {"from": "1940-spring", "chance": 0.35, "minWill": 3},
+      "germany": {"from": "1940-summer", "chance": 0.12, "minWill": 6},
+      "italy": {"from": "1941-spring", "chance": 0.1, "minWill": 4},
+      "france": {"from": "1940-spring", "chance": 0.15, "minWill": 3}
+    }
   }
 }

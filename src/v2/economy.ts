@@ -71,7 +71,7 @@ export function incomeFor(state: CampaignState, map: StrategicMap, rules: Rules,
     ironPenalty = industry * (1 - rules.resources.ironCutIndustryFactor);
     industry -= ironPenalty;
   }
-  const share = rules.mobilisation[nation.mobilisation].share;
+  const share = mobilisationShare(state, rules, nationId);
   const base = Math.round(industry * share);
 
   let imports = 0;
@@ -96,8 +96,21 @@ export function incomeFor(state: CampaignState, map: StrategicMap, rules: Rules,
   return { homeIndustry, occupiedIndustry, share, base, ironPenalty, imports, tribute, cards, total: before + cards };
 }
 
-export function canChangeMobilisation(from: Mobilisation, to: Mobilisation, wonBattleLastSeason: boolean): boolean {
+/** The share of industry a power's mobilisation turns into IP this season: total war pays only part of its gain in
+ *  its first season (rules.mobilisation.total.firstSeasonGain). */
+export function mobilisationShare(state: CampaignState, rules: Rules, nationId: string): number {
+  const n = state.nations[nationId];
+  const level = rules.mobilisation[n.mobilisation];
+  const ramp = level.firstSeasonGain;
+  if (ramp === undefined || n.totalSince !== state.turn || n.mobilisation !== 'total') return level.share;
+  const war = rules.mobilisation.war.share;
+  return war + (level.share - war) * ramp;
+}
+
+export function canChangeMobilisation(from: Mobilisation, to: Mobilisation, wonBattleLastSeason: boolean, atWar = false): boolean {
   if (from === to) return true;
+  // Peace is gone once a power is at war.
+  if (to === 'peace' && atWar) return false;
   // Total war can only be stepped down after a victory.
   if (from === 'total' && !wonBattleLastSeason) return false;
   return true;
