@@ -66,6 +66,12 @@ export interface Rules {
   gold?: { reserve: Record<string, number>; importsCost: number; lendLease: [string, string] };
   /** Where new army groups and air fleets may form: home regions only, or any region the power holds in supply. */
   newUnitsAt?: 'home' | 'held';
+  /**
+   * Neutrals on a lean (src/v2/politics.ts): a Major offensive won within `winRange` regions, a neighbour falling, or
+   * `borderRatio` times the neutral's own strength on its border (once every `borderEvery` seasons) pulls it a step;
+   * at most `maxStep` steps a season; it joins at `joinAt`; resolve moves by `joinWill` when one enters the war.
+   */
+  politics?: { winRange: number; borderRatio: number; borderEvery: number; joinAt: number; maxStep: number; joinWill: { friend: number; enemy: number } };
 }
 
 export interface AiKnobs {

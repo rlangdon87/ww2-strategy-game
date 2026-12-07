@@ -13,6 +13,8 @@ import { suppliedRegions } from './supply';
 import type { Rules } from './rules';
 import type { Scenario } from './scenario';
 import { applyEventOutcome, changeWill, conditionMet } from './events';
+import { politicsSeasonEnd } from './politics';
+import { hashRandom } from './random';
 import { cardsOnOffer, economySeasonEnd, economySeasonStart, majorSpent, playCard, type CardOffer } from './cards';
 import type {
   Alignment, Attack, BattleOutcome, BattleReport, BattleRequest, CampaignState, Move, ResultBand, SeasonReport, Side, SideOrders, StrategicMap, Unit,
@@ -81,6 +83,7 @@ class SeasonContext {
       this.attackAll(side, orders[side]?.attacks ?? []);
     }
     this.resolve();
+    this.report.events.push(...politicsSeasonEnd(this.world, this.state, this.report));
     this.report.events.push(...economySeasonEnd(this.world, this.state));
     this.state.reports.push(this.report);
     if (!this.state.over) this.state.turn += 1;
@@ -95,8 +98,12 @@ class SeasonContext {
       if (e.from && s.turn < turnOf(e.from)) continue;
       if (e.to && s.turn > turnOf(e.to)) continue;
       if (!conditionMet(s, e.if)) continue;
+      if (e.chance !== undefined && hashRandom(s.seed, `event:${e.id}:${s.turn}`) >= e.chance) {
+        if (e.once) s.eventsFired.push(e.id);
+        continue;
+      }
       s.eventsFired.push(e.id);
-      applyEventOutcome(s, this.world.map, e.then);
+      applyEventOutcome(s, this.world.map, e.then, e.text);
       this.report.events.push(e.text);
     }
   }
