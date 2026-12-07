@@ -147,6 +147,8 @@ export interface EconomyState {
   agreements?: TradeAgreement[];
   /** Events a card set off for a later season, which happen with their chance (absent in older saves). */
   pending?: PendingEvent[];
+  /** Seasons a power spent its Major offensive on a card instead (Norway). */
+  noMajor?: { nation: string; turn: number; why: string }[];
   /** Gold reserves before Lend-Lease, in IP (absent in older saves: no gold rule). */
   gold?: Record<string, number>;
   /** The season Lend-Lease begins, drawn at the start and not shown to the player. */

@@ -17,7 +17,7 @@ import { suppliedRegions } from './supply';
 import type { AiKnobs } from './rules';
 import { majorSlots, type World } from './season';
 import { hashRandom } from './random';
-import { planCards } from './cards';
+import { cardsOnOffer, planCards } from './cards';
 import type { Attack, CampaignState, Move, Purchase, ResultBand, Side, SideOrders, Unit } from './types';
 
 const DEFAULT_KNOBS: AiKnobs = {
@@ -532,7 +532,11 @@ export function planOrders(world: World, input: CampaignState, side: Side): Side
   const state: CampaignState = structuredClone(input);
   const cards = planCards(world, input, side);
   const orders = new Planner(world, state, side).plan();
-  return Object.keys(cards).length ? { ...orders, cards } : orders;
+  if (!Object.keys(cards).length) return orders;
+  // A card that spends the season's Major offensive (Norway) turns the planned Majors into ordinary attacks.
+  const spent = cardsOnOffer(world, input).some((o) => cards[o.card.id] && o.card.options[cards[o.card.id]].effects.some((e) => e.kind === 'noMajor'));
+  const attacks = spent ? orders.attacks?.map((a) => ({ ...a, major: false })) : orders.attacks;
+  return { ...orders, attacks, cards };
 }
 
 /**

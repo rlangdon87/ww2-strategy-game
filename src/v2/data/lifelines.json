@@ -1,5 +1,5 @@
 {
-  "_readme": "Economic lifelines for the economy layer (design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). Each lifeline feeds one side's economy from a source along a path the map draws. `kind` says which rule decides whether it flows: 'iron' and 'oil' follow economy.ts resourceAccess (source held by the fed side, or neutral and traded with; the ore route by season), 'convoy' follows the shipping track. `routes` lists the path from source to destination; a route with `seasons` is used only then (the Baltic freezes in winter, so ore goes by rail to Narvik and down the Norwegian coast). `partner`: the neutral whose trade the lifeline is; when the fed side holds the source itself the line flows as captured ground. `cutEffect` is the one line the map shows when it is cut. `blockade`: the seas the side named in `by` closes to `against` while it is at war. Pure view in E1: changing a path here changes the drawing and the threat markers, not the rules.",
+  "_readme": "Economic lifelines for the economy layer (design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). Each lifeline feeds one side's economy from a source along a path the map draws. `kind` says which rule decides whether it flows: 'iron' and 'oil' follow economy.ts resourceAccess (source held by the fed side, or neutral and traded with; the ore route by season), 'convoy' follows the shipping track. `routes` lists the path from source to destination; a route with `seasons` is used only then (the Baltic freezes in winter, so ore goes by rail to Narvik and down the Norwegian coast; only that winter route can be cut, by holding northern Norway or mining the Leads). `partner`: the neutral whose trade the lifeline is; when the fed side holds the source itself the line flows as captured ground. `cutEffect` is the one line the map shows when it is cut. `blockade`: the seas the side named in `by` closes to `against` while it is at war. Pure view in E1: changing a path here changes the drawing and the threat markers, not the rules.",
   "lifelines": [
     {
       "id": "swedish_ore",
@@ -8,10 +8,10 @@
       "feeds": ["germany"],
       "source": "north_sweden",
       "routes": [
-        { "seasons": ["spring", "summer", "autumn"], "path": ["north_sweden", "baltic", "north_germany"], "gate": "baltic" },
+        { "seasons": ["spring", "summer", "autumn"], "path": ["north_sweden", "baltic", "north_germany"] },
         { "seasons": ["winter"], "path": ["north_sweden", "north_norway", "arctic", "north_sea", "north_germany"], "gate": "north_norway" }
       ],
-      "cutEffect": "German industry loses a fifth while the ore is cut"
+      "cutEffect": "German industry loses a tenth this winter"
     },
     {
       "id": "romanian_oil",
