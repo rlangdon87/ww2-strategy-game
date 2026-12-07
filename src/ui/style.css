@@ -1000,3 +1000,41 @@ svg.ic.gold { color: var(--accent); }
 .front-1940 .f40-halo { stroke: rgba(255, 250, 238, .75); }
 .front-1940 .f40 { stroke: #8a5a2b; }
 .f40-key { display: inline-block; width: 22px; height: 0; border-top: 3px dashed #c4925a; vertical-align: middle; margin-right: 4px; }
+
+/* ---------- Medals and challenges ---------- */
+.medals-end { margin: 12px 0 10px; }
+.medals-end .card-h { display: flex; align-items: center; gap: 6px; }
+.medals-end .card-h .link { margin-left: auto; font-size: 12px; text-transform: none; letter-spacing: 0; }
+.medal-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px; }
+.medal { display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 9px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); }
+.medal.fresh { border-color: var(--accent); background: rgba(224, 165, 38, .08); }
+.medal.off { opacity: .62; }
+.md-art { position: relative; flex: none; width: 34px; height: 39px; }
+.md-art .medal-svg { width: 34px; height: 39px; display: block; }
+.md-art .md-ic { position: absolute; left: 50%; top: 62%; transform: translate(-50%, -50%); display: grid; place-items: center; color: #2a1d08; }
+.md-art .md-ic svg.ic { width: 13px; height: 13px; }
+.medal.off .md-ic { color: #6b7684; }
+.medal-svg .md-disc { fill: #8a6a3c; }
+.medal-svg .md-rim { fill: none; stroke: rgba(255, 255, 255, .35); stroke-width: 1.2; }
+.medal-svg.bronze .md-disc { fill: #c08a4e; }
+.medal-svg.silver .md-disc { fill: #c9d0d8; }
+.medal-svg.gold .md-disc { fill: #e7bd45; }
+.medal-svg.off .md-disc { fill: #2b3541; }
+.medal-svg.off .md-rim { stroke: #3d4856; stroke-dasharray: 2 2; }
+.md-txt { display: flex; flex-direction: column; min-width: 0; font-size: 12px; line-height: 1.3; }
+.md-txt b { font-size: 13px; }
+.md-txt > span { color: var(--muted); }
+.md-name { display: flex; align-items: center; gap: 5px; }
+.overlay.cab-ov { z-index: 60; }
+.md-new { flex: none; padding: 0 5px; border-radius: 6px; background: var(--accent); color: #1b1404; font-size: 10.5px; font-weight: 800; vertical-align: 1px; }
+.md-open { margin-top: 6px; }
+.md-open summary { cursor: pointer; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+.cabinet { max-height: calc(100vh - 40px); overflow: auto; }
+.cab-top { display: flex; align-items: center; justify-content: space-between; }
+.cab-top h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.cab-top h2 .muted { font-size: 14px; font-weight: 600; }
+.cab-battle h3 { margin: 14px 0 6px; font-size: 15px; }
+.cab-side { margin-bottom: 8px; }
+.cab-h { font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; margin: 4px 0; }
+.cab-h.german { color: #c8d4c2; }
+.cab-h.allied { color: #8fb3ff; }

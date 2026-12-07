@@ -26,6 +26,7 @@ import { sinceLive } from './overlay';
 import { canRestart, turnsBack } from './turns';
 import { advanceGuide, afterRender as afterGuide, isGuided, renderGuideEnd } from './guide';
 import { frontTurn } from './verdict';
+import { renderCabinet } from './medals';
 import { animateTug, noteTug, renderAdvice, renderAimStrip, renderGoal, renderTug } from './aim';
 import { renderOrdersHand } from './orders';
 import { renderPlanner, renderResult, shortName, typeIcon } from './combat-ui';
@@ -88,7 +89,7 @@ export function render(ui: UI) {
   const wrapBefore = ui.root.querySelector('.mapwrap') as HTMLElement | null;
   if (wrapBefore && !ui.scroll) ui.scroll = { left: wrapBefore.scrollLeft, top: wrapBefore.scrollTop };
   if (!ui.world || !ui.game) {
-    ui.root.innerHTML = renderStart(ui, false);
+    ui.root.innerHTML = renderStart(ui, false) + (ui.cabinet ? cabinetHtml() : '');
     ui.root.classList.remove('guided');
     cueFrame(null, null, null, true, false);
     return;
@@ -118,6 +119,7 @@ export function render(ui: UI) {
     ${ui.overlay === 'briefing' ? renderBriefing(ui) : ''}
     ${!ui.overlay && game.pendingCard && game.side === viewer(game) && cardDef(world, game.pendingCard)?.side === viewer(game) && !game.gameOver && !cardHeld(ui) ? renderCard(ui) : ''}
     ${ui.overlay === 'howto' ? renderHowTo(ui) : ''}
+    ${ui.cabinet ? cabinetHtml() : ''}
     ${ui.overlay === 'handoff' ? renderHandoff(ui) : ''}
     ${ui.aiQueued ? `<div class="overlay"><div class="dialog thinking"><span class="spinner"></span> The ${sideName(world, game.side)} are moving...</div></div>` : ''}
     ${ui.europe ? renderEurope(ui) : ''}
@@ -227,6 +229,8 @@ export function placeUnitCard(ui: UI): void {
   if (wrap && worst > 0) wrap.scrollTop += worst;
 }
 
+const cabinetHtml = () => renderCabinet(SCENARIOS.filter((s) => !s.hidden).map((s) => ({ id: s.id, name: s.title, make: s.make })));
+
 export function renderTopBar(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   const turns = world.scenario.turns;
@@ -261,6 +265,7 @@ export function renderTopBar(ui: UI): string {
         ${turnsMenu(ui)}
         <button data-action="howto">How to play</button>
         ${hasGuided() ? '<button data-action="tutorial">Play the guided battle</button>' : ''}
+        <button data-action="cabinet">Medals</button>
         <button data-action="log">${ui.log ? 'Hide' : 'Show'} battle log</button>
         <button data-action="supply">${ui.showSupply ? 'Hide' : 'Show'} supply</button>
         ${ui.aiReport ? '<button data-action="show-report">What the enemy did last turn</button>' : ''}
