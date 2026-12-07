@@ -8,6 +8,7 @@ import type { GameState, Unit } from '../src/engine/types';
 import type { World } from '../src/engine/world';
 import { type Report, type UI, geo } from '../src/ui/core';
 import { FILM_KEY, FILM_MAX, buildFilm, filmPref, filmWrap, renderFilmGone, renderFilmLayer, setFilmPref } from '../src/ui/film';
+import { buildReplay } from '../src/ui/clarity';
 
 const mem = new Map<string, string>();
 (globalThis as any).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
@@ -107,6 +108,32 @@ describe('the enemy-turn film', () => {
     expect(filmWrap(ui, 'nobody', '<g/>')).toBe('<g/>');
     expect(renderFilmLayer(ui)).toContain('film-layer');
     expect(renderFilmGone(ui, () => '<g/>')).toBe('');
+  });
+
+  it("plays in the engine's own order (n), and older reports by their log positions", () => {
+    const { game, mine, foes, rep } = setup();
+    const [x, y] = foes;
+    rep.moves.push({ unitId: x.id, from: [...x.hex] as Hex, to: step(mine[0].hex, 1), at: 0, n: 1 });
+    rep.moves.push({ unitId: y.id, from: [...y.hex] as Hex, to: step(mine[0].hex, 0, 1), at: 3, n: 0 });
+    x.hex = step(mine[0].hex, 1); y.hex = step(mine[0].hex, 0, 1);
+    const seen = new Set([x.id, y.id]);
+    const f = buildFilm(world, game, rep, 'german', seen)!;
+    expect(f.segs[y.id][0].start).toBeLessThan(f.segs[x.id][0].start); // n: y moved first
+    delete rep.moves[1].n; // a report saved before the engine numbered its moves
+    const old = buildFilm(world, game, rep, 'german', seen)!;
+    expect(old.segs[x.id][0].start).toBeLessThan(old.segs[y.id][0].start); // at: x first
+  });
+
+  it("puts a move after the log lines written before it in the step replay (the engine's at)", () => {
+    const { game, mine, foes, rep } = setup();
+    const u = foes[0];
+    game.log.push({ turn: 1, side: 'allied', text: `${mine[0].name} is hit by artillery.` });
+    const to = step(mine[0].hex, 2);
+    game.log.push({ turn: 1, side: 'allied', text: `${mine[0].name} holds.` });
+    const steps = (m: Report['moves'][number]) => buildReplay(world, game, 'german', rep.logFrom, [m], new Set([u.id]), rep.snap)
+      .map((s) => (s.from ? 'move' : 'log'));
+    expect(steps({ unitId: u.id, from: [...u.hex] as Hex, to, at: 1, n: 0 })).toEqual(['log', 'move', 'log']); // after line 0, before line 1
+    expect(steps({ unitId: u.id, from: [...u.hex] as Hex, to, at: -0.5 })).toEqual(['move', 'log', 'log']); // older saves
   });
 
   it('is on unless turned off in the Menu', () => {

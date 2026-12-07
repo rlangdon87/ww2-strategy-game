@@ -1244,24 +1244,11 @@ export function queueAi(ui: UI) {
     const prevAfter = prev?.after ?? [];
     const before = scoreRows(world, game);
     const totalBefore = score(world, game).total;
-    const me = humanSide(game), aiSide = game.side;
+    const me = humanSide(game);
     // Where your units stood before the enemy moved, for the Since card and its "was here" ghosts.
     const snap = snapSince(world, game, me, before, totalBefore);
-    // Note where the enemy's units were as each log line is written, so the replay can put moves and events in order.
-    const logStart = game.log.length;
-    const marks: Record<string, string>[] = [];
-    const logArr = game.log as GameState['log'] & { push: (...items: GameState['log']) => number };
-    const push = Array.prototype.push;
-    logArr.push = function (...items) {
-      for (let i = 0; i < items.length; i++) marks.push(Object.fromEntries(game.units.filter((u) => u.side === aiSide && u.onMap).map((u) => [u.id, hexKey(u.hex)])));
-      return push.apply(this, items);
-    };
-    let rep: Report;
-    try { rep = runAiTurn(world, game, game.ai.difficulty) as Report; } finally { delete (logArr as { push?: unknown }).push; }
-    for (const m of rep.moves) {
-      const j = marks.findIndex((mk) => mk[m.unitId] === hexKey(m.to));
-      m.at = (j < 0 ? marks.length : j) + logStart - rep.logFrom - 0.5;
-    }
+    // The engine notes when each move and attack happened (at: log lines so far; n: order), for the film and replay.
+    const rep = runAiTurn(world, game, game.ai.difficulty) as Report;
     rep.after = scoreRows(world, game);
     rep.recap = { mine: scoreDiff(prevAfter, before), enemy: scoreDiff(before, rep.after), prev: prev?.recap?.to ?? 0,
       from: totalBefore, mid: totalBefore, to: score(world, game).total };
