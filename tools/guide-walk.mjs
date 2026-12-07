@@ -50,7 +50,7 @@ for (let k = 0; k < 400; k++) {
     else if (/Watch what they did/.test(say)) { if (!replayed) { replayed = true; await p.click('[data-action="replay"]'); } }
     else if (/Back to your turn/.test(say)) await p.click('[data-action="replay-end"]');
     else if (/Green helped/.test(say)) await p.click('.card.since .since-lines');
-    else if (/Your call/.test(say)) { await p.click('.actionbar [data-action="next"]').catch(() => {}); }
+    else if (/Your call|Bonus move/.test(say)) { await p.click('.actionbar [data-action="next"]').catch(() => {}); }
   } catch (e) { console.log('   action failed:', e.message.split('\n')[0]); }
 }
 await p.waitForTimeout(800);
