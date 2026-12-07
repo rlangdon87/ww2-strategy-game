@@ -462,10 +462,25 @@ export interface CombatForecast {
   fail: number; // results out of 6 that fail (AL or NE)
   steady: boolean; // steady luck guarantees this attack won't fail (the side's last good-odds attack failed)
   steadyApplies: boolean; // the attack has good enough odds for steady luck to count it
+  // Take the hex / only hurt it / fail, out of 6 (with steady luck covering this attack, fails are re-rolled into the rest).
+  take: number; // the defender leaves the hex: retreats (DR, DLR, DB) or is destroyed by its losses
+  hurt: number; // the defender loses steps but holds the hex (DL, DL2): not a capture
+  likelyOutcome: AttackOutcome;
+  worstOutcome: AttackOutcome;
+}
+
+export type AttackOutcome = 'take' | 'hurt' | 'fail';
+// What one result means for the hex. defenderSteps (optional): a loss that wipes the defender out takes the hex too.
+export function outcomeOf(r: CombatResult, defenderSteps?: number): AttackOutcome {
+  if (isFail(r)) return 'fail';
+  if (r === 'DR' || r === 'DLR' || r === 'DB') return 'take';
+  const loss = r === 'DL2' ? 2 : 1;
+  return defenderSteps !== undefined && defenderSteps <= loss ? 'take' : 'hurt';
 }
 
 // "Likely and worst-case result" for an attack, from a preview (previewCombat). Pure: reads state, changes nothing.
-export function forecastFromPreview(p: Pick<CombatPreview, 'faces' | 'style'>, state?: GameState, side?: Side): CombatForecast {
+// defenderSteps (optional) counts a step loss that destroys the defender as taking the hex.
+export function forecastFromPreview(p: Pick<CombatPreview, 'faces' | 'style'>, state?: GameState, side?: Side, defenderSteps?: number): CombatForecast {
   const faces = p.faces;
   const rank = (r: CombatResult) => RESULT_RANK.indexOf(r);
   const counts = new Map<CombatResult, number>();
@@ -476,11 +491,20 @@ export function forecastFromPreview(p: Pick<CombatPreview, 'faces' | 'style'>, s
   const steady = steadyApplies && !!side && (state?.luckStreak?.[side] ?? 0) >= 1;
   const pool = steady ? faces.filter((f) => !isFail(f)) : faces;
   const sorted = [...pool].sort((a, b) => rank(a) - rank(b));
-  return { likely, worst: sorted[0], best: sorted[sorted.length - 1], good, fail: 6 - good, steady, steadyApplies };
+  const outs = pool.map((f) => outcomeOf(f, defenderSteps));
+  const n = (o: AttackOutcome) => outs.filter((x) => x === o).length;
+  // Out of 6: with steady luck covering it, the good faces share the six (as the re-roll does).
+  const scale = (k: number) => (steady ? Math.round((k * 6) / Math.max(1, pool.length) * 100) / 100 : k);
+  const order: AttackOutcome[] = ['fail', 'hurt', 'take'];
+  const tally = order.map((o) => [o, n(o)] as const);
+  const likelyOutcome = [...tally].sort((a, b) => b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0]))[0][0];
+  const worstOutcome = order.find((o) => n(o) > 0)!;
+  return { likely, worst: sorted[0], best: sorted[sorted.length - 1], good, fail: 6 - good, steady, steadyApplies,
+    take: scale(n('take')), hurt: scale(n('hurt')), likelyOutcome, worstOutcome };
 }
 
 // The same, straight from the units: previewCombat plus forecastFromPreview.
 export function forecastCombat(world: World, attackers: Unit[], defender: Unit, state?: GameState, opts: StyleOpts = {}): CombatForecast & { preview: CombatPreview } {
   const preview = previewCombat(world, attackers, defender, state, opts);
-  return { ...forecastFromPreview(preview, state, attackers[0]?.side), preview };
+  return { ...forecastFromPreview(preview, state, attackers[0]?.side, defender.steps), preview };
 }

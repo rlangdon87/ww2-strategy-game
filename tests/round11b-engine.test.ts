@@ -6,7 +6,7 @@ import mapJson from '../src/data/france-1940-map.json';
 import campaignJson from '../src/data/france-1940.json';
 import quickJson from '../src/data/sedan-1940.json';
 import { playOut, runAiTurn } from '../src/engine/ai';
-import { forecastCombat, forecastFromPreview, previewCombat, resolveCombat } from '../src/engine/combat';
+import { forecastCombat, forecastFromPreview, outcomeOf, previewCombat, resolveCombat } from '../src/engine/combat';
 import { battleSummary, cloneState, newGame, nextPhase, playInitiative } from '../src/engine/game';
 import { type Hex, hexKey, neighbors } from '../src/engine/hex';
 import { availableInitiatives, initiativeTargets } from '../src/engine/initiatives';
@@ -172,6 +172,21 @@ describe('round 11b: orders used and the forecast', () => {
     const g = forecastFromPreview({ faces: ['AL', 'DR', 'DR', 'DL', 'DLR', 'DLR'], style: 'hasty' }, s, 'german');
     expect(g).toMatchObject({ worst: 'DR', steady: true, steadyApplies: true });
     expect(forecastFromPreview({ faces: ['AL', 'AL', 'NE', 'NE', 'DR', 'DL'], style: 'hasty' }, s, 'german').steady).toBe(false);
+  });
+
+  it('forecast: separates taking the hex from only hurting the defender (DL holds the hex) and failing', () => {
+    const f = forecastFromPreview({ faces: ['NE', 'DL', 'DL', 'DL2', 'DR', 'DB'], style: 'hasty' });
+    expect(f).toMatchObject({ take: 2, hurt: 3, fail: 1, likelyOutcome: 'hurt', worstOutcome: 'fail' });
+    expect(outcomeOf('DL')).toBe('hurt');
+    expect(outcomeOf('DL2')).toBe('hurt');
+    expect(outcomeOf('DLR')).toBe('take');
+    expect(outcomeOf('AL')).toBe('fail');
+    // A loss that wipes the defender out does take the hex.
+    expect(outcomeOf('DL', 1)).toBe('take');
+    expect(outcomeOf('DL2', 2)).toBe('take');
+    expect(outcomeOf('DL2', 3)).toBe('hurt');
+    const one = forecastFromPreview({ faces: ['NE', 'DL', 'DL', 'DL2', 'DR', 'DB'], style: 'hasty' }, undefined, undefined, 1);
+    expect(one).toMatchObject({ take: 5, hurt: 0, likelyOutcome: 'take' });
   });
 });
 
