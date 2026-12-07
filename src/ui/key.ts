@@ -43,7 +43,7 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
     { id: 'gold', name: 'Gold', rule: 'you can', color: '#e0a526', rows: [
       { id: 'move', label: 'Can move here', marks: ['reach', 'reach-dim'], on: /class="reach"/, swatch: ground + hex('reach') },
       { id: 'atk', label: 'Can attack from here', marks: ['rmark'], on: /class="rmark atk"/, swatch: ground + hex('reach') + '<text class="rmark atk" x="0" y="1.4">⚔</text>' },
-      { id: 'mv-dest', label: 'Where it would go', marks: ['mv-dest'], on: /class="mv-dest"/, swatch: ground + hex('mv-dest') },
+      { id: 'mv-dest', label: 'Where it would go', marks: ['mv-dest', 'mv-tag'], on: /class="mv-dest"/, swatch: ground + hex('mv-dest') },
       { id: 'grp', label: 'Group can move here', marks: [], on: /class="reach grp"/, swatch: ground + hex('reach grp') },
       { id: 'pursue', label: 'Can pursue here', marks: ['kn-pursue'], on: /class="kn-pursue"/, swatch: ground + `<g class="kn-pursue">${poly(R * 0.9)}<path d="M-1.6 -1.6 L0 0 L-1.6 1.6 M.2 -1.6 L1.8 0 L.2 1.6"/></g>` },
       { id: 'cutspot', label: 'Cut their supply here', marks: ['cut-spot'], on: /class="cut-spot"/, swatch: ground + `<g class="cut-spot">${poly(R * 0.8)}</g>` },
@@ -133,7 +133,7 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
 // numbered pins (the card says what they mean), layer groups and unit art. The robot check needs every map class to
 // be a Key row's mark or listed here.
 export const NOT_MARKS: Record<string, string> = Object.fromEntries(Object.entries({
-  'labels and art': 'hex deco city ctag tag tag-b tag-bt tag-strike when ctx-city ctx-frame ctx-label eu-city eu-front eu-here eu-label fu-map hq-label cut-fu cut-n art unit plates uplate ua-body ua-name ua-num ua-edge ua-badge pchip pfull gb-o gb-i gb-n gb-tick',
+  'labels and art': 'hex deco city ctag tag tag-b tag-bt tag-strike tag-ptr ptr-in ptr-up ptr-down ptr-left ptr-right when ctx-city ctx-frame ctx-label eu-city eu-front eu-here eu-label fu-map hq-label cut-fu cut-n art unit plates uplate ua-body ua-name ua-num ua-edge ua-badge pchip pfull gb-o gb-i gb-n gb-tick',
   'layer groups': 'danger-layer supply-layer hq-layer kn-top plan-layer plan-sketch mv-preview pvr-layer study-layer film-layer',
   'hover, replay and pointers': 'hl-arrow hl-cover hl-dim hl-edge hl-glow hl-link hl-mark hl-ring hl-step hl-target hl-target-c odds-badge known-pill luck-pill slice replay-from replay-move replay-ring show-hex vacated pin study-move study-atk study-place film-mv film-gone film-atk film-take',
   'words on the map': 'hq-tick hq-warn',

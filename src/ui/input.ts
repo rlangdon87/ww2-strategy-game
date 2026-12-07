@@ -264,6 +264,31 @@ export function setupPan(ui: UI) {
       press = setTimeout(() => { press = null; if (!dragged) { startBox(at.x, at.y); navigator.vibrate?.(15); } }, 450);
     }
   });
+  // Wheel zoom (round 13 UX: the wheel only panned). A mouse wheel notch or a trackpad pinch (which the browser
+  // sends as a wheel event with Ctrl) zooms about the pointer; a two-finger trackpad swipe still pans.
+  let wheelZoom: { f: number; x: number; y: number } | null = null;
+  ui.root.addEventListener('wheel', (e) => {
+    const wrap = (e.target as Element).closest('.mapwrap') as HTMLElement | null;
+    if (!wrap || !ui.game || ui.overlay) return;
+    const notch = e.deltaMode === 1 || (e.deltaX === 0 && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50);
+    if (!e.ctrlKey && !notch) return;
+    e.preventDefault();
+    const f = e.ctrlKey && !notch ? Math.exp(-e.deltaY * 0.01) : e.deltaY < 0 ? 1.25 : 1 / 1.25;
+    const r = wrap.getBoundingClientRect();
+    const queued = !!wheelZoom; // a frame is already queued: it takes the combined zoom
+    wheelZoom = { f: (wheelZoom?.f ?? 1) * f, x: e.clientX - r.left, y: e.clientY - r.top };
+    if (queued) return;
+    requestAnimationFrame(() => {
+      const w = ui.root.querySelector('.mapwrap') as HTMLElement | null, wz = wheelZoom;
+      wheelZoom = null;
+      if (!w || !wz) return;
+      const z = Math.min(7, Math.max(minZoom(ui), ui.zoom * wz.f)), k = z / ui.zoom;
+      if (Math.abs(k - 1) < 0.001) return;
+      ui.scroll = { left: (w.scrollLeft + wz.x) * k - wz.x, top: (w.scrollTop + wz.y) * k - wz.y };
+      ui.zoom = z;
+      render(ui);
+    });
+  }, { passive: false });
   // While a box is being drawn with a finger, the page must not scroll.
   ui.root.addEventListener('touchmove', (e) => { if (box) e.preventDefault(); }, { passive: false });
   ui.root.addEventListener('contextmenu', (e) => { if (box || press) e.preventDefault(); });
@@ -764,7 +789,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
     }
     case 'dock': { const k = attr('card')!; ui.dock = cardOpen(ui, k) ? null : k; break; }
     case 'panels': ui.panels = !ui.panels; try { localStorage.setItem('ww2-panels', ui.panels ? 'on' : 'off'); } catch { /* blocked */ } break;
-    case 'zoom-in': ui.zoom = Math.min(7, ui.zoom * 1.25); keepCenter(ui, 1.25); return;
+    case 'zoom-in': { const z = Math.min(7, ui.zoom * 1.25); keepCenter(ui, z / ui.zoom); ui.zoom = z; return; } // round 13: at the cap the factor is less than 1.25
     case 'zoom-out': { const z = Math.max(minZoom(ui), ui.zoom / 1.25); keepCenter(ui, z / ui.zoom); ui.zoom = z; return; }
     case 'new':
       if (!ui.confirmNew && game && !game.gameOver) { ui.confirmNew = true; ui.menu = true; return; }

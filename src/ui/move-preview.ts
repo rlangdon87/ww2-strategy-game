@@ -14,6 +14,7 @@ import { type World, enemyOf, liveUnits, unitAt } from '../engine/world';
 import { type UI, geo, hexPoints, supplied0, viewer, visibleIds } from './core';
 import { exposureOf, threatsTo } from './clarity';
 import { leaveRisk } from './supply-ui';
+import { shortName } from './units';
 
 export interface MovePreview {
   unitId: string;
@@ -111,6 +112,32 @@ export function previewFor(ui: UI, rest: string, redraw?: () => void): MovePrevi
   return null;
 }
 
+// What the move does, in a few words (round 13 UX: the warning sat in the unit plate, 500 px from the pointer).
+// Worst first; 'ok' when there is nothing to warn about.
+export function previewWords(game: GameState, p: MovePreview): { level: 'ok' | 'warn' | 'bad'; text: string } {
+  const nm = (id: string) => shortName(game.units.find((x) => x.id === id)?.name ?? '');
+  const names = (ids: string[]) => (ids.length > 1 ? `${nm(ids[0])} +${ids.length - 1}` : nm(ids[0]));
+  const bits: string[] = [];
+  if (!p.supplied) bits.push('out of supply');
+  if (p.threats.length) bits.push(`${p.threats.length} can hit it`);
+  if (p.cutsOwn.length) bits.push(`cuts ${names(p.cutsOwn)} off`);
+  if (p.exposes.length) bits.push(`leaves ${names(p.exposes)} alone`);
+  const good = p.cutsEnemy.length ? `cuts off ${names(p.cutsEnemy)}` : '';
+  if (!bits.length) return { level: 'ok', text: good ? `✓ ${good}` : '✓ safe, in supply' };
+  return { level: !p.supplied || p.cutsOwn.length ? 'bad' : 'warn', text: `⚠ ${[...bits, good].filter(Boolean).join(' · ')}` };
+}
+
+// The words as a tag beside the hex being pointed at: to its right, or to its left near the map's right edge.
+function previewTag(ui: UI, p: MovePreview, tx: number, ty: number): string {
+  const world = ui.world!, game = ui.game!;
+  const g = geo(world);
+  const { level, text } = previewWords(game, p);
+  const fs = Math.max(g.R * 0.36, 12 / ui.zoom), h = fs * 1.7, w = text.length * fs * 0.56 + fs * 1.2;
+  const right = tx + g.R + w < g.width;
+  const x0 = right ? tx + g.R * 0.95 : tx - g.R * 0.95 - w, y0 = ty - h / 2;
+  return `<g class="mv-tag ${level}"><rect x="${x0.toFixed(2)}" y="${y0.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(h / 2).toFixed(2)}"/><text x="${(x0 + w / 2).toFixed(2)}" y="${(y0 + h * 0.68).toFixed(2)}" style="font-size:${fs.toFixed(2)}px">${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text></g>`;
+}
+
 export function previewSvg(ui: UI, p: MovePreview): string {
   const world = ui.world!, game = ui.game!;
   const g = geo(world);
@@ -135,7 +162,6 @@ export function previewSvg(ui: UI, p: MovePreview): string {
     const L = Math.hypot(tx - x1, ty - y1) || 1;
     o.push(`<line class="threat" x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${(tx - ((tx - x1) / L) * R * 0.7).toFixed(1)}" y2="${(ty - ((ty - y1) / L) * R * 0.7).toFixed(1)}" marker-end="url(#mv-threat-head)"/>`);
   }
-  if (p.threats.length) o.push(`<g class="threat-tag"><rect x="${tx - 11}" y="${ty + R + 0.4}" width="22" height="3.6" rx="1.8"/><text x="${tx}" y="${ty + R + 3}">${p.threats.length} can reach it</text></g>`);
   // Cut off by this move: the enemy units it cuts, and your own it leaves without supply.
   const cutRing = (id: string, word: string) => {
     const h = hexOf(id);
@@ -151,5 +177,6 @@ export function previewSvg(ui: UI, p: MovePreview): string {
     const [x, y] = at(h);
     o.push(`<g class="danger-ring"><circle cx="${x}" cy="${y}" r="${(R * 0.95).toFixed(2)}"/><text x="${x}" y="${(y + R * 1.35).toFixed(2)}">in danger</text></g>`);
   }
+  o.push(previewTag(ui, p, tx, ty));
   return `<defs><marker id="mv-threat-head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c62828"/></marker></defs><g class="mv-preview">${o.join('')}</g>`;
 }

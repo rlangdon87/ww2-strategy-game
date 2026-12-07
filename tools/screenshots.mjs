@@ -640,6 +640,94 @@ await session('ghost-1940', desktop, [
 // Click checks for the round 13 screens fixes: a card that makes an order free opens it, glowing, ready to play; a
 // two-player game reloaded on the pass-the-device cover stays covered; a save exported on the plan screen reopens
 // the plan pick when imported.
+// Click check for the UX reviewer's "8" list (round 13): city names stay at their city at full size, the move
+// warning shows beside the pointer, zoom keeps the middle of the screen still (also at full zoom), the wheel
+// zooms, picking a unit you can see leaves the map still, and a long bar message wraps instead of being cut.
+await session('ux8', desktop, [
+  ['01-labels', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to read the map and the zoom
+    await startBattle('sedan-1940', 'allied')(page); // Germany moves first: a busy front at Sedan
+    await pickPlan(page);
+    for (let i = 0; i < 40 && (await page.evaluate(() => window.__ww2.ui.aiQueued || window.__ww2.ui.game.side !== 'allied')); i++) await page.waitForTimeout(250);
+    await closeOverlays(page);
+    const bad = await page.evaluate(() => {
+      const w = window.__ww2.ui.world, out = [];
+      for (const t of document.querySelectorAll('svg.map .ctag[data-city]')) {
+        const c = w.map.cities.find((x) => x.name === t.dataset.city);
+        const hex = c && document.querySelector(`polygon.hex[data-hex="${c.hex[0]},${c.hex[1]}"]`);
+        if (!hex) continue;
+        const h = hex.getBoundingClientRect(), r = t.querySelector('rect.tag').getBoundingClientRect();
+        if (r.right < 0 || r.left > innerWidth || r.bottom < 0 || r.top > innerHeight) continue;
+        const hx = h.x + h.width / 2, hy = h.y + h.height / 2;
+        const gap = Math.hypot(Math.max(r.left - hx, 0, hx - r.right), Math.max(r.top - hy, 0, hy - r.bottom));
+        if (gap > h.width * 1.05) out.push(`${t.dataset.city} sits ${Math.round(gap / h.width * 10) / 10} hexes from its city`);
+        if (+getComputedStyle(t).opacity < 0.99) out.push(`${t.dataset.city} is faded`);
+        const fs = parseFloat(t.querySelector('text.city').style.fontSize), z = window.__ww2.ui.zoom;
+        if (fs * z < 10.5) out.push(`${t.dataset.city} is shrunk (${Math.round(fs * z)} px)`);
+      }
+      return out;
+    });
+    for (const b of bad) errors.push(`ux8: city name ${b}`);
+  }],
+  ['02-preview-tag', async (page) => {
+    // Play to the Move step and point at gold hexes: one tag beside the hex says what the move does.
+    for (let i = 0; i < 4 && (await page.evaluate(() => window.__ww2.ui.game.phase)) !== 'move'; i++) { await page.locator('[data-action="next"]:visible').first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(500); }
+    await page.locator('g.unit.mine').first().click({ timeout: 5000 });
+    const n = await page.locator('polygon.reach').count();
+    let tag = '';
+    for (let i = 0; i < Math.min(n, 12) && !tag; i++) {
+      await page.locator('polygon.reach').nth(i).hover({ force: true, timeout: 3000 });
+      await page.waitForTimeout(170);
+      tag = await page.evaluate(() => document.querySelector('#hl-layer .mv-tag text')?.textContent ?? '');
+    }
+    if (!n) errors.push('ux8: no gold hexes to point at');
+    else if (!/^(⚠|✓) /.test(tag)) errors.push(`ux8: pointing at a gold hex shows no move tag beside it (${tag})`);
+  }],
+  ['03-camera', async (page) => {
+    await page.keyboard.press('Escape');
+    await page.mouse.move(700, 880);
+    const at = () => page.evaluate(() => {
+      const w = document.querySelector('.mapwrap').getBoundingClientRect(), el = document.querySelector('svg.map g.unit .ua-body').getBoundingClientRect();
+      return { dx: el.x + el.width / 2 - (w.x + w.width / 2), dy: el.y + el.height / 2 - (w.y + w.height / 2), z: window.__ww2.ui.zoom };
+    });
+    // Zoom in to the top and back out: the middle of the screen stays put.
+    for (const act of ['zoom-in', 'zoom-in', 'zoom-in', 'zoom-out']) {
+      const a = await at();
+      await page.click(`[data-action="${act}"]`, { timeout: 3000 });
+      await page.waitForTimeout(300);
+      const b = await at(), k = b.z / a.z;
+      if (Math.abs(b.dx - a.dx * k) > 4 || Math.abs(b.dy - a.dy * k) > 4) errors.push(`ux8: ${act} at zoom ${a.z.toFixed(2)} moves the middle of the map (${Math.round(b.dx - a.dx * k)}, ${Math.round(b.dy - a.dy * k)} px)`);
+    }
+    // A mouse wheel notch zooms about the pointer.
+    const z0 = (await at()).z;
+    await page.mouse.move(720, 450);
+    await page.mouse.wheel(0, 100);
+    await page.waitForTimeout(300);
+    if (!((await at()).z < z0)) errors.push('ux8: a mouse wheel notch does not zoom out');
+    // Picking a unit in the middle of the screen leaves the map where it is.
+    const unit = await page.evaluate(() => {
+      const w = document.querySelector('.mapwrap').getBoundingClientRect();
+      const els = [...document.querySelectorAll('svg.map g.unit.mine .ua-body')].map((e) => e.getBoundingClientRect()).filter((r) => r.x > w.x + 360 && r.right < w.right - 360 && r.y > w.y + 160 && r.bottom < w.bottom - 220);
+      return els[0] ? { x: els[0].x + els[0].width / 2, y: els[0].y + els[0].height / 2 } : null;
+    });
+    if (!unit) { errors.push('ux8: no unit of yours in the middle of the screen to pick'); return; }
+    const s0 = await page.evaluate(() => { const w = document.querySelector('.mapwrap'); return [w.scrollLeft, w.scrollTop]; });
+    await page.mouse.click(unit.x, unit.y);
+    await page.waitForTimeout(300);
+    const s1 = await page.evaluate(() => { const w = document.querySelector('.mapwrap'); return [w.scrollLeft, w.scrollTop, !!window.__ww2.ui.selected]; });
+    if (!s1[2]) errors.push('ux8: clicking a unit did not pick it');
+    else if (s1[0] !== s0[0] || s1[1] !== s0[1]) errors.push(`ux8: picking a unit you can see moves the map (${s1[0] - s0[0]}, ${s1[1] - s0[1]} px)`);
+  }],
+  ['04-bar-wrap', async (page) => {
+    // The longest of the real confirmations (input.ts), with three corps names.
+    await page.evaluate(() => { const w = window.__ww2; w.ui.notice = "4 of your units near the enemy haven't moved yet (XVIII Corps, XIV Motorised Corps, XLI Panzer Corps…). Press the button again to finish moving anyway."; w.render(); });
+    await page.waitForTimeout(200);
+    const r = await page.evaluate(() => { const e = document.querySelector('.actionbar .ab-sub'); return e ? { cut: e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2 } : null; });
+    if (!r) errors.push('ux8: no bar message to check');
+    else if (r.cut) errors.push('ux8: a long bar message is cut off');
+  }],
+]);
+
 await session('round13', desktop, [
   ['01-free-order', async (page) => {
     await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to hand the Allies their turning point
