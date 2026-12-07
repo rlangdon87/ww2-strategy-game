@@ -1,6 +1,3 @@
-# PR 97: Gamelin from 17 May, faster pocket search, Schwerpunkt attack always made
-# AI lane sims batch (see .github/workflows/ai-sims.yml). One batch per line: <games per plan pairing> <config> ...
-# Gamelin's "conquer or die" from turn 3 on any threatened city (default) vs only on the known axis (rigidAnyCityTurn:99, PR 83),
-# and the pocket search off (cutValue:0). Hard, and the wider-war lane's pairing (German Normal, Allied Easy).
-8 scn=campaign scn=campaign,tune=rigidAnyCityTurn:99,label=campaign-axis-only scn=campaign,tune=cutValue:0,label=campaign-nocut scn=campaign,diffG=normal,diffA=easy scn=campaign,diffG=normal,diffA=easy,tune=rigidAnyCityTurn:99,label=Gn-Ae-axis-only scn=campaign,diffG=normal,diffA=easy,tune=cutValue:0,label=Gn-Ae-nocut
-10 scn=quick scn=quick,tune=rigidAnyCityTurn:99,label=quick-axis-only scn=quick,tune=cutValue:0,label=quick-nocut
+# Commander play: computer (pocket search off) vs the staff at each push, and with the main arrow sent elsewhere.
+8 scn=campaign scn=campaign,pushG=steady,label=staff-steady scn=campaign,pushG=careful,label=staff-careful scn=campaign,pushG=allout,label=staff-allout scn=campaign,pushG=allout,pushKnobs=allout.oddsShift:-2,label=staff-allout-strong scn=campaign,targetG=Paris,label=to-Paris scn=campaign,targetG=Amiens,label=to-Amiens scn=campaign,targetG=Reims,label=to-Reims scn=campaign,diffG=normal,diffA=easy
+10 scn=quick scn=quick,pushG=steady,label=q-staff-steady scn=quick,pushG=careful,label=q-careful scn=quick,pushG=allout,label=q-allout scn=quick,targetG=Laon,label=q-to-Laon scn=quick,targetG=Reims,label=q-to-Reims

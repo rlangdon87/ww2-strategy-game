@@ -6,6 +6,7 @@ import rulesJson from '../../src/data/rules.json';
 import campaignJson from '../../src/data/france-1940.json';
 import quickJson from '../../src/data/sedan-1940.json';
 import { AI_TUNING, type AiAttackEvent, type Difficulty, aiObservers, isExposed, runAiTurn } from '../../src/engine/ai';
+import { PUSH_KNOBS, type Push, defaultOps, runStaffTurn } from '../../src/engine/ai-staff';
 import { combatObservers } from '../../src/engine/combat';
 import { COMMANDER_STYLES } from '../../src/engine/commanders';
 import { newGame, nextPhase, score, scoringFor } from '../../src/engine/game';
@@ -18,7 +19,7 @@ import { type World, liveUnits, makeWorld, placeAt } from '../../src/engine/worl
 // allied 'static': a person holding a still line (the reviewer's recon test). The Allied side never moves or
 // attacks; at the end of each turn it hides one reserve per headquarters right behind the line, half the time
 // covering the most front units, half the time on a random unit behind the line.
-export interface Job { scn: 'quick' | 'campaign'; combat: CombatMode; diff: Difficulty; diffG?: Difficulty; diffA?: Difficulty; g: string; a: string; cmdG?: string; cmdA?: string; allied?: 'ai' | 'static'; seed: number; label: string; tune?: string; knobs?: string }
+export interface Job { scn: 'quick' | 'campaign'; combat: CombatMode; diff: Difficulty; diffG?: Difficulty; diffA?: Difficulty; g: string; a: string; cmdG?: string; cmdA?: string; allied?: 'ai' | 'static'; seed: number; label: string; tune?: string; knobs?: string; pushG?: Push; pushA?: Push; targetG?: string; pushKnobs?: string }
 
 type PerSide<T> = Record<Side, T>;
 export interface Rec {
@@ -37,6 +38,7 @@ export interface Rec {
   reserves: PerSide<{ joined: number; joinedMain: number; joinedSoak: number }>; // joined against this side's attacks
   frontDist: PerSide<number>; // average distance of combat units to the nearest enemy at the end of their turns
   coast?: number; calais?: number; dunkirk?: number; boulogne?: number; abbeville?: number;
+  taken: Record<string, number>; // first turn Germany holds each Allied place at the end of its turn
   sig: PerSide<number | undefined>;
   pocketed: PerSide<number>;
 }
@@ -54,6 +56,12 @@ export function play(job: Job): Rec {
   for (const kv of (job.tune ?? '').split(';').filter(Boolean)) {
     const [k, v] = kv.split(':');
     (AI_TUNING as Record<string, unknown>)[k] = v === 'true' ? true : v === 'false' ? false : Number(v);
+  }
+  // pushKnobs: "push.knob:value;..." overrides what a push level changes (commander play A/B tests).
+  for (const kv of (job.pushKnobs ?? '').split(';').filter(Boolean)) {
+    const [path, v] = kv.split(':');
+    const [push, knob] = path.split('.');
+    (PUSH_KNOBS as unknown as Record<string, Record<string, number>>)[push][knob] = Number(v);
   }
   // knobs: "style.knob:value;..." overrides a commander style's knobs for this game (A/B tests of commanders).
   resetStyles();
@@ -77,7 +85,7 @@ function play1(job: Job): Rec {
     recon: blankSide(() => ({ flown: 0, found: 0 })), attacks: blankSide(() => 0), mainAttacks: blankSide(() => 0), soaks: blankSide(() => 0), probes: blankSide(() => 0),
     stepsLost: blankSide(() => 0), exposedHits: 0, exposedChances: 0, exposedTaken: 0,
     pursuit: blankSide(() => ({ offered: 0, taken: 0 })), reserves: blankSide(() => ({ joined: 0, joinedMain: 0, joinedSoak: 0 })),
-    frontDist: blankSide(() => 0), sig: { german: undefined, allied: undefined }, pocketed: blankSide(() => 0),
+    frontDist: blankSide(() => 0), sig: { german: undefined, allied: undefined }, pocketed: blankSide(() => 0), taken: {},
   };
   let lastPurpose: AiAttackEvent['purpose'] | undefined;
   const onAi = (e: AiAttackEvent) => {
@@ -111,7 +119,16 @@ function play1(job: Job): Rec {
       const chance = side === 'allied' && exposedChance(w, s);
       const hits = rec.exposedHits;
       if (side === 'allied' && job.allied === 'static') playStatic(w, s, job.seed);
-      else runAiTurn(w, s, (side === 'german' ? job.diffG : job.diffA) ?? job.diff);
+      else {
+        const diff = (side === 'german' ? job.diffG : job.diffA) ?? job.diff;
+        // Commander play: the side's default operations run by the staff, at the push asked for (and the German main
+        // operation's target, if one is given).
+        const push = side === 'german' ? job.pushG : job.pushA;
+        if (push || (side === 'german' && job.targetG)) {
+          const ops = defaultOps(w, s, side).map((o) => ({ ...o, push: push ?? o.push, ...(o.main && side === 'german' && job.targetG ? { target: job.targetG } : {}) }));
+          runStaffTurn(w, s, side, ops);
+        } else runAiTurn(w, s, diff);
+      }
       if (chance) { rec.exposedChances++; if (rec.exposedHits > hits) rec.exposedTaken++; }
       if (side === 'allied' && !s.gameOver) {
         const r = hqInReach(w, s);
@@ -121,6 +138,7 @@ function play1(job: Job): Rec {
       }
       front[side].push(frontDistance(w, s, side));
       if (side === 'german') {
+        for (const p of w.scenario.places) if (p.owner === 'allied' && rec.taken[p.name] === undefined && s.owners[hexKey(p.hex!)] === 'german') rec.taken[p.name] = turn;
         for (const name of coast) {
           const p = w.scenario.places.find((x) => x.name === name);
           if (!p || s.owners[hexKey(p.hex!)] !== 'german') continue;
