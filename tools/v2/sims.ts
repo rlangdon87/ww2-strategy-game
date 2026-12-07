@@ -6,6 +6,8 @@
 //   npx vite-node tools/v2/sims.ts -- --trace 7          one campaign, season by season
 //   npx vite-node tools/v2/sims.ts -- --json out.json    also save the per-campaign rows
 //   npx vite-node tools/v2/sims.ts -- --battles dice     fight theatre Majors with the old dice instead of the tables
+//   npx vite-node tools/v2/sims.ts -- --force plunder-or-harness=a   the computer always picks that card option
+//   npx vite-node tools/v2/sims.ts -- --duel all --n 200  each economic card: always option a against always b, same seeds
 //
 // --rules and --scenario are JSON patches deep-merged over src/v2/data/*.json (arrays are replaced),
 // so a value can be tried without editing the files. Campaigns take a few milliseconds each.
@@ -23,9 +25,10 @@ import { start1939, type Scenario } from '../../src/v2/scenario';
 import { industryOfSide, runSeason, type World } from '../../src/v2/season';
 import { lifelineDefs, lifelines } from '../../src/v2/lifelines';
 import { resourceAccess } from '../../src/v2/economy';
+import { economicCards } from '../../src/v2/cards';
 import { initialState } from '../../src/v2/setup';
 import { regionSide } from '../../src/v2/state';
-import type { CampaignState } from '../../src/v2/types';
+import type { CampaignState, CardOptionId, Side, SideOrders } from '../../src/v2/types';
 
 type Json = Record<string, unknown>;
 
@@ -85,21 +88,34 @@ interface Row {
   /** Seasons each lifeline started cut, and seasons Germany started without oil. */
   cut: Record<string, number>;
   germanyNoOil: number;
+  /** Economic cards played: card id -> options picked, in order. */
+  cards: Record<string, CardOptionId[]>;
 }
+
+/** Card options forced on the computer (both sides), e.g. --force plunder-or-harness=a. */
+let forced: Record<string, CardOptionId> = Object.fromEntries((arg('force') ?? '').split(',').filter(Boolean).map((x) => x.split('=') as [string, CardOptionId]));
+const ordersFor = (s: CampaignState, side: Side): SideOrders => {
+  const o = planOrders(world, s, side);
+  if (!o.cards) return o;
+  const cards = { ...o.cards };
+  for (const id of Object.keys(cards)) if (forced[id]) cards[id] = forced[id];
+  return { ...o, cards };
+};
 
 function play(seed: number, trace = false): Row {
   let s: CampaignState = initialState(world.map, scenario, rules, seed);
   const row: Row = {
     seed, winner: '', reason: '', margin: 0, turns: 0, franceFalls: null, italyJoins: null, barbarossa: null,
     sovietLost: 0, sovietLostPeak: 0, moscow: false, leningrad: false, lowCountries: null, franceBattles: [], balkansAxis: 0,
-    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [], cut: {}, germanyNoOil: 0,
+    egyptLost: false, libyaLost: false, ukWill: null, axisIndustry: [], cut: {}, germanyNoOil: 0, cards: {},
   };
   const sovietLost = (st: CampaignState) => SOVIET.filter((r) => regionSide(st, r) === 'axis').length;
   for (let i = 0; i < rules.campaign.turns && !s.over; i++) {
     const turn = s.turn;
     for (const l of lifelines(s, world.map, rules, scenario)) if (l.state === 'cut') row.cut[l.id] = (row.cut[l.id] ?? 0) + 1;
     if (s.nations.germany.status === 'active' && !resourceAccess(s, world.map, scenario, 'germany').oil) row.germanyNoOil += 1;
-    s = runSeason(world, s, { axis: planOrders(world, s, 'axis'), allies: planOrders(world, s, 'allies'), neutral: planNeutralOrders(world, s) });
+    s = runSeason(world, s, { axis: ordersFor(s, 'axis'), allies: ordersFor(s, 'allies'), neutral: planNeutralOrders(world, s) });
+    for (const c of s.reports[s.reports.length - 1].cards ?? []) (row.cards[c.card] ??= []).push(c.option);
     if (row.franceFalls === null && s.nations.france.status !== 'active') row.franceFalls = turn;
     if (row.italyJoins === null && s.nations.italy.alignment === 'axis') row.italyJoins = turn;
     if (row.barbarossa === null && s.nations.ussr.alignment === 'allies') row.barbarossa = turn;
@@ -198,11 +214,49 @@ function summary(rows: Row[]): string {
     `UK will at the end: average ${avg(rows.map((r) => r.ukWill ?? 0)).toFixed(1)}`,
     `Lifelines cut at least once (average seasons cut): ${lifelineDefs.map((d) => `${d.name} ${pct(count((r) => (r.cut[d.id] ?? 0) > 0), n)} (${avg(rows.map((r) => r.cut[d.id] ?? 0)).toFixed(1)})`).join(', ')}; `
       + `Germany out of oil at least one season ${pct(count((r) => r.germanyNoOil > 0), n)}`,
+    `Economic cards (dealt; option a picked): ${economicCards.map((c) => {
+      const dealt = rows.filter((r) => r.cards[c.id]?.length);
+      const a = dealt.filter((r) => r.cards[c.id][0] === 'a').length;
+      return `${c.name} ${pct(dealt.length, n)}; ${c.options.a.label} ${pct(a, dealt.length || 1)}`;
+    }).join(' | ')}`,
   ].join('\n');
 }
 
+/**
+ * Always option a against always option b for one card, on the same seeds. Scores the side that decides: its win rate
+ * each way, and how often a beats b seed for seed (by the Axis industry margin, flipped for the Allies; ties split).
+ */
+function duel(cardId: string, n: number, first: number): string {
+  const card = economicCards.find((c) => c.id === cardId);
+  if (!card) throw new Error(`no card ${cardId}`);
+  const run = (option: CardOptionId) => {
+    forced = { [cardId]: option };
+    return Array.from({ length: n }, (_, i) => play(first + i));
+  };
+  const a = run('a');
+  const b = run('b');
+  forced = {};
+  const side = initialState(world.map, scenario, rules, 1).nations[card.nation].alignment;
+  const mine = (r: Row) => (side === 'allies' ? -r.margin : r.margin);
+  const wins = (rows: Row[]) => rows.filter((r) => r.winner === side).length;
+  let aBetter = 0;
+  let dealt = 0;
+  for (let i = 0; i < n; i++) {
+    if (!a[i].cards[cardId] && !b[i].cards[cardId]) continue;
+    dealt += 1;
+    aBetter += mine(a[i]) > mine(b[i]) ? 1 : mine(a[i]) === mine(b[i]) ? 0.5 : 0;
+  }
+  return `${card.name} (${card.nation}, dealt in ${pct(dealt, n)}): always ${card.options.a.label} wins ${pct(wins(a), n)}, `
+    + `always ${card.options.b.label} wins ${pct(wins(b), n)}; ${card.options.a.label} does better seed for seed in ${pct(aBetter, dealt || 1)}`;
+}
+
 const traceSeed = arg('trace');
-if (traceSeed) {
+const duelCard = arg('duel');
+if (duelCard) {
+  const n = Number(arg('n') ?? 200);
+  const first = Number(arg('seed') ?? 1);
+  for (const id of duelCard === 'all' ? economicCards.map((c) => c.id) : duelCard.split(',')) console.log(duel(id, n, first));
+} else if (traceSeed) {
   play(Number(traceSeed), true);
 } else {
   const n = Number(arg('n') ?? 200);

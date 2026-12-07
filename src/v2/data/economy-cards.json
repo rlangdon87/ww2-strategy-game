@@ -1,0 +1,135 @@
+{
+  "_readme": "Economic cards for the wider war (design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). A card is dealt to `nation` in a season between `from` and `to` while `if` holds (same conditions as scenario events), at most one card per power per season (highest `priority` first, then the one whose window closes first). `repeat`: once, or every season it qualifies. The player picks option a or b; a card left unanswered takes `default`. Effects: income (IP each season for `seasons` seasons, this one first), reinforce (strength points of a unit kind joining the nation's army groups in or nearest the first held region of `near`, `delay` seasons from now), demobilise (strength points of a unit kind sent home from the biggest army groups away from the enemy, never below one), occupation (the share of an occupied nation's industry its occupier draws, moving by `step` at the end of each season between min and max; the rules' occupiedIndustryShare otherwise). `ai.a` is the chance the computer picks option a. `history` is the one line on what really happened, with its `source`. Each card's two options are worth about the same in IP over the seasons they last, so the cards change the shape of a war, not its balance.",
+  "cards": [
+    {
+      "id": "plunder-or-harness",
+      "name": "Plunder or harness France",
+      "nation": "germany",
+      "repeat": "once",
+      "priority": 1,
+      "if": {
+        "status": {
+          "france": "surrendered"
+        }
+      },
+      "question": "France has signed the armistice. How hard should Germany squeeze it?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Plunder",
+          "text": "Take most of occupied France's output now. It falls each season as France runs down.",
+          "effects": [
+            {
+              "kind": "occupation",
+              "of": "france",
+              "share": 0.7,
+              "step": -0.1,
+              "min": 0.2,
+              "max": 0.7
+            }
+          ]
+        },
+        "b": {
+          "label": "Harness",
+          "text": "Take less now and put French factories to work on German orders. Output grows each season.",
+          "effects": [
+            {
+              "kind": "occupation",
+              "of": "france",
+              "share": 0.3,
+              "step": 0.1,
+              "min": 0.3,
+              "max": 0.7
+            }
+          ]
+        }
+      },
+      "ai": {
+        "a": 0.45
+      },
+      "history": "Germany did both: an occupation levy of 400 million francs a day from 8 August 1940, and French factories working on German orders. In all it took 30-40% of French output.",
+      "source": "Nuremberg document 1741-PS (avalon.law.yale.edu/imt/1741-ps.asp); Mark Harrison, The economics of World War II (warwick.ac.uk/markharrison/public/ww2overview1998.pdf)"
+    },
+    {
+      "id": "stand-down-or-expand",
+      "name": "Stand down or expand for the East",
+      "nation": "germany",
+      "repeat": "once",
+      "from": "1940-summer",
+      "to": "1941-spring",
+      "if": {
+        "status": {
+          "france": "surrendered"
+        },
+        "alignment": {
+          "ussr": "neutral"
+        }
+      },
+      "question": "France is beaten. Send soldiers back to the factories, or build a bigger army for a war in the East?",
+      "default": "a",
+      "options": {
+        "a": {
+          "label": "Stand down",
+          "text": "Send four armies' worth of men back to the factories: +2 IP a season for four seasons, to spend anywhere.",
+          "effects": [
+            {
+              "kind": "demobilise",
+              "nation": "germany",
+              "unit": "infantry",
+              "count": 4
+            },
+            {
+              "kind": "income",
+              "nation": "germany",
+              "amount": 2,
+              "seasons": 4
+            }
+          ]
+        },
+        "b": {
+          "label": "Expand for the East",
+          "text": "Two new armies next season and two panzer corps the season after, in the East. Costs 3 IP a season for four seasons.",
+          "effects": [
+            {
+              "kind": "reinforce",
+              "nation": "germany",
+              "unit": "infantry",
+              "count": 2,
+              "delay": 1,
+              "near": [
+                "warsaw",
+                "east_prussia",
+                "south_poland",
+                "west_poland"
+              ]
+            },
+            {
+              "kind": "reinforce",
+              "nation": "germany",
+              "unit": "armour",
+              "count": 2,
+              "delay": 2,
+              "near": [
+                "warsaw",
+                "east_prussia",
+                "south_poland",
+                "west_poland"
+              ]
+            },
+            {
+              "kind": "income",
+              "nation": "germany",
+              "amount": -3,
+              "seasons": 4
+            }
+          ]
+        }
+      },
+      "ai": {
+        "a": 0.25
+      },
+      "history": "In early July 1940 Germany shifted output to the air and sea war on Britain. After 31 July Hitler reversed it and ordered 40 more divisions and twice the panzer divisions for the East.",
+      "source": "Hitlers Entschluss zum Ostfeldzug, Aus Politik und Zeitgeschichte (bpb.de/shop/zeitschriften/apuz/archiv/525974/hitlers-entschluss-zum-ostfeldzug)"
+    }
+  ]
+}
