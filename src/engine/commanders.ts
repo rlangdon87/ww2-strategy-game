@@ -45,6 +45,15 @@ export const COMMANDER_STYLES: Record<CommanderStyleId, CommanderKnobs> = {
   counterpuncher: { ...NEUTRAL_KNOBS, pounce: 1.4, strike: 0.6, strikes: 2, aggression: 1.1 },
 };
 
+// Round 12 AI, for the start screen ("how he plays"): one line per style, measured in computer-vs-computer sims
+// (tools/ai-sims). The screens lane shows it under the commander's blurb.
+export const COMMANDER_PLAY: Record<CommanderStyleId, string> = {
+  methodical: 'Masses his panzers at one point of main effort: until turn 4 his tanks attack nowhere else, and his first big massed attack counts double.',
+  bold: 'Attacks more often and drives deeper, even past a possible hidden reserve, and loses more tanks doing it.',
+  rigid: 'Keeps his reserves where they stand until turn 3; once the breach is plain, the whole line stands fast and reserves come by rail.',
+  counterpuncher: 'Strikes at any panzer that runs ahead of its support, up to twice a turn, even for a small gain.',
+};
+
 // The commander the computer plays for a side: the one chosen in the game options, else the scenario's default.
 export function commanderOf(world: World, state: GameState, side: Side): Commander | undefined {
   const want = state.options?.commanders?.[side];
