@@ -642,7 +642,7 @@ quick_units = [dict(u) for u in quick_units] + [
     U("g-hq-kleist", "Panzergruppe Kleist HQ", "german", "hq", (5.60, 49.95)),
     U("a-hq-2a", "2nd Army HQ (Huntziger)", "allied", "hq", (4.95, 49.25)),
     U("a-55di", "55e DI (Sedan)", "allied", "infantry", (4.94, 49.70), "green", steps=2),
-    U("a-102dif", "102e DIF (fortress infantry)", "allied", "infantry", (4.72, 49.77), "green", steps=2),
+    U("a-102dif", "102e DIF (fortress infantry)", "allied", "infantry", (4.74, 49.88), "green", steps=2),  # Monthermé (round 13 historian)
     # 1re DCR was in Belgium (destroyed at Flavion on 15 May). Sedan's own armoured reserve was Lafontaine's group:
     # the 213e RI with the FCM 36 tanks of the 4e and 7e BCC, which counterattacked toward Bulson on 14 May.
     U("a-lafontaine", "Lafontaine group (213e RI, 7e BCC)", "allied", "armor", (4.75, 49.58), steps=2, turn=1),
