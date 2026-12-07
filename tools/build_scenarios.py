@@ -445,7 +445,8 @@ CAMPAIGN_CARDS = [
       "The panzers have reached the sea. The Allied armies in the north are cut off, and France lies open to the south.",
       O("Wheel north to the ports", "Armour near the coast gets +2 movement now; +2 points if you hold Boulogne and Calais at the end of turn 8.",
         [{"kind": "moveBonus", "filter": {"side": DE, "mech": True, "area": area(COAST, 4)}, "amount": 2, "turns": 1},
-         {"kind": "objective", "objective": {"label": "Take the Channel ports", "hold": ["Boulogne", "Calais"], "atEndOfTurn": 8, "points": 2}}], historical=True, ai=1),
+         {"kind": "objective", "objective": {"label": "Take the Channel ports", "hold": ["Boulogne", "Calais"], "atEndOfTurn": 8, "points": 2}},
+         {"kind": "aiAim", "places": ["Boulogne", "Calais", "Dunkirk"], "turns": 5}], historical=True, ai=1),
       O("Strike south over the Somme", "Pontoon bridge and Schwerpunkt are free on the Somme now; the 10th Army arrives late. For 2 turns, Allied evacuation costs 1 less.",
         [{"kind": "freeOrder", "id": "pontoon", "turns": 1, "area": area(["Abbeville", "Amiens"], 3)},
          {"kind": "freeOrder", "id": "schwerpunkt", "turns": 1, "area": area(["Abbeville", "Amiens"], 3)},
@@ -564,7 +565,9 @@ campaign = {
         {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4},
     ],
     "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 40, "germanDecisiveAt": 65, "alliedVictoryAt": 8, "alliedDecisiveAt": -22,
-                "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."},
+                # Known results and hidden reserves (options.combat 'known'): marks retuned by sim (engine-combat).
+                "known": {"germanVictoryAt": 47, "germanDecisiveAt": 72, "alliedVictoryAt": -5, "alliedDecisiveAt": -35},
+                "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw. In games with known results, scoring.known replaces the marks."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15
 quick_units = [u for u in GERMAN if u["id"] in {"g-xix", "g-xli", "g-xiv", "g-vi", "g-xviii"}] + \
@@ -608,7 +611,9 @@ quick = {
     "units": quick_units,
     "plans": QUICK_PLANS, "cards": QUICK_CARDS,
     "disabledInitiatives": ["paras", "evacuate"],
-    "scoring": {"germanPointsPerAlliedStep": 1, "maxStepPoints": 4, "germanVictoryAt": 8, "germanDecisiveAt": 12, "alliedVictoryAt": 4, "alliedDecisiveAt": 0},
+    "scoring": {"germanPointsPerAlliedStep": 1, "maxStepPoints": 4, "germanVictoryAt": 8, "germanDecisiveAt": 12, "alliedVictoryAt": 4, "alliedDecisiveAt": 0,
+                # Known results and hidden reserves (options.combat 'known'): marks retuned by sim (engine-combat).
+                "known": {"germanVictoryAt": 9, "germanDecisiveAt": 13, "alliedVictoryAt": 5, "alliedDecisiveAt": 1}},
 }
 # ---------- what happened in 1940, for the History's verdict end screen ----------
 # taken: the turn in which Germany took each place in 1940 (campaign turns are 3 days from 10 May; quick battle turns are

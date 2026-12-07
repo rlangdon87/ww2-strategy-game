@@ -6,6 +6,8 @@
 //   node tools/sims.mjs audit 2 campaign         same as AUDIT=2 ONLY=campaign npx vitest run tests/audit.test.ts
 //
 // Options: JOBS=<copies> (default: number of cores), OUT=<file> to also save the report.
+// COMBAT=known plays known results and hidden reserves (win marks from scoring.known) and adds a forecast line
+// (how often the attacker's forecast came true, reserves that joined); FORECAST=1 adds that line to dice games.
 // On GitHub Actions, SHARD=<k>/<m> plays only part k of m and leaves the shard files in SIM_DIR for a later merge;
 // MERGE_ONLY=1 with SIM_DIR set just prints the report from shard files already there.
 import { spawn } from 'node:child_process';

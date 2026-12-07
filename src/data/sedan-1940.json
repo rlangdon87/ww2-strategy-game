@@ -875,7 +875,13 @@
   "germanVictoryAt": 8,
   "germanDecisiveAt": 12,
   "alliedVictoryAt": 4,
-  "alliedDecisiveAt": 0
+  "alliedDecisiveAt": 0,
+  "known": {
+   "germanVictoryAt": 9,
+   "germanDecisiveAt": 13,
+   "alliedVictoryAt": 5,
+   "alliedDecisiveAt": 1
+  }
  },
  "history": {
   "taken": {

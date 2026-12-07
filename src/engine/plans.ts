@@ -150,6 +150,7 @@ export function applyEffects(world: World, state: GameState, side: Side, effects
         (state.objectives ??= []).push({ ...e.objective, side: e.objective.side ?? side, source: label });
         break;
       case 'reveal': (state.planRevealed ??= {})[e.side] = true; break;
+      case 'aiAim': state.aiAim = { places: [...e.places], until: state.turn + e.turns - 1 }; break;
       case 'ifPlan':
         if (e.plans.includes(state.plans?.[e.side] ?? '')) applyEffects(world, state, side, e.then, label);
         break;
