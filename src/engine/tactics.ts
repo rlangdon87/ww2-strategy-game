@@ -17,6 +17,7 @@ export interface TacticsRules {
   commandDelayNations: string[];
   wearLimit: number;
   wornAttackMultiplier: number;
+  refitToSteps?: number; // a resting tank or motorised unit below this many steps regains one (round 11b; off if unset)
 }
 
 export const TRAIT_TEXT: Record<Trait, { name: string; icon: string; text: string }> = {
@@ -125,13 +126,29 @@ export function revealContacts(state: GameState, side: Side): void {
 export const wears = (world: World, u: Unit) => { const t = world.rules.unitTypes[u.type]; return !!t.exploits && !t.hq; };
 export const wornOut = (world: World, u: Unit) => wears(world, u) && (u.wear ?? 0) >= tr(world).wearLimit;
 
+// Round 11b refit: a tank or motorised unit below tactics.refitToSteps that spends its whole turn resting (no move,
+// no attack) in supply with no enemy next to it regains one step. Off when refitToSteps is not set. Steps regained
+// this way don't change the score (like card and plan step changes).
+export function canRegainStep(world: World, state: GameState, u: Unit): boolean {
+  const cap = Math.min(tr(world).refitToSteps ?? 0, world.rules.unitTypes[u.type].maxSteps);
+  return wears(world, u) && u.onMap && u.inSupply && u.steps < cap
+    && !liveUnits(state, u.side === 'german' ? 'allied' : 'german').some((e) => areAdjacent(e.hex, u.hex));
+}
+
 export function wearAndRefit(world: World, state: GameState, side: Side): string[] {
   const out: string[] = [];
   for (const u of liveUnits(state, side)) {
     if (!wears(world, u)) continue;
     const before = u.wear ?? 0;
+    const rested = !u.hexesMoved && !u.hasAttacked;
+    if (rested && canRegainStep(world, state, u)) {
+      u.steps++;
+      u.wear = 0;
+      out.push(`${u.name} rests and regains a step`);
+      continue;
+    }
     if (u.hasAttacked && !u.preparing) u.wear = Math.min(tr(world).wearLimit, before + 1);
-    else if (!u.hexesMoved && !u.hasAttacked && u.inSupply && before > 0) { u.wear = 0; out.push(`${u.name} refits`); }
+    else if (rested && u.inSupply && before > 0) { u.wear = 0; out.push(`${u.name} refits`); }
     if ((u.wear ?? 0) >= tr(world).wearLimit && before < tr(world).wearLimit) out.push(`${u.name} is worn out`);
   }
   return out;

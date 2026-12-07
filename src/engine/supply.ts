@@ -29,12 +29,13 @@ export function suppliedHexes(world: World, state: GameState, side: Side): Set<s
 interface Trace { reached: Set<string>; dist: Map<string, number>; parent: Map<string, string> }
 
 // The supply trace. Sources (map edge, ports) and working depots (held cities, supplied HQs) start at 0;
-// each step costs 1, or 2 through enemy-held ground, up to the supply range. With relaxed set, enemy units,
+// each step costs 1, or rules.supply.enemyGroundCost through enemy-held ground (default 2), up to the supply range. With relaxed set, enemy units,
 // their zones and the range are ignored: used to find the route a cut-off unit would need.
 function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolean): Trace {
   const depots = depotHexes(world, state, side);
   const zone = enemyZone(world, state, side);
   const range = relaxed ? 999 : world.rules.supply.rangeHexes;
+  const enemyCost = enemyGroundCost(world);
   const dist = new Map<string, number>();
   const parent = new Map<string, string>();
   const queue: [number, number][] = [];
@@ -76,9 +77,9 @@ function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolea
       if (!relaxed && occupant && occupant.side !== side) continue;
       if (terrainAt(world, n).impassable) continue;
       const open = passable(n[0], n[1]);
-      // Supply crawls through enemy-held ground (double cost): lone spearheads run dry fast.
+      // Supply may crawl through enemy-held ground (enemyGroundCost per hex): lone spearheads run dry faster.
       const enemyGround = state.control?.[n[1] * world.cols + n[0]] === (side === 'german' ? 'a' : 'g') && !(occupant && occupant.side === side);
-      const nd = open && depots.has(key) ? 0 : d + (enemyGround ? 2 : 1);
+      const nd = open && depots.has(key) ? 0 : d + (enemyGround ? enemyCost : 1);
       if (nd > range) continue;
       if (dist.has(key) && dist.get(key)! <= nd) continue;
       reached.add(key);
@@ -89,6 +90,9 @@ function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolea
   }
   return { reached, dist, parent };
 }
+
+// What one hex of enemy-held ground costs the supply trace (a rules number; 2 before round 11b).
+export const enemyGroundCost = (world: World): number => world.rules.supply.enemyGroundCost ?? 2;
 
 const toHex = (k: string) => k.split(',').map(Number) as Hex;
 
@@ -135,10 +139,12 @@ export function cutOffReason(world: World, state: GameState, side: Side, hex: He
   for (let i = 0; i < path.length - 1; i++) {
     const h = path[i];
     const occ = unitAt(state, h);
-    cost += state.control?.[h[1] * world.cols + h[0]] === (side === 'german' ? 'a' : 'g') && !(occ && occ.side === side) ? 2 : 1;
+    cost += state.control?.[h[1] * world.cols + h[0]] === (side === 'german' ? 'a' : 'g') && !(occ && occ.side === side) ? enemyGroundCost(world) : 1;
   }
+  const egc = enemyGroundCost(world);
+  const note = egc === 1 ? '' : egc === 2 ? ' (enemy-held ground counts double)' : ` (each hex of enemy-held ground counts ${egc})`;
   if (cost <= range) return { text: 'Every route back to supply is blocked by enemy units or the empty hexes next to them. Open a corridor, or move toward your own lines.', path };
-  return { text: `Too far from supply: the nearest city, headquarters or map edge with supply is ${cost} steps away, and supply reaches ${range} (enemy-held ground counts double). Move a headquarters closer, or hold a city nearby for a turn.`, path };
+  return { text: `Too far from supply: the nearest city, headquarters or map edge with supply is ${cost} steps away, and supply reaches ${range}${note}. Move a headquarters closer, or hold a city nearby for a turn.`, path };
 }
 
 // Friendly units that would lose supply if the given unit moved to a hex.

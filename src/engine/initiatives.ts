@@ -1,7 +1,7 @@
 import { type Hex, distance, hexKey } from './hex';
 import { shakeAround } from './tactics';
 import { modOrderCost, orderBlocked } from './plans';
-import { nextRandom } from './rng';
+import { drawRandom } from './rng';
 import { suppliedHexes } from './supply';
 import type { GameState, Initiative, Unit } from './types';
 import { type World, edgeKey, enemyOf, liveUnits, riverBetween, terrainAt, unitAt } from './world';
@@ -110,19 +110,43 @@ export interface PlayResult {
   text: string;
 }
 
-export function playInitiative(world: World, state: GameState, id: string, target?: Hex): PlayResult {
-  const status = availableInitiatives(world, state).find((s) => s.initiative.id === id);
-  if (!status) return { ok: false, text: 'Unknown order.' };
-  if (!status.canPlay) return { ok: false, text: status.reason! };
-  const ini = status.initiative;
-  if (ini.target !== 'none') {
-    if (!target || !initiativeTargets(world, state, ini).some((h) => h[0] === target[0] && h[1] === target[1])) {
-      const what = ini.target === 'enemyUnit' ? 'an enemy unit you can see' : ini.target === 'hex' ? 'a highlighted hex next to an enemy you can see' : 'one of your highlighted units';
-      return { ok: false, text: `${ini.name} can't go there: pick ${what}. Nothing was spent.` };
+// scripted: a guided battle's written order. It skips the checks on sight, cost, turn limits and heat (the order is
+// free and costs no points), but the target must still be the right kind (an enemy unit for an air strike ...).
+// noLoss: the order's random step loss doesn't happen.
+export interface PlayOpts { scripted?: boolean; noLoss?: boolean }
+
+function scriptedTargetOk(world: World, state: GameState, ini: Initiative, target?: Hex): boolean {
+  if (ini.target === 'none') return true;
+  if (!target || terrainAt(world, target).impassable) return false;
+  const u = unitAt(state, target);
+  if (ini.target === 'enemyUnit') return !!u && u.side !== state.side;
+  if (ini.target === 'ownUnit') return !!u && u.side === state.side;
+  if (ini.target === 'emptyHex') return !u;
+  return true;
+}
+
+export function playInitiative(world: World, state: GameState, id: string, target?: Hex, opts: PlayOpts = {}): PlayResult {
+  let ini: Initiative;
+  if (opts.scripted) {
+    const found = world.rules.initiatives.find((i) => i.id === id && i.side === state.side);
+    if (!found) return { ok: false, text: 'Unknown order.' };
+    if (state.phase !== 'command' || state.gameOver) return { ok: false, text: 'Only in the Orders phase' };
+    if (!scriptedTargetOk(world, state, found, target)) return { ok: false, text: `${found.name} has no target there.` };
+    ini = found;
+  } else {
+    const status = availableInitiatives(world, state).find((s) => s.initiative.id === id);
+    if (!status) return { ok: false, text: 'Unknown order.' };
+    if (!status.canPlay) return { ok: false, text: status.reason! };
+    ini = status.initiative;
+    if (ini.target !== 'none') {
+      if (!target || !initiativeTargets(world, state, ini).some((h) => h[0] === target[0] && h[1] === target[1])) {
+        const what = ini.target === 'enemyUnit' ? 'an enemy unit you can see' : ini.target === 'hex' ? 'a highlighted hex next to an enemy you can see' : 'one of your highlighted units';
+        return { ok: false, text: `${ini.name} can't go there: pick ${what}. Nothing was spent.` };
+      }
     }
   }
   const side = state.side;
-  const cost = orderCost(state, ini, target);
+  const cost = opts.scripted ? 0 : orderCost(state, ini, target);
   if (state.commandPoints[side] < cost) return { ok: false, text: `That costs ${cost} there: the cheaper price only applies inside its area.` };
   const targetUnit = target ? unitAt(state, target) : undefined;
   let text = '';
@@ -131,17 +155,13 @@ export function playInitiative(world: World, state: GameState, id: string, targe
       const u = targetUnit!;
       const cover = state.effects.find((e) => e.kind === 'fighterCover' && e.owner === u.side && e.hex && distance(e.hex, u.hex) <= (e.bonus ?? 3));
       if (cover) {
-        const c = nextRandom(state.rngSeed);
-        state.rngSeed = c.seed;
-        if (c.value < (cover.chance ?? 0.5)) {
+        if (drawRandom(state, side, 'order') < (cover.chance ?? 0.5)) {
           text = `${ini.name} on ${u.name} is turned back by enemy fighters (${cover.name}).`;
           break;
         }
       }
       state.effects.push({ kind: 'disrupt', owner: side, name: ini.name, unitId: u.id });
-      const r = nextRandom(state.rngSeed);
-      state.rngSeed = r.seed;
-      const hit = r.value < (ini.stepLossChance ?? 0);
+      const hit = !opts.noLoss && drawRandom(state, side, 'order') < (ini.stepLossChance ?? 0);
       if (hit) {
         u.steps--;
         state.stepsLost[u.side]++;
@@ -218,9 +238,12 @@ export function playInitiative(world: World, state: GameState, id: string, targe
   }
   state.commandPoints[side] -= cost;
   state.playedThisTurn.push(ini.id);
-  const heat = (state.orderHeat ??= {});
-  heat[ini.id] = { level: Math.min(MAX_HEAT, (heat[ini.id]?.level ?? 0) + 1), turn: state.turn };
+  if (!opts.scripted) {
+    const heat = (state.orderHeat ??= {});
+    heat[ini.id] = { level: Math.min(MAX_HEAT, (heat[ini.id]?.level ?? 0) + 1), turn: state.turn };
+  }
   if (ini.oncePerGame) state.usedOnce.push(ini.id);
+  (state.ordersUsed ??= {})[ini.id] = (state.ordersUsed[ini.id] ?? 0) + 1;
   state.log.push({ turn: state.turn, side, text: `Order: ${text}` });
   return { ok: true, text };
 }

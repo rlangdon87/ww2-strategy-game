@@ -1,15 +1,18 @@
 import { type Hex, distance, hexKey, neighbors, sameHex } from './hex';
-import { bonusPoints, checkCards, checkObjectives, cpBaseBonus, pickPlan, placeVpDelta, runLater, setupPlans, surrenderBonus, surrenderNeedDelta } from './plans';
+import { applyEffects, bonusPoints, checkCards, checkObjectives, cpBaseBonus, pickPlan, placeVpDelta, runLater, setupPlans, surrenderBonus, surrenderNeedDelta } from './plans';
 import { type CombatOutcome, resolveCombat } from './combat';
 import { reachableHexes, unitMaxMoves } from './movement';
 import { suppliedHexes, updateSupply } from './supply';
 import { coolOrders } from './initiatives';
-import type { AttackStyle, GameState, Side, Unit } from './types';
+import type { AttackStyle, GameOptions, GameState, Side, Unit } from './types';
+import { unitStat } from './stats';
 import { revealContacts, wearAndRefit } from './tactics';
-import { type World, enemyOf, liveUnits, placeAt, terrainAt, unitAt } from './world';
+import { type World, enemyOf, liveUnits, placeAt, riverBetween, terrainAt, unitAt } from './world';
 
 // plans: each side's opening plan id, or 'auto' for the computer's pick. Missing: the historical plan.
-export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameState['ai'], plans?: Partial<Record<Side, string>>): GameState {
+// options: start-screen options (steady luck defaults to on for Easy). The same seed, plans, options and player
+// actions always give the same game: each side's dice come from its own stream (rng.ts).
+export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameState['ai'], plans?: Partial<Record<Side, string>>, options?: GameOptions): GameState {
   const { scenario, rules } = world;
   const state: GameState = {
     scenarioId: scenario.id,
@@ -45,9 +48,13 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
     effects: [],
     usedOnce: [],
     playedThisTurn: [],
-    bridgesBlown: [],
+    bridgesBlown: [...(scenario.bridgesBlown ?? [])],
     bridgesBuilt: [],
     ai,
+    seed,
+    ordersUsed: {},
+    unitStats: {},
+    options: { ...options, steadyLuck: options?.steadyLuck ?? ai?.difficulty === 'easy' },
   };
   if (scenario.plans) {
     state.plans = {};
@@ -59,6 +66,8 @@ export function newGame(world: World, seed = Date.now() % 2147483647, ai?: GameS
     }
     setupPlans(world, state);
   }
+  // A scenario's own opening effects (the wider-war bridge): applied once, after the plans.
+  if (scenario.startEffects?.length) applyEffects(world, state, scenario.firstSide, scenario.startEffects, scenario.name);
   state.control = initialControl(world, state);
   updateControl(world, state);
   updateSupply(world, state, 'german');
@@ -192,9 +201,23 @@ function checkSurrenders(world: World, state: GameState): void {
   }
 }
 
+// ---------- unit service records (round 11b) ----------
+export { unitStat } from './stats';
+
+// Brings a game saved by an older version up to the current shape (missing optional fields filled in). Safe to call
+// on any game; returns the same object.
+export function upgradeState(state: GameState): GameState {
+  state.unitStats ??= {};
+  state.ordersUsed ??= {};
+  state.options ??= {};
+  return state;
+}
+
 function updateOwnership(world: World, state: GameState, u: Unit): void {
   const place = placeAt(world, u.hex);
   if (place && state.owners[hexKey(place.hex!)] !== u.side) {
+    const rec = unitStat(state, u.id);
+    if (!rec.cities.includes(place.name)) rec.cities.push(place.name);
     state.owners[hexKey(place.hex!)] = u.side;
     (state.captured ??= {})[hexKey(place.hex!)] = state.turn;
     const back = place.owner === u.side;
@@ -275,6 +298,7 @@ export function moveUnit(world: World, state: GameState, unitId: string, to: Hex
   const target = reachableHexes(world, state, u).get(hexKey(to));
   if (!target) return false;
   u.hexesMoved = (u.hexesMoved ?? 0) + distance(u.hex, to);
+  if (target.crossings) unitStat(state, u.id).crossings += target.crossings;
   delete u.preparing;
   u.hex = [...to] as Hex;
   u.movesLeft = Math.max(0, u.movesLeft - target.cost);
@@ -304,6 +328,7 @@ export function advanceAfterCombat(world: World, state: GameState, unitId: strin
   const u = state.units.find((x) => x.id === unitId);
   if (!u || u.side !== state.side || unitAt(state, hex) || distance(u.hex, hex) !== 1) return false;
   if (world.rules.unitTypes[u.type].movement === 0) return false;
+  if (riverBetween(world, u.hex, hex)) unitStat(state, u.id).crossings++;
   u.hex = [...hex] as Hex;
   u.moved = true;
   u.advanced = true;
@@ -415,6 +440,39 @@ export function endTurn(world: World, state: GameState): void {
   state.side = nextSide;
   startSideTurn(world, state);
   updateSupply(world, state, enemyOf(state.side));
+}
+
+// Everything about how a battle went, in one object (for the wider-war bridge): who holds each place (by name),
+// the territory string, steps lost, units pocketed (counts and ids), strength evacuated, nations out of the war and
+// whether France asked for terms. Copies: changing the result doesn't change the game.
+export interface BattleSummary {
+  turn: number;
+  gameOver: boolean;
+  owners: Record<string, Side>;
+  control: string;
+  stepsLost: Record<Side, number>;
+  pocketed: Record<Side, number>;
+  pocketedIds: string[];
+  evacuatedSteps: number;
+  surrendered: string[];
+  armistice: boolean;
+}
+
+export function battleSummary(world: World, state: GameState): BattleSummary {
+  const owners: Record<string, Side> = {};
+  for (const p of world.scenario.places) owners[p.name] = state.owners[hexKey(p.hex!)] ?? p.owner;
+  return {
+    turn: state.turn,
+    gameOver: state.gameOver,
+    owners,
+    control: state.control ?? '',
+    stepsLost: { ...state.stepsLost },
+    pocketed: { german: state.pocketed?.german ?? 0, allied: state.pocketed?.allied ?? 0 },
+    pocketedIds: [...(state.pocketedIds ?? [])],
+    evacuatedSteps: state.evacuatedSteps ?? 0,
+    surrendered: [...(state.surrendered ?? [])],
+    armistice: !!state.armistice,
+  };
 }
 
 export interface Score {

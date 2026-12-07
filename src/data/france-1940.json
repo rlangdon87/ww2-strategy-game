@@ -62,7 +62,7 @@
     "Amsterdam"
    ],
    "color": "#16306b",
-   "goal": "Hold the line and keep Germany at +5 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
+   "goal": "Hold the line and keep Germany at +8 points or less. Guard the Meuse, don't let the armies in Belgium be cut off, and keep Paris."
   }
  },
  "commandPoints": {
@@ -1241,7 +1241,8 @@
       "Dunkirk"
      ],
      "any": true,
-     "atEndOfTurn": 6,
+     "reach": true,
+     "atEndOfTurn": 8,
      "points": 5
     },
     "reveal": {
@@ -1285,11 +1286,11 @@
      },
      {
       "from": 5,
-      "to": 6,
-      "text": "Reach the sea by 25 May, then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."
+      "to": 7,
+      "text": "Reach the sea by 31 May: hold Abbeville, Boulogne, Calais or Dunkirk at the end of any turn up to then and the goal is yours. Then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."
      },
      {
-      "from": 7,
+      "from": 8,
       "to": 9,
       "text": "Take Dunkirk by 3 June before they get away by sea. Every unit that surrenders in a pocket is worth 2 extra points."
      },
@@ -1383,7 +1384,8 @@
       "Brussels",
       "Antwerp"
      ],
-     "atEndOfTurn": 5,
+     "any": true,
+     "atEndOfTurn": 7,
      "points": 4
     },
     "reveal": {
@@ -1410,11 +1412,11 @@
      },
      {
       "from": 3,
-      "to": 4,
-      "text": "Brussels and Antwerp by 22 May knock Belgium out. Hit them before the French dig in on the Dyle."
+      "to": 6,
+      "text": "Brussels or Antwerp by 28 May: either one opens Belgium. Hit them before the French dig in on the Dyle."
      },
      {
-      "from": 5,
+      "from": 7,
       "to": 8,
       "text": "With Belgium gone, swing south-west on Lille and Arras. Keep a corps watching your southern flank."
      },
@@ -1662,7 +1664,7 @@
     "aiWeight": 35,
     "blurb": "Stay short on the Escaut and keep the army whole; Belgium fights alone on the Dyle.",
     "gain": "Units on the Escaut are dug in on turns 1 to 3.",
-    "give": "Belgium surrenders at 2 of its 4 cities instead of 3.",
+    "give": "Belgium fights alone on the Dyle, far ahead of your line.",
     "watch": "Germany takes Belgium early and turns south with time to spare.",
     "setup": {
      "at": {
@@ -1715,11 +1717,6 @@
       },
       "from": 1,
       "to": 3
-     },
-     {
-      "kind": "surrenderNeed",
-      "nation": "be",
-      "delta": -1
      }
     ],
     "objective": {
@@ -2537,11 +2534,11 @@
     5,
     9
    ],
-   "situation": "The panzers are close to Dunkirk, worn out after two weeks. Goering promises the Luftwaffe will finish the pocket.",
+   "situation": "The panzers have reached the Channel and are closing on Dunkirk, worn out after two weeks. Goering promises the Luftwaffe will finish the pocket.",
    "options": [
     {
      "label": "Halt and refit",
-     "blurb": "Armour near Dunkirk can't move for 2 turns but regains 1 step. Stukas cost 1 less, and so does Allied evacuation, for 2 turns.",
+     "blurb": "Armour near the Channel ports can't move for 2 turns but regains 1 step. Stukas cost 1 less, and so does Allied evacuation, for 2 turns.",
      "effects": [
       {
        "kind": "freeze",
@@ -2549,7 +2546,12 @@
         "side": "german",
         "mech": true,
         "area": {
-         "near": "Dunkirk",
+         "near": [
+          "Dunkirk",
+          "Calais",
+          "Boulogne",
+          "Abbeville"
+         ],
          "radius": 6
         }
        },
@@ -2562,7 +2564,12 @@
         "side": "german",
         "mech": true,
         "area": {
-         "near": "Dunkirk",
+         "near": [
+          "Dunkirk",
+          "Calais",
+          "Boulogne",
+          "Abbeville"
+         ],
          "radius": 6
         }
        },
@@ -2587,7 +2594,7 @@
     },
     {
      "label": "Push on to Dunkirk",
-     "blurb": "No halt, but armour near Dunkirk loses 1 step each from worn-out tanks.",
+     "blurb": "No halt, but armour near the Channel ports loses 1 step each from worn-out tanks.",
      "effects": [
       {
        "kind": "steps",
@@ -2595,7 +2602,12 @@
         "side": "german",
         "mech": true,
         "area": {
-         "near": "Dunkirk",
+         "near": [
+          "Dunkirk",
+          "Calais",
+          "Boulogne",
+          "Abbeville"
+         ],
          "radius": 6
         }
        },
@@ -2763,11 +2775,52 @@
    "options": [
     {
      "label": "Capitulate",
-     "blurb": "Belgium surrenders now and Germany scores its points.",
+     "blurb": "Belgium surrenders now and Germany scores its points. The ceasefire holds the Germans in Belgium: German units near Brussels, Antwerp and Ghent can't move or attack next turn. Your units in the north get +2 movement now, and Evacuate by sea is free for 2 turns.",
      "effects": [
       {
        "kind": "surrenderNow",
        "nation": "be"
+      },
+      {
+       "kind": "freeze",
+       "filter": {
+        "side": "german",
+        "area": {
+         "near": [
+          "Brussels",
+          "Antwerp",
+          "Ghent"
+         ],
+         "radius": 4
+        }
+       },
+       "turns": 2,
+       "mayAttack": false
+      },
+      {
+       "kind": "moveBonus",
+       "filter": {
+        "side": "allied",
+        "area": {
+         "near": [
+          "Brussels",
+          "Antwerp",
+          "Namur",
+          "Leuven",
+          "Gembloux",
+          "Ghent",
+          "Lille"
+         ],
+         "radius": 6
+        }
+       },
+       "amount": 2,
+       "turns": 1
+      },
+      {
+       "kind": "freeOrder",
+       "id": "evacuate",
+       "turns": 2
       }
      ],
      "aiWeight": 1,
@@ -2961,7 +3014,7 @@
     "The Hague",
     "Amsterdam"
    ],
-   "need": 2,
+   "need": 1,
    "vp": 3
   },
   {
@@ -2981,8 +3034,8 @@
   "germanPointsPerAlliedStep": 1,
   "germanVictoryAt": 40,
   "germanDecisiveAt": 65,
-  "alliedVictoryAt": 5,
-  "alliedDecisiveAt": -25,
+  "alliedVictoryAt": 8,
+  "alliedDecisiveAt": -22,
   "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw."
  },
  "history": {

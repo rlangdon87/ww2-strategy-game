@@ -1,9 +1,9 @@
 // Secret opening plans and turning-point cards: data-driven effects that change the rules for a while.
 // Every effect is built on something the game already has (command points, order costs, dig-in, odds columns,
 // movement, arrivals, surrender thresholds, points). Card and plan step changes never score.
-import { type Hex, distance, hexKey } from './hex';
+import { type Hex, distance, hexKey, neighbors } from './hex';
 import { nextRandom } from './rng';
-import type { Area, CardDef, GameState, Initiative, Mod, Objective, PlanDef, PlanEffect, Side, Span, Unit, UnitFilter } from './types';
+import type { Area, CardDef, CardWhen, GameState, Initiative, Mod, Objective, PlanDef, PlanEffect, Side, Span, Unit, UnitFilter } from './types';
 import { type World, enemyOf, liveUnits, terrainAt, unitAt } from './world';
 
 const log = (state: GameState, side: Side, text: string) => state.log.push({ turn: state.turn, side, text });
@@ -265,7 +265,7 @@ export function objectiveMet(world: World, state: GameState, o: Objective & { si
     return !!h && liveUnits(state, o.side).some((u) => u.inSupply && u.hex[0] === h[0] && u.hex[1] === h[1]);
   };
   const hits = o.hold.filter((n) => held(world, state, o.side, n) && (!o.supplied || garrisoned(n))).length;
-  const ok = o.any ? hits > 0 : hits === o.hold.length;
+  const ok = o.any ? hits > 0 : o.count ? hits >= o.count : hits === o.hold.length;
   if (!ok) return false;
   if (o.maxPocketed) {
     const lost = (state.pocketedIds ?? []).filter((id) => o.maxPocketed!.nations.includes(state.units.find((u) => u.id === id)?.nation ?? '')).length;
@@ -279,8 +279,10 @@ export function checkObjectives(world: World, state: GameState, final: boolean):
   for (const o of state.objectives ?? []) {
     if (o.done) continue;
     const due = o.atEndOfTurn === 'end' ? final : o.atEndOfTurn === state.turn || (final && typeof o.atEndOfTurn === 'number' && o.atEndOfTurn <= state.turn);
-    if (!due) continue;
-    const ok = objectiveMet(world, state, o);
+    // A "reach" goal is won the first time it holds at the end of a turn up to its deadline.
+    const early = !due && !!o.reach && typeof o.atEndOfTurn === 'number' && state.turn < o.atEndOfTurn && objectiveMet(world, state, o);
+    if (!due && !early) continue;
+    const ok = early || objectiveMet(world, state, o);
     o.done = ok ? 'won' : 'failed';
     const who = world.scenario.sides[o.side].name;
     if (ok) (state.bonus ??= []).push({ side: o.side, points: o.points, label: o.label });
@@ -318,6 +320,10 @@ const mechNear = (world: World, state: GameState, side: Side, names: string[], r
   const at = names.map((n) => placeHex(world, n)).filter((h): h is Hex => !!h);
   return liveUnits(state, side).some((u) => world.rules.unitTypes[u.type].exploits && at.some((h) => distance(h, u.hex) <= r));
 };
+const armourNear = (world: World, state: GameState, names: string[], r: number) => {
+  const at = names.map((n) => placeHex(world, n)).filter((h): h is Hex => !!h);
+  return liveUnits(state, 'german').some((u) => world.rules.unitTypes[u.type].armour && at.some((h) => distance(h, u.hex) <= r));
+};
 const anyNear = (world: World, state: GameState, side: Side, names: string[], r: number) => {
   const at = names.map((n) => placeHex(world, n)).filter((h): h is Hex => !!h);
   return liveUnits(state, side).some((u) => world.rules.unitTypes[u.type].movement > 0 && at.some((h) => distance(h, u.hex) <= r));
@@ -326,6 +332,13 @@ const anyNear = (world: World, state: GameState, side: Side, names: string[], r:
 const meuseCrossed = (world: World, state: GameState) =>
   ['Sedan', 'Charleville', 'Dinant'].some((n) => held(world, state, 'german', n)) || anyNear(world, state, 'german', ['Montcornet', 'Stonne'], 2);
 const ports = ['Abbeville', 'Boulogne', 'Calais', 'Dunkirk'];
+// A land hex on the sea shore (any neighbour is sea).
+export const coastHex = (world: World, h: Hex) => !terrainAt(world, h).impassable
+  && neighbors(h, world.cols, world.rows).some((n) => world.terrain[n[1]]?.[n[0]] === 'S');
+const armourAtCoast = (world: World, state: GameState) =>
+  liveUnits(state, 'german').some((u) => world.rules.unitTypes[u.type].armour && coastHex(world, u.hex));
+// A unit stands in France (map country F); test maps without countries count everywhere as France.
+const inFrance = (world: World, h: Hex) => !world.map || world.map.country[h[1]]?.[h[0]] === 'F';
 
 const TRIGGERS: Record<string, (world: World, state: GameState) => boolean> = {
   recon: (w, s) => liveUnits(s, 'german').some((u) => w.rules.unitTypes[u.type].exploits && terrainAt(w, u.hex).char === 'F'),
@@ -346,9 +359,12 @@ const TRIGGERS: Record<string, (world: World, state: GameState) => boolean> = {
   montcornet: (w, s) => s.units.some((u) => u.id === 'a-4dcr' && u.onMap) && anyNear(w, s, 'german', ['Montcornet', 'Laon'], 4),
   weygand: () => true,
   wheel: (w, s) => ports.some((n) => held(w, s, 'german', n)),
-  arras: (w, s) => anyNear(w, s, 'german', ['Arras'], 3) && held(w, s, 'allied', 'Arras')
-    && liveUnits(s, 'allied').some((u) => u.nation === 'uk' && distance(u.hex, placeHex(w, 'Arras')!) <= 3),
-  haltorder: (w, s) => mechNear(w, s, 'german', ['Dunkirk', 'Calais'], 4) && held(w, s, 'allied', 'Dunkirk'),
+  // Round 11b: German armour within 4 of Arras while any British unit is in France.
+  arras: (w, s) => armourNear(w, s, ['Arras'], 4) && liveUnits(s, 'allied').some((u) => u.nation === 'uk' && inFrance(w, u.hex)),
+  // Round 11b: German armour on any coast hex, within 6 of Dunkirk or within 3 of another Channel port, while the
+  // Allies hold Dunkirk (the sims never saw armour reach the shore itself: Abbeville is inland on the Somme).
+  haltorder: (w, s) => (armourAtCoast(w, s) || armourNear(w, s, ['Dunkirk'], 6) || armourNear(w, s, ['Calais', 'Boulogne', 'Abbeville'], 3))
+    && held(w, s, 'allied', 'Dunkirk'),
   gort: (w, s) => ports.some((n) => held(w, s, 'german', n)) && liveUnits(s, 'allied').some((u) => u.nation === 'uk'),
   leopold: (w, s) => {
     const be = w.scenario.surrender?.find((x) => x.nation === 'be');
@@ -357,6 +373,7 @@ const TRIGGERS: Record<string, (world: World, state: GameState) => boolean> = {
     return n === be.need + surrenderNeedDelta(s, 'be') - 1;
   },
   fallrot: () => true,
+  // History pass cards (tools/build_scenarios.py).
   sedanCounter: (w, s) => held(w, s, 'german', 'Sedan') || held(w, s, 'german', 'Charleville'),
   huntziger: (w, s) => anyNear(w, s, 'german', ['Stonne'], 2) || held(w, s, 'german', 'Stonne'),
 };
@@ -368,25 +385,53 @@ const AI_CHOICE: Record<string, (world: World, state: GameState) => number | und
     const arm = liveUnits(s, 'german').filter((u) => w.rules.unitTypes[u.type].exploits && distance(u.hex, at) <= 6);
     return arm.length && arm.reduce((t, u) => t + u.steps, 0) / arm.length >= 2 ? 1 : 0;
   },
+  // Fighting on to the Yser is always the better call for the Allies (balance report, rec 6).
+  leopold: () => 1,
   gort: (w, s) => {
     const at = placeHex(w, 'Dunkirk')!;
     return liveUnits(s, 'allied').filter((u) => u.nation === 'uk' && distance(u.hex, at) <= 6).length >= 3 ? 0 : undefined;
   },
 };
 
-// At the start of a side's Orders phase: does a card fire? At most one per side per turn; earliest window first.
+// At the start of a side's Orders phase: does a card fire? At most one per side per turn; the card whose window closes
+// first goes first, so a one-turn card (Weygand) is not crowded out by a longer one.
 export function checkCards(world: World, state: GameState): void {
   if (state.pendingCard || state.gameOver) return;
   const cards = (world.scenario.cards ?? []).filter((c) => c.side === state.side && !state.cardsSeen?.includes(c.id)
     && c.window[0] <= state.turn && state.turn <= c.window[1]);
-  for (const c of cards.sort((a, b) => a.window[0] - b.window[0])) {
+  for (const c of cards.sort((a, b) => a.window[1] - b.window[1] || a.window[0] - b.window[0])) {
     const trig = TRIGGERS[c.id];
-    if (trig && trig(world, state)) {
+    if (!trig && !c.when) continue;
+    if ((!trig || trig(world, state)) && (!c.when || cardWhen(world, state, c.when))) {
       state.pendingCard = c.id;
       (state.cardsSeen ??= []).push(c.id);
       return;
     }
   }
+}
+
+// A card's data-driven trigger: true when every condition it names holds.
+export function cardWhen(world: World, state: GameState, w: CardWhen): boolean {
+  const near = (side: Side, n: NonNullable<CardWhen['germanNear']>) => {
+    const at = n.places.map((x) => placeHex(world, x)).filter((h): h is Hex => !!h);
+    return liveUnits(state, side).some((u) => {
+      const t = world.rules.unitTypes[u.type];
+      return t.movement > 0 && (!n.armour || !!t.armour) && (!n.mech || t.exploits) && at.some((h) => distance(h, u.hex) <= n.radius);
+    });
+  };
+  if (w.turnFrom !== undefined && state.turn < w.turnFrom) return false;
+  if (w.turnTo !== undefined && state.turn > w.turnTo) return false;
+  if (w.germanNear && !near('german', w.germanNear)) return false;
+  if (w.alliedNear && !near('allied', w.alliedNear)) return false;
+  if (w.germanHolds && !w.germanHolds.every((n) => held(world, state, 'german', n))) return false;
+  if (w.alliedHolds && !w.alliedHolds.every((n) => held(world, state, 'allied', n))) return false;
+  if (w.unitOnMap !== undefined) {
+    const ids = Array.isArray(w.unitOnMap) ? w.unitOnMap : [w.unitOnMap];
+    if (!ids.every((id) => state.units.some((u) => u.id === id && u.onMap && u.steps > 0))) return false;
+  }
+  if (w.notSurrendered && state.surrendered?.includes(w.notSurrendered)) return false;
+  if (w.surrendered && !state.surrendered?.includes(w.surrendered)) return false;
+  return true;
 }
 
 export const cardDef = (world: World, id: string): CardDef | undefined => world.scenario.cards?.find((c) => c.id === id);

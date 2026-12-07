@@ -1,6 +1,7 @@
 import { type Hex, areAdjacent, hexKey, neighbors } from './hex';
 import { cannotAttack, columnMods, focusBonus } from './plans';
-import { nextRandom } from './rng';
+import { drawRandom } from './rng';
+import { unitStat } from './stats';
 import type { AttackStyle, CombatResult, GameState, Side, Unit } from './types';
 import { type ArmsSlots, wornOut, armsSlots, canStandFast, closeTerrain, delayedAttacker, fuelSpent, hasFirePlan, hasTrait, orderKnown, preparedBy, reveal, shakeAround, tr, traitsKnown } from './tactics';
 import { distance } from './hex';
@@ -266,6 +267,8 @@ export interface CombatOutcome {
   headline: string;
   why: string;
   style: AttackStyle;
+  steadied?: boolean; // steady luck turned a failed roll into a good one
+  scripted?: boolean; // the guided battle's script fixed the die
 }
 
 // The two or three factors that moved the odds most, biggest first; ties go to what a player chose.
@@ -316,12 +319,28 @@ function recordBattle(state: GameState, side: Side, style: AttackStyle, mods: Mo
 export function resolveCombat(world: World, state: GameState, attackers: Unit[], defender: Unit, style0?: AttackStyle): CombatOutcome {
   const preview = previewCombat(world, attackers, defender, state, { style: style0 });
   const style = preview.style;
-  const r = nextRandom(state.rngSeed);
-  state.rngSeed = r.seed;
-  const roll = Math.floor(r.value * 6) + 1;
+  const side = attackers[0].side;
+  let roll = Math.floor(drawRandom(state, side, 'combat') * 6) + 1;
+  // A guided battle may fix the die of a scripted attack.
+  const scripted = scriptedRoll(world, state, defender);
+  if (scripted !== undefined) roll = scripted;
+  // Steady luck: a good-odds attack (4 or more good results in 6) can't fail twice running for the same side.
+  let steadied = false;
+  if (state.options?.steadyLuck && style !== 'probe' && scripted === undefined) {
+    const good = preview.faces.map((f, i) => (isFail(f) ? -1 : i)).filter((i) => i >= 0);
+    if (good.length >= STEADY_MIN_GOOD) {
+      const streak = (state.luckStreak ??= {});
+      if (isFail(preview.faces[roll - 1]) && (streak[side] ?? 0) >= 1) {
+        roll = good[Math.floor(drawRandom(state, side, 'combat') * good.length)] + 1;
+        steadied = true;
+      }
+      streak[side] = isFail(preview.faces[roll - 1]) ? (streak[side] ?? 0) + 1 : 0;
+    }
+  }
   const T = tr(world);
   const raw: CombatResult = style === 'probe' ? T.probeTable[roll - 1] : world.rules.combat.table[preview.column][roll - 1];
   const startHex: Hex = [...defender.hex] as Hex;
+  const stepsBefore = new Map([...attackers, defender].map((u) => [u.id, u.onMap ? u.steps : 0]));
   for (const a of attackers) { a.hasAttacked = true; a.moved = true; delete a.preparing; }
   // The attack shows the defender's character and orders. A probe doesn't trigger the reserve.
   const reserve = style === 'probe' ? undefined : reserveFor(world, state, defender);
@@ -413,5 +432,92 @@ export function resolveCombat(world: World, state: GameState, attackers: Unit[],
   const text = [headline, why ? `Why: ${why}${after.length ? `; ${after.join('; ')}` : ''}.` : after.length ? `${after.join('; ')}.` : '', `${rollText}${style === 'probe' ? found : ''}`]
     .filter(Boolean).join(' ');
   recordBattle(state, attackers[0].side, style, preview.modifiers, roll);
-  return { roll, result, preview, hexVacated: vacated, text, headline, why, style };
+  // Service records: attacks, wins and steps dealt for each attacker; steps lost on both sides.
+  const lost = (u: Unit) => Math.max(0, stepsBefore.get(u.id)! - (u.onMap ? u.steps : 0));
+  const dealt = lost(defender);
+  for (const a of attackers) {
+    const rec = unitStat(state, a.id);
+    rec.attacks++;
+    if (result !== 'AL' && result !== 'NE') rec.wins++;
+    rec.stepsDealt += dealt;
+    rec.stepsLost += lost(a);
+  }
+  unitStat(state, defender.id).stepsLost += dealt;
+  return { roll, result, preview, hexVacated: vacated, text: steadied ? `${text} Steady luck: the last good-odds attack failed, so this one couldn't.` : text, headline, why, style, ...(steadied ? { steadied } : {}), ...(scripted !== undefined ? { scripted: true } : {}) };
+}
+
+// ---------- round 11b: steady luck, scripted dice, and the forecast ----------
+export const STEADY_MIN_GOOD = 4;
+const isFail = (r: CombatResult) => r === 'AL' || r === 'NE';
+
+// The die a guided battle's script fixes for this attack: the first unused script.rolls entry for this turn and side
+// whose target is the defender (by id) or the place it stands in. It is marked used in state.scriptRolls.
+export function scriptedRoll(world: World, state: GameState, defender: Unit): number | undefined {
+  const rolls = world.scenario.script?.rolls;
+  if (!rolls?.length) return undefined;
+  const used = (state.scriptRolls ??= []);
+  const place = placeAt(world, defender.hex)?.name;
+  const i = rolls.findIndex((x, n) => !used.includes(n) && x.turn === state.turn && x.side === state.side
+    && (typeof x.target === 'string' ? x.target === defender.id : (x.target.unit ? x.target.unit === defender.id : !!place && x.target.place === place)));
+  if (i < 0) return undefined;
+  used.push(i);
+  return rolls[i].roll;
+}
+
+// Results from the attacker's point of view, worst first.
+export const RESULT_RANK: CombatResult[] = ['AL', 'NE', 'DR', 'DL', 'DLR', 'DL2', 'DB'];
+
+export interface CombatForecast {
+  likely: CombatResult; // the result that comes up most often (ties: the worse one)
+  worst: CombatResult; // the worst face (with steady luck covering this attack: the worst good face)
+  best: CombatResult;
+  good: number; // results out of 6 that hurt the defender (not AL or NE)
+  fail: number; // results out of 6 that fail (AL or NE)
+  steady: boolean; // steady luck guarantees this attack won't fail (the side's last good-odds attack failed)
+  steadyApplies: boolean; // the attack has good enough odds for steady luck to count it
+  // Take the hex / only hurt it / fail, out of 6 (with steady luck covering this attack, fails are re-rolled into the rest).
+  take: number; // the defender leaves the hex: retreats (DR, DLR, DB) or is destroyed by its losses
+  hurt: number; // the defender loses steps but holds the hex (DL, DL2): not a capture
+  likelyOutcome: AttackOutcome;
+  worstOutcome: AttackOutcome;
+}
+
+export type AttackOutcome = 'take' | 'hurt' | 'fail';
+// What one result means for the hex. defenderSteps (optional): a loss that wipes the defender out takes the hex too.
+export function outcomeOf(r: CombatResult, defenderSteps?: number): AttackOutcome {
+  if (isFail(r)) return 'fail';
+  if (r === 'DR' || r === 'DLR' || r === 'DB') return 'take';
+  const loss = r === 'DL2' ? 2 : 1;
+  return defenderSteps !== undefined && defenderSteps <= loss ? 'take' : 'hurt';
+}
+
+// "Likely and worst-case result" for an attack, from a preview (previewCombat). Pure: reads state, changes nothing.
+// defenderSteps (optional) counts a step loss that destroys the defender as taking the hex.
+export function forecastFromPreview(p: Pick<CombatPreview, 'faces' | 'style'>, state?: GameState, side?: Side, defenderSteps?: number): CombatForecast {
+  const faces = p.faces;
+  const rank = (r: CombatResult) => RESULT_RANK.indexOf(r);
+  const counts = new Map<CombatResult, number>();
+  for (const f of faces) counts.set(f, (counts.get(f) ?? 0) + 1);
+  const likely = [...counts.entries()].sort((a, b) => b[1] - a[1] || rank(a[0]) - rank(b[0]))[0][0];
+  const good = faces.filter((f) => !isFail(f)).length;
+  const steadyApplies = !!state?.options?.steadyLuck && p.style !== 'probe' && good >= STEADY_MIN_GOOD;
+  const steady = steadyApplies && !!side && (state?.luckStreak?.[side] ?? 0) >= 1;
+  const pool = steady ? faces.filter((f) => !isFail(f)) : faces;
+  const sorted = [...pool].sort((a, b) => rank(a) - rank(b));
+  const outs = pool.map((f) => outcomeOf(f, defenderSteps));
+  const n = (o: AttackOutcome) => outs.filter((x) => x === o).length;
+  // Out of 6: with steady luck covering it, the good faces share the six (as the re-roll does).
+  const scale = (k: number) => (steady ? Math.round((k * 6) / Math.max(1, pool.length) * 100) / 100 : k);
+  const order: AttackOutcome[] = ['fail', 'hurt', 'take'];
+  const tally = order.map((o) => [o, n(o)] as const);
+  const likelyOutcome = [...tally].sort((a, b) => b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0]))[0][0];
+  const worstOutcome = order.find((o) => n(o) > 0)!;
+  return { likely, worst: sorted[0], best: sorted[sorted.length - 1], good, fail: 6 - good, steady, steadyApplies,
+    take: scale(n('take')), hurt: scale(n('hurt')), likelyOutcome, worstOutcome };
+}
+
+// The same, straight from the units: previewCombat plus forecastFromPreview.
+export function forecastCombat(world: World, attackers: Unit[], defender: Unit, state?: GameState, opts: StyleOpts = {}): CombatForecast & { preview: CombatPreview } {
+  const preview = previewCombat(world, attackers, defender, state, opts);
+  return { ...forecastFromPreview(preview, state, attackers[0]?.side, defender.steps), preview };
 }

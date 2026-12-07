@@ -43,13 +43,14 @@ describe('medals', () => {
   });
 
   it('a decisive German win with Sedan on turn 1 earns the right medals, new the first time only', () => {
-    const r = judge(world, finished({ Sedan: 1, Charleville: 1, Montcornet: 2, Laon: 3 }))!;
+    // Round 11c moved the quick battle's decisive mark from +10 to +12, so the fixture also takes Stonne.
+    const r = judge(world, finished({ Sedan: 1, Charleville: 1, Stonne: 3, Montcornet: 2, Laon: 3 }))!;
     expect(ids(r)).toEqual(['decisive-german', 'nob-german', 'q-meuse', 'q-race', 'win-german']);
     expect(r.fresh.size).toBe(5);
     expect(Object.keys(loadMedals()).length).toBe(5);
     expect(r.open.map((m) => m.id)).toContain('q-reims');
     // The same medals in a later battle are kept, but not new.
-    const again = judge(world, finished({ Sedan: 1, Charleville: 1, Montcornet: 2, Laon: 3 }, 'german', { seed: 8 }))!;
+    const again = judge(world, finished({ Sedan: 1, Charleville: 1, Stonne: 3, Montcornet: 2, Laon: 3 }, 'german', { seed: 8 }))!;
     expect(again.fresh.size).toBe(0);
     expect(again.earned.length).toBe(5);
   });
@@ -68,7 +69,7 @@ describe('medals', () => {
   });
 
   it('counts the cabinet across battles, with general medals kept per battle', () => {
-    judge(world, finished({ Sedan: 1, Charleville: 1, Montcornet: 2, Laon: 3 }, 'german', { seed: 11 }));
+    judge(world, finished({ Sedan: 1, Charleville: 1, Stonne: 3, Montcornet: 2, Laon: 3 }, 'german', { seed: 11 }));
     const c = medalCount(SCENARIOS.filter((s) => !s.hidden));
     expect(c.got).toBe(5);
     expect(c.all).toBe(SCENARIOS.filter((s) => !s.hidden).reduce((n, s) => n + medalsFor(s.make()).length, 0));

@@ -42,6 +42,7 @@ export interface Rules {
     defenderOutOfSupplyShift: number;
     depotAfterTurns?: number;
     surrenderAfterTurns?: number;
+    enemyGroundCost?: number; // supply trace cost of one hex of enemy-held ground (default 2)
   };
   movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number; exploitZocBreakout?: boolean; moveZocBreakout?: boolean; zocBreakoutCost?: number };
   combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; reserveShift?: number; reserveRange?: number; maxPenaltyShift?: number; maxBonusShift?: number };
@@ -145,7 +146,23 @@ export interface Scenario {
   aiHints?: { alliedAdvance?: { places: string[]; untilTurn: number; radius: number } };
   plans?: Record<Side, PlanDef[]>; // secret opening plans, one picked per side before turn 1
   cards?: CardDef[]; // turning-point cards
+  bridgesBlown?: string[]; // edge keys of bridges already down when the battle starts
+  script?: ScenarioScript; // a guided battle: the computer's turns as written, and fixed dice
+  startEffects?: PlanEffect[]; // applied once at the start, after the opening plans (v2 bridge)
   scoring: { germanPointsPerAlliedStep?: number; maxStepPoints?: number; pocketBonus?: number; germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
+}
+
+// ---------- guided battles ----------
+// Where a scripted step aims: a unit by id, or whatever unit stands in a place.
+export interface ScriptTarget { unit?: string; place?: string }
+export type ScriptStep =
+  | { do: 'order'; id: string; target?: ScriptTarget | [number, number]; noLoss?: boolean }
+  | { do: 'move'; unit: string; to: [number, number]; near?: string }
+  | { do: 'attack'; units: string[]; target: ScriptTarget; style?: AttackStyle };
+export interface ScriptRoll { turn: number; side: Side; target: string | ScriptTarget; roll: number }
+export interface ScenarioScript {
+  ai?: Record<string, ScriptStep[]>; // turn number -> the computer's steps that turn, in order
+  rolls?: ScriptRoll[]; // the first attack matching turn, side and target uses this die
 }
 
 // ---------- opening plans and turning-point cards ----------
@@ -183,11 +200,13 @@ export interface Objective {
   label: string;
   hold: string[]; // places to hold (all of them, or any if `any`)
   any?: boolean;
+  count?: number; // hold at least this many of them (instead of all)
   atEndOfTurn: number | 'end';
   points: number;
   side?: Side; // who scores; defaults to the side whose plan or card it is
   maxPocketed?: { count: number; nations: string[] }; // and lose no more than this many units in pockets
   supplied?: boolean; // each place needs one of your units in it, in supply (an isolated drop doesn't count)
+  reach?: boolean; // won the first time it holds at the end of any turn up to atEndOfTurn ("reach X by"), not only on that turn
 }
 
 export interface PlanDef {
@@ -211,6 +230,19 @@ export interface PlanDef {
   history?: string;
 }
 
+// A data-driven card trigger (round 11b): every condition given must hold. Cards with a when need no code.
+export interface CardWhen {
+  germanNear?: { places: string[]; radius: number; armour?: boolean; mech?: boolean }; // a German unit (that moves) this close to any of them
+  alliedNear?: { places: string[]; radius: number; armour?: boolean; mech?: boolean };
+  germanHolds?: string[]; // Germany holds all of these places
+  alliedHolds?: string[]; // the Allies hold all of these places
+  unitOnMap?: string | string[]; // this unit (each of these units) is on the map
+  notSurrendered?: string; // this nation is still in the war
+  surrendered?: string; // this nation is out of the war
+  turnFrom?: number; // only from this turn
+  turnTo?: number; // only up to this turn
+}
+
 export interface CardOption { label: string; blurb: string; effects: PlanEffect[]; historical?: boolean; aiWeight?: number }
 export interface CardDef {
   id: string;
@@ -221,6 +253,7 @@ export interface CardDef {
   situation: string;
   options: [CardOption, CardOption];
   history?: string;
+  when?: CardWhen; // fires when this holds (and the coded trigger, if the card has one)
 }
 
 // A timed rule change from a plan or card, kept in the game state.
@@ -290,6 +323,16 @@ export interface LogEntry {
   text: string;
 }
 
+// A unit's service record (round 11b): attacks it took part in, how many hurt or moved the defender, the enemy steps
+// those attacks cost (each attacker is credited with the whole attack), its own steps lost in combat, the places it
+// captured (names, first capture each) and the rivers it crossed.
+export interface UnitStats { attacks: number; wins: number; stepsDealt: number; stepsLost: number; cities: string[]; crossings: number }
+
+// Game options chosen on the start screen (round 11b).
+export interface GameOptions {
+  steadyLuck?: boolean; // a side's attack at 4+ good results in 6 can't fail twice running (default: on for Easy)
+}
+
 export interface GameState {
   scenarioId: string;
   turn: number;
@@ -335,5 +378,13 @@ export interface GameState {
   halfStartOwners?: Record<string, Side>; // place owners when the side to move began its turn (last-move rule)
   forceSurrender?: string[]; // nations a card makes give up at once
   aiMemory?: Record<string, { hex: Hex; turn: number }>; // computer's last sightings of enemy units
-  ai?: { side: Side; difficulty: 'easy' | 'normal' | 'hard' }; // the computer plays this side // one char per hex (row * cols + col): g german, a allied, - none
+  ai?: { side: Side; difficulty: 'easy' | 'normal' | 'hard' }; // the computer plays this side
+  // Round 11b.
+  options?: GameOptions;
+  seed?: number; // the game's seed: with it, luck comes from separate per-side streams (see rng.ts). Older saves have none.
+  rngCount?: Record<string, number>; // draws taken so far from each stream ("german:combat" ...)
+  luckStreak?: Partial<Record<Side, number>>; // steady luck: good-odds attacks in a row that failed
+  ordersUsed?: Record<string, number>; // initiative id -> times played this game
+  scriptRolls?: number[]; // indexes of scenario.script.rolls already used
+  unitStats?: Record<string, UnitStats>; // unit id -> its service record (older saves: missing, read as {}) // one char per hex (row * cols + col): g german, a allied, - none
 }
