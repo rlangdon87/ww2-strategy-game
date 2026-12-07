@@ -1,0 +1,104 @@
+[
+ {
+  "name": "c-refit",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "refitStep": true
+  }
+ },
+ {
+  "name": "c-crawl-refit",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "supplyCrawl1": true,
+   "refitStep": true
+  }
+ },
+ {
+  "name": "c-crawl-exploit1",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "supplyCrawl1": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ]
+ },
+ {
+  "name": "c-crawl-exploit1-refit",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "supplyCrawl1": true,
+   "refitStep": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ]
+ },
+ {
+  "name": "c-crawl-exploit1-refit-zoc",
+  "scn": "campaign",
+  "n": 40,
+  "whatif": {
+   "supplyCrawl1": true,
+   "refitStep": true,
+   "exploitIgnoresZoc": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ]
+ },
+ {
+  "name": "c-nn-crawl-exploit1-refit",
+  "scn": "campaign",
+  "n": 40,
+  "gAi": "new",
+  "aAi": "new",
+  "whatif": {
+   "supplyCrawl1": true,
+   "refitStep": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ]
+ },
+ {
+  "name": "q-refit",
+  "scn": "quick",
+  "n": 150,
+  "whatif": {
+   "refitStep": true
+  }
+ },
+ {
+  "name": "q-crawl-exploit1-refit",
+  "scn": "quick",
+  "n": 150,
+  "whatif": {
+   "supplyCrawl1": true,
+   "refitStep": true
+  },
+  "rules": [
+   [
+    "movement.exploitMovementMultiplier",
+    1.0
+   ]
+  ]
+ }
+]

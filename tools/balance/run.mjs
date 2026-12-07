@@ -47,6 +47,11 @@ const AIM = [
   ['const next = state.turn <= 6 ? aim.find(', `const next = state.turn <= (${W}?.aimTurns ?? 6) ? aim.find(`],
 ];
 const EDITS = {
+  'tactics.ts': [[
+    "if ((u.wear ?? 0) >= tr(world).wearLimit && before < tr(world).wearLimit) out.push(`${u.name} is worn out`);",
+    "if ((u.wear ?? 0) >= tr(world).wearLimit && before < tr(world).wearLimit) out.push(`${u.name} is worn out`);\n" +
+    `    if (${W}?.refitStep && !u.hexesMoved && !u.hasAttacked && u.inSupply && u.steps < world.rules.unitTypes[u.type].maxSteps && !liveUnits(state).some((e) => e.side !== side && areAdjacent(e.hex, u.hex))) { u.steps++; out.push(u.name + ' takes in replacements'); }`,
+  ]],
   'ai.ts': AIM,
   'ai2.ts': AIM,
   'movement.ts': [[
@@ -71,7 +76,7 @@ const EDITS = {
 const wrapPlugin = {
   name: 'balance-wrap',
   setup(b) {
-    b.onLoad({ filter: /src[\\/](engine[\\/](combat|initiatives|movement|supply|ai)|ai-lab[\\/]ai2)\.ts$/ }, (args) => {
+    b.onLoad({ filter: /src[\\/](engine[\\/](combat|initiatives|movement|supply|ai|tactics)|ai-lab[\\/]ai2)\.ts$/ }, (args) => {
       let src = readFileSync(args.path, 'utf8');
       const key = basename(args.path);
       for (const [find, repl] of EDITS[key] ?? []) {

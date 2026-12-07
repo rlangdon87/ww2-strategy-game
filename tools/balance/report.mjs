@@ -214,6 +214,9 @@ function objectives(recs) {
 // Paired comparison: same plans and seeds, one change. Positive = better for Germany.
 function compare(base, others) {
   const key = (r) => `${r.g}|${r.a}|${r.seed}`;
+  // The baseline row counts only the games (plans and seeds) the variants also played, so win rates compare like for like.
+  const keys = new Set(others.flatMap((rs) => rs.map(key)));
+  base = base.filter((r) => keys.has(key(r)));
   const bm = new Map(base.map((r) => [key(r), r]));
   const bn = base.length, bg = base.filter(gWin).length, ba = base.filter(aWin).length;
   p(`| change | games | avg score change (±95%) | German win | Allied win | avg score |`);
