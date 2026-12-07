@@ -594,6 +594,58 @@ quick = {
     "disabledInitiatives": ["paras", "evacuate"],
     "scoring": {"germanPointsPerAlliedStep": 1, "maxStepPoints": 4, "germanVictoryAt": 6, "germanDecisiveAt": 10, "alliedVictoryAt": 2, "alliedDecisiveAt": -2},
 }
+# ---------- what happened in 1940, for the History's verdict end screen ----------
+# taken: the turn in which Germany took each place in 1940 (campaign turns are 3 days from 10 May; quick battle turns are
+# 3 days from 12 May). Places Germany never took inside the battle's dates are left out.
+# front: the rough line of contact at the end of each turn, as hexes, traced from 1940 maps. Coarse on purpose: it is
+# drawn under the player's own front line for comparison, not used by the rules.
+# Approximate dates: Liege (city entered about 12 May; the last outer fort held to 29 May), Namur (city about 16 May;
+# forts to 23 May), Laon (about 18 May), Compiegne (about 10 June), Charleville (about 15 May).
+def front_hexes(*lines):
+    out = []
+    b = MAP["bounds"]
+    for line in lines:
+        for (x0, y0), (x1, y1) in zip(line, line[1:]):
+            n = max(1, int(math.hypot((x1 - x0) * b["kmPerDegLon"], (y1 - y0) * b["kmPerDegLat"]) / 3))
+            for i in range(n + 1):
+                lon, lat = x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n
+                if not (b["lonMin"] <= lon <= b["lonMax"] and b["latMin"] <= lat <= b["latMax"]): continue
+                c, r = to_hex(lon, lat)
+                k = f"{c},{r}"
+                if MAP["terrain"][r][c] != "S" and k not in out: out.append(k)
+    return out
+MAGINOT = [(5.35, 49.55), (5.8, 49.5), (6.2, 49.4), (6.75, 49.2)]
+SOMME_AISNE = [(1.62, 50.15), (1.85, 50.05), (2.3, 49.85), (2.95, 49.88), (3.12, 49.7), (3.4, 49.6), (3.65, 49.5), (4.37, 49.48), (4.9, 49.52)] + MAGINOT
+campaign["history"] = {
+    "taken": {"Rotterdam": 2, "The Hague": 2, "Amsterdam": 2, "Liege": 1, "Sedan": 2, "Namur": 3, "Brussels": 3, "Antwerp": 3, "Laon": 3,
+              "Amiens": 4, "Abbeville": 4, "Arras": 5, "Boulogne": 6, "Calais": 6, "Lille": 8, "Dunkirk": 9, "Soissons": 10,
+              "Compiegne": 11, "Reims": 11, "Paris": 12, "Verdun": 13, "Metz": 13},
+    "front": {
+        1: front_hexes([(5.5, 52.3), (5.6, 51.95), (5.3, 51.7), (5.6, 51.2), (5.3, 50.95), (5.1, 50.7), (5.25, 50.5), (4.95, 50.3), (4.85, 50.05), (4.74, 49.88), (4.95, 49.72)] + MAGINOT),
+        2: front_hexes([(3.9, 51.4), (4.4, 51.2), (4.7, 50.9), (4.65, 50.6), (4.85, 50.45), (4.6, 50.2), (4.3, 49.95), (4.0, 49.7), (4.4, 49.6), (4.9, 49.53)] + MAGINOT),
+        3: front_hexes([(3.3, 51.3), (3.7, 51.05), (3.6, 50.8), (3.45, 50.55), (3.5, 50.35), (3.2, 50.2), (2.9, 49.95), (3.05, 49.75), (3.4, 49.62), (3.65, 49.52), (4.37, 49.48), (4.9, 49.53)] + MAGINOT),
+        4: front_hexes([(3.3, 51.3), (3.7, 51.05), (3.55, 50.8), (3.4, 50.55), (3.2, 50.4), (2.8, 50.3), (2.3, 50.25), (1.65, 50.3)], SOMME_AISNE),
+        5: front_hexes([(3.55, 51.3), (3.6, 51.1), (3.3, 50.85), (3.15, 50.75), (3.2, 50.55), (3.0, 50.45), (2.8, 50.5), (2.4, 50.65), (2.25, 50.75), (2.12, 51.0)], SOMME_AISNE),
+        6: front_hexes([(3.2, 51.3), (3.1, 51.0), (3.15, 50.8), (3.05, 50.6), (2.8, 50.6), (2.55, 50.72), (2.45, 50.85), (2.2, 51.0)], SOMME_AISNE),
+        7: front_hexes([(2.25, 51.03), (2.43, 50.96), (2.6, 51.0), (2.75, 51.13)], [(2.98, 50.66), (3.12, 50.6)], SOMME_AISNE),
+        8: front_hexes([(2.3, 51.03), (2.45, 50.98), (2.55, 51.05)], SOMME_AISNE),
+        9: front_hexes([(1.65, 50.05), (1.95, 49.95), (2.3, 49.75), (2.8, 49.78), (3.15, 49.65), (3.4, 49.55), (3.75, 49.45), (4.37, 49.48), (4.9, 49.52)] + MAGINOT),
+        10: front_hexes([(1.6, 49.9), (1.6, 49.45), (2.0, 49.4), (2.6, 49.35), (3.05, 49.4), (3.35, 49.38), (3.75, 49.42), (4.37, 49.48), (4.9, 49.5)] + MAGINOT),
+        11: front_hexes([(1.6, 49.15), (2.3, 49.2), (2.9, 49.05), (3.4, 49.05), (4.03, 49.25), (4.4, 49.2), (4.9, 49.3)] + MAGINOT),
+        12: front_hexes([(1.6, 48.8), (2.35, 48.75), (3.0, 48.6), (3.9, 48.6), (4.4, 48.75), (4.95, 48.65), (5.4, 49.0), (5.8, 49.4), (6.2, 49.4), (6.75, 49.15)]),
+    },
+}
+quick["history"] = {
+    "taken": {"Sedan": 1, "Charleville": 2, "Montcornet": 2, "Stonne": 2, "Laon": 3},
+    "front": {
+        1: front_hexes([(4.72, 49.88), (4.8, 49.8), (4.83, 49.7), (4.85, 49.63), (4.93, 49.6), (5.0, 49.63), (5.1, 49.62), (5.35, 49.55)]),
+        2: front_hexes([(3.5, 49.65), (3.9, 49.6), (4.37, 49.52), (4.6, 49.52), (4.75, 49.52), (4.92, 49.53), (5.1, 49.6), (5.35, 49.55)]),
+        3: front_hexes([(3.4, 49.62), (3.65, 49.55), (3.9, 49.5), (4.37, 49.5), (4.75, 49.5), (4.92, 49.52), (5.1, 49.58), (5.35, 49.55)]),
+        4: front_hexes([(3.4, 49.62), (3.65, 49.55), (3.9, 49.5), (4.37, 49.5), (4.75, 49.5), (4.92, 49.52), (5.1, 49.58), (5.35, 49.55)]),
+        5: front_hexes([(3.4, 49.62), (3.65, 49.55), (3.9, 49.5), (4.37, 49.5), (4.75, 49.5), (4.92, 49.52), (5.1, 49.58), (5.35, 49.55)]),
+    },
+}
+
 check(campaign["units"]); check(quick["units"])
 for name, data in (("france-1940", campaign), ("sedan-1940", quick)):
     with open(f"src/data/{name}.json", "w") as f:
