@@ -1,5 +1,4 @@
 # AI lane sims batch (see .github/workflows/ai-sims.yml). One batch per line: <games per plan pairing> <config> ...
-# After PR 83: a bigger check of the campaign, including the wider-war lane's pairing (German Normal, Allied Easy).
-# "pr77" = Gamelin's tanks guard towns from the start and his signature fires on any threatened city (as in PR 77).
-12 scn=campaign,diffG=normal,diffA=easy scn=campaign,diffG=normal,diffA=easy,tune=tankGuard:1;rigidAnyCity:true,label=campaign-Gnormal-Aeasy-pr77
-8 scn=campaign scn=campaign,tune=tankGuard:1;rigidAnyCity:true,label=campaign-pr77
+# Campaign, German Normal v Allied Easy (the wider-war lane's pairing): which half of PR 83 moved it?
+# "hold-only" = Gamelin's signature as in PR 77 (any threatened city); "sig-only" = his tanks guard towns from the start.
+12 scn=campaign,diffG=normal,diffA=easy scn=campaign,diffG=normal,diffA=easy,tune=rigidAnyCity:true,label=Gn-Ae-hold-only scn=campaign,diffG=normal,diffA=easy,tune=tankGuard:1,label=Gn-Ae-sig-only
