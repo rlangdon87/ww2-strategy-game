@@ -19,18 +19,22 @@ export function divisionsOf(world: World, u: Pick<Unit, 'id'>): string[] {
   const d = (world.scenario.units as { id: string; divisions?: unknown }[]).find((x) => x.id === u.id)?.divisions;
   return Array.isArray(d) ? d.filter((x): x is string => typeof x === 'string') : [];
 }
-// Short enough for one plate line: "1st, 2nd, 10th Panzer; Grossdeutschland (regiment)". Numbered divisions of the
-// same kind run together; anything else keeps its own name.
+// Short enough for one plate line: "1st, 2nd, 10th Panzer; Grossdeutschland Infantry Regiment". Numbered divisions
+// of the same kind run together, at the place of the first one; anything else keeps its own name and place (a name
+// with a bracket, like "48th (South Midland) Division", is never split). If nothing runs together, the list reads
+// as written.
+type DivGroup = { kind: string; nums: string[] };
 export function divisionsShort(list: string[]): string {
-  const groups: { kind: string; nums: string[] }[] = [];
-  const rest: string[] = [];
+  const items: (string | DivGroup)[] = [];
   for (const name of list) {
-    const m = name.match(/^(\d+(?:st|nd|rd|th|e|re|er)?)\s+(.+?)\s+Division$/i);
-    if (!m) { rest.push(name); continue; }
-    const g = groups.find((x) => x.kind === m[2]);
-    if (g) g.nums.push(m[1]); else groups.push({ kind: m[2], nums: [m[1]] });
+    const m = name.match(/^(\d+(?:st|nd|rd|th|e|re|er)?)\s+(?:([^()]+?)\s+)?Division$/i);
+    if (!m) { items.push(name); continue; }
+    const kind = m[2] ?? '';
+    const g = items.find((x): x is DivGroup => typeof x !== 'string' && x.kind === kind);
+    if (g) g.nums.push(m[1]); else items.push({ kind, nums: [m[1]] });
   }
-  return [...groups.map((g) => `${g.nums.join(', ')} ${g.kind}`), ...rest].join('; ');
+  if (!items.some((x) => typeof x !== 'string' && x.nums.length > 1)) return list.join(', ');
+  return items.map((x) => (typeof x === 'string' ? x : `${x.nums.join(', ')} ${x.kind || 'Division'}`)).join('; ');
 }
 export function divisionsHtml(world: World, u: Pick<Unit, 'id'>): string {
   const list = divisionsOf(world, u);
