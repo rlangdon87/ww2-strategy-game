@@ -9,7 +9,7 @@ import { activeMajors, regionSide } from './state';
 import type { CampaignState, CardOptionId, Mobilisation } from './types';
 
 export interface ForecastLine {
-  id: 'home' | 'occupied' | 'iron' | 'imports' | 'tribute' | 'cards';
+  id: 'home' | 'occupied' | 'iron' | 'imports' | 'tribute' | 'neutrals' | 'cards';
   label: string;
   /** Industry points, after the mobilisation share. Negative for a loss. */
   value: number;
@@ -53,6 +53,7 @@ export function forecastIncome(world: World, state: CampaignState, nationId: str
     { id: 'iron' as const, label: 'Swedish ore cut', value: iron },
     { id: 'imports' as const, label: 'Imports by sea', value: inc.imports },
     { id: 'tribute' as const, label: 'Tribute from the beaten', value: inc.tribute },
+    { id: 'neutrals' as const, label: 'Neutrals leaning your way', value: inc.neutrals },
     { id: 'cards' as const, label: 'Economic cards', value: inc.cards },
   ].filter((l) => l.value !== 0);
 

@@ -136,6 +136,39 @@
       "then": {"join": {"bulgaria": "axis"}}
     },
     {
+      "id": "france-falls-neutrals",
+      "text": "With France beaten, Spain moves from neutrality to non-belligerence, and Turkey's treaty with Britain and France loses its force.",
+      "if": {"status": {"france": "surrendered"}},
+      "then": {"lean": {"spain": 1, "turkey": 1}}
+    },
+    {
+      "id": "mussolini-greece",
+      "text": "Mussolini invades Greece from Albania without telling Hitler (28 October 1940). Greece fights back and joins the Allies.",
+      "from": "1940-autumn",
+      "to": "1941-spring",
+      "if": {"alignment": {"italy": "axis", "greece": "neutral"}},
+      "chance": 0.45,
+      "then": {"join": {"greece": "allies"}}
+    },
+    {
+      "id": "belgrade-coup",
+      "text": "Yugoslavia signs the Tripartite Pact (25 March 1941). Two days later officers overthrow the government, Hitler orders Yugoslavia crushed, and it joins the Allies.",
+      "from": "1941-spring",
+      "to": "1941-summer",
+      "if": {"alignment": {"yugoslavia": "neutral", "bulgaria": "axis"}},
+      "chance": 0.6,
+      "once": true,
+      "then": {"join": {"yugoslavia": "allies"}}
+    },
+    {
+      "id": "belgrade-pact",
+      "text": "Yugoslavia signs the Tripartite Pact (25 March 1941) and joins the Axis, on terms that keep German troops off its soil.",
+      "from": "1941-spring",
+      "to": "1941-summer",
+      "if": {"alignment": {"yugoslavia": "neutral", "bulgaria": "axis"}},
+      "then": {"join": {"yugoslavia": "axis"}}
+    },
+    {
       "id": "finland-joins",
       "text": "Finland joins the war on the Soviet Union to win back what it lost in the Winter War.",
       "if": {"alignment": {"ussr": "allies", "finland": "neutral"}},
@@ -148,6 +181,23 @@
       "then": {"mobilise": {"ussr": "total"}}
     }
   ],
+  "politics": {
+    "_readme": "Neutrals on a lean from -3 (Allied) to +3 (Axis), moved by wins nearby, neighbours falling and armies on the border (src/v2/politics.ts, rules.politics). Favours apply while the neutral leans that many steps toward a side. Hungary, Romania, Bulgaria and Finland stay scripted events; Sweden's ore is a lifeline.",
+    "leans": {
+      "spain": {
+        "start": 1, "min": -2, "max": 2, "joinAt": null,
+        "why": "Franco owes Germany and Italy for their help in the Civil War",
+        "favours": [{"side": "allies", "steps": 1, "text": "Spanish trade with Britain: +1 IP a season", "income": {"nation": "uk", "ip": 1}}]
+      },
+      "turkey": {
+        "start": -1,
+        "why": "Turkey's treaty with Britain and France (19 October 1939)",
+        "favours": [{"side": "axis", "steps": 1, "from": "1941-autumn", "text": "Turkish chrome for Germany: +1 IP a season", "income": {"nation": "germany", "ip": 1}}]
+      },
+      "yugoslavia": {"start": 0, "why": "Prince Paul keeps Yugoslavia out of the war"},
+      "greece": {"start": -1, "why": "the British guarantee (April 1939)"}
+    }
+  },
   "ai": {
     "noAttacksBefore": {"germany": "1940-spring", "france": "1940-spring", "uk": "1940-spring"},
     "neutralTargets": {

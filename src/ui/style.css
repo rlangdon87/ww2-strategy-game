@@ -541,6 +541,26 @@ abbr.gl { text-decoration: underline dotted rgba(154, 168, 182, .7); text-underl
 .rp-cap { flex: 1; min-width: 0; font-size: 14px; }
 .rp-cap .card-h { margin-bottom: 2px; }
 .rp-btns { display: flex; gap: 6px; flex: none; }
+/* Enemy-turn film (round 11.16): a caption bar over the bottom bar, and the moves playing on the map */
+.film-bar { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); width: min(640px, calc(100% - 24px)); z-index: 7; display: flex; gap: 12px; align-items: center; overflow: hidden; }
+.fm-cap { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; }
+.fm-cap .card-h { margin-bottom: 2px; }
+.fm-dots { display: flex; gap: 4px; flex: none; }
+.fm-dot { width: 7px; height: 7px; border-radius: 50%; background: #475569; }
+.fm-dot.on { background: #e2e8f0; }
+.film-bar button { flex: none; }
+.fm-prog { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #94a3b8; transform-origin: left center; animation: fm-prog linear both; }
+@keyframes fm-prog { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.planning .film-bar { display: none !important; }
+.film-mv { animation-name: film-slide; animation-timing-function: cubic-bezier(.45, .05, .35, 1); animation-fill-mode: both; }
+@keyframes film-slide { from { transform: translate(var(--dx), var(--dy)); } to { transform: translate(0, 0); } }
+.film-gone { animation-name: film-out; animation-timing-function: ease-in; animation-fill-mode: both; pointer-events: none; }
+@keyframes film-out { from { opacity: 1; } to { opacity: 0; } }
+.film-atk, .film-take { animation-name: film-flash; animation-timing-function: ease-out; animation-fill-mode: both; }
+@keyframes film-flash { 0% { opacity: 0; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+.film-atk circle { fill: rgba(220, 38, 38, .16); stroke: #dc2626; stroke-width: .5; }
+.film-atk text { font-size: 6px; text-anchor: middle; dominant-baseline: central; fill: #fff; stroke: #7f1d1d; stroke-width: .35; paint-order: stroke; }
+.film-take circle { fill: none; stroke-width: .8; }
 /* Roll call */
 .rollcall .rc-sum { font-size: 14px; margin-bottom: 6px; }
 .rc-row { display: grid; grid-template-columns: 1fr 20px 26px; gap: 4px; align-items: center; padding: 2px 4px; border-radius: 7px; font-size: 13px; }

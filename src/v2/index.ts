@@ -9,6 +9,7 @@ export { incomeFor, resourceAccess, applyPurchase, canReach } from './economy';
 export { lifelines, blockade, lifelineDefs, type LifelineStatus, type LifelineState, type BlockadeStatus } from './lifelines';
 export { forecastIncome, mobilisationOptions, historyRace, type IncomeForecast, type MobilisationOption, type HistoryRace } from './forecast';
 export { suppliedRegions } from './supply';
+export { politicsView, leanLabel, type LeanView } from './politics';
 export { battleOdds, resultBand } from './combat';
 export { runSeason, industryOfSide, type World, type Orders } from './season';
 export { planOrders } from './ai';
