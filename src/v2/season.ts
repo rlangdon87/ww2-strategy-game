@@ -11,7 +11,7 @@ import { overlandReach, seaReach, zoneReach } from './movement';
 import { activeMajors, enemyOf, heldRegions, isLand, landUnitsAt, regionSide, sideOf, unitById } from './state';
 import { suppliedRegions } from './supply';
 import type { Rules } from './rules';
-import type { Scenario } from './scenario';
+import type { Scenario, SurrenderTerms } from './scenario';
 import { applyEventOutcome, changeWill, conditionMet, eventChance } from './events';
 import { politicsSeasonEnd, surpriseDefence } from './politics';
 import { hashRandom } from './random';
@@ -485,13 +485,18 @@ class SeasonContext {
     const s = this.state;
     const { map, scenario } = this.world;
     const n = s.nations[id];
+    const side = sideOf(s, id);
+    const terms = scenario.surrender?.[id];
+    // Decided on the map as it stands, before its armies leave: who is next door, and whether an ally can step in.
+    const handover = side === 'neutral' ? {} : this.handover(id, side, terms);
+    const ally = terms?.occupiedBy && side !== 'neutral' && this.allyCanOccupy(id, side, terms.occupiedBy.nation) ? terms.occupiedBy : undefined;
     n.status = 'surrendered';
     n.alignment = 'neutral';
     n.will = 0;
     s.units = s.units.filter((u) => u.nation !== id);
     s.builds = s.builds.filter((b) => b.nation !== id);
     const occupier = n.lastAttacker;
-    const terms = scenario.surrender?.[id];
+    for (const [rid, to] of Object.entries(handover)) s.regions[rid].controller = to;
     for (const rid of map.regionIds) {
       const r = s.regions[rid];
       if (r.controller !== id) continue;
@@ -499,6 +504,8 @@ class SeasonContext {
       if (home !== id) {
         // Regions it had taken go back to their owner, or to the occupier.
         r.controller = s.nations[home].status === 'active' ? home : occupier ?? home;
+      } else if (ally) {
+        r.controller = ally.nation;
       } else if (occupier && terms?.occupy.includes(rid)) {
         r.controller = occupier;
         landUnitsAt(s, rid).forEach((u) => { if (u.nation !== occupier) u.strength = 0; });
@@ -513,6 +520,40 @@ class SeasonContext {
     }
     this.removeDead();
     this.report.events.push(terms?.text ?? `${n.name} surrenders.`);
+    if (ally) this.report.events.push(ally.text);
+    else if (terms?.occupiedBy?.otherwise) this.report.events.push(terms.occupiedBy.otherwise);
+  }
+
+  /** Regions a surrendering power hands over: ceded outright, or to the enemy power with most troops next door. */
+  private handover(id: string, side: Side, terms: SurrenderTerms | undefined): Record<string, string> {
+    const s = this.state;
+    const out: Record<string, string> = {};
+    for (const [rid, to] of Object.entries(terms?.cede ?? {})) {
+      if (s.regions[rid]?.controller === id && s.nations[to]?.status === 'active') out[rid] = to;
+    }
+    for (const rid of terms?.toEnemyNextDoor ?? []) {
+      if (s.regions[rid]?.controller !== id || out[rid]) continue;
+      const enemy = enemyOf(side);
+      const troops = new Map<string, number>();
+      for (const nb of landNeighbours(this.world.map, rid)) {
+        const c = s.regions[nb]?.controller;
+        if (!c || sideOf(s, c) !== enemy || s.nations[c].status !== 'active') continue;
+        const here = landUnitsAt(s, nb).filter((u) => sideOf(s, u.nation) === enemy).reduce((t, u) => t + u.strength, 0);
+        troops.set(c, (troops.get(c) ?? 0) + here);
+      }
+      const best = [...troops].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+      if (best) out[rid] = best[0];
+    }
+    return out;
+  }
+
+  /** Can an ally take over a surrendering power's home regions: still fighting on its side, with troops in or next to them? */
+  private allyCanOccupy(id: string, side: Side, allyId: string): boolean {
+    const s = this.state;
+    const { map } = this.world;
+    if (s.nations[allyId]?.status !== 'active' || sideOf(s, allyId) !== side) return false;
+    const homes = map.regionIds.filter((r) => s.regions[r].controller === id && map.regions[r].nation === id);
+    return homes.some((r) => [r, ...landNeighbours(map, r)].some((x) => landUnitsAt(s, x).some((u) => u.nation === allyId && u.strength > 0)));
   }
 
   // ---------- helpers ----------

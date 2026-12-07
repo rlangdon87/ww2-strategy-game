@@ -31,6 +31,17 @@
     "france": {
       "occupy": ["france_north", "paris", "france_west", "france_east"],
       "text": "France signs an armistice. The north and the Atlantic coast are occupied; Vichy France stays neutral."
+    },
+    "italy": {
+      "occupy": [],
+      "toEnemyNextDoor": ["libya", "albania"],
+      "occupiedBy": {"nation": "germany", "text": "German troops pour into Italy and take it over, as they did in September 1943.", "otherwise": "With no German troops at hand, what is left of Italy leaves the war."},
+      "text": "Italy signs an armistice. Its fleet sails to Malta, and Libya and Albania pass to the enemy next door."
+    },
+    "ussr": {
+      "occupy": [],
+      "cede": {"baltic_states": "germany", "kiev": "germany", "odessa": "germany"},
+      "text": "The Soviet Union signs a peace like Brest-Litovsk, as Beria sounded out in July 1941: the Baltic states and the Ukraine go to Germany, and the Soviet Union leaves the war."
     }
   },
   "units": [

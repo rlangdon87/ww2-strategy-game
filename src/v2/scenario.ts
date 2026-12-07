@@ -53,6 +53,19 @@ export interface CampaignEvent {
   };
 }
 
+/** A nation's terms when it surrenders. Its armies and fleets leave the war; regions it had taken go back. */
+export interface SurrenderTerms {
+  /** Home regions the enemy that beat it occupies (France's north and Atlantic coast). */
+  occupy: string[];
+  text: string;
+  /** Regions that pass to the enemy next door: the enemy power with most troops beside it (Italy's Libya and Albania). */
+  toEnemyNextDoor?: string[];
+  /** Regions ceded outright to a power still fighting (the Soviet Union's Brest-Litovsk peace). */
+  cede?: Record<string, string>;
+  /** An ally that takes over the rest of its home regions if it has troops in or next to them (Germany in Italy). */
+  occupiedBy?: { nation: string; text: string; /** When the ally cannot step in: the rest leaves the war. */ otherwise?: string };
+}
+
 /** A favour a leaning neutral gives the side it leans to, once it is `steps` steps that way. */
 export interface LeanFavour {
   side: 'axis' | 'allies';
@@ -113,8 +126,8 @@ export interface Scenario {
   flags?: Record<string, boolean>;
   /** Will lost by a nation when the enemy takes a key region (region -> nation -> points), e.g. the Meuse crossings. */
   willHits?: Record<string, Record<string, number>>;
-  /** What happens to regions when a nation surrenders. */
-  surrender?: Record<string, { occupy: string[]; text: string }>;
+  /** What happens to regions when a nation surrenders (asks for terms). */
+  surrender?: Record<string, SurrenderTerms>;
   /** [nation, kind, strength, location] */
   units: [string, string, number, string][];
   garrisonDefault: number;
