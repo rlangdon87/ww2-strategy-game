@@ -7,8 +7,17 @@ describe('divisions on the unit plate', () => {
   it('runs numbered divisions of a kind together and keeps the rest by name', () => {
     expect(divisionsShort(['1st Panzer Division', '2nd Panzer Division', '10th Panzer Division', 'Grossdeutschland Infantry Regiment']))
       .toBe('1st, 2nd, 10th Panzer; Grossdeutschland Infantry Regiment');
-    expect(divisionsShort(['71e Infantry Division', '3e North African Infantry Division'])).toBe('71e Infantry; 3e North African Infantry');
+    expect(divisionsShort(['71e Infantry Division', '3e North African Infantry Division'])).toBe('71e Infantry Division, 3e North African Infantry Division');
     expect(divisionsShort([])).toBe('');
+  });
+  it('keeps the order as listed and never splits a name with a bracket', () => {
+    expect(divisionsShort(['1st Division (Alexander)', '2nd Division', '48th (South Midland) Division']))
+      .toBe('1st Division (Alexander), 2nd Division, 48th (South Midland) Division');
+    expect(divisionsShort(['50th (Northumbrian) Division', '3rd Division (Montgomery)', '4th Division']))
+      .toBe('50th (Northumbrian) Division, 3rd Division (Montgomery), 4th Division');
+    expect(divisionsShort(['1st Division', '3rd Division'])).toBe('1st, 3rd Division');
+    expect(divisionsShort(['Grossdeutschland Infantry Regiment', '1st Panzer Division', '29th Motorised Division', '2nd Panzer Division']))
+      .toBe('Grossdeutschland Infantry Regiment; 1st, 2nd Panzer; 29th Motorised');
   });
   it('reads the list from the scenario by unit id, and shows nothing for a unit without one', () => {
     const world = SCENARIOS.find((s) => s.id === 'sedan-1940')!.make();

@@ -1204,6 +1204,17 @@ svg.ic.gold { color: var(--accent); }
 .kz.cur.fair { background: #e8c66a; }
 .kz.cur.bad { background: #f2a19a; }
 .kz b { position: absolute; bottom: -13px; font-size: 10px; color: #fff; }
+/* Dice on the same track (round 11.5): the rolls that land in each zone, shaded by how many. */
+.kn-track.dice { grid-template-columns: repeat(var(--zones, 5), 1fr); }
+.kn-track.dice .kz { min-height: 40px; align-content: center; gap: 2px; }
+.kn-track.dice .kz.fair { --z: #d9b44a; }
+.kn-track.dice .kz.has { background: color-mix(in srgb, var(--z) calc(var(--n) * 14% + 12%), #2a3039); color: #e6ebf0; }
+.kn-track.dice .kz.good { --z: #4fbf7f; }
+.kn-track.dice .kz.bad { --z: #e0675c; }
+.kn-track.dice .kz.cur { outline: 2px solid #fff; outline-offset: -1px; color: #fff; }
+.kn-track.dice em { font-style: normal; display: flex; gap: 2px; justify-content: center; }
+.kn-track.dice u { text-decoration: none; display: inline-grid; place-items: center; width: 12px; height: 12px; border-radius: 3px; background: #f4f1e8; color: #14171b; font-size: 9px; font-weight: 800; }
+.kn-track.dice .steadied u { text-decoration: line-through; opacity: .55; }
 .kn-str { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; font-size: 12.5px; margin: 12px 0 4px; }
 .kn-str > span:first-child { margin-right: 4px; }
 .kchip { font-size: 11.5px; padding: 1px 7px; border-radius: 9px; }
