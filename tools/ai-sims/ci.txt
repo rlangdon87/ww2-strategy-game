@@ -1,3 +1,4 @@
+# PR 97: Gamelin from 17 May, faster pocket search, Schwerpunkt attack always made
 # AI lane sims batch (see .github/workflows/ai-sims.yml). One batch per line: <games per plan pairing> <config> ...
 # Gamelin's "conquer or die" from turn 3 on any threatened city (default) vs only on the known axis (rigidAnyCityTurn:99, PR 83),
 # and the pocket search off (cutValue:0). Hard, and the wider-war lane's pairing (German Normal, Allied Easy).
