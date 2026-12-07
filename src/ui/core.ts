@@ -22,7 +22,7 @@ export const EUROPE = europeJson as { bounds: number[]; land: string; borders: s
 export const SAVE_KEY = 'ww2-save-v2';
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 10.6';
+export const GAME_VERSION = 'Round 10.6.1';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -128,6 +128,7 @@ export interface UI {
   orderPin?: string | null; // the order tile tapped open in the Orders hand
   boxMode?: boolean; // the Select button: the next drag on the map draws a box instead of panning
   confirmBack?: number | null; // a turn to go back to, waiting for a second click to confirm
+  guide?: import('./guide').GuideState | null; // the guided first battle's coach: which beat, and its flags
 }
 
 // The enemy's turn as the screen keeps it: the computer's report plus the score story and the Since card.
@@ -172,10 +173,10 @@ export function hexPoints(cx: number, cy: number, r: number): string {
 export function save(ui: UI) {
   if (!ui.world || !ui.game) return;
   noteTurnStart(ui);
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: ui.world.scenario.id, game: ui.game, undo: ui.undo.slice(-5), lastOutcome: ui.lastOutcome, tutorial: ui.tutorial, aiReport: ui.aiReport, planPick: ui.overlay === 'plan', hold: ui.hold ?? null })); } catch { /* blocked */ }
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: ui.world.scenario.id, game: ui.game, undo: ui.undo.slice(-5), lastOutcome: ui.lastOutcome, tutorial: ui.tutorial, aiReport: ui.aiReport, planPick: ui.overlay === 'plan', hold: ui.hold ?? null, guide: ui.guide ?? null })); } catch { /* blocked */ }
 }
 
-export function load(): { world: World; game: GameState; undo: GameState[]; lastOutcome: UI['lastOutcome']; tutorial: number | null; aiReport: AiReport | null; planPick: boolean; hold: UI['hold'] } | null {
+export function load(): { world: World; game: GameState; undo: GameState[]; lastOutcome: UI['lastOutcome']; tutorial: number | null; aiReport: AiReport | null; planPick: boolean; hold: UI['hold']; guide: UI['guide'] } | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
@@ -186,10 +187,10 @@ export function load(): { world: World; game: GameState; undo: GameState[]; last
       loadNotice = 'Your saved game was from an older version of the game and could not be loaded, so a new game starts. Sorry about that!';
       return null;
     }
-    const { undo, lastOutcome, tutorial, aiReport, planPick, hold } = r.data;
+    const { undo, lastOutcome, tutorial, aiReport, planPick, hold, guide } = r.data;
     const v = typeof r.data.v === 'number' ? r.data.v : 2;
     const undos = Array.isArray(undo) ? undo.map((g: any) => migrateGame(g, v)).filter((g: GameState | null): g is GameState => !!g) : [];
-    return { world: r.entry.make(), game: r.game, undo: undos, lastOutcome: lastOutcome ?? null, tutorial: typeof tutorial === 'number' ? tutorial : null, aiReport: aiReport ?? null, planPick: planPick === true, hold: hold && typeof hold === 'object' && hold.at ? hold : null };
+    return { world: r.entry.make(), game: r.game, undo: undos, lastOutcome: lastOutcome ?? null, tutorial: typeof tutorial === 'number' ? tutorial : null, aiReport: aiReport ?? null, planPick: planPick === true, hold: hold && typeof hold === 'object' && hold.at ? hold : null, guide: guide && typeof guide === 'object' && typeof guide.i === 'number' ? guide : null };
   } catch {
     return null;
   }
