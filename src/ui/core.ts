@@ -21,7 +21,7 @@ export const EUROPE = europeJson as { bounds: number[]; land: string; borders: s
 export const SAVE_KEY = 'ww2-save-v2';
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 10.5.1';
+export const GAME_VERSION = 'Round 10.5.2';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -201,12 +201,6 @@ export function visibleIds(ui: UI): Set<string> {
   const ids = visibleEnemies(world, game, viewer(game));
   for (const u of liveUnits(game, viewer(game))) ids.add(u.id);
   return ids;
-}
-
-// Starting a battle fills the whole screen on computers; Esc or the button leaves it.
-export function enterFullscreen() {
-  if (document.fullscreenElement || window.innerWidth < 900 || !document.documentElement.requestFullscreen) return;
-  document.documentElement.requestFullscreen().catch(() => {});
 }
 
 // The map never shrinks smaller than the screen, so there is no empty space around it.
