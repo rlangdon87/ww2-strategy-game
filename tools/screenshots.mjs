@@ -78,7 +78,7 @@ const pickPlan = async (page) => {
   await closeOverlays(page);
 };
 
-const desktop = { width: 1440, height: 900 };
+const desktop = { width: 1440, height: Number(process.env.DESK_H || 900) };
 await session('desktop', desktop, [
   ['01-start', async () => {}],
   ['02-plans', startBattle('sedan-1940', 'german')],
@@ -463,8 +463,10 @@ const coverReport = (tag) => async (page) => page.evaluate((tag) => {
     const pr = { left: full.left, right: full.right, top: Math.max(full.top, col.top), bottom: Math.min(full.bottom, col.bottom) };
     for (const c of covers) { if (c.el === planner || c.el.contains(planner)) continue; if (ov(pr, c.r) / ((pr.right - pr.left) * (pr.bottom - pr.top)) > 0.05) out.push(`${tag}: the planner is under ${c.name}`); }
     if (pr.bottom > innerHeight || pr.top < 52) out.push(`${tag}: the planner runs off the screen`);
-    const foot = planner.querySelector('.planner-foot')?.getBoundingClientRect();
-    if (foot && (foot.bottom > Math.min(innerHeight, col.bottom) + 1 || foot.top < col.top)) out.push(`${tag}: the planner's Attack button is out of sight`);
+    // The bar of buttons sticks to the bottom of the column (its own padding may tuck under the edge): the Attack
+    // button itself must be in sight.
+    const btn = planner.querySelector('.planner-foot [data-action="attack"]')?.getBoundingClientRect();
+    if (btn && (btn.bottom > Math.min(innerHeight, col.bottom) + 1 || btn.top < col.top)) out.push(`${tag}: the planner's Attack button is out of sight`);
   }
   return out;
 }, tag);
