@@ -814,7 +814,9 @@ export function handleAction(ui: UI, action: string, el: Element) {
       }
       if (game.phase === 'command' && !game.gameOver) {
         if (game.ai?.side === game.side) queueAi(ui);
-        else if (!game.ai && ui.fog) ui.overlay = 'handoff';
+        // Two players on one device: a screen between turns whenever something is secret (fog, or Known results'
+        // hidden reserves), so the next player never sees the last one's reserves and finds.
+        else if (!game.ai && (ui.fog || isKnownGame(game))) ui.overlay = 'handoff';
       }
       break;
     case 'group-type': {

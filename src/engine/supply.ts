@@ -31,7 +31,7 @@ interface Trace { reached: Set<string>; dist: Map<string, number>; parent: Map<s
 // The supply trace. Sources (map edge, ports) and working depots (held cities, supplied HQs) start at 0;
 // each step costs 1, or rules.supply.enemyGroundCost through enemy-held ground (default 2), up to the supply range. With relaxed set, enemy units,
 // their zones and the range are ignored: used to find the route a cut-off unit would need.
-function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolean): Trace {
+function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolean, noLinks = false): Trace {
   const depots = depotHexes(world, state, side);
   const zone = enemyZone(world, state, side);
   const range = relaxed ? 999 : world.rules.supply.rangeHexes;
@@ -44,6 +44,7 @@ function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolea
   const dist = new Map<string, number>();
   const parent = new Map<string, string>();
   const queue: [number, number][] = [];
+  const edges: [number, number][] = [];
 
   const passable = (col: number, row: number) => {
     if (terrainAt(world, [col, row]).impassable) return false;
@@ -71,6 +72,30 @@ function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolea
       if (isSupplyEdge(world, side, [col, row]) && passable(col, row)) {
         dist.set(hexKey([col, row]), 0);
         queue.push([col, row]);
+        edges.push([col, row]);
+      }
+    }
+  }
+  // Lines of communication (rules.supply.depotsLinkThroughOwnGround): a depot joined to the map edge by an unbroken band
+  // of this side's own ground (open to supply as above) works however far away it is. Retaking one city behind the
+  // front no longer starves the whole spearhead: the enemy must cut the band itself.
+  const linkedOnly = new Set<string>();
+  if (!relaxed && !noLinks && world.rules.supply.depotsLinkThroughOwnGround && state.control) {
+    const ownCh = side === 'german' ? 'g' : 'a';
+    // A linked depot hands supply on only rules.supply.linkedDepotRange hexes (default: the full range).
+    const linkedStart = Math.max(0, range - (world.rules.supply.linkedDepotRange ?? range));
+    // Depots the ordinary trace already reaches keep their full range; only the rest are linked ones.
+    const normal = linkedStart > 0 ? supplyTrace(world, state, side, false, true).reached : new Set<string>();
+    const seen = new Set(edges.map((h) => hexKey(h)));
+    const band = [...edges];
+    while (band.length) {
+      const h = band.shift()!;
+      for (const n of neighbors(h, world.cols, world.rows)) {
+        const key = hexKey(n);
+        if (seen.has(key) || state.control[n[1] * world.cols + n[0]] !== ownCh || !passable(n[0], n[1])) continue;
+        seen.add(key);
+        band.push(n);
+        if (depots.has(key) && !normal.has(key)) { dist.set(key, linkedStart); linkedOnly.add(key); queue.push(n); }
       }
     }
   }
@@ -88,7 +113,7 @@ function supplyTrace(world: World, state: GameState, side: Side, relaxed: boolea
       const open = passable(n[0], n[1]);
       // Supply may crawl through enemy-held ground (enemyGroundCost per hex): lone spearheads run dry faster.
       const enemyGround = state.control?.[n[1] * world.cols + n[0]] === (side === 'german' ? 'a' : 'g') && !(occupant && occupant.side === side);
-      const nd = open && depots.has(key) ? 0 : d + (enemyGround ? enemyCost : 1);
+      const nd = open && depots.has(key) && !linkedOnly.has(key) ? 0 : d + (enemyGround ? enemyCost : 1);
       if (nd > range) continue;
       if (dist.has(key) && dist.get(key)! <= nd) continue;
       reached.add(key);

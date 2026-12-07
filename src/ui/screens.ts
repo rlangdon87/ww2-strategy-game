@@ -17,7 +17,7 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS, hasGuidedAllies } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, marks, marksNote, goalOf, viewer, visibleIds } from './core';
+import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, marks, marksNote, goalOf, isKnownGame, viewer, visibleIds } from './core';
 import { scoreRowHtml, scoreRows } from './panels';
 import { retries, turnsBack } from './turns';
 import { ic } from './glyphs';
@@ -284,9 +284,10 @@ export function renderHandoff(ui: UI): string {
   return `<div class="overlay solid"><div class="dialog">
     <span class="side-chip" style="--side:${sideColor(world, game.side)}">${sideName(world, game.side)}</span>
     <h2>${dateOf(world, game.turn)}: ${sideName(world, game.side)} to move</h2>
-    <p>Pass the device to the ${sideName(world, game.side)} player.</p>
+    <p>Pass the device to whoever plays ${sideName(world, game.side)}.</p>
+    ${isKnownGame(game) ? `<p class="handoff-secret">${ic('eye', 14)} Each side's reserves, and what it has found, stay hidden from the other player. No peeking.</p>` : ''}
     <p class="muted">${goalOf(world, game, game.side)}</p>
-    <button class="primary" data-action="close-overlay">Start turn</button>
+    <button class="primary" data-action="close-overlay">I play ${sideName(world, game.side)}: start my turn</button>
   </div></div>`;
 }
 

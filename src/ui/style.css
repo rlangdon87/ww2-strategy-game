@@ -1378,3 +1378,5 @@ svg.ic.gold { color: var(--accent); }
 .kc-line .kc-ok:hover { background: rgba(242, 178, 51, .2); }
 .kc-line + .kn-track, .kc-line + .kn-res { box-shadow: 0 0 0 2px rgba(242, 178, 51, .7); border-radius: 6px; }
 @keyframes kc-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+/* Round 11.10: two players on one device: the secret note on the pass-the-device screen. */
+.handoff-secret { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 8px; background: rgba(91, 192, 235, .12); border: 1px solid rgba(91, 192, 235, .5); font-size: 13.5px; }
