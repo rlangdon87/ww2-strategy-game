@@ -116,6 +116,24 @@ counter-attacked into Germany, and without German resolve 24 of them still end a
 | Britain's gold | Spend 44% | Save 43% | 51% |
 | Evacuate the factories | Evacuate 43% | Hold 44% | 49% |
 
+## Bombers on Ploiesti (economy step E3, December 2026)
+
+Romania's oil is the second lifeline the enemy can cut: British air strength of 2 or more within 2 regions of Romania,
+in Allied ground, stops it for the season while Romania is in the Axis (`resources.oil.bombing` in the scenario).
+Germany then has oil only from Stalin; Italy has none. The oil line shows the threat a season ahead (bombers that can
+fly to a base in range) and the cut from the base. The computer sends a bomber fleet to a base in range and values
+taking a base the enemy bombs its oil from, as Germany took Greece in April 1941.
+
+In 400 computer campaigns the oil is bombed in 5%, all from Allied armies that have broken into Austria or northern
+Italy. The historical case, bombers from Greece, does not happen yet, for two reasons outside the economy:
+
+- Greece never enters the war before Germany takes it in one season (late 1941, 14% of campaigns). Italy's invasion
+  of October 1940, which brought Greece in and British squadrons with it, belongs to the politics step.
+- British air cannot reach the Mediterranean once France has fallen: air hops only between friendly coasts, and new
+  air appears in Britain. Placing new units at a front (step E4) or ferrying air by sea (the sea war) opens the route.
+
+Winner shares do not move (Axis 38%, Allies 40%, draw 22%).
+
 ## Economic cards and a fix to the computer's dice (economy step E2, part 1, December 2026)
 
 **The computer's dice were lopsided.** `hashRandom`, the small dice the computer uses for its mood and its target

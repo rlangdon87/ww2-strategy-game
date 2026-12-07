@@ -9,7 +9,7 @@
 // Every tuning knob is in src/v2/data/v2-rules.json under "ai"; war aims are in the scenario under "ai".
 import { seasonOf, turnOf } from './calendar';
 import { bandChances, battleOdds, defenceMultiplier, forcePower, weatherFactor, winChances } from './combat';
-import { resourceAccess } from './economy';
+import { oilBombing, resourceAccess, withinRange } from './economy';
 import { landNeighbours } from './map';
 import { overlandReach, seaReach, zoneReach } from './movement';
 import { activeMajors, enemyOf, fleetStrength, isLand, landUnitsAt, regionSide, sideOf } from './state';
@@ -157,6 +157,11 @@ class Planner {
     if (major && holder.will !== null) v += this.knobs.willValue * (holder.will <= 3 ? 2 : 1);
     if (def.resource === 'oil' && scenario.resources.oil.needs.includes(attacker)) v += this.knobs.resourceValue;
     if (def.resource === 'iron' && scenario.resources.iron.needs.includes(attacker)) v += this.knobs.resourceValue;
+    // Bases for enemy bombers over our oil (Germany into Greece, 1941).
+    if (scenario.resources.oil.needs.includes(attacker)
+      && Object.keys(scenario.resources.oil.bombing ?? {}).some((f) => oilBombing(this.state, map, scenario, f).bases.includes(target))) {
+      v += 2 * this.knobs.resourceValue;
+    }
     // Freeing a friend's homeland.
     if (sideOf(this.state, def.nation) === this.side && def.nation !== holder.id) v += 2;
     const spread = this.knobs.jitter * (2 * hashRandom(this.state.seed, `${this.side}:${this.state.turn}:${target}`) - 1);
@@ -397,12 +402,40 @@ class Planner {
     const { map, rules } = this.world;
     const s = this.state;
     const ranked = [...this.front].sort((a, b) => this.threat(b) - this.threat(a) || a.localeCompare(b));
+    const bombing = this.bombOil(moves);
     for (const u of s.units) {
-      if (u.kind !== 'air' || !this.mine(u)) continue;
+      if (u.kind !== 'air' || !this.mine(u) || bombing.has(u.id)) continue;
       const reach = overlandReach(s, map, rules, this.side, u);
       const to = op && reach.has(op.from) ? op.from : ranked.find((r) => reach.has(r));
       if (to && to !== u.location) { moves.push({ unit: u.id, to }); u.location = to; }
     }
+  }
+
+  /**
+   * Bombers for an enemy oilfield in range (Ploiesti from Greece): the strongest air fleet of a bombing power that can
+   * reach a base in range flies there, or stays if it is there already. Returns the fleets it sent.
+   */
+  private bombOil(moves: Move[]): Set<string> {
+    const { map, rules, scenario } = this.world;
+    const s = this.state;
+    const sent = new Set<string>();
+    for (const [field, def] of Object.entries(scenario.resources.oil.bombing ?? {})) {
+      if (regionSide(s, field) !== this.enemy) continue;
+      const inRange = withinRange(map, field, def.range);
+      const bases = (u: Unit) => [...overlandReach(s, map, rules, this.side, u)].filter((r) => inRange.has(r)).sort();
+      const fleets = s.units
+        .filter((u) => u.kind === 'air' && this.mine(u) && def.by.includes(u.nation) && u.strength >= def.minAir && bases(u).length)
+        .sort((a, b) => Number(inRange.has(b.location)) - Number(inRange.has(a.location)) || b.strength - a.strength || a.id.localeCompare(b.id));
+      const u = fleets[0];
+      if (!u) continue;
+      sent.add(u.id);
+      if (inRange.has(u.location)) continue;
+      // The base furthest from the enemy's armies.
+      const to = bases(u).sort((a, b) => this.threat(a) - this.threat(b) || a.localeCompare(b))[0];
+      moves.push({ unit: u.id, to });
+      u.location = to;
+    }
+    return sent;
   }
 
   /** Fleets go where the enemy fleet outnumbers ours next to our coasts, if they can be spared. */
