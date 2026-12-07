@@ -629,8 +629,10 @@ campaign = {
          "notBefore": 6, "cutOff": {"cities": [], "ports": ["Abbeville", "Boulogne", "Calais", "Dunkirk"], "turns": 3}},
     ],
     "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 40, "germanDecisiveAt": 65, "alliedVictoryAt": 8, "alliedDecisiveAt": -22,
-                # Known results and hidden reserves (options.combat 'known'): marks retuned by sim (engine-combat).
-                "known": {"germanVictoryAt": 47, "germanDecisiveAt": 72, "alliedVictoryAt": -5, "alliedDecisiveAt": -35},
+                # Known results and hidden reserves (options.combat 'known'): marks retuned by sim after supply lines (PR 86) and
+                # AI rounds 12-13 (PR 77, 83): 54 games, Normal v Normal, average +27; Germany wins 22, draw 15, Allies 17;
+                # decisive 4 and 5.
+                "known": {"germanVictoryAt": 47, "germanDecisiveAt": 72, "alliedVictoryAt": 5, "alliedDecisiveAt": -20},
                 "_readme": "Score = German points minus Allied points. Germany wins at germanVictoryAt or more; the Allies win at alliedVictoryAt or less; anything between is a draw. In games with known results, scoring.known replaces the marks."},
 }
 SECTOR = lambda u: 4.25 <= u["at"][0] <= 6.35 and 49.35 <= u["at"][1] <= 50.15
