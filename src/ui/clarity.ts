@@ -506,7 +506,7 @@ export function buildSince(world: World, game: GameState, snap: SinceSnap, rowsA
 
 // ---------- replay on the map ----------
 
-export interface ReplayStep { hex: Hex; from?: Hex; title: string; caption: string; at: number }
+export interface ReplayStep { hex: Hex; from?: Hex; title: string; caption: string; at: number; kind?: 'reserve' }
 
 // Each seen enemy move and each event that touched your units, in the order they happened.
 export function buildReplay(world: World, game: GameState, side: Side, logFrom: number, moves: { unitId: string; from: Hex; to: Hex; at?: number }[],
@@ -531,7 +531,7 @@ export function buildReplay(world: World, game: GameState, side: Side, logFrom: 
     if (l.tag === 'reserve' && l.reserve) {
       const r = game.units.find((x) => x.id === l.reserve!.unitId), d = game.units.find((x) => x.id === l.reserve!.defenderId);
       if (r?.side === side) {
-        steps.push({ hex: [...l.reserve.at] as Hex, from: [...l.reserve.from] as Hex, at: i, title: 'Hidden reserve revealed', caption: `${r.name} joins the defence of ${d?.name ?? 'your unit'} ${atTown(world, l.reserve.at)}. The enemy did not know it was there.` });
+        steps.push({ kind: 'reserve', hex: [...l.reserve.at] as Hex, from: [...l.reserve.from] as Hex, at: i, title: 'Hidden reserve revealed', caption: `${r.name} joins the defence of ${d?.name ?? 'your unit'} ${atTown(world, l.reserve.at)}. The enemy did not know it was there.` });
         return;
       }
     }

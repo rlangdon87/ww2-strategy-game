@@ -114,6 +114,10 @@
     4.85,
     49.92
    ],
+   "divisions": [
+    "6th Panzer Division",
+    "8th Panzer Division"
+   ],
    "nation": "de"
   },
   {
@@ -125,6 +129,12 @@
    "at": [
     5.2,
     50.05
+   ],
+   "divisions": [
+    "5th Infantry Division",
+    "21st Infantry Division",
+    "25th Infantry Division",
+    "1st Mountain Division"
    ],
    "nation": "de"
   },
@@ -138,6 +148,12 @@
     5.1,
     49.74
    ],
+   "divisions": [
+    "1st Panzer Division",
+    "2nd Panzer Division",
+    "10th Panzer Division",
+    "Grossdeutschland Infantry Regiment"
+   ],
    "nation": "de"
   },
   {
@@ -150,6 +166,11 @@
     5.45,
     49.8
    ],
+   "divisions": [
+    "2nd Motorised Division",
+    "13th Motorised Division",
+    "29th Motorised Division"
+   ],
    "nation": "de"
   },
   {
@@ -161,6 +182,10 @@
    "at": [
     5.4,
     49.95
+   ],
+   "divisions": [
+    "16th Infantry Division",
+    "24th Infantry Division"
    ],
    "nation": "de"
   },
@@ -176,6 +201,11 @@
    ],
    "traits": [
     "brittle"
+   ],
+   "divisions": [
+    "18e DI",
+    "22e DI",
+    "1re DLC"
    ],
    "nation": "fr"
   },
@@ -204,6 +234,10 @@
    "traits": [
     "brittle"
    ],
+   "divisions": [
+    "71e DI",
+    "3e DINA"
+   ],
    "nation": "fr"
   },
   {
@@ -215,6 +249,11 @@
    "at": [
     5.22,
     49.58
+   ],
+   "divisions": [
+    "41e DI",
+    "1re DIC",
+    "3e DIC"
    ],
    "nation": "fr"
   },
@@ -975,8 +1014,169 @@
     "26,36",
     "26,37"
    ]
+  },
+  "routes": {
+   "g-xix": [
+    [
+     1,
+     "Sedan"
+    ],
+    [
+     2,
+     "Montcornet"
+    ],
+    [
+     3,
+     "Laon"
+    ]
+   ],
+   "g-xli": [
+    [
+     1,
+     "Charleville"
+    ],
+    [
+     2,
+     "Montcornet"
+    ],
+    [
+     3,
+     "Laon"
+    ]
+   ],
+   "g-xiv": [
+    [
+     1,
+     "Sedan"
+    ],
+    [
+     2,
+     "Stonne"
+    ],
+    [
+     3,
+     "Stonne"
+    ]
+   ],
+   "g-vi": [
+    [
+     1,
+     "Sedan"
+    ],
+    [
+     2,
+     "Stonne"
+    ]
+   ],
+   "g-xviii": [
+    [
+     2,
+     "Charleville"
+    ],
+    [
+     3,
+     "Montcornet"
+    ],
+    [
+     4,
+     "Laon"
+    ]
+   ],
+   "a-55di": [
+    [
+     1,
+     "Sedan"
+    ]
+   ],
+   "a-lafontaine": [
+    [
+     1,
+     "Sedan"
+    ]
+   ],
+   "a-2-x": [
+    [
+     1,
+     "Sedan"
+    ],
+    [
+     2,
+     "Stonne"
+    ]
+   ],
+   "a-xxi": [
+    [
+     2,
+     "Stonne"
+    ],
+    [
+     5,
+     "Stonne"
+    ]
+   ],
+   "a-3dcr": [
+    [
+     2,
+     "Stonne"
+    ],
+    [
+     3,
+     "Stonne"
+    ]
+   ],
+   "a-2dcr": [
+    [
+     2,
+     "Montcornet"
+    ]
+   ],
+   "a-102dif": [
+    [
+     1,
+     "Charleville"
+    ]
+   ],
+   "a-9-xli": [
+    [
+     1,
+     "Charleville"
+    ]
+   ]
+  },
+  "fate": {
+   "a-55di": [
+    1,
+    "destroyed"
+   ],
+   "a-lafontaine": [
+    1,
+    "destroyed"
+   ],
+   "a-102dif": [
+    2,
+    "destroyed"
+   ],
+   "a-9-xli": [
+    2,
+    "destroyed"
+   ]
   }
  },
+ "startEffects": [
+  {
+   "kind": "freeze",
+   "filter": {
+    "side": "allied",
+    "ids": [
+     "a-3dcr",
+     "a-xxi"
+    ]
+   },
+   "mayAttack": true,
+   "from": 1,
+   "to": 2
+  }
+ ],
  "whatIfs": [
   {
    "id": "grounded",

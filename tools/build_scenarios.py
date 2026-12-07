@@ -24,12 +24,71 @@ TRAITS = {
 }
 ARMS = {"a-cc": ["tanks", "infantry"], "a-1dlm": ["tanks", "infantry"]}
 
+# Divisions inside each corps (path to 10, Stage 3), as on 10 May 1940 or on arrival. Only lists that the orders of battle
+# agree on are given; a corps whose make-up the sources dispute (German IV/IX/XI/XXVII/II/V/XIII/XL/XLIV, French I and
+# Colonial Corps) has no list rather than a guessed one. Sources: Ellis, The War in France and Flanders, App. I (BEF);
+# Frieser, The Blitzkrieg Legend; Gunsburg on Gembloux; published 10 May 1940 orders of battle, cross-checked.
+# Hover/plate text only: the engine does not read it, and newGame does not copy it into saves.
+DIVISIONS = {
+    # German: Army Group B
+    "g-x": ["207th Infantry Division", "227th Infantry Division", "Leibstandarte SS Adolf Hitler (regiment)"],
+    "g-xxvi": ["254th Infantry Division", "256th Infantry Division", "SS-Verfügungsdivision"],
+    "g-iv": ["15th Infantry Division", "205th Infantry Division"],
+    "g-xvi": ["3rd Panzer Division", "4th Panzer Division"],
+    # German: Army Group A
+    "g-viii": ["8th Infantry Division", "28th Infantry Division", "87th Infantry Division", "267th Infantry Division"],
+    "g-xv": ["5th Panzer Division", "7th Panzer Division (Rommel)"],
+    "g-iii": ["3rd Infantry Division", "23rd Infantry Division", "52nd Infantry Division"],
+    "g-xli": ["6th Panzer Division", "8th Panzer Division"],
+    "g-xviii": ["5th Infantry Division", "21st Infantry Division", "25th Infantry Division", "1st Mountain Division"],
+    "g-xix": ["1st Panzer Division", "2nd Panzer Division", "10th Panzer Division", "Grossdeutschland Infantry Regiment"],
+    "g-xiv": ["2nd Motorised Division", "13th Motorised Division", "29th Motorised Division"],
+    "g-vi": ["16th Infantry Division", "24th Infantry Division"],
+    "g-vii": ["36th Infantry Division", "68th Infantry Division"],
+    "g-xxiii": ["26th Infantry Division", "34th Infantry Division", "58th Infantry Division", "76th Infantry Division"],
+    # Dutch field army
+    "a-nl1": ["1st Division", "3rd Division"],
+    "a-nl2": ["2nd Division", "4th Division"],
+    "a-nl3": ["5th Division", "6th Division"],
+    "a-nl4": ["7th Division", "8th Division"],
+    # Belgian army
+    "a-be1": ["4th Infantry Division", "7th Infantry Division"],
+    "a-be2": ["6th Infantry Division", "9th Infantry Division"],
+    "a-be3": ["2nd Infantry Division", "3rd Infantry Division"],
+    "a-be4": ["12th Infantry Division", "15th Infantry Division", "18th Infantry Division"],
+    "a-be5": ["13th Infantry Division", "17th Infantry Division"],
+    "a-be6": ["5th Infantry Division", "10th Infantry Division"],
+    "a-be7": ["8th Infantry Division", "2nd Chasseurs Ardennais Division"],
+    "a-be-cav": ["2nd Cavalry Division", "1st Infantry Division", "14th Infantry Division"],
+    "a-be-ch": ["1st Chasseurs Ardennais Division", "1st Cavalry Division"],
+    # French 7th Army, BEF, French 1st Army
+    "a-7-xvi": ["9e DIM", "60e DI", "68e DI"],
+    "a-bef1": ["1st Division (Alexander)", "2nd Division", "48th (South Midland) Division"],
+    "a-bef2": ["3rd Division (Montgomery)", "4th Division", "50th (Northumbrian) Division"],
+    "a-bef3": ["42nd (East Lancashire) Division", "44th (Home Counties) Division"],
+    "a-cc": ["2e DLM", "3e DLM"],
+    "a-1-iii": ["2e DINA", "1re DIM"],
+    "a-1-iv": ["Moroccan Division", "15e DIM (Juin)"],
+    "a-1-v": ["5e DINA", "12e DIM", "101e DIF"],
+    # French 9th, 2nd, 3rd and 4th Armies
+    "a-9-ii": ["5e DIM", "4e DLC"],
+    "a-9-xi": ["18e DI", "22e DI", "1re DLC"],
+    "a-9-xli": ["61e DI", "102e DIF"],
+    "a-2-x": ["55e DI", "71e DI", "3e DINA"],
+    "a-2-xviii": ["41e DI", "1re DIC", "3e DIC"],
+    "a-3-xxiv": ["51e DI"],
+    "a-3-xlii": ["20e DI", "58e DI"],
+    "a-3-vi": ["26e DI", "42e DI"],
+    "a-4-xx": ["52e DI", "82e DIA"],
+}
+
 def U(id, name, side, type, at, quality="regular", steps=None, turn=None):
     u = {"id": id, "name": name, "side": side, "type": type, "quality": quality, "at": list(at)}
     if steps: u["steps"] = steps
     if turn: u["arrivesTurn"] = turn
     if id in TRAITS: u["traits"] = TRAITS[id]
     if id in ARMS: u["arms"] = ARMS[id]
+    if id in DIVISIONS: u["divisions"] = list(DIVISIONS[id])
     u["nation"] = "de" if side == "german" else "nl" if id.startswith("a-nl") else "be" if id.startswith("a-be-") or id[:5] in ("a-be1", "a-be2", "a-be3", "a-be4", "a-be5", "a-be6", "a-be7") else "uk" if id.startswith("a-bef") else "fr"
     return u
 
@@ -563,7 +622,11 @@ campaign = {
     "ports": ["Dunkirk", "Calais", "Boulogne", "Antwerp"],
     "surrender": [
         {"nation": "nl", "name": "The Netherlands", "cities": ["Rotterdam", "The Hague", "Amsterdam"], "need": 1, "vp": 3},
-        {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4},
+        {"nation": "be", "name": "Belgium", "cities": ["Brussels", "Antwerp", "Liege", "Namur"], "need": 3, "vp": 4,
+         # 1940: Belgium fought on after its cities fell and gave up on 28 May (turn 7), three turns after the Germans
+         # reached the sea and cut its army off with the BEF. So: or 3 turns after Germany first holds a Channel port it
+         # still holds. Never before turn 6 (history lane, surrender-timings.md).
+         "notBefore": 6, "cutOff": {"cities": [], "ports": ["Abbeville", "Boulogne", "Calais", "Dunkirk"], "turns": 3}},
     ],
     "scoring": {"germanPointsPerAlliedStep": 1, "germanVictoryAt": 40, "germanDecisiveAt": 65, "alliedVictoryAt": 8, "alliedDecisiveAt": -22,
                 # Known results and hidden reserves (options.combat 'known'): marks retuned by sim (engine-combat).
@@ -585,9 +648,9 @@ quick_units = [dict(u) for u in quick_units] + [
 # X Corps' own front-line division at Sedan is the 55e DI, its own counter here: the X Corps counter is the rest of the corps.
 # Likewise Libaud's XLI Corps (9th Army) held Montherme with the 102e DIF, its own counter here, and the 61e DI beside it.
 for u in quick_units:
-    if u["id"] == "a-2-x": u["name"] = "X Corps (71e DI, 3e DINA)"
+    if u["id"] == "a-2-x": u["name"] = "X Corps (71e DI, 3e DINA)"; u["divisions"] = ["71e DI", "3e DINA"]
     if u["id"] == "a-55di": u["name"] = "55e DI (X Corps, Sedan)"
-    if u["id"] == "a-9-xli": u["name"] = "61e DI (Libaud's corps, 9th Army)"
+    if u["id"] == "a-9-xli": u["name"] = "61e DI (Libaud's corps, 9th Army)"; u.pop("divisions", None)
     if u["id"] == "a-102dif": u["name"] = "102e DIF (Libaud's corps, Monthermé)"
 # On 12 May the panzers are already through the Ardennes and at the Meuse.
 moves = {"g-xix": (5.10, 49.74), "g-xli": (4.85, 49.92), "g-xiv": (5.45, 49.80), "g-vi": (5.40, 49.95), "g-xviii": (5.20, 50.05)}
@@ -685,6 +748,110 @@ quick["history"] = {
     },
 }
 
+# ---------- 1940 routes: baseline targets for a history-mode AI (path to 10, Stage 3) ----------
+# routes[unitId] = [[turn, place], ...]: the game place nearest to where the corps (or the bulk of it) stood at the end
+# of that turn in 1940. Sparse: between waypoints a corps moves from one to the next; after the last one it holds,
+# or meets its fate. Only waypoints the history supports; no guesses for corps whose 1940 movements are unclear.
+# fate[unitId] = [turn, "destroyed" | "surrendered" | "evacuated"]: when the formation was gone in 1940
+# (nation-wide surrenders are in history.surrendered). Place names only, so the v2 bridge contract is untouched.
+# Campaign turns: T1 10-12 May, T2 13-15, T3 16-18, T4 19-21, T5 22-24, T6 25-27, T7 28-30, T8 31 May-2 Jun,
+# T9 3-5 Jun, T10 6-8, T11 9-11, T12 12-14, T13 15-17 Jun.
+campaign["history"]["routes"] = {
+    # Panzers and motorised corps
+    "g-xix": [[1, "Sedan"], [2, "Sedan"], [3, "Laon"], [4, "Abbeville"], [5, "Boulogne"], [6, "Calais"], [7, "Dunkirk"],
+              [11, "Reims"], [13, "Verdun"]],          # Meuse 12 May, Montcornet 16-17, the sea 20, Boulogne 25, Calais 26; Aisne 9-11 Jun, then south-east
+    "g-xli": [[1, "Sedan"], [2, "Sedan"], [3, "Laon"], [4, "Arras"], [6, "Dunkirk"], [11, "Reims"]],  # Monthermé 13-15 May, Montcornet 16, Aa canal by 24
+    "g-xv": [[2, "Namur"], [4, "Arras"], [5, "Lille"], [7, "Lille"], [9, "Abbeville"]],  # Dinant 13 May, Arras 21, La Bassée canal, Lille pocket; Somme 5 Jun
+    "g-xvi": [[1, "Liege"], [2, "Namur"], [4, "Arras"], [6, "Lille"]],  # Maastricht 11 May, Hannut 12-13, Gembloux 14-15, then south to Arras and Lille
+    "g-xiv": [[2, "Sedan"], [3, "Sedan"], [4, "Laon"], [6, "Amiens"], [9, "Amiens"], [11, "Compiegne"]],  # Stonne flank, Aisne flank, Amiens bridgehead 5 Jun, the Oise
+    "g-9pz": [[1, "Rotterdam"], [2, "Rotterdam"], [3, "Antwerp"], [9, "Amiens"]],  # Moerdijk 12 May, Rotterdam 13-14, into Belgium, Amiens bridgehead 5 Jun
+    "g-xxxix": [[5, "Arras"], [6, "Lille"]],  # SS-Totenkopf: Arras 21 May, La Bassée canal 27 May
+    # Army Group B infantry
+    "g-x": [[2, "Amsterdam"]],  # Grebbe line 13 May, Amsterdam 15 May
+    "g-xxvi": [[1, "Rotterdam"], [2, "Antwerp"], [3, "Antwerp"], [9, "Dunkirk"]],  # North Brabant to Moerdijk, Antwerp 18 May; its 254th ID entered Dunkirk 4 Jun
+    "g-iv": [[1, "Liege"], [3, "Brussels"], [6, "Lille"]],
+    "g-ix": [[1, "Liege"], [3, "Brussels"], [6, "Lille"]],
+    "g-xi": [[1, "Liege"], [3, "Brussels"], [6, "Lille"]],
+    "g-xxvii": [[1, "Liege"], [3, "Brussels"], [6, "Lille"]],  # 6th Army: Albert canal, Brussels 17 May, the Lys 24-28 May
+    # Army Group A infantry
+    "g-viii": [[2, "Namur"], [3, "Namur"]],  # the Meuse forts around Namur
+    "g-v": [[2, "Namur"], [5, "Arras"]],
+    "g-ii": [[2, "Namur"], [5, "Arras"]],  # 4th Army infantry behind Hoth's panzers
+    "g-iii": [[2, "Sedan"], [4, "Laon"]],
+    "g-xviii": [[2, "Sedan"], [4, "Laon"], [11, "Reims"]],
+    "g-vi": [[2, "Sedan"], [3, "Sedan"], [11, "Reims"]],  # 12th Army: over the Meuse behind Kleist, the Aisne front, Reims 11 Jun
+    "g-vii": [[2, "Sedan"], [13, "Verdun"]],
+    "g-xiii": [[13, "Verdun"]],  # 16th Army: the hinge at Sedan, Verdun 15 Jun
+    "g-1a": [[13, "Metz"]],  # 1st Army: through the Maginot line on the Saar 14 Jun, Metz 17 Jun
+    # Allies: the Dyle-Breda plan and after
+    "a-7-i": [[1, "Antwerp"], [3, "Antwerp"], [5, "Amiens"], [9, "Amiens"]],  # Breda 11-12 May, back to Antwerp, then the 7th Army moves to the Somme
+    "a-7-xvi": [[1, "Antwerp"], [3, "Antwerp"], [6, "Dunkirk"], [9, "Dunkirk"]],  # Zeeland to 17 May; Fagalde holds the Dunkirk perimeter
+    "a-1dlm": [[1, "Antwerp"], [2, "Antwerp"]],  # Tilburg 11 May, then back
+    "a-bef1": [[1, "Brussels"], [3, "Brussels"], [4, "Lille"], [7, "Dunkirk"]],
+    "a-bef2": [[1, "Brussels"], [3, "Brussels"], [4, "Arras"], [6, "Lille"], [7, "Dunkirk"]],  # Louvain 14-15 May; 50th Div at Arras 21 May; Ypres-Comines 26-28
+    "a-bef3": [[4, "Lille"], [7, "Dunkirk"]],  # the Escaut 20-23 May, then back
+    "a-bef-arm": [[6, "Abbeville"], [7, "Abbeville"]],  # the Somme bridgeheads, 27 May
+    "a-cc": [[1, "Namur"], [2, "Namur"], [4, "Arras"], [5, "Lille"]],  # Hannut 12-13 May, Gembloux, the Arras flank, then the pocket
+    "a-1-iii": [[1, "Namur"], [2, "Namur"], [4, "Lille"], [7, "Lille"]],
+    "a-1-iv": [[1, "Namur"], [2, "Namur"], [4, "Lille"], [7, "Lille"]],
+    "a-1-v": [[1, "Namur"], [2, "Namur"], [4, "Lille"], [7, "Lille"]],  # Dyle line Wavre-Gembloux-Namur, held 14-15 May, then back to the Lille pocket
+    "a-9-ii": [[1, "Namur"], [2, "Namur"]],
+    "a-9-xi": [[1, "Namur"], [2, "Namur"]],  # the Meuse from Namur to Givet, broken at Dinant 13-15 May
+    "a-9-xli": [[1, "Sedan"], [2, "Sedan"]],  # Monthermé
+    "a-2-x": [[1, "Sedan"], [2, "Sedan"]],
+    "a-xxi": [[2, "Sedan"], [9, "Sedan"]],  # Stonne 15-17 May, then the Ardennes canal front to June
+    "a-3dcr": [[2, "Sedan"], [3, "Sedan"]],
+    "a-1dcr": [[2, "Namur"]],  # Flavion, 15 May
+    "a-4dcr": [[3, "Laon"], [4, "Laon"], [6, "Abbeville"], [7, "Abbeville"]],  # Montcornet 17 May, Crécy-sur-Serre 19, Abbeville 28-30
+    "a-6a": [[3, "Laon"], [4, "Soissons"], [10, "Soissons"]],  # Groupement Touchon, then the Aisne line until 9 Jun
+    "a-10a": [[7, "Abbeville"], [9, "Abbeville"]],
+    "a-7-xxiii": [[5, "Amiens"], [9, "Amiens"]],
+    "a-wey1": [[6, "Soissons"], [10, "Soissons"]],
+    "a-wey2": [[7, "Reims"], [11, "Reims"]],  # the Weygand line on the Somme and Aisne, broken 5-11 Jun
+    "a-nl1": [[1, "The Hague"], [2, "The Hague"]],  # against the paratroopers around The Hague
+    "a-nl2": [[1, "Amsterdam"], [2, "Amsterdam"]],
+    "a-nl4": [[1, "Amsterdam"], [2, "Amsterdam"]],  # the Grebbe line
+    "a-nl3": [[1, "Rotterdam"], [2, "Rotterdam"]],  # back from the Peel-Raam line behind Fortress Holland
+    "a-be1": [[1, "Liege"], [2, "Brussels"], [3, "Antwerp"], [6, "Lille"]],  # Albert canal at Maastricht, broken 11 May
+    "a-be2": [[1, "Antwerp"], [3, "Antwerp"], [6, "Lille"]],
+    "a-be3": [[1, "Liege"], [2, "Brussels"], [3, "Antwerp"], [6, "Lille"]],  # out of Liège to the K-W line
+    "a-be6": [[1, "Brussels"], [3, "Antwerp"], [6, "Lille"]],  # Louvain until the BEF arrives
+    "a-be7": [[1, "Namur"], [2, "Namur"], [3, "Antwerp"]],  # Namur
+    "a-be-ch": [[1, "Namur"]],  # delay in the Ardennes, back over the Meuse
+}
+campaign["history"]["fate"] = {
+    "a-9-xli": [2, "destroyed"], "a-1dcr": [2, "destroyed"],
+    "a-9-xi": [3, "destroyed"], "a-9-ii": [3, "destroyed"],
+    "a-1-iv": [8, "surrendered"], "a-1-v": [8, "surrendered"],     # Lille, 31 May-1 Jun
+    "a-bef3": [8, "evacuated"], "a-bef2": [8, "evacuated"], "a-bef1": [9, "evacuated"],
+    "a-7-xvi": [9, "surrendered"],                                  # the Dunkirk rearguard, 4 Jun
+}
+# Quick battle turns: T1 12-14 May, T2 15-17, T3 18-20, T4 21-23, T5 24-26.
+quick["history"]["routes"] = {
+    "g-xix": [[1, "Sedan"], [2, "Montcornet"], [3, "Laon"]],        # Sedan 13-14 May, Montcornet 16, then west past Laon
+    "g-xli": [[1, "Charleville"], [2, "Montcornet"], [3, "Laon"]],  # Monthermé 13-15 May, Montcornet 16
+    "g-xiv": [[1, "Sedan"], [2, "Stonne"], [3, "Stonne"]],          # over at Sedan 14 May, takes over the Stonne flank
+    "g-vi": [[1, "Sedan"], [2, "Stonne"]],                          # its 16th ID relieved the panzers at Stonne
+    "g-xviii": [[2, "Charleville"], [3, "Montcornet"], [4, "Laon"]],
+    "a-55di": [[1, "Sedan"]], "a-lafontaine": [[1, "Sedan"]],       # Sedan and the Bulson counterattack, 14 May
+    "a-2-x": [[1, "Sedan"], [2, "Stonne"]],
+    "a-xxi": [[2, "Stonne"], [5, "Stonne"]], "a-3dcr": [[2, "Stonne"], [3, "Stonne"]],  # Stonne 15-17 May
+    "a-2dcr": [[2, "Montcornet"]],                                   # scattered along the Oise and Serre, 15-16 May
+    "a-102dif": [[1, "Charleville"]], "a-9-xli": [[1, "Charleville"]],
+}
+quick["history"]["fate"] = {"a-55di": [1, "destroyed"], "a-lafontaine": [1, "destroyed"], "a-102dif": [2, "destroyed"], "a-9-xli": [2, "destroyed"]}
+for _scn in (campaign, quick):
+    _ids = {u["id"]: u for u in _scn["units"]}
+    _places = {p["name"] for p in _scn["places"]}
+    for _uid, _route in _scn["history"]["routes"].items():
+        assert _uid in _ids, f"route for unknown unit {_uid}"
+        _turns = [t for t, _ in _route]
+        assert _turns == sorted(set(_turns)) and 1 <= _turns[0] and _turns[-1] <= _scn["turns"], f"{_uid}: bad turns {_turns}"
+        assert _turns[0] >= _ids[_uid].get("arrivesTurn", 1), f"{_uid}: waypoint before it arrives"
+        for _t, _p in _route: assert _p in _places, f"{_uid}: unknown place {_p}"
+    for _uid, (_t, _how) in _scn["history"]["fate"].items():
+        assert _uid in _ids and _how in ("destroyed", "surrendered", "evacuated") and 1 <= _t <= _scn["turns"], _uid
+
 # ---------- round 11d: what-if dials and enemy commanders ----------
 # What-ifs are off by default; the player turns them on at the start (newGame options.whatIfs). Each changes the
 # opening through the plan effects interpreter. side: the side it helps. Texts: history pass 4 (each says what really happened, then the change).
@@ -701,6 +868,11 @@ WHATIF_B1 = {"id": "b1-fuelled", "name": "The B1 bis are fuelled", "side": AL,
 # Army Group C waits (round 11 historian): the Saar front holds still until Operation Tiger (14 June), so the
 # Maginot Line can't break in May. 1st Army may not move or attack until turn 12.
 campaign["startEffects"] = [{"kind": "freeze", "filter": {"side": DE, "ids": ["g-1a"]}, "mayAttack": False, "from": 1, "to": 11}]
+# Huntziger holds the Stonne heights (path to 10, quick battle pace): on 14-15 May the 2nd Army called off 3e DCR's
+# massed counterattack and spread it with XXI Corps along the Stonne heights to guard the Maginot flank, which left
+# the road west to Montcornet open (Kempf reached it on 16 May). 3e DCR and XXI Corps may not move on turns 1-2 but
+# may attack next to them. Huntziger's choice (turn 3 or 4) can still swing the 2nd Army west.
+quick["startEffects"] = [{"kind": "freeze", "filter": {"side": AL, "ids": ["a-3dcr", "a-xxi"]}, "mayAttack": True, "from": 1, "to": 2}]
 campaign["whatIfs"] = [
     # sim: score change +7.3 (36 games; every game changed)
     {"id": "georges-reserve", "name": "Gamelin listens to Georges", "side": AL,
@@ -986,3 +1158,60 @@ for u in GEM_UNITS:
 with open("src/data/guided-gembloux-1940.json", "w") as f:
     json.dump(gembloux, f, indent=1)
 print("guided Allied battle", len(GEM_UNITS), "units")
+
+
+# ---------- Further reading: the bibliography page (path to 10, Stage 3) ----------
+# Text for a "Further reading" page (screens lane). Each note says, in plain words, what the game took from the book.
+# Only books and articles the history lane actually leans on; none is a source for the game's rules or numbers balance.
+def B(author, title, publisher, year, note, topic):
+    return {"author": author, "title": title, "publisher": publisher, "year": year, "note": note, "topic": topic}
+
+BIBLIOGRAPHY = {
+    "id": "bibliography-1940",
+    "title": "Further reading",
+    "intro": "The Battle of France is one of the most written-about campaigns of the war. These are the books this game leans on for its dates, units, places and events. Where historians disagree, the game follows the most recent research.",
+    "topics": [
+        {"id": "campaign", "name": "The whole campaign"},
+        {"id": "sedan", "name": "The Meuse and Sedan"},
+        {"id": "north", "name": "Belgium, the Netherlands and the Dyle"},
+        {"id": "dunkirk", "name": "The Channel and Dunkirk"},
+        {"id": "command", "name": "Commanders in their own words, and the high commands"},
+    ],
+    "entries": [
+        B("Karl-Heinz Frieser", "The Blitzkrieg Legend: The 1940 Campaign in the West", "Naval Institute Press", 2005,
+          "The modern standard account, from the German archives. The game's panzer timetable, the Sedan crossing and the halt order follow it. German edition: Blitzkrieg-Legende (1995).", "campaign"),
+        B("Julian Jackson", "The Fall of France: The Nazi Invasion of 1940", "Oxford University Press", 2003,
+          "A short, clear history of why France fell, from the battlefield to Paris and the armistice. The Paris open city card follows it.", "campaign"),
+        B("Ernest R. May", "Strange Victory: Hitler's Conquest of France", "Hill and Wang", 2000,
+          "How the Allies, who had more tanks and guns, were outguessed. Plan D, the Breda variant and the Allied intelligence picture follow it.", "campaign"),
+        B("Alistair Horne", "To Lose a Battle: France 1940", "Macmillan", 1969,
+          "The classic narrative, still the most readable. Good on Sedan, Monthermé and the mood in Paris.", "campaign"),
+        B("Robert A. Doughty", "The Breaking Point: Sedan and the Fall of France, 1940", "Archon Books", 1990,
+          "The battle at Sedan hour by hour: the 55e DI, X Corps, and Lafontaine's counterattack toward Bulson on 14 May. The quick battle and the first lesson are built on it.", "sedan"),
+        B("Jeffery A. Gunsburg", "The Battle of Gembloux, 14-15 May 1940: The 'Blitzkrieg' Checked", "The Journal of Military History, vol. 64, no. 1", 2000,
+          "How the French 1st Army and the Moroccan Division stopped the panzers on the Dyle line. The Allied lesson at Gembloux is built on it.", "north"),
+        B("Jeffery A. Gunsburg", "Divided and Conquered: The French High Command and the Defeat of the West, 1940", "Greenwood Press", 1979,
+          "The French side of the campaign in Belgium, and why the Allied armies could not work together.", "command"),
+        B("L. de Jong", "Het Koninkrijk der Nederlanden in de Tweede Wereldoorlog, deel 3: Mei '40", "Staatsuitgeverij", 1970,
+          "The Dutch official history of the five days in May: the paratroopers, the Moerdijk bridges, Rotterdam and the surrender. In Dutch.", "north"),
+        B("Brian Bond", "France and Belgium, 1939-1940", "Davis-Poynter", 1975,
+          "The Allied coalition, the Belgian army and King Leopold's surrender on 28 May.", "north"),
+        B("L. F. Ellis", "The War in France and Flanders, 1939-1940", "HMSO", 1953,
+          "The British official history. The BEF's corps and divisions, Arras, Calais and Dunkirk follow it.", "dunkirk"),
+        B("Walter Lord", "The Miracle of Dunkirk", "Viking", 1982,
+          "The evacuation from 26 May to 4 June, and the 338,226 men brought home.", "dunkirk"),
+        B("Hugh Sebag-Montefiore", "Dunkirk: Fight to the Last Man", "Viking", 2006,
+          "The fighting that kept the corridor to Dunkirk open, including Arras and the defence of Calais.", "dunkirk"),
+        B("Heinz Guderian", "Panzer Leader", "Michael Joseph", 1952,
+          "Guderian's own story of the drive from Sedan to the sea. Vivid, but written to make him look good; read it beside Frieser.", "command"),
+        B("B. H. Liddell Hart (ed.)", "The Rommel Papers", "Collins", 1953,
+          "Rommel's account of the 7th Panzer Division at Dinant, Arras and the Channel coast.", "command"),
+        B("Martin S. Alexander", "The Republic in Danger: General Maurice Gamelin and the Politics of French Defence, 1933-1940", "Cambridge University Press", 1992,
+          "Gamelin, the French high command, and the plans they made before the battle.", "command"),
+        B("Peter D. Cornwell", "The Battle of France Then and Now", "After the Battle", 2007,
+          "The air war day by day, with every loss listed. The game's air strikes, Dowding's fighters and Rotterdam card lean on it.", "campaign"),
+    ],
+}
+with open("src/data/bibliography-1940.json", "w") as f:
+    json.dump(BIBLIOGRAPHY, f, indent=1)
+print("bibliography", len(BIBLIOGRAPHY["entries"]), "entries")

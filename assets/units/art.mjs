@@ -209,7 +209,7 @@ export const SIDE = {
 // Figure paint per nation: light highlight to mid tone. Ink outline is the same for everyone.
 export const PAINT = {
   de: { hi: '#d3d9de', mid: '#7d878f' }, // field grey / panzer grey
-  fr: { hi: '#e8eff9', mid: '#86a5d2' }, // horizon blue
+  fr: { hi: '#f0e3ad', mid: '#b39448' }, // 1940 French khaki ('moutarde'); horizon blue was 1914-18. Blue stays on bases and tiles.
   uk: { hi: '#efe3bb', mid: '#a68d55' }, // khaki
   be: { hi: '#e7e0bd', mid: '#8f8a5b' }, // Belgian olive khaki
   nl: { hi: '#e2ead6', mid: '#7f9171' }, // Dutch grey-green

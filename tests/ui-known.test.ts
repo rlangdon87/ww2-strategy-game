@@ -7,8 +7,8 @@ import { knownForecast } from '../src/engine/combat';
 import { type Hex, neighbors } from '../src/engine/hex';
 import type { GameState, Unit } from '../src/engine/types';
 import { type UI, feedbackUrl, goalOf, isKnownGame, marks, marksNote, resetSelection, stopPursuit } from '../src/ui/core';
-import { commanderCard, optionsLine, pickOptions, renderSetupExtras, signatureMoment } from '../src/ui/options';
-import { ZONES, chunkName, knownBody, meaning, pursuitTargets, renderKnownTop, reserveButton, reserveLine, reservePill, revealHtml, zoneOf, zoneTrack } from '../src/ui/known-ui';
+import { commanderCard, optionsLine, pickOptions, playLine, renderSetupExtras, signatureMoment } from '../src/ui/options';
+import { FLIP_HOLD, FLIP_TURN, ZONES, chunkName, flipAttrs, knownBody, meaning, pursuitTargets, renderKnownTop, reserveButton, reserveLine, reservePill, restartFlip, revealHtml, revealMark, zoneOf, zoneTrack } from '../src/ui/known-ui';
 import { effectLine, orderLine } from '../src/ui/orders';
 import { challengeUrl, parseChallenge } from '../src/ui/challenge';
 import { modTitle, oddsInWords } from '../src/ui/panels';
@@ -75,6 +75,17 @@ describe('start screen options', () => {
     expect(k).toContain('<details class="setup-row whatifs" open');
     expect(k).toMatch(/Win targets differ \(Germany needs \+9 here, \+8 with dice\)/);
   });
+
+  it('says how the picked commander plays, under the choice (round 11 AI review)', () => {
+    const [first, second] = world.scenario.commanders!.allied!;
+    const a = renderSetupExtras(uiFor(null, { pick: pick({}) }));
+    expect(a).toContain(`data-cmdr-how="${first.id}"`);
+    expect(a).toContain(playLine(first));
+    expect(a).toContain(`Signature move: ${first.signature.name}.`);
+    const b = renderSetupExtras(uiFor(null, { pick: pick({ cmdr: second.id }) }));
+    expect(b).toContain(`data-cmdr-how="${second.id}"`);
+    expect(playLine(second).length).toBeGreaterThan(10);
+  });
 });
 
 describe('win marks follow the setting', () => {
@@ -135,10 +146,25 @@ describe('result card', () => {
   it('turns the ? over when a hidden reserve joined', () => {
     const g = known();
     const h = revealHtml(world, g, { ...base, reserve: { hadRisk: true, joined: true, hidden: true, name: '3e DCR', from: [24, 38] }, at: [23, 36] });
-    expect(h).toContain('kn-q');
-    expect(h).toContain('3e DCR');
-    expect(h).toMatch(/hidden reserve was waiting/);
+    expect(h).toMatch(/kn-front">\?</);
+    expect(h).toMatch(/kn-back">3e DCR</);
+    expect(h).toMatch(/Hidden reserve:<\/b> 3e DCR came in/);
     expect(h).toMatch(/from the (north|south|east|west)/);
+  });
+  it('flips once: the turn carries on across redraws, then the card simply shows the unit', () => {
+    const key = {};
+    expect(flipAttrs(key, 1000)).toEqual({ cls: ' anim', style: ` style="--flip-at:${FLIP_HOLD}ms"` });
+    expect(flipAttrs(key, 1000 + FLIP_HOLD + 100).style).toBe(' style="--flip-at:-100ms"'); // a redraw mid-turn
+    expect(flipAttrs(key, 1000 + FLIP_HOLD + FLIP_TURN)).toEqual({ cls: '', style: '' });
+    restartFlip(key);
+    expect(flipAttrs(key, 9000).cls).toBe(' anim');
+  });
+  it('draws the joined reserve on the map: its "?" turning into a shield, and an arrow to the unit it backed up', () => {
+    const svg = revealMark(world, {}, [24, 38], [23, 36]);
+    expect(svg).toContain('kn-reveal-map anim');
+    expect(svg).toContain('kr-front');
+    expect(svg).toContain('kr-back');
+    expect(svg).toContain('marker-end="url(#kr-head)"');
   });
   it('says when nothing came, and when something hidden changed the result', () => {
     const g = known();

@@ -37,3 +37,23 @@ describe('scenario combat and starting reserves', () => {
     for (const id of ids) expect(d.units.find((x) => x.id === id)!.reserveSet).toBeUndefined();
   });
 });
+
+describe('Huntziger holds the Stonne heights (quick battle)', () => {
+  it('3e DCR and XXI Corps may not move on turns 1-2 but may still attack, and are free from turn 3', async () => {
+    const { unitMaxMoves } = await import('../src/engine/movement');
+    const Q = makeWorld(rulesJson as unknown as Rules, quickJson as unknown as Scenario, mapJson as unknown as MapData);
+    const s = newGame(Q, 5);
+    const ids = ['a-3dcr', 'a-xxi'];
+    const mods = (s.mods ?? []).filter((m) => m.kind === 'freeze' && (m as { filter?: { ids?: string[] } }).filter?.ids?.includes('a-3dcr'));
+    expect(mods).toHaveLength(1);
+    expect((mods[0] as { mayAttack?: boolean }).mayAttack).toBe(true);
+    for (const id of ids) {
+      const u = s.units.find((x) => x.id === id)!;
+      s.phase = 'move';
+      s.turn = 2;
+      expect(unitMaxMoves(Q, u, s)).toBe(0);
+      s.turn = 3;
+      expect(unitMaxMoves(Q, u, s)).toBeGreaterThan(0);
+    }
+  });
+});

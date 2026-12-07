@@ -294,6 +294,137 @@ await session('allied-lesson', desktop, [
   }],
 ]);
 
+// The hidden reserve reveal (round 11.4): an attack that meets a hidden reserve turns the result card's "?" over,
+// with the same flip on the map, and a redraw does not start it again.
+await session('reveal', desktop, [
+  ['01-flip', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    // Deployments vary with the seed, so try each French unit on a copy of the game until one setup really brings the
+    // reserve in: three panzer corps against it (a reserve only joins an attack that would succeed) and another
+    // Allied unit beside it (Allied reserves reach 1 hex), hidden in reserve long ago.
+    const foeHex = await page.evaluate(() => {
+      const w = window.__ww2; const world = w.ui.world;
+      const nb = ([c, r]) => { const o = r & 1 ? [[c, r - 1], [c + 1, r - 1], [c, r + 1], [c + 1, r + 1]] : [[c - 1, r - 1], [c, r - 1], [c - 1, r + 1], [c, r + 1]]; return [[c - 1, r], [c + 1, r], ...o]; };
+      const PZ = ['g-xix', 'g-xli', 'g-xiv'];
+      const setup = (g, foeId) => {
+        const at = (h) => g.units.find((u) => u.onMap && u.hex[0] === h[0] && u.hex[1] === h[1]);
+        const foe = g.units.find((u) => u.id === foeId);
+        const free = nb(foe.hex).filter((h) => h[0] >= 0 && h[1] >= 0 && h[0] < world.cols && h[1] < world.rows && !at(h));
+        const pz = PZ.map((id) => g.units.find((x) => x.id === id));
+        const res = g.units.find((u) => u.side === 'allied' && u.onMap && u.id !== foeId && !world.rules.unitTypes[u.type].hq && !free.some((h) => h[0] === u.hex[0] && h[1] === u.hex[1]));
+        if (free.length < 4 || pz.some((u) => !u?.onMap) || !res) return false;
+        pz.forEach((u, i) => { u.hex = free[i]; });
+        res.hex = free[3]; res.reserveSet = -5; delete res.reserveSpotted;
+        g.phase = 'combat';
+        return true;
+      };
+      for (const cand of w.ui.game.units.filter((u) => u.side === 'allied' && u.onMap && !world.rules.unitTypes[u.type].hq)) {
+        const copy = w.cloneState(w.ui.game);
+        if (!setup(copy, cand.id)) continue;
+        if (!w.attack(world, copy, PZ, cand.id)?.reserve?.joined) continue;
+        setup(w.ui.game, cand.id);
+        w.ui.selected = null; w.render();
+        return cand.hex.join(',');
+      }
+      return null;
+    });
+    if (!foeHex) throw new Error('could not set up a hidden reserve that joins');
+    await page.locator(`g[data-hex="${foeHex}"] polygon.attackable`).first().dispatchEvent('click', undefined, { timeout: 5000 });
+    await page.locator('[data-action="attack"]:visible').first().click({ timeout: 5000 });
+    await page.waitForTimeout(150);
+    const joined = await page.evaluate(() => !!window.__ww2.ui.lastOutcome?.reserve?.joined);
+    if (!joined) throw new Error('the reserve did not join (rules changed?)');
+    const now = await page.evaluate(() => ({ card: !!document.querySelector('.kn-flip.anim'), map: !!document.querySelector('.kn-reveal-map') }));
+    if (!now.card) errors.push('reveal: the result card has no turning "?" when a hidden reserve joined');
+    if (!now.map) errors.push('reveal: no reveal mark on the map when a hidden reserve joined');
+    await page.evaluate(() => window.__ww2.render()); // a redraw mid-turn carries the flip on
+    await page.waitForTimeout(1100);
+    await page.evaluate(() => window.__ww2.render());
+    if (await page.locator('.kn-flip.anim').count()) errors.push('reveal: the flip starts again on every redraw');
+    if (!(await page.locator('.kn-flip .kn-back').count())) errors.push('reveal: the turned card does not show the reserve');
+  }],
+]);
+
+// Click check for the commander choice (round 11.5): picking the other commander shows how that one plays.
+await session('commander', desktop, [
+  ['01-pick', async (page) => {
+    await page.click('[data-scn="france-1940"]', { timeout: 5000 });
+    await page.click('[data-side="german"]', { timeout: 5000 });
+    const other = page.locator('.cmdr-opt:not(.on)').first();
+    const id = await other.getAttribute('data-cmdr', { timeout: 5000 });
+    await other.click({ timeout: 5000 });
+    await page.waitForTimeout(200);
+    if (!(await page.locator(`.cmdr-how[data-cmdr-how="${id}"]`).count())) errors.push(`commander: picking ${id} did not show how that commander plays`);
+  }],
+]);
+
+// Click check for Further reading (round 11.5): the start screen's link opens the books, Escape closes them.
+// Skipped when the bibliography isn't in this build (the link only shows with it).
+await session('reading', desktop, [
+  ['01-open', async (page) => {
+    const link = page.locator('.start [data-action="reading"]');
+    if (!(await link.count())) return;
+    await link.click({ timeout: 5000 });
+    await page.waitForTimeout(200);
+    const books = await page.locator('.reading .rd-list li').count();
+    if (books < 5) errors.push(`reading: Further reading opened with ${books} books`);
+  }],
+  ['02-close', async (page) => {
+    if (!(await page.locator('.reading').count())) return;
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    if (await page.locator('.reading').count()) errors.push('reading: Escape did not close Further reading');
+  }],
+]);
+
+// Dice on the same track as known results (round 11.6): the dice planner shows the rolls on the result track.
+await session('dice', desktop, [
+  ['01-planner', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await page.click('[data-scn="sedan-1940"]', { timeout: 5000 });
+    await page.click('[data-side="german"]', { timeout: 5000 });
+    await page.click('[data-combat="dice"]', { timeout: 5000 });
+    await page.click('[data-action="begin"]', { timeout: 5000 });
+    await pickPlan(page);
+    await page.evaluate(() => {
+      const w = window.__ww2; const g = w.ui.game;
+      const at = (h) => g.units.find((u) => u.onMap && u.hex[0] === h[0] && u.hex[1] === h[1]);
+      const nb = ([c, r]) => { const o = r & 1 ? [[c, r - 1], [c + 1, r - 1], [c, r + 1], [c + 1, r + 1]] : [[c - 1, r - 1], [c, r - 1], [c - 1, r + 1], [c, r + 1]]; return [[c - 1, r], [c + 1, r], ...o]; };
+      const foe = g.units.find((u) => u.id === 'a-9-xli') ?? g.units.find((u) => u.side === 'allied' && u.onMap);
+      const spots = nb(foe.hex).filter((h) => !at(h));
+      ['g-xix', 'g-xli'].forEach((id, i) => { const u = g.units.find((x) => x.id === id); if (u && spots[i]) u.hex = spots[i]; });
+      g.phase = 'combat'; w.ui.selected = null; w.render();
+    });
+    await page.locator('polygon.attackable').first().dispatchEvent('click', undefined, { timeout: 5000 });
+    await page.mouse.move(5, 400);
+    const rolls = await page.locator('.card.planner .kn-track.dice u').count();
+    if (rolls !== 6) errors.push(`dice: the dice planner's track shows ${rolls} rolls, not 6`);
+  }],
+]);
+
+// Click check for the cost against 1940 (round 11.5): the campaign's end screen folds it away under History's
+// verdict, and a click opens losses, surrenders and the Dunkirk evacuation beside 1940.
+await session('verdict-cost', desktop, [
+  ['01-open', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('france-1940', 'german')(page);
+    await pickPlan(page);
+    await page.evaluate(() => {
+      const w = window.__ww2; const g = w.ui.game;
+      g.stepsLost = { german: 9, allied: 31 };
+      g.log.push({ turn: 3, side: 'german', text: 'The Netherlands surrenders. Germany gains 3 points.' });
+      g.turn = 15; g.gameOver = true; w.ui.overlay = null; w.render();
+    });
+    await page.click('.vd-cost summary', { timeout: 5000 });
+    await page.waitForTimeout(200);
+    const rows = await page.locator('.vd-cost[open] .vd-cost-row').count();
+    if (rows < 2) errors.push(`verdict-cost: opening the cost against 1940 shows ${rows} rows, expected losses and surrenders`);
+    await page.locator('.hverdict').scrollIntoViewIfNeeded();
+  }],
+]);
+
 await browser.close();
 console.log(`screenshots saved to ${out}`);
 // The word-budget table: on the run's summary page when run in GitHub Actions, and in words.md beside the shots.
