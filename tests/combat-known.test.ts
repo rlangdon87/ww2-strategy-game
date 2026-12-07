@@ -225,8 +225,10 @@ describe('known results: marks and the computer', () => {
 
   it('plays a quick battle to the end with reserves hidden and revealed', () => {
     const q = makeWorld(rulesJson as unknown as Rules, quickJson as unknown as Scenario, mapJson as unknown as MapData);
+    // A hidden reserve joins a fight in about a third of computer-vs-computer quick battles, so play until one has
+    // (four games were too few: whether one of them saw a reserve came down to the computer's other choices).
     let joined = 0;
-    for (const seed of [1, 2, 3, 4]) {
+    for (let seed = 1; seed <= 12 && !joined; seed++) {
       const s = newGame(q, seed * 101, undefined, undefined, KNOWN);
       playOut(q, s);
       expect(s.gameOver).toBe(true);
@@ -234,5 +236,5 @@ describe('known results: marks and the computer', () => {
       joined += s.log.filter((l) => l.tag === 'reserve').length;
     }
     expect(joined).toBeGreaterThan(0);
-  }, 60000);
+  }, 120000);
 });
