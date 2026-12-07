@@ -211,7 +211,6 @@
       "lowAt": 1, "goods": 1, "readyDefence": 0.75, "warnedDefence": 1, "warnedFlag": "stalin-warned",
       "agreement": "soviet-trade",
       "burns": [
-        {"id": "france-beaten", "if": {"status": {"france": "surrendered"}}, "text": "France is beaten, and Stalin's bet on a long war in the west is lost"},
         {"id": "romania-guaranteed", "if": {"flags": {"romania-guaranteed": true}}, "text": "German troops guard Romania's oilfields"},
         {"id": "molotov-refused", "if": {"flags": {"molotov-refused": true}}, "text": "Molotov's price goes unanswered and German troops stay in Finland"},
         {"id": "expand-east", "if": {"cardPlayed": {"stand-down-or-expand": "b"}}, "text": "German armies gather in the East"},

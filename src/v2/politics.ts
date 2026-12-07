@@ -7,9 +7,9 @@
 //   events can join or nudge it too (the Belgrade pact, Mussolini's war on Greece).
 //   When a leaning neutral is won over (its lean reaches the end), every major power on the side it joins gains resolve
 //   and every major power on the other side loses some (rules.politics.joinWill).
-// Step P2: Stalin's trust in the pact, a fuse of three pips. German moves burn a pip each (France beaten, Romania
-//   guaranteed, Bulgaria or Yugoslavia in the Axis, armies gathered in the East, Molotov's price unanswered), once
-//   each, at the end of the season they happen. While Germany pays its deliveries in full, nothing burns. A worried
+// Step P2: Stalin's trust in the pact, a fuse of three pips. German moves burn a pip each (Romania guaranteed,
+//   Bulgaria or Yugoslavia in the Axis, armies gathered in the East, Molotov's price unanswered), once each, at the
+//   end of the season they happen. A year of deliveries paid on time lets the first blow that year pass. A worried
 //   Stalin (one pip or none) sends Germany more goods to buy time but quietly readies the Red Army: in the season it is
 //   attacked the USSR defends at three-quarters strength instead of half, at full strength if Britain's warning was
 //   pressed while he was worried (the Warn Stalin card).
@@ -222,13 +222,18 @@ function worried(state: CampaignState, t: TrustSetup): boolean {
   return (state.politics?.trust?.pips ?? t.start) <= t.lowAt;
 }
 
-/** Is the partner paying its deliveries in full this season (the trade agreement in force, on time, not suspended)? */
-export function deliveriesOnTime(state: CampaignState, t: TrustSetup): boolean {
-  return (state.economy?.agreements ?? []).some((a) => a.id === t.agreement && a.buyer === t.partner && a.seller === t.nation
-    && a.fromTurn <= state.turn && state.turn <= a.untilTurn && !a.suspended && a.cost > 0);
+/** The year of on-time deliveries in force this season, if it has not yet softened a blow (one per agreement). */
+function cover(state: CampaignState, t: TrustSetup): string | null {
+  const a = (state.economy?.agreements ?? []).find((x) => x.id === t.agreement && x.buyer === t.partner && x.seller === t.nation
+    && x.fromTurn <= state.turn && state.turn <= x.untilTurn && !x.suspended && x.cost > 0);
+  const key = a ? `deliveries:${a.fromTurn}` : null;
+  return key && !state.politics?.trust?.burned.includes(key) ? key : null;
 }
 
-/** Burns due this season: each once. While deliveries are on time they are spent without burning a pip. */
+/**
+ * Burns due this season: each once. A year of deliveries paid on time softens the first blow that year: that burn is
+ * spent without losing a pip.
+ */
 export function trustSeasonEnd(world: PoliticsWorld, state: CampaignState): string[] {
   const t = world.scenario.politics?.trust;
   const trust = state.politics?.trust;
@@ -236,11 +241,12 @@ export function trustSeasonEnd(world: PoliticsWorld, state: CampaignState): stri
   const due = t.burns.filter((b) => !trust.burned.includes(b.id) && conditionMet(state, b.if));
   if (!due.length) return [];
   const notes: string[] = [];
-  const calm = deliveriesOnTime(state, t);
   for (const b of due) {
     trust.burned.push(b.id);
-    if (calm) {
-      notes.push(`${b.text}, but Germany's deliveries arrive on time and Stalin keeps faith in the pact.`);
+    const softened = cover(state, t);
+    if (softened) {
+      trust.burned.push(softened);
+      notes.push(`${b.text}, but Germany's deliveries arrive on time and Stalin lets it pass.`);
       continue;
     }
     if (trust.pips === 0) continue;
@@ -278,7 +284,7 @@ export interface TrustView {
   /** "Trusts the pact", "Worried", "Expects war". */
   label: string;
   why: string;
-  /** Deliveries are on time this season: nothing burns the fuse. */
+  /** This year's deliveries are on time and will soften the next blow. */
   calm: boolean;
   /** What his trust does now, in words. */
   effects: string[];
@@ -307,7 +313,7 @@ export function trustView(world: PoliticsWorld, state: CampaignState): TrustView
     of: t.pips,
     label: pips > t.lowAt ? 'Trusts the pact' : pips > 0 ? 'Worried' : 'Expects war',
     why: trust.why,
-    calm: deliveriesOnTime(state, t),
+    calm: cover(state, t) !== null,
     effects,
     burns: t.burns.map((b) => ({ id: b.id, text: b.text, spent: trust.burned.includes(b.id) })),
     live: pactHolds(state, t),

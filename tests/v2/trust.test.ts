@@ -47,8 +47,8 @@ describe.skipIf(!world)("Stalin's trust (politics P2)", () => {
     expect(s.politics!.trust!.pips).toBe(2);
     expect(notes[0]).toContain("Stalin's trust in the pact falls to 2 of 3: German troops guard Romania's oilfields");
     expect(trustSeasonEnd(w, s)).toEqual([]);
-    // France beaten and Bulgaria in the Axis the same season: two pips, and he starts to worry.
-    s.nations.france.status = 'surrendered';
+    // Molotov's price unanswered and Bulgaria in the Axis the same season: two pips, and he starts to worry.
+    s.flags['molotov-refused'] = true;
     s.nations.bulgaria.alignment = 'axis';
     const more = trustSeasonEnd(w, s);
     expect(s.politics!.trust!.pips).toBe(0);
@@ -56,14 +56,19 @@ describe.skipIf(!world)("Stalin's trust (politics P2)", () => {
     expect(trustView(w, s)!.label).toBe('Expects war');
   });
 
-  it('keeps faith while Germany delivers on time: the moment passes without burning a pip', () => {
+  it('lets the first blow of a year pass while Germany delivers on time, but only the first', () => {
     const s = autumn1940(w);
     deliveries(s, true);
+    expect(trustView(w, s)!.calm).toBe(true);
     s.flags['romania-guaranteed'] = true;
     const notes = trustSeasonEnd(w, s);
     expect(s.politics!.trust!.pips).toBe(3);
-    expect(notes[0]).toContain('keeps faith');
+    expect(notes[0]).toContain('Stalin lets it pass');
     expect(trustView(w, s)!.burns.find((b) => b.id === 'romania-guaranteed')!.spent).toBe(true);
+    expect(trustView(w, s)!.calm).toBe(false);
+    s.flags['molotov-refused'] = true;
+    trustSeasonEnd(w, s);
+    expect(s.politics!.trust!.pips).toBe(2);
     // Holding back gives no such cover.
     const t = autumn1940(w);
     deliveries(t, false);
@@ -110,7 +115,6 @@ describe.skipIf(!world)("Stalin's trust (politics P2)", () => {
     const s = autumn1940(w);
     s.nations.france.status = 'surrendered';
     s.nations.france.alignment = 'neutral';
-    s.politics!.trust!.burned.push('france-beaten');
     const next = runSeason(w, s, {});
     expect(next.flags['molotov-refused']).toBe(true);
     expect(next.politics!.trust!.burned).toContain('molotov-refused');
