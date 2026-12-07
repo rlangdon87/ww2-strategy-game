@@ -494,8 +494,8 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .topbar .track .d:not(.now) { display: none; }
   .topbar h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
 }
-/* The map scrolls past the bottom bar and the dock, so no unit is stuck under them. */
-.mapwrap > svg { margin-right: 120px; margin-bottom: 140px; }
+/* The map scrolls past the bottom bar and the dock, so no unit is stuck under them: the svg itself is EDGE_R/EDGE_B
+   (core.ts) larger, so the land beyond fills that room instead of a pale band. */
 
 /* ---------- clarity layer (round 10.5) ---------- */
 abbr.gl { text-decoration: underline dotted rgba(154, 168, 182, .7); text-underline-offset: 2px; cursor: help; }
@@ -973,7 +973,7 @@ svg.ic.gold { color: var(--accent); }
 .tug-notch { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #f5c542; box-shadow: 0 0 0 1.5px #10161d; }
 .tug-cap { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1.5px; z-index: 2; pointer-events: none; background: linear-gradient(180deg, #f5c542 0 5px, transparent 5px calc(100% - 5px), #f5c542 calc(100% - 5px)); border-radius: 2px; }
 .tug-goal.far { font-size: 10.5px; }
-.tug-goal { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-size: 11px; font-weight: 800; color: #f5c542; white-space: nowrap; pointer-events: none; }
+.tug-goal { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; font-size: 11px; font-weight: 800; color: #f5c542; white-space: nowrap; pointer-events: none; text-shadow: 0 0 2px #10161d, 0 0 3px #10161d, 0 1px 1px #10161d; }
 .tug-mark { position: absolute; top: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 3px; height: 20px; min-width: 34px; padding: 0 7px; justify-content: center; border-radius: 10px; background: #fff; color: #10161d; font-size: 12px; line-height: 1; white-space: nowrap; box-shadow: 0 0 0 2px #10161d, 0 1px 6px rgba(0, 0, 0, .6); transition: left .9s cubic-bezier(.3,.9,.3,1); }
 .tug-mark b { font-weight: 800; }
 .tug-mark .fu { color: #5b6673; font-weight: 600; font-size: 11px; }
@@ -1529,3 +1529,7 @@ svg.map.mv-previewing > .supline, svg.map.mv-previewing > .supsrc, svg.map.mv-pr
 .army-token .at-fill.weak { fill: #ef4444; }
 .army-token:hover .at-body { stroke: #f5c542; }
 .zoom .front-btn.on { background: #f5c542; color: #1f2937; }
+.plan-notice { margin: 8px 0 0; padding: 7px 10px; border-radius: 8px; background: rgba(179, 38, 30, .16); border: 1px solid rgba(239, 106, 96, .5); color: #ffd9d4; font-size: 13px; font-weight: 700; }
+/* Phone: the attack sheet covers the bottom of the screen, so the unit plate behind it hides instead of showing
+   through under the sheet's buttons (round 13 bug tester). */
+@media (max-width: 600px) { body:has(.card.planner) .ucard { display: none; } }

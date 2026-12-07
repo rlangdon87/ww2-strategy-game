@@ -116,7 +116,15 @@ export function animateTug(root: HTMLElement): void {
   const m = root.querySelector('.tug-mark') as HTMLElement | null;
   const f = root.querySelector('.tug-fill') as HTMLElement | null;
   if (!m?.dataset.to) return;
-  const to = m.dataset.to;
+  // The knob stays inside the bar at any score (round 13 bug tester: past the bar's range it ran over "Germany").
+  const t = root.querySelector('.tug-track') as HTMLElement | null;
+  const inBar = (p: number) => {
+    const tw = t?.clientWidth ?? 0, edge = tw ? ((m.offsetWidth / 2 + 2) / tw) * 100 : 0;
+    return edge > 0 && edge < 50 ? Math.min(100 - edge, Math.max(edge, p)) : p;
+  };
+  const to = inBar(Number(m.dataset.to)).toFixed(1);
+  const from = inBar(parseFloat(m.style.left));
+  if (Number.isFinite(from)) m.style.left = `${from.toFixed(1)}%`;
   layoutTugGoal(root, Number(to));
   if (m.style.left === `${to}%`) return;
   requestAnimationFrame(() => requestAnimationFrame(() => {

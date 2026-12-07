@@ -21,7 +21,7 @@ import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } fro
 import { GUIDED_ALLIES_ID, GUIDED_ID, SCENARIOS, hasGuided, hasGuidedAllies } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { type Report, UI, clearUndo, dateOf, humanSide, isKnownGame, isPhone, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, steadyPick, stopPursuit, viewer, visibleIds } from './core';
+import { type Report, UI, clampPan, clearUndo, dateOf, humanSide, isKnownGame, isPhone, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, steadyPick, stopPursuit, viewer, visibleIds } from './core';
 import { attackWarning, whyCantAttack } from './map';
 import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderStatus, scoreDiff, scoreRows } from './panels';
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
@@ -310,6 +310,7 @@ export function setupPan(ui: UI) {
     dragged = true;
     wrap.scrollLeft = start.left - dx;
     wrap.scrollTop = start.top - dy;
+    clampPan(ui, wrap);
   });
   window.addEventListener('pointercancel', () => { stopPress(); start = null; if (box) { box.el.remove(); box = null; } });
   window.addEventListener('pointerup', (e) => {

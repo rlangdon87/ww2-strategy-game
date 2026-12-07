@@ -28,7 +28,7 @@ import { ghostOn, renderFront1940 } from './ghost-1940';
 import { renderStudyLayer } from './study';
 import { filmWrap, renderFilmGone, renderFilmLayer } from './film';
 import { renderGoalMarks } from './goals';
-import { EUROPE, PAD, UI, dateOf, geo, hexPoints, isKnownGame, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
+import { EDGE_B, EDGE_R, EUROPE, PAD, UI, dateOf, geo, hexPoints, isKnownGame, sideColor, sideName, supplied0, unitNums, viewer, visibleIds } from './core';
 import { COACH } from './panels';
 import { ghostBoxes, renderClarityLayer } from './overlay';
 import { exposedUnits, exposureOf } from './clarity';
@@ -97,7 +97,9 @@ export function renderMap(ui: UI): string {
     for (const e of liveUnits(game, enemyOf(viewer(game)))) if (visible.has(e.id) && eligibleAttackers(world, game, e).length) attackable.add(e.id);
   }
   const o: string[] = [];
-  o.push(`<svg class="map" width="${((g.width + 2 * PAD) * z).toFixed(0)}" height="${((g.height + 2 * PAD) * z).toFixed(0)}" viewBox="${-PAD} ${-PAD} ${(g.width + 2 * PAD).toFixed(1)} ${(g.height + 2 * PAD).toFixed(1)}" xmlns="http://www.w3.org/2000/svg">`);
+  // EDGE_R/EDGE_B: scroll room past the right column and the bottom bar, drawn as more of the land beyond.
+  const vw = g.width + 2 * PAD + EDGE_R / z, vh = g.height + 2 * PAD + EDGE_B / z;
+  o.push(`<svg class="map" width="${(vw * z).toFixed(0)}" height="${(vh * z).toFixed(0)}" viewBox="${-PAD} ${-PAD} ${vw.toFixed(1)} ${vh.toFixed(1)}" xmlns="http://www.w3.org/2000/svg">`);
   o.push(`<defs>${outhatchDef()}</defs>`);
  o.push(`<defs><marker id="arrow-bold" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5b21b6"/></marker><marker id="arrow-cautious" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c3aed"/></marker></defs>`);
   o.push(`<defs><marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b3261e"/></marker></defs>`);

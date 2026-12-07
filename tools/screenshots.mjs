@@ -1135,6 +1135,86 @@ await session('verdict-cost', desktop, [
   }],
 ]);
 
+// Click checks for the bug tester's 9 list (round 11.22): the map can't be dragged off the battle and its edge room
+// is land, not a pale band; the score knob stays inside the bar past its range; the Attack bar says when the
+// selected unit can't attack; a failed import shows on the plan panel; on a phone the unit plate hides under the
+// attack sheet.
+await session('bugs9', desktop, [
+  ['01-plan-notice', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await page.locator('#import-file').setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"not":"a save"}') });
+    await page.waitForTimeout(400);
+    if (!(await page.locator('.plan-side .plan-notice:visible').count())) errors.push('bugs9: a bad import shows nothing on the plan panel');
+    await pickPlan(page);
+  }],
+  ['02-pan-limit', async (page) => {
+    const wrap = page.locator('.mapwrap');
+    const box = await wrap.boundingBox();
+    // Drag towards the bottom right many times: far past the battle without the limit.
+    for (let i = 0; i < 12; i++) {
+      await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.7);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.3, { steps: 4 });
+      await page.mouse.up();
+    }
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const w = document.querySelector('.mapwrap'), wr = w.getBoundingClientRect();
+      const hexes = [...document.querySelectorAll('polygon.hex')].map((e) => e.getBoundingClientRect());
+      const inView = hexes.filter((h) => h.right > wr.left && h.left < wr.right && h.bottom > wr.top && h.top < wr.bottom).length;
+      const sv = document.querySelector('svg.map').getBoundingClientRect();
+      return { inView, coversR: sv.right >= wr.right - 1, coversB: sv.bottom >= wr.bottom - 1 };
+    });
+    if (r.inView < 40) errors.push(`bugs9: dragging far to the bottom right leaves only ${r.inView} hexes in view`);
+    if (!r.coversR || !r.coversB) errors.push('bugs9: the map picture stops short of the screen edge (pale band)');
+  }],
+  ['03-score-knob', async (page) => {
+    await page.evaluate(() => {
+      const w = window.__ww2; const g = w.ui.game;
+      for (const u of g.units) if (u.side === 'allied' && !w.ui.world.rules.unitTypes[u.type].hq) { u.steps = 0; u.onMap = false; }
+      for (const p of w.ui.world.scenario.places) g.owners[`${p.hex[0]},${p.hex[1]}`] = 'german';
+      w.ui.centerOn = null; w.render();
+    });
+    await page.waitForTimeout(1300);
+    const r = await page.evaluate(() => {
+      const t = document.querySelector('.tug-track')?.getBoundingClientRect(), m = document.querySelector('.tug-mark')?.getBoundingClientRect();
+      return t && m ? { over: Math.max(t.left - m.left, m.right - t.right), score: document.querySelector('.tug-mark b')?.textContent } : null;
+    });
+    if (!r) errors.push('bugs9: no score bar');
+    else if (r.over > 1.5) errors.push(`bugs9: at ${r.score} the score knob runs ${r.over.toFixed(0)} px outside the bar`);
+  }],
+  ['04-attack-bar', async (page) => {
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('ww2-film', 'off'); }); // a fresh battle
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    const id = await page.evaluate(() => {
+      const w = window.__ww2; const g = w.ui.game;
+      const foes = g.units.filter((u) => u.onMap && u.side === 'allied');
+      const d = (a, b) => { const q = (h) => { const x = h[0] - (h[1] - (h[1] & 1)) / 2; return [x, h[1], -x - h[1]]; }; const [a1, a2, a3] = q(a), [b1, b2, b3] = q(b); return Math.max(Math.abs(a1 - b1), Math.abs(a2 - b2), Math.abs(a3 - b3)); };
+      const u = g.units.find((x) => x.onMap && x.side === 'german' && !w.ui.world.rules.unitTypes[x.type].hq && foes.every((f) => d(f.hex, x.hex) > 1));
+      g.phase = 'combat'; w.ui.endCheck = null; w.ui.target = null; w.ui.selected = u.id; w.render();
+      return u.id;
+    });
+    const title = (await page.locator('.actionbar .ab-title').first().textContent({ timeout: 3000 })) ?? '';
+    if (/outlined in red to attack/.test(title) || !/can't attack/.test(title)) errors.push(`bugs9: the Attack bar for ${id}, with no enemy beside it, says "${title}"`);
+  }],
+]);
+await session('bugs9-phone', { device: 'iPhone 13' }, [
+  ['01-sheet', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    await openKnownAttack(page);
+    // With one of the attackers selected too, as when you pick a corps and then its target: its plate exists.
+    await page.evaluate(() => { const w = window.__ww2; w.ui.selected = 'g-xix'; w.render(); });
+    await page.waitForTimeout(300);
+    if (!(await page.locator('.card.planner:visible').count())) { errors.push('bugs9-phone: the attack sheet did not open'); return; }
+    if (!(await page.locator('.ucard').count())) { errors.push('bugs9-phone: no unit plate drawn, so the check proves nothing'); return; }
+    if (await page.locator('.ucard:visible').count()) errors.push('bugs9-phone: the unit plate shows under the attack sheet');
+  }],
+]);
 await browser.close();
 console.log(`screenshots saved to ${out}`);
 // The word-budget table: on the run's summary page when run in GitHub Actions, and in words.md beside the shots.

@@ -17,7 +17,7 @@ import { UNIT_ICONS } from './icons';
 import { SCENARIOS, hasGuided, hasGuidedAllies } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
-import { PAD, PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, marks, marksNote, viewer, visibleIds, isPhone, isKnownGame, minZoom } from './core';
+import { PAD, PHASES, UI, clampPan, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, marks, marksNote, viewer, visibleIds, isPhone, isKnownGame, minZoom } from './core';
 import {
   GLOSS, LESSON_TEXT, buildReplay, daysPerTurn, exposedUnits, exposureIfMoved, exposureText, fmtPts, forMe, gl, glossify, helpersFor, inTown,
   isHeld, nationWord, noteLessonShown, rollCall, stuckReason, threatsTo, townName,
@@ -171,6 +171,8 @@ export function render(ui: UI) {
   }
   ui.scroll = null;
   if (planFit) placePlanView(ui, wrap, planFit);
+  clampPan(ui, wrap);
+  wrap.addEventListener('scroll', () => clampPan(ui, wrap), { passive: true });
   fitActionBar();
   placeUnitCard(ui);
   keepClear(ui); // round 11.8: the selected unit and its target never sit under the HUD
@@ -460,6 +462,18 @@ export function renderObjectives(ui: UI): string {
     ${world.scenario.places.some((p) => p.name === 'Paris') ? '<div class="small muted">France asks for an armistice if Germany holds Paris and has enough points to win.</div>' : ''}`);
 }
 
+// The Attack bar names only what the selected unit can do (round 13 bug tester: it said "click an enemy outlined in
+// red" for a unit that couldn't attack, and the click then planned an attack with another unit).
+export function combatTip(world: World, game: GameState, sel: Unit, seen: Set<string>): string {
+  const foes = liveUnits(game, enemyOf(sel.side)).filter((e) => seen.has(e.id));
+  if (foes.some((e) => eligibleAttackers(world, game, e).some((a) => a.id === sel.id))) return 'click an enemy outlined in red to attack';
+  const t = world.rules.unitTypes[sel.type];
+  const why = t.hq || t.attackPerStep <= 0 ? 'it has no attack' : sel.garrison ? "garrisons don't attack"
+    : !foes.some((e) => distance(e.hex, sel.hex) === 1) ? 'no enemy beside it' : 'not from here this turn';
+  const others = foes.some((e) => eligibleAttackers(world, game, e).length);
+  return `can't attack: ${why}${others ? '. Red outlines: targets for your other units' : ''}`;
+}
+
 export function renderActionBar(ui: UI): string {
   const world = ui.world!, game = ui.game!;
   const sel = ui.selected ? game.units.find((u) => u.id === ui.selected && u.onMap) : undefined;
@@ -482,7 +496,7 @@ export function renderActionBar(ui: UI): string {
     const preparing = sel.preparing && sel.preparing.turn === game.turn;
     const tip = game.gameOver ? 'the battle is over' : !mineSel ? 'enemy unit' : preparing ? 'preparing an attack for next turn' : game.phase === 'move' || game.phase === 'exploit'
       ? (sel.movesLeft ? 'click a gold hex to move' : 'finished moving')
-      : game.phase === 'combat' ? (sel.hasAttacked ? 'already attacked' : 'click an enemy outlined in red to attack') : 'orders step: units move next';
+      : game.phase === 'combat' ? (sel.hasAttacked ? 'already attacked' : combatTip(world, game, sel, visibleIds(ui))) : 'orders step: units move next';
     title = `${sel.name}: ${tip}`;
     // Everything else goes in a small card beside the counter.
     // The unit plate: four short lines in a fixed spot above the bottom bar, never over the map's gold hexes.

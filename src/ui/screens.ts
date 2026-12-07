@@ -84,7 +84,8 @@ export function renderPlanPick(ui: UI): string {
   const me = humanSide(game);
   const plans = world.scenario.plans?.[me] ?? [];
   const look = ui.planLook ? plans.find((p) => p.id === ui.planLook) : undefined;
-  const chip = `<span class="side-chip" style="--side:${sideColor(world, me)}">You command ${sideName(world, me)} · ${dateOf(world, 1)}</span>`;
+  // A notice (a failed import, say) shows on the plan panel too: the bottom bar is hidden under it (round 13 bug tester).
+  const chip = `<span class="side-chip" style="--side:${sideColor(world, me)}">You command ${sideName(world, me)} · ${dateOf(world, 1)}</span>${ui.notice ? `<p class="plan-notice" role="alert">${ui.notice}</p>` : ''}`;
   if (look) {
     const s = planSketch(world, game, look, me);
     return `<div class="overlay plan-side"><div class="dialog plans side review" data-plan-look="${look.id}">
