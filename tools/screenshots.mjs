@@ -629,6 +629,8 @@ await session('ghost-1940', desktop, [
     }
     await page.waitForTimeout(2500);
     await closeOverlays(page);
+    // A quiet enemy turn (no moves seen) doesn't open the Since card by itself: open it from its tab.
+    if (!(await page.locator('.since:visible').count())) await page.click('.dock-tabs .dock-tab[data-card="report"]', { timeout: 5000 }).catch(() => {});
     const pace = await page.locator('.since .since-1940').first().textContent({ timeout: 3000 }).catch(() => '');
     if (!/(ahead of|behind) 1940|1940's pace/.test(pace ?? '')) errors.push(`ghost-1940: the Since card in turn 2 gives no pace against 1940 ("${pace}")`);
     if (!(await page.locator('svg.map .front-1940 .f40').count())) errors.push('ghost-1940: the 1940 front is gone in turn 2');
