@@ -114,7 +114,8 @@ export function renderMap(ui: UI): string {
       if (t.impassable) continue;
       const [x, y] = g.center(hex);
       const key = hexKey(hex);
-      const fill = 'FHPS.'.includes(t.char) ? 'transparent' : t.color;
+      // Forests and hills get their own light wash above the side colour, so terrain reads at a glance.
+      const fill = t.char === 'F' ? 'rgba(84,124,70,.24)' : t.char === 'H' ? 'rgba(160,128,78,.2)' : 'FHPS.'.includes(t.char) ? 'transparent' : t.color;
       o.push(`<polygon data-hex="${key}" class="hex" points="${hexPoints(x, y, g.R)}" fill="${fill}"/>`);
       if (reach.has(key)) {
         const ns = sel && !supplied0(world, game, sel.side).has(key);
