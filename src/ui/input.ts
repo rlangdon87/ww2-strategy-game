@@ -16,7 +16,7 @@ import {
 import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
 import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } from '../engine/arrows';
-import { GUIDED_ID, SCENARIOS, hasGuided } from './scenarios';
+import { GUIDED_ALLIES_ID, GUIDED_ID, SCENARIOS, hasGuided, hasGuidedAllies } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
 import { type Report, UI, clearUndo, dateOf, humanSide, isKnownGame, isPhone, keepCenter, exportSave, load, loadNotice, minZoom, pushUndo, readSave, report, resetSelection, save, steadyPick, stopPursuit, viewer, visibleIds } from './core';
@@ -510,6 +510,26 @@ export function handleAction(ui: UI, action: string, el: Element) {
       ui.clickGuard = Date.now() + 700;
       return;
     }
+    case 'tutorial-allies': {
+      // The second guided battle: Gembloux, as the Allies, with known results (the battle's own setting).
+      if (!hasGuidedAllies()) return;
+      const entry = SCENARIOS.find((x) => x.id === GUIDED_ALLIES_ID)!;
+      const sc = entry.make().scenario as World['scenario'] & { combat?: 'known' | 'dice'; units: { id: string; reserve?: boolean }[] };
+      const side = sc.firstSide ?? 'allied';
+      ui.pick = { scn: GUIDED_ALLIES_ID, side, difficulty: 'easy', combat: sc.combat ?? 'known' };
+      startScenario(ui, GUIDED_ALLIES_ID, 1940, sc.plans?.[side]?.[0]?.id);
+      delete ui.pick.combat;
+      // Units the battle puts in reserve from the start (until the engine reads unit.reserve itself).
+      for (const d of sc.units) {
+        const u = d.reserve ? ui.game?.units.find((x) => x.id === d.id) : undefined;
+        if (u && u.reserveSet === undefined) u.reserveSet = 0;
+      }
+      startGuide(ui);
+      ui.overlay = null;
+      ui.menu = false;
+      if (ui.game?.ai?.side === ui.game?.side) queueAi(ui);
+      return;
+    }
     case 'tutorial':
       // The guided first battle (when its data is in this build): a coach walks a newcomer through two days at Sedan.
       if (hasGuided()) {
@@ -539,10 +559,10 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'guide-skip': if (ui.guide) ui.guide.asking = true; return;
     case 'guide-stay': if (ui.guide) ui.guide.asking = false; return;
     case 'guide-leave': if (ui.guide) { ui.guide.off = true; ui.guide.asking = false; } return;
-    case 'guide-again': ui.overlay = null; handleAction(ui, 'tutorial', el); return;
+    case 'guide-again': ui.overlay = null; handleAction(ui, world?.scenario.id === GUIDED_ALLIES_ID ? 'tutorial-allies' : 'tutorial', el); return;
     case 'guide-quick':
-      // Straight to the quick battle's plan pick, as Germany on Easy.
-      ui.pick = { scn: 'sedan-1940', side: 'german', difficulty: 'easy' };
+      // Straight to the quick battle's plan pick on Easy, as Germany (or the side the button names).
+      ui.pick = { scn: 'sedan-1940', side: attr('side') === 'allied' ? 'allied' : 'german', difficulty: 'easy' };
       ui.guide = null;
       startScenario(ui, 'sedan-1940');
       ui.overlay = 'plan';

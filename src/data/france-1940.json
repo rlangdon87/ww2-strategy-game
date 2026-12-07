@@ -3878,6 +3878,20 @@
    "fr": 15
   }
  },
+ "startEffects": [
+  {
+   "kind": "freeze",
+   "filter": {
+    "side": "german",
+    "ids": [
+     "g-1a"
+    ]
+   },
+   "mayAttack": false,
+   "from": 1,
+   "to": 11
+  }
+ ],
  "whatIfs": [
   {
    "id": "georges-reserve",

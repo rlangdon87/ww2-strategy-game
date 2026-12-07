@@ -12,6 +12,7 @@ import type { Hex } from '../engine/hex';
 import type { Phase } from '../engine/types';
 import { type UI, marks, viewer } from './core';
 import { ic } from './glyphs';
+import { hasGuidedAllies } from './scenarios';
 
 export interface GuideSpot { ui?: string; id?: string; unit?: string; hex?: [number, number]; place?: string }
 export interface GuideBeat {
@@ -38,7 +39,7 @@ const unitOf = (ui: UI, id?: string) => (id ? ui.game?.units.find((u) => u.id ==
 const placeHex = (ui: UI, name?: string): Hex | undefined => ui.world?.scenario.places.find((p) => p.name === name)?.hex as Hex | undefined;
 
 // The words the runner knows (spec section 3). A beat using any other word is a data mistake (tested).
-export const SPOT_WORDS = ['briefing', 'aim', 'next', 'nextUnit', 'attack', 'replay', 'since', 'none', 'order', 'attacker', 'advance', 'hold'];
+export const SPOT_WORDS = ['briefing', 'aim', 'next', 'nextUnit', 'attack', 'replay', 'since', 'none', 'order', 'attacker', 'advance', 'hold', 'reserve'];
 export const WAIT_WORDS = ['next', 'arm', 'order', 'phase', 'select', 'move', 'plan', 'untick', 'tick', 'attack', 'advance', 'hold', 'turn', 'replay', 'since', 'gameover'];
 
 // Has the beat's action happened?
@@ -85,7 +86,7 @@ export function advanceGuide(ui: UI) {
   if (s.ui === 'hold' && s.unit && ui.selected !== s.unit && unitOf(ui, s.unit)) ui.selected = s.unit;
   if (s.ui === 'since') { ui.dock = 'report'; ui.panels = true; }
   if (moved) {
-    const h = !s.ui ? (s.hex ?? unitOf(ui, s.unit)?.hex ?? placeHex(ui, s.place)) : s.ui === 'briefing' ? placeHex(ui, b.card?.place) : undefined;
+    const h = !s.ui || s.ui === 'reserve' ? (s.hex ?? unitOf(ui, s.unit)?.hex ?? placeHex(ui, s.place)) : s.ui === 'briefing' ? placeHex(ui, b.card?.place) : undefined;
     if (h) ui.centerOn = [...h] as Hex;
   }
 }
@@ -105,6 +106,7 @@ function spotSelectors(ui: UI, b: GuideBeat): string[] {
     case 'attacker': return [`[data-action="toggle-attacker"][data-unit="${s.unit}"]`];
     case 'advance': return [`[data-action="advance"][data-unit="${s.unit}"]`];
     case 'hold': return [`[data-action="hold"][data-unit="${s.unit}"]`];
+    case 'reserve': return hexSel(unitOf(ui, s.unit)?.hex); // the unit's reserve ring: its hex
     case 'briefing': case 'none': return [];
   }
   if (s.unit) return hexSel(unitOf(ui, s.unit)?.hex);
@@ -145,7 +147,7 @@ function rectOfSpot(ui: UI, b: GuideBeat): { r: Rect; round: boolean } | null {
   const s = b.spot ?? {};
   if (s.ui === 'briefing' || s.ui === 'none') return null;
   let el: Element | null = null;
-  const round = !s.ui;
+  const round = !s.ui || s.ui === 'reserve';
   if (round) {
     const h = s.hex ?? unitOf(ui, s.unit)?.hex ?? placeHex(ui, s.place);
     if (h) el = ui.root.querySelector(`polygon.hex[data-hex="${h[0]},${h[1]}"]`);
@@ -169,17 +171,20 @@ function hexCenter(ui: UI, key: string): [number, number] | null {
 }
 
 const FACE = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M4 14c0-5 4-8 9-8s9 3 9 8z" fill="#2c3530"/><rect x="3" y="13" width="20" height="3" rx="1.5" fill="#1e2420"/><circle cx="13" cy="10" r="1.6" fill="#c9cfc0"/><path d="M8 17c0 4 2 7 5 7s5-3 5-7z" fill="#d9c3a5"/></svg>';
+// The Allied lesson's coach: General Blanchard (French 1st Army), in a horizon-blue Adrian helmet with its crest.
+const FACE_FR = '<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M4 14c0-5 4-8 9-8s9 3 9 8z" fill="#6f8aa6"/><path d="M12 6.2c.4-1.6 1.6-1.6 2 0z" fill="#56708c"/><rect x="2" y="13" width="22" height="2.6" rx="1.3" fill="#56708c"/><circle cx="13" cy="10" r="1.5" fill="#d8c27a"/><path d="M8 17c0 4 2 7 5 7s5-3 5-7z" fill="#d9c3a5"/></svg>';
+const coachOf = (ui: UI) => (viewer(ui.game!) === 'allied' ? { face: FACE_FR, name: 'Blanchard' } : { face: FACE, name: 'Guderian' });
 
 function bubbleHtml(ui: UI, say: string, btn: string, shake: boolean): string {
   const st = ui.guide!, n = guideBeats(ui)!.length;
   const dots = Array.from({ length: n }, (_, k) => `<i class="${k < st.i ? 'on' : k === st.i ? 'now' : ''}"></i>`).join('');
   if (st.asking) {
-    return `<div class="gd-bubble asking"><div class="gd-face">${FACE}</div><div class="gd-body"><div class="gd-say">Leave the guide? You can replay it from Menu.</div>
+    return `<div class="gd-bubble asking"><div class="gd-face">${coachOf(ui).face}</div><div class="gd-body"><div class="gd-say">Leave the guide? You can replay it from Menu.</div>
       <div class="gd-row"><button class="gd-btn" data-action="guide-leave">Leave</button><button class="gd-btn ghost" data-action="guide-stay">Keep going</button></div></div></div>`;
   }
-  return `<div class="gd-bubble${shake ? ' shake' : ''}" role="status" aria-live="polite"><button class="gd-skip" data-action="guide-skip">Skip</button><div class="gd-face">${FACE}</div>
+  return `<div class="gd-bubble${shake ? ' shake' : ''}" role="status" aria-live="polite"><button class="gd-skip" data-action="guide-skip">Skip</button><div class="gd-face">${coachOf(ui).face}</div>
     <div class="gd-body"><div class="gd-say">${esc(say)}</div>${btn ? `<button class="gd-btn" data-action="guide-next">${esc(btn)} ▸</button>` : ''}
-    <div class="gd-who">Guderian <span class="gd-dots" aria-label="step ${st.i + 1} of ${n}">${dots}</span></div></div><span class="gd-tail"></span></div>`;
+    <div class="gd-who">${coachOf(ui).name} <span class="gd-dots" aria-label="step ${st.i + 1} of ${n}">${dots}</span></div></div><span class="gd-tail"></span></div>`;
 }
 
 // Fills the coach layer: dim, gold ring, ripple, bubble. Runs after each render and when the map scrolls.
@@ -278,7 +283,24 @@ export function afterRender(ui: UI) {
 }
 
 // ---------- the end card (spec section 5) ----------
+// The Allied battle's end card (Gembloux, spec /mnt/project-files/designs/allied-lesson/spec.md section 3).
+function alliedEnd(ui: UI): string {
+  const world = ui.world!, game = ui.game!;
+  const held = game.owners[`${placeHex(ui, 'Gembloux')?.join(',')}`] === 'allied';
+  const learnt = [['boom', 'Blow bridges'], ['shield', 'Reserve'], ['counter', 'Counterattack']];
+  const date = world.scenario.dates?.[world.scenario.turns - 1] ?? '';
+  return `<div class="overlay gd-end"><div class="dialog gd-endcard">
+    <div class="gd-kicker">${esc(String(date))}${date ? ' 1940 · ' : ''}Guided battle</div>
+    <h2>${held ? 'Gembloux held.' : 'Gembloux lost.'}</h2>
+    <p class="gd-sub">${held ? 'The French 1st Army stopped the panzers at Gembloux, and the British held Leuven. That night came the order to fall back: the front had broken at Sedan.' : 'Keep the tanks in reserve beside Gembloux, and blow the Leuven bridge first.'}</p>
+    <div class="gd-learnt">${learnt.map(([icon, label]) => `<div><span class="gd-li">${ic(icon, 26)}</span>${label}</div>`).join('')}</div>
+    <p class="small muted">You've played both sides.</p>
+    <div class="row gd-end-row"><button class="primary" data-action="guide-quick" data-side="allied">Quick battle: Sedan as the Allies ▸</button><button class="link" data-action="guide-again">Play this again</button><button class="link" data-action="review">Look at the map</button></div>
+  </div></div>`;
+}
+
 export function renderGuideEnd(ui: UI): string {
+  if (viewer(ui.game!) === 'allied') return alliedEnd(ui);
   const world = ui.world!, game = ui.game!;
   const won = score(world, game).total >= marks(world, game).germanVictoryAt;
   const learnt = [['bridge', 'Orders'], ['advance', 'Move'], ['die', 'Odds'], ['retry', 'Their turn'], ['aim', 'Your aim']];
@@ -289,6 +311,6 @@ export function renderGuideEnd(ui: UI): string {
     <p class="gd-sub">${won ? 'Victory. That night the panzers broke out west.' : 'A draw. Attack with both units, after a Stuka.'}</p>
     <div class="gd-learnt">${learnt.map(([icon, label]) => `<div><span class="gd-li">${ic(icon, 26)}</span>${label}</div>`).join('')}</div>
     <p class="small muted">You used all five. That's the whole game.</p>
-    <div class="row gd-end-row"><button class="primary" data-action="guide-quick">Quick battle: Sedan ▸</button><button class="link" data-action="guide-again">Play this again</button><button class="link" data-action="review">Look at the map</button></div>
+    <div class="row gd-end-row"><button class="primary" data-action="guide-quick">Quick battle: Sedan ▸</button>${hasGuidedAllies() ? '<button data-action="tutorial-allies">Next lesson: play the Allies ▸</button>' : ''}<button class="link" data-action="guide-again">Play this again</button><button class="link" data-action="review">Look at the map</button></div>
   </div></div>`;
 }

@@ -227,3 +227,12 @@ describe('Belgium surrenders when cut off', () => {
     expect(s.surrendered).toContain('be');
   });
 });
+
+describe('Army Group C waits', () => {
+  it('the Saar front (1st Army) may not move or attack before turn 12 in the campaign', () => {
+    const s = newGame(W, 3, undefined, undefined, KNOWN);
+    const mod = (s.mods ?? []).find((m) => m.kind === 'freeze' && (m as { filter?: { ids?: string[] } }).filter?.ids?.includes('g-1a'));
+    expect(mod).toBeTruthy();
+    expect((mod as { to: number }).to).toBe(11);
+  });
+});
