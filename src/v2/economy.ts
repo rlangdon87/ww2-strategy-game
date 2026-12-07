@@ -165,8 +165,9 @@ export interface PurchaseResult {
   reason?: string;
 }
 
-/** Where a nation may place a new unit: home regions it holds that are in supply (coastal zones for fleets). */
-export function placementOk(state: CampaignState, map: StrategicMap, nationId: string, kind: UnitKind | 'fort', location: string, supplied: Set<string>): boolean {
+/** Where a nation may place a new unit: home regions it holds that are in supply, or with `anywhereHeld` any region it
+ *  holds in supply (rules.newUnitsAt 'held': new army groups form at the front); coastal zones for fleets. */
+export function placementOk(state: CampaignState, map: StrategicMap, nationId: string, kind: UnitKind | 'fort', location: string, supplied: Set<string>, anywhereHeld = false): boolean {
   if (kind === 'fleet' || kind === 'uboat') {
     const zone = map.seaZones[location];
     return !!zone && zone.coast.some((c) => map.regions[c].nation === nationId && state.regions[c].controller === nationId && supplied.has(c));
@@ -174,7 +175,7 @@ export function placementOk(state: CampaignState, map: StrategicMap, nationId: s
   const region = map.regions[location];
   if (!region || !supplied.has(location)) return false;
   if (kind === 'fort') return sideOf(state, state.regions[location].controller) === sideOf(state, nationId);
-  return region.nation === nationId && state.regions[location].controller === nationId;
+  return (anywhereHeld || region.nation === nationId) && state.regions[location].controller === nationId;
 }
 
 /** Validate and pay for one purchase. Repairs apply at once; builds join the queue. */
@@ -225,8 +226,9 @@ export function applyPurchase(state: CampaignState, map: StrategicMap, rules: Ru
     state.builds.push({ nation: p.nation, kind: p.kind, location: unit.location, target: unit.id, readyTurn: ready });
     return { ok: true, cost };
   }
-  if (!p.location || !placementOk(state, map, p.nation, p.kind, p.location, inSupply)) {
-    return { ok: false, cost, reason: `new ${p.kind} must appear in a home region (or home coast) in supply` };
+  const anywhere = rules.newUnitsAt === 'held';
+  if (!p.location || !placementOk(state, map, p.nation, p.kind, p.location, inSupply, anywhere)) {
+    return { ok: false, cost, reason: `new ${p.kind} must appear in a ${anywhere ? '' : 'home '}region it holds (or home coast) in supply` };
   }
   nation.bank -= cost;
   state.builds.push({ nation: p.nation, kind: p.kind, location: p.location, readyTurn: ready });

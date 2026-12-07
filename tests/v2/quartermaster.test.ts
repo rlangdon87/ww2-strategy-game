@@ -92,13 +92,29 @@ describe.skipIf(!world)('the quartermaster', () => {
     expect(checked).toBeGreaterThan(100);
   });
 
-  it('lists where a ghost can be moved: units with room, and home regions in supply', () => {
+  it('lists where a ghost can be moved: units with room, and regions held in supply (home regions only under the old rule)', () => {
     const s = spring1940(w);
     const opts = placementOptions(w, s, 'germany', 'infantry');
     const full = s.units.find((u) => u.nation === 'germany' && u.kind === 'infantry')!;
     full.full = w.rules.maxStrength.infantry;
     expect(placementOptions(w, s, 'germany', 'infantry').some((o) => o.target === full.id)).toBe(false);
     expect(opts.some((o) => o.location === 'berlin')).toBe(true);
-    expect(opts.every((o) => o.target || w.map.regions[o.location!].nation === 'germany')).toBe(true);
+    expect(opts.some((o) => o.location === 'warsaw')).toBe(true);
+    const home = { ...w, rules: { ...w.rules, newUnitsAt: 'home' as const } };
+    expect(placementOptions(home, s, 'germany', 'infantry').every((o) => o.target || w.map.regions[o.location!].nation === 'germany')).toBe(true);
+  });
+
+  it('forms new army groups at the front region that needs them most once the units there are full', () => {
+    const s = spring1940(w);
+    for (const u of s.units) if (u.nation === 'germany') u.full = w.rules.maxStrength[u.kind as 'infantry'] ?? u.full;
+    const plan = quartermaster(w, s, 'germany', 'balanced', { refits: false });
+    const fresh = plan.purchases.filter((p) => p.location);
+    expect(fresh.length).toBeGreaterThan(0);
+    expect(fresh.every((p) => frontRegions(w, s, 'germany').has(p.location!))).toBe(true);
+    for (const p of fresh) expect(applyPurchase(structuredClone(s), w.map, w.rules, p).ok).toBe(true);
+    // Under the home-only rule they form at the capital, and the rules refuse a new unit in occupied Poland.
+    const home = { ...w, rules: { ...w.rules, newUnitsAt: 'home' as const } };
+    expect(quartermaster(home, s, 'germany', 'balanced', { refits: false }).purchases.filter((p) => p.location).every((p) => p.location === 'berlin')).toBe(true);
+    expect(applyPurchase(structuredClone(s), w.map, home.rules, { nation: 'germany', kind: 'infantry', location: 'warsaw' }).ok).toBe(false);
   });
 });
