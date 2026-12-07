@@ -184,6 +184,8 @@ export interface BattleReport {
   attackerLosses: number;
   defenderLosses: number;
   notes: string[];
+  /** How a zoom-in battle was decided; absent for the quick dice roll. */
+  source?: BattleOutcome['source'];
 }
 
 export interface SeasonReport {
@@ -197,4 +199,42 @@ export interface SeasonReport {
   rejected: string[];
   will: Record<string, number | null>;
   resources: Record<string, { oil: boolean; iron: boolean }>;
+}
+
+// ---------- Battle bridge (zoom-in battles) ----------
+// Design: https://claude.ai/artifact/F9nW9hVD3u6QqL1NSzqSe9
+
+/** A Major offensive about to be fought, offered to the battle bridge. */
+export interface BattleRequest {
+  side: Side;
+  nation: string;
+  from: string;
+  target: string;
+  /** Attacking army groups. */
+  units: string[];
+}
+
+/** What a zoom-in battle did, in campaign terms: played by a person, by the computer, or drawn from a table. */
+export interface BattleOutcome {
+  /** Result band for the attacker. */
+  band: ResultBand;
+  /** Neutral nations dragged in by the battle (they join the defender's side first). */
+  invaded: string[];
+  /** Regions that change hands, in order. */
+  captured: { region: string; by: Side }[];
+  /** Army groups that took part: their strength is scaled by their nation's `remaining` share. */
+  units: string[];
+  /** Share of strength each nation keeps, 0-1. */
+  remaining: Record<string, number>;
+  /** Extra national will each nation loses for divisions lost in pockets. */
+  pocketWill: Record<string, number>;
+  /** Units of these nations that took part sail home before the map changes (Dunkirk). */
+  shipHome: { nation: string; to: string }[];
+  /** Nations that give up at once (France asking for an armistice). */
+  surrendered: string[];
+  /** Strength fielded in the battle, for the report. */
+  attack: number;
+  defence: number;
+  notes: string[];
+  source: 'played' | 'computer' | 'table';
 }

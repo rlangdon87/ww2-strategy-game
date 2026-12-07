@@ -13,14 +13,19 @@ import { suppliedRegions } from './supply';
 import type { Rules } from './rules';
 import type { EventCondition, Scenario } from './scenario';
 import type {
-  Alignment, Attack, BattleReport, CampaignState, Move, SeasonReport, Side, SideOrders, StrategicMap, Unit,
+  Alignment, Attack, BattleOutcome, BattleReport, BattleRequest, CampaignState, Move, SeasonReport, Side, SideOrders, StrategicMap, Unit,
 } from './types';
 
 export interface World {
   map: StrategicMap;
   rules: Rules;
   scenario: Scenario;
+  /** The battle bridge: fights a Major offensive as a zoom-in battle. Returns null to use the quick dice roll. */
+  battle?: BattleResolver;
 }
+
+/** Called for every Major offensive. Must not change the state it is given. */
+export type BattleResolver = (world: World, state: CampaignState, request: BattleRequest) => BattleOutcome | null;
 
 /** Each side's orders. `neutral` is spending only, for major powers not yet at war (Italy, the Soviet Union). */
 export type Orders = Partial<Record<Side | 'neutral', SideOrders>>;
@@ -213,17 +218,19 @@ class SeasonContext {
 
     const defenderNation = s.regions[a.target].controller;
     // Attacking a neutral brings it into the war on the other side.
-    if (targetSide === 'neutral') {
-      const n = s.nations[defenderNation];
-      n.alignment = enemyOf(side);
-      if (n.major && n.mobilisation === 'peace') n.mobilisation = 'war';
-      if (defenderNation === 'ussr') s.flags.pact = false;
-      this.surprised.add(defenderNation);
-      this.report.events.push(`${n.name} is attacked and joins the ${enemyOf(side) === 'axis' ? 'Axis' : 'Allies'}.`);
-    }
+    if (targetSide === 'neutral') this.enterWar(defenderNation, enemyOf(side));
     const defSide = enemyOf(side);
     attackers.forEach((u) => this.acted.add(u.id));
     const attackerNation = attackers[0].nation;
+
+    if (a.major && this.world.battle) {
+      const request: BattleRequest = { side, nation: attackerNation, from: a.from, target: a.target, units: attackers.map((u) => u.id) };
+      const outcome = this.world.battle(this.world, s, request);
+      if (outcome) {
+        this.applyBattle(side, a, attackerNation, defenderNation, attackers, outcome);
+        return true;
+      }
+    }
 
     const attSupplied = suppliedRegions(s, map, side);
     const defSupplied = suppliedRegions(s, map, defSide);
@@ -281,6 +288,77 @@ class SeasonContext {
     }
     this.report.battles.push(report);
     return true;
+  }
+
+  /** A neutral that is attacked joins the other side, caught by surprise this season. */
+  private enterWar(nation: string, joins: Side): void {
+    const s = this.state;
+    const n = s.nations[nation];
+    if (!n || n.status !== 'active' || n.alignment !== 'neutral') return;
+    n.alignment = joins;
+    if (n.major && n.mobilisation === 'peace') n.mobilisation = 'war';
+    if (nation === 'ussr') s.flags.pact = false;
+    this.surprised.add(nation);
+    this.report.events.push(`${n.name} is attacked and joins the ${joins === 'axis' ? 'Axis' : 'Allies'}.`);
+  }
+
+  /** Puts the result of a zoom-in battle (played, computer-played or from a table) onto the map. */
+  private applyBattle(side: Side, a: Attack, attackerNation: string, defenderNation: string, attackers: Unit[], out: BattleOutcome): void {
+    const { rules, map } = this.world;
+    const s = this.state;
+    const defSide = enemyOf(side);
+    for (const n of out.invaded) this.enterWar(n, defSide);
+
+    // Strength: every army group that took part keeps its nation's share.
+    let attackerLosses = 0;
+    let defenderLosses = 0;
+    const fought = out.units.map((id) => unitById(s, id)).filter((u): u is Unit => !!u && isLand(u));
+    for (const u of fought) {
+      const keep = Math.max(0, Math.min(1, out.remaining[u.nation] ?? 1));
+      const lost = u.strength - Math.round(u.strength * keep);
+      u.strength -= lost;
+      if (sideOf(s, u.nation) === side) attackerLosses += lost;
+      else defenderLosses += lost;
+    }
+    for (const home of out.shipHome) {
+      for (const u of fought) if (u.nation === home.nation && u.strength > 0 && regionSide(s, home.to) === sideOf(s, u.nation)) u.location = home.to;
+    }
+    this.removeDead();
+
+    const report: BattleReport = {
+      attacker: attackerNation, defender: defenderNation, from: a.from, target: a.target, major: true,
+      attack: out.attack, defence: out.defence, band: out.band, captured: [], attackerLosses, defenderLosses, notes: [...out.notes], source: out.source,
+    };
+    if (isWin(out.band)) {
+      this.won.add(attackerNation);
+      this.losing.add(defenderNation);
+    } else {
+      this.losing.add(attackerNation);
+      this.won.add(defenderNation);
+    }
+    for (const c of out.captured) {
+      if (!(c.region in map.regions) || regionSide(s, c.region) === c.by) continue;
+      const home = map.regions[c.region].nation;
+      const taker = c.by === side ? attackerNation
+        : s.nations[home]?.status === 'active' && sideOf(s, home) === c.by ? home : defenderNation;
+      this.capture(c.region, taker, c.by, report);
+    }
+    if (regionSide(s, a.target) === side) for (const u of attackers) if (u.strength > 0) u.location = a.target;
+    for (const [n, w] of Object.entries(out.pocketWill)) {
+      if (!w || !s.nations[n]) continue;
+      report.notes.push(`${s.nations[n].name} divisions surrender in pockets`);
+      this.changeWill(n, -w);
+    }
+    const w = rules.combat.willLoss[out.band];
+    if (w.attacker) this.changeWill(attackerNation, -w.attacker);
+    if (w.defender) this.changeWill(defenderNation, -w.defender);
+    if (out.band === 'decisiveLoss') s.bans.push({ nation: attackerNation, region: a.target, untilTurn: s.turn + 1 });
+    for (const n of out.surrendered) {
+      if (s.nations[n]?.status !== 'active') continue;
+      s.nations[n].lastAttacker = attackerNation;
+      this.surrender(n);
+    }
+    this.report.battles.push(report);
   }
 
   /** Hand a region to the winner. Defenders fall back to a friendly neighbour or are destroyed. */
