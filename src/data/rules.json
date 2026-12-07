@@ -137,6 +137,9 @@
     "_portRange": "Ports and other supply cities hand out supply only this many hexes inland (sea supply is thin); the map edge and connected depots give the full range.",
     "_zoneBlocksOwnGround": "false: an enemy zone of control does not block supply on ground this side has captured (held, outside its home country): an advance's corridor stays open until the enemy takes the ground back.",
     "enemyGroundCost": 1,
+    "depotsLinkThroughOwnGround": true,
+    "linkedDepotRange": 3,
+    "_depotsLinkThroughOwnGround": "true: a depot (held city or supplied HQ) joined to the map edge by an unbroken band of your own ground works at any distance, like a rail line behind the front. The enemy must cut the band, not just retake one city.",
     "_enemyGroundCost": "Supply trace cost of one hex of enemy-held ground (normal ground costs 1)."
   },
   "movement": {

@@ -45,6 +45,8 @@ export interface Rules {
     portRange?: number; // supply cities (ports) hand out supply this many hexes inland
     zoneBlocksOwnGround?: boolean; // false: an enemy zone does not block supply on ground this side has captured
     enemyGroundCost?: number; // supply trace cost of one hex of enemy-held ground (default 2)
+    depotsLinkThroughOwnGround?: boolean; // true: a depot joined to the map edge by an unbroken band of this side's own ground works at any distance (lines of communication)
+    linkedDepotRange?: number; // how far a depot reached only through such a band hands supply on (default: the full range)
   };
   movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number; exploitZocBreakout?: boolean; moveZocBreakout?: boolean; zocBreakoutCost?: number };
   combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; reserveShift?: number; reserveRange?: number; maxPenaltyShift?: number; maxBonusShift?: number; known?: KnownRules };
