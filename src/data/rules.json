@@ -132,6 +132,10 @@
     "defenderOutOfSupplyShift": 1,
     "depotAfterTurns": 1,
     "surrenderAfterTurns": 3,
+    "zoneBlocksOwnGround": false,
+    "portRange": 3,
+    "_portRange": "Ports and other supply cities hand out supply only this many hexes inland (sea supply is thin); the map edge and connected depots give the full range.",
+    "_zoneBlocksOwnGround": "false: an enemy zone of control does not block supply on ground this side has captured (held, outside its home country): an advance's corridor stays open until the enemy takes the ground back.",
     "enemyGroundCost": 1,
     "_enemyGroundCost": "Supply trace cost of one hex of enemy-held ground (normal ground costs 1)."
   },

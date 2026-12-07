@@ -42,6 +42,8 @@ export interface Rules {
     defenderOutOfSupplyShift: number;
     depotAfterTurns?: number;
     surrenderAfterTurns?: number;
+    portRange?: number; // supply cities (ports) hand out supply this many hexes inland
+    zoneBlocksOwnGround?: boolean; // false: an enemy zone does not block supply on ground this side has captured
     enemyGroundCost?: number; // supply trace cost of one hex of enemy-held ground (default 2)
   };
   movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number; exploitZocBreakout?: boolean; moveZocBreakout?: boolean; zocBreakoutCost?: number };
