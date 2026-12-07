@@ -320,6 +320,10 @@ export interface Surrender {
   cities: string[]; // the country gives up when the Germans hold `need` of these
   need: number;
   vp: number; // points to Germany when it happens
+  notBefore?: number; // never before this turn (unless forced by a card)
+  // Or: the Germans hold all of `cities` and have held a Channel port (`ports`) for `turns` turns: the army is cut off
+  // from France (Belgium, 28 May 1940: three turns after the Germans reached the sea at Abbeville).
+  cutOff?: { cities: string[]; ports: string[]; turns: number };
 }
 
 export interface Unit {

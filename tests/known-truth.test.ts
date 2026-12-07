@@ -210,6 +210,24 @@ describe('known results: the Schwerpunkt counts in full', () => {
   });
 });
 
+describe('Belgium surrenders when cut off', () => {
+  it('gives up 3 turns after Germany takes a Channel port it still holds, never before turn 6', async () => {
+    const { endTurn } = await import('../src/engine/game');
+    const s = newGame(W, 3, undefined, undefined, KNOWN);
+    const ab = W.scenario.places.find((p) => p.name === 'Abbeville')!;
+    const key = `${ab.hex![0]},${ab.hex![1]}`;
+    s.owners[key] = 'german';
+    (s.captured ??= {})[key] = 3;
+    s.turn = 5;
+    endTurn(W, s);
+    expect(s.surrendered?.includes('be') ?? false).toBe(false); // turn 5-6 boundary: too early or not 3 turns yet
+    while (s.turn < 7) endTurn(W, s);
+    s.owners[key] = 'german';
+    endTurn(W, s);
+    expect(s.surrendered).toContain('be');
+  });
+});
+
 describe('Army Group C waits', () => {
   it('the Saar front (1st Army) may not move or attack before turn 12 in the campaign', () => {
     const s = newGame(W, 3, undefined, undefined, KNOWN);
