@@ -13,7 +13,7 @@ import { suppliedRegions } from './supply';
 import type { Rules } from './rules';
 import type { Scenario } from './scenario';
 import { applyEventOutcome, changeWill, conditionMet } from './events';
-import { cardsOnOffer, playCard, stepOccupation, type CardOffer } from './cards';
+import { cardsOnOffer, economySeasonStart, playCard, stepOccupation, type CardOffer } from './cards';
 import type {
   Alignment, Attack, BattleOutcome, BattleReport, BattleRequest, CampaignState, Move, SeasonReport, Side, SideOrders, StrategicMap, Unit,
 } from './types';
@@ -68,6 +68,7 @@ class SeasonContext {
     // Cards are dealt on the state the players saw when they wrote their orders, before this season's events.
     const offers = cardsOnOffer(this.state);
     this.fireEvents();
+    this.report.events.push(...economySeasonStart(this.world, this.state));
     for (const side of ['axis', 'allies'] as Side[]) this.setMobilisation(side, orders[side]?.mobilisation);
     this.playCards(offers, orders);
     this.collectIncome();

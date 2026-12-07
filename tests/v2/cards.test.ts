@@ -2,7 +2,8 @@
 // default, refusal), the three effect kinds, the computer's answers and the card preview.
 import { describe, expect, it } from 'vitest';
 import { planOrders } from '../../src/v2/ai';
-import { cardIncome, cardsOnOffer, economicCards, occupiedShare, planCards } from '../../src/v2/cards';
+import { cardIncome, cardsOnOffer, economicCards, economySeasonStart, occupiedShare, planCards } from '../../src/v2/cards';
+import { lifelines } from '../../src/v2/lifelines';
 import { incomeFor } from '../../src/v2/economy';
 import { hashRandom } from '../../src/v2/random';
 import { forecastIncome, previewCard } from '../../src/v2/forecast';
@@ -41,20 +42,21 @@ describe.skipIf(!world)('economic cards (E2)', () => {
 
   it('deals one card per power a season: the occupation first, then the army for the East', () => {
     const s = afterFrance(w);
+    s.economy!.played['guarantee-romania'] = [{ turn: 3, nation: 'germany', option: 'b' }];
     expect(offerIds(s)).toEqual(['plunder-or-harness']);
     const next = runSeason(w, s, {});
     expect(next.reports.at(-1)!.cards).toEqual([{ card: 'plunder-or-harness', nation: 'germany', option: 'b' }]);
     expect(offerIds(next)).toEqual(['stand-down-or-expand']);
     const later = runSeason(w, next, { axis: { cards: { 'stand-down-or-expand': 'b' } } });
     expect(later.reports.at(-1)!.cards![0].option).toBe('b');
-    expect(offerIds(later)).toEqual([]);
+    expect(offerIds(later)).toEqual(['deliveries-to-stalin']);
   });
 
   it('closes the East card once its window passes or the Soviet Union is at war', () => {
-    const s = afterFrance(w, 8);
+    const s = afterFrance(w, 9);
     s.economy!.played['plunder-or-harness'] = [{ turn: 4, nation: 'germany', option: 'a' }];
     expect(offerIds(s)).toEqual([]);
-    const t = afterFrance(w, 6);
+    const t = afterFrance(w, 7);
     t.economy!.played['plunder-or-harness'] = [{ turn: 4, nation: 'germany', option: 'a' }];
     expect(offerIds(t)).toEqual(['stand-down-or-expand']);
     t.nations.ussr.alignment = 'allies';
@@ -63,6 +65,7 @@ describe.skipIf(!world)('economic cards (E2)', () => {
 
   it('plunder pays more now and runs down; harness pays less and grows', () => {
     const base = afterFrance(w);
+    base.economy!.played['guarantee-romania'] = [{ turn: 3, nation: 'germany', option: 'b' }];
     const before = incomeFor(base, w.map, w.rules, w.scenario, 'germany');
     const plunder = runSeason(w, base, { axis: { cards: { 'plunder-or-harness': 'a' } } });
     const harness = runSeason(w, base, { axis: { cards: { 'plunder-or-harness': 'b' } } });
@@ -85,6 +88,8 @@ describe.skipIf(!world)('economic cards (E2)', () => {
   it('standing down sends four infantry points home for 2 IP a season over four seasons', () => {
     const s = afterFrance(w, 5);
     s.economy!.played['plunder-or-harness'] = [{ turn: 4, nation: 'germany', option: 'b' }];
+    s.economy!.played['guarantee-romania'] = [{ turn: 3, nation: 'germany', option: 'b' }];
+    s.flags.pact = false; // no Soviet trade card this winter, to count this card alone
     const before = forecastIncome(w, s, 'germany').total;
     const preview = previewCard(w, s, 'stand-down-or-expand');
     expect(preview.find((p) => p.option === 'a')!.income).toEqual({ germany: 2 });
@@ -106,6 +111,7 @@ describe.skipIf(!world)('economic cards (E2)', () => {
   it('expanding sends two armies next season and two panzer strength points the season after, to the East', () => {
     const s = afterFrance(w, 5);
     s.economy!.played['plunder-or-harness'] = [{ turn: 4, nation: 'germany', option: 'b' }];
+    s.economy!.played['guarantee-romania'] = [{ turn: 3, nation: 'germany', option: 'b' }];
     const east = ['warsaw', 'east_prussia', 'south_poland', 'west_poland'];
     const strength = (st: CampaignState, kind: string) => st.units.filter((u) => u.nation === 'germany' && u.kind === kind).reduce((t, u) => t + u.full, 0);
     const t = runSeason(w, s, { axis: { cards: { 'stand-down-or-expand': 'b' } } });
@@ -118,6 +124,7 @@ describe.skipIf(!world)('economic cards (E2)', () => {
 
   it('refuses a card that was not dealt, and the wrong side answering', () => {
     const s = afterFrance(w);
+    s.economy!.played['guarantee-romania'] = [{ turn: 3, nation: 'germany', option: 'b' }];
     const t = runSeason(w, s, { axis: { cards: { 'stand-down-or-expand': 'a' } }, allies: { cards: { 'plunder-or-harness': 'a' } } });
     expect(t.reports.at(-1)!.rejected.filter((r) => r.startsWith('card '))).toHaveLength(2);
     expect(t.reports.at(-1)!.cards).toEqual([{ card: 'plunder-or-harness', nation: 'germany', option: 'b' }]);
@@ -125,11 +132,99 @@ describe.skipIf(!world)('economic cards (E2)', () => {
 
   it('the computer answers its own cards, from the seed, and plays both options across campaigns', () => {
     const s = afterFrance(w);
+    s.economy!.played['guarantee-romania'] = [{ turn: 3, nation: 'germany', option: 'b' }];
     expect(Object.keys(planCards(w, s, 'allies'))).toEqual([]);
     expect(Object.keys(planOrders(w, s, 'axis').cards ?? {})).toEqual(['plunder-or-harness']);
     const picks = new Set<string>();
     for (let seed = 1; seed <= 40; seed++) picks.add(planCards(w, { ...s, seed }, 'axis')['plunder-or-harness']);
     expect([...picks].sort()).toEqual(['a', 'b']);
+  });
+
+  it('deals Deliveries to Stalin each winter of the pact', () => {
+    const s = initialState(w.map, w.scenario, w.rules, 1);
+    s.turn = 2;
+    expect(offerIds(s)).toEqual(['deliveries-to-stalin']);
+    s.turn = 3;
+    expect(offerIds(s)).toEqual([]);
+    s.turn = 6;
+    expect(offerIds(s)).toContain('deliveries-to-stalin');
+    s.nations.ussr.alignment = 'allies';
+    expect(offerIds(s)).not.toContain('deliveries-to-stalin');
+  });
+
+  it('delivering pays Germany 1 IP net and the Soviet Union 1 IP a season, until the year ends or war comes', () => {
+    const s = initialState(w.map, w.scenario, w.rules, 1);
+    s.turn = 2;
+    const g = forecastIncome(w, s, 'germany').total;
+    const u = forecastIncome(w, s, 'ussr').total;
+    expect(previewCard(w, s, 'deliveries-to-stalin').find((p) => p.option === 'a')!.income).toEqual({ germany: 1, ussr: 1 });
+    const t = runSeason(w, s, { axis: { cards: { 'deliveries-to-stalin': 'a' } } });
+    expect(t.reports.at(-1)!.income.germany).toBe(g + 1);
+    expect(t.reports.at(-1)!.income.ussr).toBe(u + 1);
+    expect(cardIncome(t, 'ussr')).toBe(1);
+    t.nations.ussr.alignment = 'allies';
+    expect(cardIncome(t, 'ussr')).toBe(0);
+    expect(cardIncome(t, 'germany')).toBe(0);
+  });
+
+  it('holding back risks a suspension: no trade, 3 IP a season lost and no Soviet oil until the year is out', () => {
+    let suspended: CampaignState | null = null;
+    for (let seed = 1; seed <= 30 && !suspended; seed++) {
+      const s = initialState(w.map, w.scenario, w.rules, seed);
+      s.turn = 2;
+      const t = runSeason(w, s, { axis: { cards: { 'deliveries-to-stalin': 'b' } } });
+      expect(cardIncome(t, 'germany')).toBe(3);
+      for (let turn = 3; turn <= 5 && !suspended; turn++) {
+        const x = structuredClone(t);
+        x.turn = turn;
+        const notes = economySeasonStart(w, x);
+        if (notes.length) suspended = x;
+      }
+    }
+    expect(suspended).not.toBeNull();
+    const x = suspended!;
+    expect(x.nations.germany.tradeWith).not.toContain('ussr');
+    expect(cardIncome(x, 'germany')).toBe(-3);
+    const soviet = lifelines(x, w.map, w.rules, w.scenario).find((l) => l.id === 'soviet_trade')!;
+    expect(soviet.state).toBe('cut');
+    expect(soviet.why).toMatch(/suspended/);
+    x.turn = 6;
+    economySeasonStart(w, x);
+    expect(x.nations.germany.tradeWith).toContain('ussr');
+  });
+
+  it('guaranteeing Romania brings it into the Axis, German troops stiffening its army; Hungary still joins later', () => {
+    const s = initialState(w.map, w.scenario, w.rules, 1);
+    s.turn = 4;
+    expect(offerIds(s)).toEqual(['guarantee-romania']);
+    const romanian = (st: CampaignState) => st.units.filter((u) => u.nation === 'romania').reduce((t, u) => t + u.full, 0);
+    const t = runSeason(w, s, { axis: { cards: { 'guarantee-romania': 'a' } } });
+    expect(t.nations.romania.alignment).toBe('axis');
+    expect(romanian(t)).toBe(romanian(s) + 2);
+    expect(cardIncome(t, 'germany')).toBe(-1);
+    const after = afterFrance(w, 5);
+    after.nations.romania.alignment = 'axis';
+    after.economy!.played['guarantee-romania'] = [{ turn: 4, nation: 'germany', option: 'a' }];
+    const u = runSeason(w, after, {});
+    expect(u.nations.hungary.alignment).toBe('axis');
+  });
+
+  it('staying out lets the Soviet Union take Romania in some campaigns, the season after', () => {
+    let taken = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = initialState(w.map, w.scenario, w.rules, seed);
+      s.turn = 4;
+      const t = runSeason(w, s, { axis: { cards: { 'guarantee-romania': 'b' } } });
+      expect(t.regions.romania.controller).toBe('romania');
+      const x = structuredClone(t);
+      economySeasonStart(w, x);
+      if (x.regions.romania.controller === 'ussr') {
+        taken += 1;
+        expect(x.nations.romania.status).toBe('conquered');
+      }
+    }
+    expect(taken).toBeGreaterThan(5);
+    expect(taken).toBeLessThan(25);
   });
 
   it('rolls the computer\'s dice between 0 and 1, evenly', () => {

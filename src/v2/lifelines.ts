@@ -4,6 +4,7 @@
 // economy's own rules say the resource reaches the nation (economy.ts resourceAccess, the shipping track).
 import lifelinesJson from './data/lifelines.json';
 import { seasonOf } from './calendar';
+import { suspendedAgreement } from './cards';
 import { canReach, resourceAccess } from './economy';
 import { isSeaZone, landNeighbours } from './map';
 import type { Rules } from './rules';
@@ -133,7 +134,9 @@ function statusOf(c: Ctx, def: LifelineDef): LifelineStatus {
     const holder = c.state.regions[def.source].controller;
     if (!flows) {
       cutAt = def.source;
-      why = `${nameOf(c, def.source)} is held by ${nationName(c, holder)}, who no longer trades with ${nationName(c, nation)}`;
+      why = suspendedAgreement(c.state, nation, holder)
+        ? `${nationName(c, holder)} has suspended its deliveries: ${nationName(c, nation)} fell behind on its side of the trade`
+        : `${nameOf(c, def.source)} is held by ${nationName(c, holder)}, who no longer trades with ${nationName(c, nation)}`;
     } else if (sideOf(c.state, holder) === side) {
       why = holder === nation ? `${nationName(c, nation)} holds ${nameOf(c, def.source)} itself` : `${nameOf(c, def.source)} is held by its ally ${nationName(c, holder)}`;
     } else {
