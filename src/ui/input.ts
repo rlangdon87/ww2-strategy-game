@@ -23,7 +23,7 @@ import { attackWarning, whyCantAttack } from './map';
 import { ScoreRow, townName, cardHeld, cardOpen, endCheckItems, render, renderStatus, scoreDiff, scoreRows } from './panels';
 import { buildReplay, buildSince, exposedUnits, forMe, isHeld, noteAvoided, rollCall, snapSince, threatsTo } from './clarity';
 import { drawFocus } from './focus';
-import { play, setMuted, setVolume, isMuted } from './sfx';
+import { isMuted, moveCue, orderCue, play, setMuted, setVolume } from './sfx';
 export function startApp(root: HTMLElement): void {
   const saved = load();
   const ui: UI = {
@@ -665,7 +665,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'play': {
       const id = el.closest('[data-ini]')!.getAttribute('data-ini')!;
       const ini = world.rules.initiatives.find((i) => i.id === id)!;
-      if (ini.target === 'none') { pushUndo(ui, cloneState(game), ini.name); const r = playInitiative(world, game, id); ui.notice = r.text; if (r.ok) { play('order'); ui.orderPin = null; } }
+      if (ini.target === 'none') { pushUndo(ui, cloneState(game), ini.name); const r = playInitiative(world, game, id); ui.notice = r.text; if (r.ok) { play(orderCue(`${ini.id} ${ini.name}`)); ui.orderPin = null; } else play('denied'); }
       else { ui.targeting = id; ui.orderPin = id; resetSelection(ui); }
       break;
     }
@@ -789,7 +789,7 @@ export function clickHex(ui: UI, hex: Hex) {
       ui.notice += who.length ? ` ${who.length} of your units can reach an attack there this turn: ${who.slice(0, 4).join(', ')}${who.length > 4 ? '…' : ''}.`
         : ' Warning: none of your units can reach an attack there this turn (rivers, forests or distance). Undo if you meant somewhere else.';
     }
-    if (r.ok) { ui.targeting = null; ui.orderPin = null; play('order'); }
+    if (r.ok) { ui.targeting = null; ui.orderPin = null; play(orderCue(`${ini.id} ${ini.name}`)); } else play('denied');
     return;
   }
   if (game.phase === 'command') {
@@ -828,11 +828,13 @@ export function clickHex(ui: UI, hex: Hex) {
   const sel = ui.selected ? game.units.find((u) => u.id === ui.selected) : undefined;
   if (clicked && clicked.side === game.side) {
     ui.selected = clicked.id === ui.selected ? null : clicked.id;
+    if (ui.selected) play('select');
   } else if (sel && !clicked) {
     const before = cloneState(game);
     const seenBefore = visibleIds(ui).size;
     const cut = cutByMove(world, game, sel.id, hex);
     if (moveUnit(world, game, sel.id, hex)) {
+      play(moveCue(world, sel.type));
       pushUndo(ui, before, `the move of ${sel.name}`);
       const moved = game.units.find((u) => u.id === sel.id)!;
       if (moved.movesLeft === 0) ui.selected = null;
@@ -844,6 +846,7 @@ export function clickHex(ui: UI, hex: Hex) {
       if (cut.length) ui.notice = `${ui.notice ? `${ui.notice} ` : ''}Careful: this move cut supply to ${cut.join(', ')}. Undo if you didn't mean it.`;
     } else if (sel.movesLeft > 0) {
       ui.notice = `${sel.name} can't reach that hex this turn. Gold hexes show where it can go.`;
+      play('denied');
     }
   } else {
     ui.selected = null;

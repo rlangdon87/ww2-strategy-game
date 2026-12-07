@@ -28,7 +28,7 @@ import { renderOrdersHand } from './orders';
 import { renderPlanner, renderResult } from './combat-ui';
 import { drawFocus } from './focus';
 import { firstUseTurn, ic } from './glyphs';
-import { getVolume, isMuted, play } from './sfx';
+import { cueFrame, getVolume, isMuted } from './sfx';
 export { townName };
 import { mouse, placeStatus } from './input';
 import { INTENT } from '../engine/arrows';
@@ -83,6 +83,7 @@ export function render(ui: UI) {
   if (wrapBefore && !ui.scroll) ui.scroll = { left: wrapBefore.scrollLeft, top: wrapBefore.scrollTop };
   if (!ui.world || !ui.game) {
     ui.root.innerHTML = renderStart(ui, false);
+    cueFrame(null, null, null, true, false);
     return;
   }
   const { world, game } = ui;
@@ -136,6 +137,7 @@ export function render(ui: UI) {
   placeUnitCard(ui);
   animateTug(ui.root);
   drawFocus(ui);
+  cueFrame(world, game, viewer(game), ui.overlay === 'start' || ui.overlay === 'plan', !!game.ai);
   if (ui.unitCard) wrap.addEventListener('scroll', () => placeUnitCard(ui), { passive: true });
   renderStatus(ui);
 }
@@ -228,7 +230,6 @@ export function renderTopBar(ui: UI): string {
   }).join('');
   const idx = PHASES.findIndex((p) => p.id === game.phase);
   const tug = noteTug(world, game);
-  if (tug.flipped) play('bell');
   return `<header class="topbar">
     <h1>${world.scenario.name}</h1>
     <div class="track">${track}<span class="muted">· turn ${game.turn} of ${turns}</span></div>
