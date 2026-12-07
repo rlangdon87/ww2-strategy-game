@@ -11,7 +11,7 @@ import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
 import { unitMaxMoves } from '../engine/movement';
 import { cutByMove, cutOffReason, depotHexes, supplyPath, suppliedHexes } from '../engine/supply';
 import type { GameState, Intent, Initiative, Objective, Place, Side, Unit } from '../engine/types';
-import { cardDef, planOf, resolveCard } from '../engine/plans';
+import { cardDef, keptOut, planOf, resolveCard } from '../engine/plans';
 import {
   type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
 } from '../engine/world';
@@ -1215,7 +1215,10 @@ export function clickHex(ui: UI, hex: Hex) {
       } else if (warn) ui.notice = warn;
       if (cut.length) ui.notice = `${ui.notice ? `${ui.notice} ` : ''}Careful: this move cut supply to ${cut.join(', ')}. Undo if you didn't mean it.`;
     } else if (sel.movesLeft > 0) {
-      ui.notice = `${sel.name} can't reach that hex this turn. Gold hexes show where it can go.`;
+      // Engine PR 127: some ground is closed to a side for a few turns (the French stay south of the Meuse at first).
+      const shut = keptOut(world, game, sel, hex);
+      ui.notice = shut ? `${sel.name} can't enter that ground before turn ${shut.to + 1}. Gold hexes show where it can go.`
+        : `${sel.name} can't reach that hex this turn. Gold hexes show where it can go.`;
       play('denied');
     }
   } else {

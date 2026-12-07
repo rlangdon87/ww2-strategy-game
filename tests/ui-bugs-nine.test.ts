@@ -57,3 +57,20 @@ describe('the Attack bar', () => {
     expect(combatTip(world, game, u, new Set([foe.id]))).toMatch(/^can't attack/);
   });
 });
+
+describe('cut-off limits on the map (engine PR 129)', () => {
+  it('count air supply for cut-off armour, and not for infantry', async () => {
+    const { unitBadges } = await import('../src/ui/map');
+    const { cutOffLimits } = await import('../src/engine/game');
+    const game = fresh();
+    const tank = game.units.find((u) => u.onMap && u.side === 'german' && world.rules.unitTypes[u.type].exploits)!;
+    const foot = game.units.find((u) => u.onMap && u.side === 'german' && !world.rules.unitTypes[u.type].exploits && !world.rules.unitTypes[u.type].hq)!;
+    for (const u of [tank, foot]) { u.inSupply = false; u.turnsCutOff = 1; }
+    const say = (u: typeof tank) => unitBadges(world, game, u).map((b) => b.text).join(' ');
+    const lim = cutOffLimits(world, tank);
+    expect(say(tank)).toContain(`loses a step in ${Math.max(1, lim.stepLossAt - 1)} turn`);
+    if (lim.air) expect(say(tank)).toMatch(/air supply: \d turns? longer/);
+    expect(say(foot)).not.toMatch(/air supply/);
+    expect(say(foot)).toContain(`loses a step in ${Math.max(1, cutOffLimits(world, foot).stepLossAt - 1)} turn`);
+  });
+});

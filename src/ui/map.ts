@@ -2,7 +2,7 @@ import { HELD_AT_SUPPLY } from '../engine/arrows';
 import { frontOn, renderFrontLayer } from './front';
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import {
-  advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
+  advanceAfterCombat, attack, availableInitiatives, cutOffLimits, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
   controlAt, orderCost, playInitiative, pontoonEdges, reachableHexes, score, stepPoints, visibleEnemies,
 } from '../engine/game';
 import { type Hex, distance, hexKey, neighbors, sameHex } from '../engine/hex';
@@ -477,9 +477,10 @@ export function earlyOpen(world: World, game: GameState, p: Place): boolean {
 export function unitBadges(world: World, game: GameState, u: Unit) {
   const out: { color: string; text: string }[] = [];
   if (!u.inSupply) {
-    const r = world.rules.supply;
-    const step = Math.max(1, r.turnsCutOffBeforeStepLoss - u.turnsCutOff), give = (r.surrenderAfterTurns ?? 99) - u.turnsCutOff;
-    out.push({ ...BADGES.supply, text: `${BADGES.supply.text} Cut off ${u.turnsCutOff} turn${u.turnsCutOff === 1 ? '' : 's'} so far: loses a step in ${step} turn${step > 1 ? 's' : ''}${give < 9 ? `, surrenders in ${Math.max(1, give)}` : ''} unless relieved.` });
+    // Engine PR 129: cut-off armour can hold out longer on air supply, so the limits come per unit.
+    const lim = cutOffLimits(world, u);
+    const step = Math.max(1, lim.stepLossAt - u.turnsCutOff), give = lim.surrenderAt - u.turnsCutOff;
+    out.push({ ...BADGES.supply, text: `${BADGES.supply.text} Cut off ${u.turnsCutOff} turn${u.turnsCutOff === 1 ? '' : 's'} so far: loses a step in ${step} turn${step > 1 ? 's' : ''}${give < 9 ? `, surrenders in ${Math.max(1, give)}` : ''} unless relieved${lim.air ? ` (air supply: ${lim.air} turn${lim.air > 1 ? 's' : ''} longer)` : ''}.` });
   }
   if (lonely(world, game, u)) out.push(BADGES.exposed);
   const d = danger(world, game, u);
