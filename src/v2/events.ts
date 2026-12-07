@@ -28,7 +28,7 @@ export function changeWill(s: CampaignState, id: string, delta: number): void {
 }
 
 /** Carries out an event: nations join a side or mobilise, will moves, flags are set, regions change hands. */
-export function applyEventOutcome(s: CampaignState, map: StrategicMap, then: CampaignEvent['then']): void {
+export function applyEventOutcome(s: CampaignState, map: StrategicMap, then: CampaignEvent['then'], why?: string): void {
   for (const [n, side] of Object.entries(then.join ?? {})) if (s.nations[n].status === 'active') s.nations[n].alignment = side;
   for (const [n, m] of Object.entries(then.mobilise ?? {})) {
     if (m === 'total' && s.nations[n].mobilisation !== 'total') s.nations[n].totalSince = s.turn;
@@ -36,6 +36,13 @@ export function applyEventOutcome(s: CampaignState, map: StrategicMap, then: Cam
   }
   for (const [n, d] of Object.entries(then.will ?? {})) changeWill(s, n, d);
   Object.assign(s.flags, then.flags ?? {});
+  // Lean nudges (the politics layer): only while the neutral is still neutral, within its track.
+  for (const [n, d] of Object.entries(then.lean ?? {})) {
+    const p = s.politics;
+    if (!p || s.nations[n]?.alignment !== 'neutral' || !(n in p.lean)) continue;
+    p.lean[n] = Math.max(-3, Math.min(3, p.lean[n] + d));
+    if (why) p.why[n] = why;
+  }
   for (const [r, n] of Object.entries(then.control ?? {})) {
     const old = s.regions[r].controller;
     s.regions[r].controller = n;

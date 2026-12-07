@@ -4,6 +4,7 @@ import type { Alignment, CampaignState, Mobilisation, NationState, StrategicMap,
 import type { Rules } from './rules';
 import type { Scenario } from './scenario';
 import { drawLendLease } from './cards';
+import { initialPolitics } from './politics';
 
 export interface Campaign {
   map: StrategicMap;
@@ -67,6 +68,7 @@ export function initialState(map: StrategicMap, scenario: Scenario, rules: Rules
     if (strength > 0) add(def.nation, 'infantry', strength, id);
   }
 
+  const politics = initialPolitics(scenario);
   return {
     version: 1,
     turn: 1,
@@ -86,5 +88,6 @@ export function initialState(map: StrategicMap, scenario: Scenario, rules: Rules
       played: {}, income: [], occupation: {},
       ...(rules.gold ? { gold: { ...rules.gold.reserve }, lendLeaseTurn: drawLendLease(rules, seed) } : {}),
     },
+    ...(politics ? { politics } : {}),
   };
 }

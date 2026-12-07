@@ -27,6 +27,7 @@ export interface Rec {
   score: number; result: 'G' | 'D' | 'A';
   hqReachT1: boolean; // after the first Allied turn, an Allied HQ sits where a German combat unit can reach it next move
   hqLost: number[]; // turns on which an Allied HQ was destroyed
+  gHqLost: number[]; // turns on which a German HQ was lost (destroyed or cut off)
   hqReachTurns: number; alliedTurns: number; // Allied turns that ended with an HQ in German reach, of all Allied turns
   recon: PerSide<{ flown: number; found: number }>;
   attacks: PerSide<number>; mainAttacks: PerSide<number>; soaks: PerSide<number>; probes: PerSide<number>;
@@ -85,7 +86,7 @@ function play1(job: Job): Rec {
   if (job.cmdA) commanders.allied = job.cmdA;
   const s = newGame(w, job.seed * 7919 + 13, undefined, { german: job.g, allied: job.a }, { combat: job.combat, ...(job.cmdG || job.cmdA ? { commanders } : {}) });
   const rec: Rec = {
-    label: job.label, scn: job.scn, seed: job.seed, g: job.g, a: job.a, score: 0, result: 'D', hqReachT1: false, hqLost: [], hqReachTurns: 0, alliedTurns: 0,
+    label: job.label, scn: job.scn, seed: job.seed, g: job.g, a: job.a, score: 0, result: 'D', hqReachT1: false, hqLost: [], gHqLost: [], hqReachTurns: 0, alliedTurns: 0,
     recon: blankSide(() => ({ flown: 0, found: 0 })), attacks: blankSide(() => 0), mainAttacks: blankSide(() => 0), soaks: blankSide(() => 0), probes: blankSide(() => 0),
     stepsLost: blankSide(() => 0), exposedHits: 0, exposedChances: 0, exposedTaken: 0,
     pursuit: blankSide(() => ({ offered: 0, taken: 0 })), reserves: blankSide(() => ({ joined: 0, joinedMain: 0, joinedSoak: 0 })),
@@ -118,6 +119,7 @@ function play1(job: Job): Rec {
     const coast = ['Abbeville', 'Boulogne', 'Calais', 'Dunkirk'];
     const front: PerSide<number[]> = { german: [], allied: [] };
     let alliedTurns = 0, guard = 0;
+    const gHqGone = new Set(s.units.filter((u) => u.side === 'german' && w.rules.unitTypes[u.type].hq && (!u.onMap || u.steps <= 0)).map((u) => u.id));
     while (!s.gameOver && guard++ < 200) {
       const side = s.side, turn = s.turn;
       const chance = side === 'allied' && exposedChance(w, s);
@@ -141,6 +143,7 @@ function play1(job: Job): Rec {
         if (r) rec.hqReachTurns++;
       }
       front[side].push(frontDistance(w, s, side));
+      for (const u of s.units) if (u.side === 'german' && w.rules.unitTypes[u.type].hq && (!u.onMap || u.steps <= 0) && !gHqGone.has(u.id)) { gHqGone.add(u.id); rec.gHqLost.push(turn); }
       if (side === 'german') {
         for (const p of w.scenario.places) if (p.owner === 'allied' && rec.taken[p.name] === undefined && s.owners[hexKey(p.hex!)] === 'german') rec.taken[p.name] = turn;
         for (const name of coast) {

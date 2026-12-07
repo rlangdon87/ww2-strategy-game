@@ -4,6 +4,7 @@ import { seasonOf } from './calendar';
 import { landNeighbours } from './map';
 import { heldRegions, isLand, isNaval, regionSide, sideOf, unitById } from './state';
 import { suppliedRegions } from './supply';
+import { leanIncome } from './politics';
 import { cardIncome, importsPaid, occupiedShare, regionIndustry, relocatedIndustry } from './cards';
 import type { Rules } from './rules';
 import type { Scenario } from './scenario';
@@ -96,6 +97,8 @@ export interface IncomeBreakdown {
   tribute: number;
   /** Economic cards in force (negative for a cost). */
   cards: number;
+  /** Favours from neutrals leaning this power's way (the politics layer). */
+  neutrals: number;
   total: number;
 }
 
@@ -133,10 +136,11 @@ export function incomeFor(state: CampaignState, map: StrategicMap, rules: Rules,
     tribute += Math.round(kept * rules.tributeShare * share);
   }
 
+  const neutrals = leanIncome(state, scenario, nationId);
   // Card costs can take income down to nothing, never below.
-  const before = base + imports + tribute;
+  const before = base + imports + tribute + neutrals;
   const cards = Math.max(cardIncome(state, nationId), -before);
-  return { homeIndustry, occupiedIndustry, share, base, ironPenalty, imports, tribute, cards, total: before + cards };
+  return { homeIndustry, occupiedIndustry, share, base, ironPenalty, imports, tribute, cards, neutrals, total: before + cards };
 }
 
 /** The share of industry a power's mobilisation turns into IP this season: total war pays only part of its gain in
