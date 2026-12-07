@@ -12,7 +12,7 @@ import { type Hex, distance, hexKey, neighbors } from './hex';
 import { availableInitiatives, initiativeTargets, orderCost, playInitiative, pontoonEdges, riverEdgesOf } from './initiatives';
 import { reachableHexes, unitMaxMoves } from './movement';
 import { streamSeed } from './rng';
-import { suppliedHexes } from './supply';
+import { suppliedHexes, supplyRoutes } from './supply';
 import type { CombatResult, GameState, Place, ScriptStep, ScriptTarget, Side, Unit } from './types';
 import { canPrepare, canRegainStep, canStandFast, delayedAttacker, hasFirePlan, hasTrait, markPreparing, preparedBy, traitsKnown, tr, wears } from './tactics';
 import { type World, enemyOf, hasEffect, liveUnits, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
@@ -105,6 +105,11 @@ export const AI_TUNING = {
   reconTouchingWeight: 0.15, // how much a unit touching ours looks like a hidden reserve (one can't be set touching)
   hqAlone: 2, // value taken off a headquarters hex with no friendly combat unit within 2 hexes (never parked alone)
   hqFollow: 2, // how hard German headquarters keep within 3 hexes of the nearest panzers (they are mobile depots)
+  corridorValue: 4, // round 14: a German foot unit standing on a hex of a panzer corps' supply route that an enemy stands beside
+  reliefRelax: 1, // round 14: German attacks on a unit next to a cut-off German unit need this many fewer good results (break the ring)
+  reliefValue: 1.5, // ...and are worth this much more; supplied German units within reliefRange make for cut-off friends
+  reliefRange: 5,
+  corridorPull: 1.5, // ...and how hard foot units within a few hexes make for such a hex (the shoulders of the breach)
   hqOwnLine: 3, // round 13: value taken off a headquarters hex that supply reaches only through a headquarters (its own line is thin)
   hqBreakOut: 1.5, // round 13: a cut-off headquarters heads for the nearest hex its own line reaches, this much per hex
   pocketBreakOut: 1.5, // round 13: a cut-off German unit heads for the nearest supplied hex, this much per hex (it surrenders after 3 turns)
@@ -1167,6 +1172,21 @@ function ownSupplyLine(world: World, state: GameState, side: Side): Set<string> 
   if (LINE && LINE.from.side === side) return (LINE.set ??= suppliedHexes(world, LINE.from, side));
   return suppliedHexes(world, lineSnapshot(world, state), side);
 }
+// Round 14 (corridor guard): hexes on the supply routes of the German side's panzer and motorised corps that a seen
+// enemy unit stands beside (the unit's own hex left out): where the Allies would cut the spearhead off.
+function corridorThin(world: World, state: GameState, seen: Unit[]): Hex[] {
+  const routes = supplyRoutes(world, state, 'german');
+  const out = new Map<string, Hex>();
+  for (const u of liveUnits(state, 'german')) {
+    const type = world.rules.unitTypes[u.type];
+    if (!type.exploits || type.hq || !u.inSupply) continue;
+    for (const h of routes.pathFrom(u.hex)) {
+      if (h[0] === u.hex[0] && h[1] === u.hex[1]) continue;
+      if (seen.some((e) => distance(e.hex, h) === 1)) out.set(hexKey(h), h);
+    }
+  }
+  return [...out.values()];
+}
 // Distance (in hexes, terrain ignored) from every hex of the map to the nearest hex of a set: a breadth-first sweep.
 function ringsFrom(world: World, set: Set<string>): Map<string, number> {
   const out = new Map<string, number>();
@@ -1268,6 +1288,13 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
   const rest = armourNow.filter((x) => !lead.includes(x));
   let ownLine: Set<string> | undefined, ownLineHexes: Hex[] | undefined;
   const lineOf = () => (ownLine ??= ownSupplyLine(world, state, side));
+  // Round 14 (corridor guard): the spearhead lives on a thin road back. Hexes of a German panzer or motorised corps'
+  // supply route that a seen enemy stands beside are where the Allies cut it (an empty hex in their zone, or one they
+  // walk into); German foot troops take them and hold the shoulders. Worked out once a phase.
+  let thin: Hex[] | undefined;
+  const thinHexes = () => (thin ??= side === 'german' && AI_TUNING.corridorValue ? corridorThin(world, state, seen) : []);
+  const onCorridor = (h: Hex) => thinHexes().some((x) => x[0] === h[0] && x[1] === h[1]);
+  const cutFriends = side === 'german' ? liveUnits(state, side).filter((x) => !x.inSupply && !world.rules.unitTypes[x.type].hq && world.rules.unitTypes[x.type].movement > 0) : [];
   // Hexes away from supply, for units that are cut off (worked out once, only if one is).
   let toSupply: Map<string, number> | undefined;
   const awayFromSupply = (h: Hex) => (toSupply ??= ringsFrom(world, supplied)).get(hexKey(h)) ?? 99;
@@ -1332,6 +1359,21 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
       if (!supplied.has(key)) v -= 6 * knobs.supplyRisk; // never walk into a pocket on purpose (a bold commander risks it)
       // Round 13: cut off, a German unit makes for the way out before it has to surrender (none did in 1940).
       if (side === 'german' && !u.inSupply && !type.hq && AI_TUNING.pocketBreakOut) v -= Math.min(8, awayFromSupply(hex)) * AI_TUNING.pocketBreakOut;
+      // Round 14: supplied German combat units nearby make for cut-off friends, to open the way back (the paras at
+      // Rotterdam, a panzer corps pocketed on the coast). The longer a friend has been cut off, the harder they go.
+      if (side === 'german' && AI_TUNING.reliefValue && !type.hq && type.attackPerStep > 0 && u.inSupply && cutFriends.length) {
+        const f = cutFriends.reduce((b, x) => (distance(x.hex, hex) < distance(b.hex, hex) ? x : b));
+        const d = distance(f.hex, hex);
+        if (d <= AI_TUNING.reliefRange) v += (AI_TUNING.reliefValue * (1 + f.turnsCutOff)) / (1 + d);
+      }
+      if (side === 'german' && !type.exploits && !type.hq && type.movement > 0 && type.attackPerStep > 0 && u.inSupply && thinHexes().length) {
+        if (onCorridor(hex)) v += AI_TUNING.corridorValue;
+        else {
+          const open = thinHexes().filter((x) => !unitAt(state, x));
+          const d = open.length ? nearestHex(hex, open) : 99;
+          if (d <= 4) v += AI_TUNING.corridorPull / (1 + d);
+        }
+      }
       v += t.defenseShift * 0.8 * style.caution;
       if (type.hq) {
         // Headquarters stay a few hexes behind the front, inside supply.
@@ -1524,6 +1566,8 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
   for (let guard = 0; guard < 40; guard++) {
     const seen = seenEnemyUnits(world, state);
     const known = enemyPicture(world, state);
+    // Round 14: our own units cut off from supply. Germany fights to break the ring around them.
+    const pocketed = side === 'german' && AI_TUNING.reliefRelax ? liveUnits(state, side).filter((u) => !u.inSupply && world.rules.unitTypes[u.type].movement > 0) : [];
     let best: { defender: Unit; attackers: Unit[]; value: number } | null = null;
     for (const e of seen) {
       // Until the attack a Counterattack or Schwerpunkt was bought for has gone in, its units are kept for it.
@@ -1548,6 +1592,8 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
       const onAim = aims.some((h) => hexKey(h) === hexKey(e.hex));
       // Round 13: a deliberate counterattack to take back one of our own cities.
       const retake = lostCity(world, state, side, e.hex) ? AI_TUNING.retakeRelax : 0;
+      const ring = pocketed.some((f) => distance(f.hex, e.hex) === 1);
+      const relief = ring ? AI_TUNING.reliefRelax : 0;
       const inFocus = !!focus && distance(focus, e.hex) <= 1;
       for (const g of groups) {
         const p = previewCombat(world, g, e, state, { viewer: side });
@@ -1560,7 +1606,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         if (g.some((a) => tired(world, a)) && good < 4 && !exposed) continue;
         // A rushed attack (command delay) needs one more good result: better to wait a turn and prepare it.
         const rushed = e.inSupply && !!delayedAttacker(world, g) ? AI_TUNING.commandDelayExtra : 0;
-        if (good < minSuccess - (exposed ? exposedRelax : 0) + pricey + rushed - (onAim ? AI_TUNING.aimOddsRelax : 0) - (inFocus ? 1 : 0) - retake + pushShift(g)) continue;
+        if (good < minSuccess - (exposed ? exposedRelax : 0) + pricey + rushed - (onAim ? AI_TUNING.aimOddsRelax : 0) - (inFocus ? 1 : 0) - retake - relief + pushShift(g)) continue;
         // A methodical commander's tanks attack only at the point of main effort in the opening turns.
         if (!exposed && aims.length && g.some((a) => world.rules.unitTypes[a.type].armour && state.turn <= styleOf(a).focusTurns) && !aims.some((h) => distance(h, e.hex) <= 2)) continue;
         // Forts: never chip away at one below 3:1 unless it is cut off; they don't retreat and rarely break.
@@ -1578,7 +1624,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         const drivers = planHex && (state.turn <= 8 || aimOn(state)) ? g.filter((a) => world.rules.unitTypes[a.type].armour && distance(a.hex, planHex) > AI_TUNING.driveRange
           && distance(e.hex, planHex) >= distance(a.hex, planHex)).length : 0;
         const value = ev * (1 + e.steps * 0.2) + (place && !lastMove ? place.vp * 0.3 : 0) + (exposed ? 0.5 : 0) - g.length * 0.05 - wornIn * 0.4 - worn * 0.3
-          + schwer + (inFocus ? 0.8 : 0) - drivers * AI_TUNING.driveFlankAttack + (strikes.some((x) => x.prey === e.id) ? 1 : 0);
+          + schwer + (inFocus ? 0.8 : 0) - drivers * AI_TUNING.driveFlankAttack + (strikes.some((x) => x.prey === e.id) ? 1 : 0) + (ring ? AI_TUNING.reliefValue : 0);
         if (value > 0 && (!best || value > best.value)) best = { defender: e, attackers: g, value };
       }
     }
