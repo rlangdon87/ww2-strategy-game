@@ -118,6 +118,8 @@ export interface CampaignState {
   /** 1 = autumn 1939 ... 10 = winter 1941. */
   turn: number;
   seed: number;
+  /** The campaign's seed at the start (seed moves every season): draws made once a campaign use it. */
+  startSeed?: number;
   nations: Record<string, NationState>;
   regions: Record<string, RegionState>;
   units: Unit[];
@@ -145,6 +147,9 @@ export interface PoliticsState {
   why: Record<string, string>;
   /** Nation -> the season armies on its border last pulled it (at most once a year). */
   pressed: Record<string, number>;
+  /** Stalin's trust in the pact: pips left, what last moved it, and the burns already spent (with `deliveries:<turn>`
+   *  for each year of on-time deliveries that softened one). */
+  trust?: { pips: number; why: string; burned: string[] };
 }
 
 export type CardOptionId = 'a' | 'b';
@@ -242,7 +247,10 @@ export interface Attack {
 
 export interface SideOrders {
   mobilisation?: Record<string, Mobilisation>;
-  /** Economic cards on offer this season: card id -> option picked. A card left out takes its default option. */
+  /**
+   * The side's one card this season: card id -> option picked (the first card in the offer's order counts if more are
+   * sent). Every card left alone goes as history did (its default) when its window closes.
+   */
   cards?: Record<string, CardOptionId>;
   purchases?: Purchase[];
   moves?: Move[];
@@ -279,8 +287,8 @@ export interface SeasonReport {
   rejected: string[];
   will: Record<string, number | null>;
   resources: Record<string, { oil: boolean; iron: boolean }>;
-  /** Economic cards played this season. */
-  cards?: { card: string; nation: string; option: CardOptionId }[];
+  /** Cards played this season: `chosen` when its side answered it, otherwise it went as history did. */
+  cards?: { card: string; nation: string; option: CardOptionId; chosen?: boolean }[];
 }
 
 // ---------- Battle bridge (zoom-in battles) ----------

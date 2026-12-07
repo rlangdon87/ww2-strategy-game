@@ -12,6 +12,7 @@ import { GLOSS, exposureIfMoved, fmtPts, glossify, helpersFor, nationWord } from
 import { type UI, dateOf, half, isKnownGame, sideColor, viewer } from './core';
 import { firstUse, ic } from './glyphs';
 import { battleTip, styleText, cantJoinReason, modTitle, oddsInWords, plainMod, sortedMods, stukaNote } from './panels';
+import { lastDay } from './verdict';
 
 export const shortName = (n: string) => n.replace(/ Panzer Corps$/, ' Pz').replace(/ (Corps|Division|Army)$/, '').replace(/^Panzergruppe /, 'Pz Gp ');
 const TYPE_ICON: Record<string, string> = { armor: 'tank', motorized: 'truck', infantry: 'infantry', airborne: 'chute', fortress: 'fort', hq: 'flag' };
@@ -271,7 +272,7 @@ export function renderResult(ui: UI): string {
   const events = mid.replace(/^[;.\s]+|[.\s]+$/g, '').split(/;\s*/).filter(Boolean);
   const found = o.text.match(/Found: .*$/)?.[0];
   const myObj = game.objectives?.find((x) => x.source === `plan:${me}` && !x.done);
-  const aimBit = place && myObj?.hold.includes(place.name) ? ` ${place.name} counts toward "${myObj.label}" if you still hold it ${myObj.atEndOfTurn === 'end' ? 'at the end' : `on ${dateOf(world, myObj.atEndOfTurn)}`}.` : '';
+  const aimBit = place && myObj?.hold.includes(place.name) ? ` ${place.name} counts toward "${myObj.label}" if you still hold it ${myObj.atEndOfTurn === 'end' ? 'at the end' : `on ${lastDay(world, myObj.atEndOfTurn)}`}.` : '';
   return `<div class="card result stamp-card ${ok ? 'good' : 'bad'}" data-budget="${ok ? 12 : 28}" data-panel="result">
     <div class="stamp-row"><div class="stamp ${ok ? 'good' : o.result === 'AL' ? 'bad' : 'meh'}">${stamp}</div>${o.known ? '<span class="roll known" title="Known results: no dice">no dice</span>' : `<span class="roll" title="You rolled ${o.roll}">${ic('die', 18)}${o.roll}</span>`}</div>
     ${revealHtml(world, game, o)}

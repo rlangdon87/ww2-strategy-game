@@ -1,14 +1,15 @@
 name: v2 battle outcome table
 # Builds the wider war's auto-resolve table: plays the France battle computer against computer over the grid in
 # tools/v2/battle-table.json (about 4,000 battles at ~15 s each) on 12 machines, 4 at a time, then merges them.
-# Starts when tools/v2/battle-table.json changes on a branch (not when it reaches main: the table is already built by
-# then), or by hand (Actions tab > Run workflow).
+# Starts when tools/v2/battle-table.json changes on a claude/v2-table-* branch (not when it reaches main: the table is
+# already built by then), or by hand (Actions tab > Run workflow). Only those branches: any other branch that merges
+# main after a bump would otherwise rebuild the whole table (12 machines for 45 minutes) and hold up everyone's CI.
 # The merged table is printed gzip+base64 between TABLE-BEGIN and TABLE-END in the merge job's log, for cloud
 # sessions that can't download artifacts: node tools/v2/fetch-table.mjs <run id> <out file>.
 on:
   push:
-    branches-ignore:
-      - main
+    branches:
+      - 'claude/v2-table-**'
     paths:
       - tools/v2/battle-table.json
   workflow_dispatch:

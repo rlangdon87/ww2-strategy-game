@@ -1,8 +1,11 @@
 // Economic cards: the war's economic turning points as dated two-way choices (design:
 // https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). Data in data/economy-cards.json. A card is dealt at the start of
-// a season, answered in that season's orders, and played after mobilisation and before income, so an income effect
-// counts from the same season. The computer answers with the same cards (planCards).
+// a season, answered in that season's orders (one card a side), and played after mobilisation and before the season's
+// events and income, so an income effect counts from the same season and a card can head off an event. The computer
+// answers with the same cards (planCards).
 import cardsJson from './data/economy-cards.json';
+import crisisJson from './data/crisis-cards.json';
+import { changeTrust } from './politics';
 import { turnOf } from './calendar';
 import { applyEventOutcome, conditionMet } from './events';
 import { seasonOf } from './calendar';
@@ -27,7 +30,9 @@ export type CardEffect =
   | { kind: 'fleetLosses'; nation: string; share: number }
   | { kind: 'noMajor'; nation: string; why: string }
   | { kind: 'evacuate'; nation: string; regions: number; share: number; leftBehind: number }
-  | { kind: 'occupation'; of: string; share: number; step: number; min: number; max: number };
+  | { kind: 'occupation'; of: string; share: number; step: number; min: number; max: number }
+  /** Stalin's trust in the pact moves (the politics layer), if `if` holds. */
+  | { kind: 'trust'; amount: number; why: string; if?: EventCondition };
 
 export interface CardOption {
   label: string;
@@ -40,6 +45,10 @@ export interface EconomicCard {
   name: string;
   /** The power that decides. */
   nation: string;
+  /** Crisis cards: the crisis this lever belongs to (each side may hold a lever on the same crisis). */
+  crisis?: string;
+  /** Crisis cards: who is who, in one line. */
+  who?: string;
   repeat: 'once' | 'seasonal';
   /** Dealt ahead of other cards for the same power (default 0). */
   priority?: number;
@@ -60,11 +69,20 @@ export interface EconomicCard {
 }
 
 export const economicCards: EconomicCard[] = (cardsJson as unknown as { cards: EconomicCard[] }).cards;
+/** The politics layer's crisis cards (data/crisis-cards.json): same shape, one card per side's lever on a crisis. */
+export const crisisCards: EconomicCard[] = (crisisJson as unknown as { cards: EconomicCard[] }).cards;
+/** Every card the game deals: economic and crisis cards. */
+export const allCards: EconomicCard[] = [...economicCards, ...crisisCards];
 
 export interface CardOffer {
   card: EconomicCard;
   nation: string;
   side: Side;
+  /**
+   * The last season it can be answered: left unanswered, it plays its default (what really happened) this season.
+   * A seasonal card, or a once card with no closing season, is always at its last chance.
+   */
+  last: boolean;
 }
 
 export function emptyEconomy(): EconomyState {
@@ -92,17 +110,54 @@ function qualifies(world: World, state: CampaignState, card: EconomicCard): bool
   return conditionMet(state, card.if);
 }
 
-/** Cards dealt this season: at most one per power, the highest priority, then the one whose window closes first. */
-export function cardsOnOffer(world: World, state: CampaignState, list: EconomicCard[] = economicCards): CardOffer[] {
-  const deadline = (c: EconomicCard) => (c.to ? turnOf(c.to) : Infinity);
-  const before = (x: EconomicCard, y: EconomicCard) => (x.priority ?? 0) - (y.priority ?? 0) || deadline(y) - deadline(x);
-  const best = new Map<string, EconomicCard>();
-  for (const card of list) {
-    if (!qualifies(world, state, card)) continue;
-    const held = best.get(card.nation);
-    if (!held || before(card, held) > 0) best.set(card.nation, card);
+function lastChance(state: CampaignState, card: EconomicCard): boolean {
+  if (card.repeat === 'seasonal' || !card.to) return true;
+  return state.turn >= turnOf(card.to);
+}
+
+/**
+ * Cards due this season for every power at war, in the order the game lists them: the highest priority first, then
+ * the one whose window closes first. Each side answers one of them; every other card goes as history did (its default)
+ * when its window closes (see cardsToPlay).
+ */
+export function cardsOnOffer(world: World, state: CampaignState, list: EconomicCard[] = allCards): CardOffer[] {
+  const deadline = (c: EconomicCard) => (c.repeat === 'seasonal' || !c.to ? state.turn : turnOf(c.to));
+  return list
+    .filter((card) => qualifies(world, state, card))
+    .sort((x, y) => (y.priority ?? 0) - (x.priority ?? 0) || deadline(x) - deadline(y))
+    .map((card) => ({ card, nation: card.nation, side: sideOf(state, card.nation) as Side, last: lastChance(state, card) }));
+}
+
+export interface CardPlay {
+  offer: CardOffer;
+  option: CardOptionId;
+  /** Answered by its side this season (false: it went as history did). */
+  chosen: boolean;
+}
+
+/**
+ * The season's card step: each side's one answered card (the first in the offer's order, if a side sends more), then
+ * every unanswered card at its last chance with its default. Returns the plays and the answers refused.
+ */
+export function cardsToPlay(offers: CardOffer[], answers: Partial<Record<Side, Record<string, CardOptionId>>>): { plays: CardPlay[]; refused: string[] } {
+  const plays: CardPlay[] = [];
+  const refused: string[] = [];
+  const chosen = new Set<string>();
+  for (const side of ['axis', 'allies'] as Side[]) {
+    const wanted = answers[side] ?? {};
+    for (const id of Object.keys(wanted)) {
+      const offer = offers.find((o) => o.card.id === id);
+      if (!offer || offer.side !== side) refused.push(`card ${id}: not dealt to you this season`);
+    }
+    const mine = offers.filter((o) => o.side === side && o.card.id in wanted && wanted[o.card.id] in o.card.options);
+    if (mine[0]) {
+      plays.push({ offer: mine[0], option: wanted[mine[0].card.id], chosen: true });
+      chosen.add(mine[0].card.id);
+    }
+    for (const extra of mine.slice(1)) refused.push(`card ${extra.card.id}: one card a season (${mine[0].card.name} answered first)`);
   }
-  return [...best.values()].map((card) => ({ card, nation: card.nation, side: sideOf(state, card.nation) as Side }));
+  for (const offer of offers) if (offer.last && !chosen.has(offer.card.id)) plays.push({ offer, option: offer.card.default, chosen: false });
+  return { plays, refused };
 }
 
 /** Plays one option of a card on the state. Returns the line for the season report. */
@@ -139,6 +194,8 @@ function applyEffect(world: World, state: CampaignState, eco: EconomyState, card
       const lost = Math.min(u.strength - 1, Math.round(u.strength * e.share));
       if (lost > 0) { u.strength -= lost; u.full -= lost; }
     }
+  } else if (e.kind === 'trust') {
+    if (conditionMet(state, e.if)) changeTrust(world, state, e.amount, e.why);
   } else if (e.kind === 'noMajor') {
     (eco.noMajor ??= []).push({ nation: e.nation, turn: state.turn, why: e.why });
   } else if (e.kind === 'gold') {
@@ -335,12 +392,20 @@ export function relocatedIndustry(map: StrategicMap, state: CampaignState, natio
     .reduce((t, e) => t + map.regions[e.region].industry * e.share, 0);
 }
 
-/** The computer's answers to the cards it is dealt: each card's own odds, drawn from the seed. */
-export function planCards(world: World, state: CampaignState, side: Side, list: EconomicCard[] = economicCards): Record<string, CardOptionId> {
-  const out: Record<string, CardOptionId> = {};
-  for (const offer of cardsOnOffer(world, state, list)) {
-    if (offer.side !== side) continue;
-    out[offer.card.id] = hashRandom(state.seed, `card:${offer.card.id}:${state.turn}`) < offer.card.ai.a ? 'a' : 'b';
+/**
+ * The computer's card: for each card due, its own odds say which option it wants (drawn once a campaign for a once card,
+ * every season for a seasonal one). It answers the first card, in the game's order, where that differs from what
+ * really happened; every other card goes as history did. `forced` options (the sims' duels) are answered first.
+ */
+export function planCards(world: World, state: CampaignState, side: Side, list: EconomicCard[] = allCards, forced: Record<string, CardOptionId> = {}): Record<string, CardOptionId> {
+  const mine = cardsOnOffer(world, state, list).filter((o) => o.side === side);
+  const push = mine.find((o) => forced[o.card.id] && forced[o.card.id] !== o.card.default);
+  if (push) return { [push.card.id]: forced[push.card.id] };
+  for (const offer of mine) {
+    if (forced[offer.card.id]) continue;
+    const label = offer.card.repeat === 'seasonal' ? `card:${offer.card.id}:${state.turn}` : `card:${offer.card.id}`;
+    const want: CardOptionId = hashRandom(offer.card.repeat === 'seasonal' ? state.seed : state.startSeed ?? state.seed, label) < offer.card.ai.a ? 'a' : 'b';
+    if (want !== offer.card.default) return { [offer.card.id]: want };
   }
-  return out;
+  return {};
 }

@@ -92,8 +92,9 @@ export function feedbackUrl(ui: UI): string {
   return `https://github.com/rlangdon87/ww2-strategy-game/issues/new?title=${encodeURIComponent('Feedback: ')}&body=${encodeURIComponent(body)}`;
 }
 
-export function exportSave(world: World, game: GameState): string {
-  return JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: world.scenario.id, game });
+// planPick: exported on the plan screen, so an import reopens the plan pick (round 13 bug).
+export function exportSave(world: World, game: GameState, planPick = false): string {
+  return JSON.stringify({ v: SAVE_VERSION, version: GAME_VERSION, scenarioId: world.scenario.id, game, ...(planPick ? { planPick } : {}) });
 }
 
 export interface UI {
@@ -123,6 +124,7 @@ export interface UI {
   panels: boolean; // side panels shown
   scoreOpen: boolean;
   europe: boolean; // the Europe overview is open
+  front?: boolean; // the front view: army tokens over the corps (front.ts; remembered in localStorage)
   arrowMode: Intent | null; // picking the destination of a new arrow order
   group: Set<string>; // several of the player's units chosen together
   cards: Record<string, boolean>; // (unused since 9.6)

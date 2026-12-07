@@ -1,3 +1,5 @@
+import { hqNotes } from './hq-note';
+import { frontOn, openArmy, setFrontPref } from './front';
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
@@ -36,12 +38,17 @@ import { keepInvite, readInvite, shareChallenge } from './challenge';
 import { pickOptions } from './options';
 import { FLIP_HOLD, FLIP_TURN, pursuitTargets, restartFlip } from './known-ui';
 import { type CoachStep, coachActed, markCoachSeen, resetCoach } from './known-coach';
+import { freeOrders } from './orders';
+// Two players on one device: a reloaded or imported game opens on the pass-the-device cover, so nobody sees the other
+// side's plan, aim or reserves (round 13 bug).
+const coverOnLoad = (g: GameState) => !g.ai && !g.gameOver;
+
 export function startApp(root: HTMLElement): void {
   const saved = load();
   loadTurns(saved?.world.scenario.id ?? null, saved?.game ?? null);
   const ui: UI = {
     root, world: saved?.world ?? null, game: saved?.game ?? null, selected: null, target: null, attackers: new Set(), attackStyle: null,
-    lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? null : 'start', menu: false, log: false,
+    lastOutcome: saved?.lastOutcome ?? null, undo: saved?.undo ?? [], fog: true, showSupply: false, overlay: saved?.planPick ? 'plan' : saved ? (coverOnLoad(saved.game) ? 'handoff' : null) : 'start', menu: false, log: false,
     key: false, targeting: null, notice: loadNotice, hoverHex: null, zoom: (saved && SCENARIOS.find((s) => s.id === saved.world.scenario.id)?.zoom) || 3.2, scroll: null, confirmNew: false,
     hold: saved?.hold ?? null, guide: saved?.guide ?? null, trail: saved?.trail ?? {}, challenge: saved?.challenge ?? null, invite: readInvite(),
     planFit: saved?.planPick ? 'all' : null,
@@ -259,6 +266,31 @@ export function setupPan(ui: UI) {
       press = setTimeout(() => { press = null; if (!dragged) { startBox(at.x, at.y); navigator.vibrate?.(15); } }, 450);
     }
   });
+  // Wheel zoom (round 13 UX: the wheel only panned). A mouse wheel notch or a trackpad pinch (which the browser
+  // sends as a wheel event with Ctrl) zooms about the pointer; a two-finger trackpad swipe still pans.
+  let wheelZoom: { f: number; x: number; y: number } | null = null;
+  ui.root.addEventListener('wheel', (e) => {
+    const wrap = (e.target as Element).closest('.mapwrap') as HTMLElement | null;
+    if (!wrap || !ui.game || ui.overlay) return;
+    const notch = e.deltaMode === 1 || (e.deltaX === 0 && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50);
+    if (!e.ctrlKey && !notch) return;
+    e.preventDefault();
+    const f = e.ctrlKey && !notch ? Math.exp(-e.deltaY * 0.01) : e.deltaY < 0 ? 1.25 : 1 / 1.25;
+    const r = wrap.getBoundingClientRect();
+    const queued = !!wheelZoom; // a frame is already queued: it takes the combined zoom
+    wheelZoom = { f: (wheelZoom?.f ?? 1) * f, x: e.clientX - r.left, y: e.clientY - r.top };
+    if (queued) return;
+    requestAnimationFrame(() => {
+      const w = ui.root.querySelector('.mapwrap') as HTMLElement | null, wz = wheelZoom;
+      wheelZoom = null;
+      if (!w || !wz) return;
+      const z = Math.min(7, Math.max(minZoom(ui), ui.zoom * wz.f)), k = z / ui.zoom;
+      if (Math.abs(k - 1) < 0.001) return;
+      ui.scroll = { left: (w.scrollLeft + wz.x) * k - wz.x, top: (w.scrollTop + wz.y) * k - wz.y };
+      ui.zoom = z;
+      render(ui);
+    });
+  }, { passive: false });
   // While a box is being drawn with a finger, the page must not scroll.
   ui.root.addEventListener('touchmove', (e) => { if (box) e.preventDefault(); }, { passive: false });
   ui.root.addEventListener('contextmenu', (e) => { if (box || press) e.preventDefault(); });
@@ -369,9 +401,15 @@ export function onChange(ui: UI, e: Event) {
         clearTurns();
         ui.trail = {};
         ui.undo = [];
-        ui.overlay = null;
+        // Round 13 bugs: a save made on the plan screen reopens the plan pick, a two-player save lands on the cover,
+        // and if it is the computer's turn the computer plays it (the human never gets its phases).
+        const planPick = (r.data as { planPick?: unknown }).planPick === true;
+        ui.overlay = planPick ? 'plan' : coverOnLoad(r.game) ? 'handoff' : null;
+        ui.planFit = planPick ? 'all' : null;
+        ui.aiReport = null;
         resetSelection(ui);
         save(ui);
+        if (!ui.overlay && r.game.ai?.side === r.game.side && !r.game.gameOver) queueAi(ui);
       }
       render(ui);
     });
@@ -548,9 +586,17 @@ export function handleAction(ui: UI, action: string, el: Element) {
       const opt = Number(attr('opt'));
       const c = cardDef(world!, game.pendingCard)!;
       ui.undo = [];
+      const freeBefore = new Set(freeOrders(ui));
       resolveCard(world!, game, opt);
       ui.notice = `${c.title}: you chose "${c.options[opt].label}". ${c.options[opt].blurb}`;
       ui.clickGuard = Date.now() + 700;
+      // Round 13: a card that makes an order free opens it, ready to play (it is not played by itself).
+      const freed = freeOrders(ui).find((id) => !freeBefore.has(id));
+      if (freed) {
+        const ini = world!.rules.initiatives.find((i) => i.id === freed)!;
+        ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'orders'; ui.orderPin = freed;
+        ui.notice = `${c.options[opt].label}: ${ini.name} is free this turn. It is open in Orders: play it now.`;
+      }
       return;
     }
     case 'tutorial-allies': {
@@ -745,7 +791,9 @@ export function handleAction(ui: UI, action: string, el: Element) {
     }
     case 'dock': { const k = attr('card')!; ui.dock = cardOpen(ui, k) ? null : k; break; }
     case 'panels': ui.panels = !ui.panels; try { localStorage.setItem('ww2-panels', ui.panels ? 'on' : 'off'); } catch { /* blocked */ } break;
-    case 'zoom-in': ui.zoom = Math.min(7, ui.zoom * 1.25); keepCenter(ui, 1.25); return;
+    case 'front': ui.front = !frontOn(ui); setFrontPref(ui.front); return;
+    case 'front-army': { if (dragged) return; const id = attr('army'); if (id) openArmy(ui, id); return; }
+    case 'zoom-in': { const z = Math.min(7, ui.zoom * 1.25); keepCenter(ui, z / ui.zoom); ui.zoom = z; return; } // round 13: at the cap the factor is less than 1.25
     case 'zoom-out': { const z = Math.max(minZoom(ui), ui.zoom / 1.25); keepCenter(ui, z / ui.zoom); ui.zoom = z; return; }
     case 'new':
       if (!ui.confirmNew && game && !game.gameOver) { ui.confirmNew = true; ui.menu = true; return; }
@@ -753,7 +801,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       return;
     case 'export': {
       if (!world || !game) return;
-      const blob = new Blob([exportSave(world, game)], { type: 'application/json' });
+      const blob = new Blob([exportSave(world, game, ui.overlay === 'plan')], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `${world.scenario.id}-turn${game.turn}.json`;
@@ -1216,7 +1264,8 @@ export function queueAi(ui: UI) {
     rep.snap = snap;
     rep.since = buildSince(world, game, snap, rep.after, score(world, game).total, rep.logFrom, rep.moves.filter((m) => seen.has(m.unitId)), (t) => dateOf(world, t));
     if (!game.gameOver) {
-      if (rep.since.quiet) ui.toast = `A quiet enemy turn: no enemy moves seen, and the score did not change. Your turn: ${dateOf(world, game.turn)}.`;
+      // A lost or regained headquarters is never quiet: the card says what it costs.
+      if (rep.since.quiet && !hqNotes(world, game, rep.logFrom, me).length) ui.toast = `A quiet enemy turn: no enemy moves seen, and the score did not change. Your turn: ${dateOf(world, game.turn)}.`;
       else {
         ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'report'; ui.fullLog = false;
         // Round 11.16: what you saw of the enemy turn plays on the map first; the Since card opens when it ends.

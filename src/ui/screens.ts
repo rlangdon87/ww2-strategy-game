@@ -21,7 +21,7 @@ import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideCo
 import { scoreRowHtml, scoreRows } from './panels';
 import { retries, turnsBack } from './turns';
 import { ic } from './glyphs';
-import { renderVerdict } from './verdict';
+import { renderVerdict, lastDay } from './verdict';
 import { renderStudyCard } from './study';
 import { renderMedalsEnd } from './medals';
 import { renderBestUnit } from './service';
@@ -72,8 +72,8 @@ export function objVerb(o: Objective): string { return o.reach ? 'reach' : 'hold
 export function objText(world: World, o: Objective): string {
   const list = objPlaces(o);
   const when = o.reach
-    ? (o.atEndOfTurn === 'end' ? 'by the end of the battle' : `by the end of turn ${o.atEndOfTurn} (${dateOf(world, o.atEndOfTurn)})`)
-    : (o.atEndOfTurn === 'end' ? 'at the end of the battle' : `at the end of turn ${o.atEndOfTurn} (${dateOf(world, o.atEndOfTurn)})`);
+    ? (o.atEndOfTurn === 'end' ? 'by the end of the battle' : `by the end of turn ${o.atEndOfTurn} (${lastDay(world, o.atEndOfTurn)})`)
+    : (o.atEndOfTurn === 'end' ? 'at the end of the battle' : `at the end of turn ${o.atEndOfTurn} (${lastDay(world, o.atEndOfTurn)})`);
   return `"${o.label}": ${objVerb(o)} ${list}${o.supplied ? ' with a unit in supply' : ''} ${when}${o.maxPocketed ? `, losing no more than ${o.maxPocketed.count} French or British unit in a pocket` : ''}: +${o.points} point${o.points > 1 ? 's' : ''}.`;
 }
 

@@ -18,6 +18,14 @@ export interface EventCondition {
   /** Nation id -> 'axis' | 'allies' | 'neutral'. */
   alignment?: Record<string, string>;
   flags?: Record<string, boolean>;
+  /** Economic or crisis card -> the option that must have been picked at least once. */
+  cardPlayed?: Record<string, 'a' | 'b'>;
+  /** Stalin's trust in the pact (pips) at most / at least this (the politics layer; false without it). */
+  trustAtMost?: number;
+  trustAtLeast?: number;
+  /** Neutral -> its lean at least / at most this many steps (+ Axis, - Allies); false once it has joined a side. */
+  leanAtLeast?: Record<string, number>;
+  leanAtMost?: Record<string, number>;
   anyOf?: EventCondition[];
 }
 
@@ -31,6 +39,8 @@ export interface CampaignEvent {
   chance?: number;
   /** With a chance: a failed roll ends it (a one-off moment such as a coup), instead of rolling again next season. */
   once?: boolean;
+  /** The chance set by what the players did: the first entry whose condition holds replaces `chance` (crisis cards). */
+  chances?: { if: EventCondition; chance: number }[];
   then: {
     join?: Record<string, 'axis' | 'allies'>;
     mobilise?: Record<string, string>;
@@ -43,6 +53,19 @@ export interface CampaignEvent {
   };
 }
 
+/** A nation's terms when it surrenders. Its armies and fleets leave the war; regions it had taken go back. */
+export interface SurrenderTerms {
+  /** Home regions the enemy that beat it occupies (France's north and Atlantic coast). */
+  occupy: string[];
+  text: string;
+  /** Regions that pass to the enemy next door: the enemy power with most troops beside it (Italy's Libya and Albania). */
+  toEnemyNextDoor?: string[];
+  /** Regions ceded outright to a power still fighting (the Soviet Union's Brest-Litovsk peace). */
+  cede?: Record<string, string>;
+  /** An ally that takes over the rest of its home regions if it has troops in or next to them (Germany in Italy). */
+  occupiedBy?: { nation: string; text: string; /** When the ally cannot step in: the rest leaves the war. */ otherwise?: string };
+}
+
 /** A favour a leaning neutral gives the side it leans to, once it is `steps` steps that way. */
 export interface LeanFavour {
   side: 'axis' | 'allies';
@@ -52,6 +75,28 @@ export interface LeanFavour {
   from?: string;
   /** Extra IP each season for this power while the favour holds. */
   income?: { nation: string; ip: number };
+}
+
+/** Stalin's trust in the pact (src/v2/politics.ts): a fuse that German moves burn. */
+export interface TrustSetup {
+  /** The power whose trust it is, and the power it trusts. */
+  nation: string;
+  partner: string;
+  pips: number;
+  start: number;
+  why: string;
+  /** At this many pips or fewer he is worried: he sends `goods` IP more a season and readies his army. */
+  lowAt: number;
+  goods: number;
+  /** Share of strength the worried power defends at in the season it is attacked (instead of rules.combat.surpriseDefence). */
+  readyDefence: number;
+  /** Worried and warned (the warning flag set by Warn Stalin), it defends at this share. */
+  warnedDefence: number;
+  warnedFlag: string;
+  /** The partner's trade agreement with this power: while it is paid in full, nothing burns the fuse. */
+  agreement: string;
+  /** Each burns one pip, once, the first season its condition holds. */
+  burns: { id: string; if: EventCondition; text: string }[];
 }
 
 /** A neutral on a lean (src/v2/politics.ts). */
@@ -81,8 +126,8 @@ export interface Scenario {
   flags?: Record<string, boolean>;
   /** Will lost by a nation when the enemy takes a key region (region -> nation -> points), e.g. the Meuse crossings. */
   willHits?: Record<string, Record<string, number>>;
-  /** What happens to regions when a nation surrenders. */
-  surrender?: Record<string, { occupy: string[]; text: string }>;
+  /** What happens to regions when a nation surrenders (asks for terms). */
+  surrender?: Record<string, SurrenderTerms>;
   /** [nation, kind, strength, location] */
   units: [string, string, number, string][];
   garrisonDefault: number;
@@ -102,7 +147,7 @@ export interface Scenario {
   };
   events: CampaignEvent[];
   /** The politics layer: neutrals that lean between the sides. */
-  politics?: { leans: Record<string, LeanSetup> };
+  politics?: { leans: Record<string, LeanSetup>; trust?: TrustSetup };
   ai: {
     neutralTargets: Record<string, { from: string; nations: string[] }[]>;
     /** Doctrine: AI nations that sit tight until a season (the Phoney War). */

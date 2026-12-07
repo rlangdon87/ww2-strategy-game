@@ -11,11 +11,11 @@ import { overlandReach, seaReach, zoneReach } from './movement';
 import { activeMajors, enemyOf, heldRegions, isLand, landUnitsAt, regionSide, sideOf, unitById } from './state';
 import { suppliedRegions } from './supply';
 import type { Rules } from './rules';
-import type { Scenario } from './scenario';
-import { applyEventOutcome, changeWill, conditionMet } from './events';
-import { politicsSeasonEnd } from './politics';
+import type { Scenario, SurrenderTerms } from './scenario';
+import { applyEventOutcome, changeWill, conditionMet, eventChance } from './events';
+import { politicsSeasonEnd, surpriseDefence } from './politics';
 import { hashRandom } from './random';
-import { cardsOnOffer, economySeasonEnd, economySeasonStart, majorSpent, playCard, type CardOffer } from './cards';
+import { cardsOnOffer, cardsToPlay, economySeasonEnd, economySeasonStart, majorSpent, playCard, type CardOffer } from './cards';
 import type {
   Alignment, Attack, BattleOutcome, BattleReport, BattleRequest, CampaignState, Move, ResultBand, SeasonReport, Side, SideOrders, StrategicMap, Unit,
 } from './types';
@@ -67,12 +67,13 @@ class SeasonContext {
 
   run(orders: Orders): void {
     const { scenario } = this.world;
-    // Cards are dealt on the state the players saw when they wrote their orders, before this season's events.
+    // Cards are dealt and played on the state the players saw when they wrote their orders, before this season's
+    // events, so a crisis card can head off the event it is about.
     const offers = cardsOnOffer(this.world, this.state);
-    this.fireEvents();
-    this.report.events.push(...economySeasonStart(this.world, this.state));
     for (const side of ['axis', 'allies'] as Side[]) this.setMobilisation(side, orders[side]?.mobilisation);
     this.playCards(offers, orders);
+    this.fireEvents();
+    this.report.events.push(...economySeasonStart(this.world, this.state));
     this.collectIncome();
     this.report.events.push(...deployBuilds(this.state));
     for (const side of ['axis', 'allies'] as Side[]) this.spend(side, orders[side]);
@@ -83,7 +84,8 @@ class SeasonContext {
       this.attackAll(side, orders[side]?.attacks ?? []);
     }
     this.resolve();
-    this.report.events.push(...politicsSeasonEnd(this.world, this.state, this.report));
+    // Once the campaign is decided, nobody changes sides any more (the result counts the map as it stands).
+    if (!this.state.over) this.report.events.push(...politicsSeasonEnd(this.world, this.state, this.report));
     this.report.events.push(...economySeasonEnd(this.world, this.state));
     this.state.reports.push(this.report);
     if (!this.state.over) this.state.turn += 1;
@@ -98,7 +100,8 @@ class SeasonContext {
       if (e.from && s.turn < turnOf(e.from)) continue;
       if (e.to && s.turn > turnOf(e.to)) continue;
       if (!conditionMet(s, e.if)) continue;
-      if (e.chance !== undefined && hashRandom(s.seed, `event:${e.id}:${s.turn}`) >= e.chance) {
+      const chance = eventChance(s, e);
+      if (chance !== undefined && hashRandom(s.seed, `event:${e.id}:${s.turn}`) >= chance) {
         if (e.once) s.eventsFired.push(e.id);
         continue;
       }
@@ -130,19 +133,14 @@ class SeasonContext {
     }
   }
 
+  /** One answered card a side; every other card goes as history did when its window closes. */
   private playCards(offers: CardOffer[], orders: Orders): void {
-    const offered = new Set(offers.map((o) => o.card.id));
-    for (const side of ['axis', 'allies'] as Side[]) {
-      for (const id of Object.keys(orders[side]?.cards ?? {})) {
-        if (!offered.has(id) || offers.find((o) => o.card.id === id)!.side !== side) this.reject(`card ${id}: not dealt to you this season`);
-      }
-    }
-    for (const { card, side } of offers) {
+    const { plays, refused } = cardsToPlay(offers, { axis: orders.axis?.cards, allies: orders.allies?.cards });
+    for (const r of refused) this.reject(r);
+    for (const { offer: { card }, option, chosen } of plays) {
       if (this.state.nations[card.nation].status !== 'active') continue;
-      const picked = orders[side]?.cards?.[card.id];
-      const option = picked && picked in card.options ? picked : card.default;
       this.report.events.push(playCard(this.world, this.state, card, option));
-      (this.report.cards ??= []).push({ card: card.id, nation: card.nation, option });
+      (this.report.cards ??= []).push({ card: card.id, nation: card.nation, option, ...(chosen ? { chosen } : {}) });
     }
   }
 
@@ -256,7 +254,7 @@ class SeasonContext {
     const def = { units: defenders, air: airOf(a.target, defSide), supplied: neutralHome || defSupplied.has(a.target), oil: defOil };
     const odds = battleOdds(att, def, map.regions[a.target].terrain, s.regions[a.target].fortLevel, rules);
     const attack = odds.attack * weatherFactor(rules, seasonOf(s.turn).season, map.regions[a.target].nation, attackerNation);
-    const defence = odds.defence * (this.surprised.has(defenderNation) ? rules.combat.surpriseDefence ?? 1 : 1);
+    const defence = odds.defence * (this.surprised.has(defenderNation) ? surpriseDefence(this.world, s, defenderNation) : 1);
 
     let band = resultBand(attack, defence, this.random(), rules);
     if (!a.major && band === 'decisiveWin') band = 'win';
@@ -487,13 +485,18 @@ class SeasonContext {
     const s = this.state;
     const { map, scenario } = this.world;
     const n = s.nations[id];
+    const side = sideOf(s, id);
+    const terms = scenario.surrender?.[id];
+    // Decided on the map as it stands, before its armies leave: who is next door, and whether an ally can step in.
+    const handover = side === 'neutral' ? {} : this.handover(id, side, terms);
+    const ally = terms?.occupiedBy && side !== 'neutral' && this.allyCanOccupy(id, side, terms.occupiedBy.nation) ? terms.occupiedBy : undefined;
     n.status = 'surrendered';
     n.alignment = 'neutral';
     n.will = 0;
     s.units = s.units.filter((u) => u.nation !== id);
     s.builds = s.builds.filter((b) => b.nation !== id);
     const occupier = n.lastAttacker;
-    const terms = scenario.surrender?.[id];
+    for (const [rid, to] of Object.entries(handover)) s.regions[rid].controller = to;
     for (const rid of map.regionIds) {
       const r = s.regions[rid];
       if (r.controller !== id) continue;
@@ -501,6 +504,8 @@ class SeasonContext {
       if (home !== id) {
         // Regions it had taken go back to their owner, or to the occupier.
         r.controller = s.nations[home].status === 'active' ? home : occupier ?? home;
+      } else if (ally) {
+        r.controller = ally.nation;
       } else if (occupier && terms?.occupy.includes(rid)) {
         r.controller = occupier;
         landUnitsAt(s, rid).forEach((u) => { if (u.nation !== occupier) u.strength = 0; });
@@ -515,6 +520,40 @@ class SeasonContext {
     }
     this.removeDead();
     this.report.events.push(terms?.text ?? `${n.name} surrenders.`);
+    if (ally) this.report.events.push(ally.text);
+    else if (terms?.occupiedBy?.otherwise) this.report.events.push(terms.occupiedBy.otherwise);
+  }
+
+  /** Regions a surrendering power hands over: ceded outright, or to the enemy power with most troops next door. */
+  private handover(id: string, side: Side, terms: SurrenderTerms | undefined): Record<string, string> {
+    const s = this.state;
+    const out: Record<string, string> = {};
+    for (const [rid, to] of Object.entries(terms?.cede ?? {})) {
+      if (s.regions[rid]?.controller === id && s.nations[to]?.status === 'active') out[rid] = to;
+    }
+    for (const rid of terms?.toEnemyNextDoor ?? []) {
+      if (s.regions[rid]?.controller !== id || out[rid]) continue;
+      const enemy = enemyOf(side);
+      const troops = new Map<string, number>();
+      for (const nb of landNeighbours(this.world.map, rid)) {
+        const c = s.regions[nb]?.controller;
+        if (!c || sideOf(s, c) !== enemy || s.nations[c].status !== 'active') continue;
+        const here = landUnitsAt(s, nb).filter((u) => sideOf(s, u.nation) === enemy).reduce((t, u) => t + u.strength, 0);
+        troops.set(c, (troops.get(c) ?? 0) + here);
+      }
+      const best = [...troops].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+      if (best) out[rid] = best[0];
+    }
+    return out;
+  }
+
+  /** Can an ally take over a surrendering power's home regions: still fighting on its side, with troops in or next to them? */
+  private allyCanOccupy(id: string, side: Side, allyId: string): boolean {
+    const s = this.state;
+    const { map } = this.world;
+    if (s.nations[allyId]?.status !== 'active' || sideOf(s, allyId) !== side) return false;
+    const homes = map.regionIds.filter((r) => s.regions[r].controller === id && map.regions[r].nation === id);
+    return homes.some((r) => [r, ...landNeighbours(map, r)].some((x) => landUnitsAt(s, x).some((u) => u.nation === allyId && u.strength > 0)));
   }
 
   // ---------- helpers ----------

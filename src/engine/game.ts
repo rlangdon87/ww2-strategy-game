@@ -481,6 +481,14 @@ export function nextPhase(world: World, state: GameState): void {
   }
 }
 
+// When a unit cut off from supply starts losing steps, and when it surrenders. Tanks and motorised units of a side
+// with air supply (rules.supply.airSupply) hold out that many turns longer. The screens read this for the unit card.
+export function cutOffLimits(world: World, u: Unit): { stepLossAt: number; surrenderAt: number; air: number } {
+  const s = world.rules.supply;
+  const air = world.rules.unitTypes[u.type].exploits ? s.airSupply?.[u.side] ?? 0 : 0;
+  return { stepLossAt: s.turnsCutOffBeforeStepLoss + air, surrenderAt: (s.surrenderAfterTurns ?? 99) + air, air };
+}
+
 export function endTurn(world: World, state: GameState): void {
   const { rules, scenario } = world;
   updateSupply(world, state, state.side);
@@ -496,7 +504,9 @@ export function endTurn(world: World, state: GameState): void {
     u.turnsCutOff++;
     // Fortress troops have their own magazines: cut off, they fight at half strength but don't wither or surrender.
     if (rules.unitTypes[u.type].movement === 0) continue;
-    if (u.turnsCutOff >= (rules.supply.surrenderAfterTurns ?? 99)) {
+    const lim = cutOffLimits(world, u);
+    if (lim.air && u.turnsCutOff === 1) log(state, `${u.name} is cut off: air supply keeps it going ${lim.air} turns longer before it starts to wither.`);
+    if (u.turnsCutOff >= lim.surrenderAt) {
       state.stepsLost[u.side] += u.steps;
       u.steps = 0;
       u.onMap = false;
@@ -506,7 +516,7 @@ export function endTurn(world: World, state: GameState): void {
       log(state, `${u.name} has been encircled for ${u.turnsCutOff} turns and surrenders${pb ? ` (+${pb} bonus points to ${world.scenario.sides[enemyOf(u.side)].name})` : ''}.`);
       continue;
     }
-    if (u.turnsCutOff >= rules.supply.turnsCutOffBeforeStepLoss) {
+    if (u.turnsCutOff >= lim.stepLossAt) {
       u.steps--;
       state.stepsLost[u.side]++;
       if (u.steps <= 0) u.onMap = false;

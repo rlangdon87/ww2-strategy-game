@@ -20,6 +20,106 @@ Before, every campaign played out the same way. Now each one tells a different s
 June 1940 or hold into 1941, Barbarossa can stall at the border or reach Leningrad, and Libya changes hands in
 about a third of games.
 
+## Terms (politics step P4, December 2026)
+
+A power at resolve 0 asks for terms (`surrender` in `v2-start-1939.json`). Italy's armistice: its fleet sails to Malta,
+Libya and Albania pass to the enemy power with most troops next door, and Germany takes over the rest of Italy if it
+has troops in or next to it (as in September 1943); otherwise Italy is a neutral rump that pays tribute to the power
+that beat it. The Soviet Union's peace, like Brest-Litovsk (Beria's feeler of July 1941): the Baltic states and the
+Ukraine (Kiev, Odessa) go to Germany and the rest leaves the war, paying tribute. Bessarabia and Karelia have no
+region of their own, so they stay as they are. The war goes on in both cases; Britain's peace and Germany's collapse
+still end it. `termsAtRisk` warns a season ahead (resolve 2 or less).
+
+Results (400 campaigns, seeds 1-400 / 401-800): winners Axis 38/39, Allies 43/42, draw 19/19 (unchanged); Italy asks
+for terms in 7% / 5% of campaigns, and Germany takes it over in about a third of those (9 of 29); the Soviet Union in 1%.
+
+## Crisis cards (politics step P3b, December 2026)
+
+Six crises play as history did unless a side spends its one card of the season on a lever (`data/crisis-cards.json`):
+Dowding's fighters (Britain sends them: France +1 resolve, Britain -2 air strength), Mussolini's parallel war (the Axis
+reins him in: no war on Greece, Italy -1 resolve), Molotov in Berlin (Germany accepts Stalin's price: trust +2, Soviet
+goods 2 IP a season, Bulgaria and Finland stay out of the Axis; left alone, the price goes unanswered and the fuse burns),
+Spain's price (Germany pays 2 IP a season for six seasons; Spain joins while it leans fully to the Axis, Britain -1
+resolve) against Keep Spain fed (Britain pays 1 IP a season, Spain leans one step back), the Belgrade pact (Germany
+courts the generals for 2 IP: coup 20%) against Back the coup (Britain, 1 IP: coup certain; both: 60%), and Warn Stalin
+(at trust 1 or 0 the Red Army stands ready; at 2 or 3 Stalin trusts the pact more). Cards play before the season's
+events, so a lever pulled in the season of the crisis still counts.
+
+Tuning: Spain's industry was 5, as much as Belgium's, so buying Spain won the Axis 80% of seeds outright; Spain's
+output after the Civil War was a fraction of Belgium's, and at 2 (also in `tools/build_regions.py`) the card is a real
+choice. Handing French North Africa to the Allies as part of the price was tried and dropped: the Allies could not hold
+it, and the lost battles cost Britain its resolve. Dowding's fighters at France +2 won the Allies 8 points; at +1 with
+2 air points lost it is even. The Allied lever on Mussolini's war (squadrons to Greece) is gone: Britain sent them in
+1940, and the computer already bases air there when Greece fights.
+
+| Card (300 seeds, always change against always leave) | Change wins | Leave wins | Change better seed for seed |
+| --- | --- | --- | --- |
+| Dowding's fighters (Britain) | 45% | 43% | 49% |
+| Rein in Mussolini (Italy) | 31% | 39% | 40% |
+| Molotov in Berlin, accept (Germany) | 33% | 38% | 40% |
+| Spain's price, pay (Germany) | 41% | 36% | 68% |
+| Keep Spain fed (Britain) | 45% | 45% | 53% |
+| Court the generals (Germany) | 35% | 39% | 46% |
+| Back the coup (Britain) | 43% | 44% | 49% |
+| Warn Stalin (Britain) | 45% | 45% | 50% |
+
+The greedy test (`-- --greedy both --n 300`): a side that changes history with every card it can, against the same
+side leaving every card to history. Greedy Axis wins 39% against 31% and does better seed for seed in 53%; greedy Allies
+win 41% against 42%, better in 54%. Target: no better than history in more than three seeds in four.
+
+| Measure (400 campaigns, seeds 1-400 / 401-800) | P3a | P3b | Target |
+| --- | --- | --- | --- |
+| Winner | Axis 40/38, Allies 43/42, draw 18/20 | Axis 38/39, Allies 44/42, draw 18/19 | each side 30-45% |
+| Greece at war by winter 1940 | 64% / 70% | 53% / 59% | 50-70% |
+| Bulgaria in the Axis by spring 1941 | 84% / 88% | 69% / 68% (no Molotov deal: about 80%) | over 70% unless Molotov's deal |
+| Spain joins the Axis | 0% | 9% / 7% | under 15% |
+| Trust at 0 when Germany attacks | 35% / 39% | 25% / 22% | 20-50% |
+| Barbarossa in summer 1941 | 91% / 92% | 91% / 91% | over 85% |
+| Britain asks for terms | 7% / 4% | 5% / 9% | |
+
+## One card per side (politics step P3a, December 2026)
+
+Rob's choice: each season a side answers at most one card for all its powers, and history plays out for the rest.
+Every card due is on offer (`cardsOnOffer`, highest priority first, then the one whose window closes first). A card
+left alone waits while its window is open and plays its `default`, as history went, at its last chance: every season
+for a seasonal card, the `to` season for a dated one. Cards are played before the season's events, so a crisis card
+can head off the event it is about (measured: no change beyond noise).
+
+Each card's `default` is now what really happened: Germany guarantees Romania, takes Norway in spring 1940, the Royal
+Navy mines the Leads in spring 1940 (its window now closes then, as it did), and the Soviet Union moves its factories
+east. Britain's gold stays on "Save it": paying gold for American imports is what Britain did, and spending every
+season by default emptied the reserve before Lend-Lease in 62-67% of campaigns.
+
+The computer draws the option it wants for each due card from the card's odds (once per campaign for a once-card, each
+season for a seasonal one) and answers the first card where that differs from the default. So a card now goes against
+history less often than its odds say when another card is due the same season: Plunder is picked in 37-42% of
+campaigns against odds of 45%. Britain's gold runs out before Lend-Lease in 47-51%; Swedish ore is cut in 24-25%.
+
+## Stalin's trust (politics step P2, December 2026)
+
+Stalin's trust in the pact is a fuse of three pips (`politics.trust` in `v2-start-1939.json`). It starts full. Each of
+these German or Axis moves burns one pip, once, at the end of the season it happens: German troops guarding Romania (the
+Guarantee Romania card), Molotov's price unanswered (a history event in autumn 1940 once France is beaten), armies
+gathered for the East (the Expand card), Bulgaria in the Axis, Yugoslavia signing the pact. A year of deliveries paid
+on time (the Deliveries card's first option, not suspended) lets the first blow of that year pass without losing a pip.
+At one pip or none Stalin sends Germany 1 IP more a season, and the USSR defends at 75% strength in the season it is
+attacked instead of 50% (100% when worried and warned: the Warn Stalin flag, which the crisis cards will set).
+
+Tuning: with France's defeat as a burn too, or with on-time deliveries cancelling every burn, trust ran out before
+Barbarossa in 71% of campaigns or almost never. France's defeat is no longer a burn: it is not a German choice, and
+the fuse should be about the German player's trade-offs. Before one card per side, the second year's Deliveries card
+was often crowded out by other German cards, so the fuse ran out in about 60% of campaigns. With one card per side
+(below), Deliveries plays every winter by default and the same rules give 35-39%, inside the target.
+
+| Measure (400 campaigns, seeds 1-400 / 401-800) | P1 | P2 | P3a (one card per side) | Target |
+| --- | --- | --- | --- | --- |
+| Winner | Axis 37/37, Allies 44/42, draw 19/21 | Axis 36/35, Allies 44/43, draw 20/23 | Axis 40/38, Allies 43/42, draw 18/20 | each side 30-45% |
+| Trust when Germany attacks: 3 / 2 / 1 / 0 pips | | 16 / 7 / 20 / 57% and 15 / 7 / 16 / 62% | 18 / 18 / 30 / 35% and 15 / 17 / 29 / 39% | 0 pips in 20-50% |
+| Barbarossa in summer 1941 | 93% / 89% | 93% / 89% | 91% / 92% | over 85% |
+| Soviet regions taken (of 10); Moscow falls | 4.3; 13% | 4.2 / 4.3; 9% / 11% | 4.4 / 4.5; 12% / 11% | about 5; Moscow holds |
+
+Card duels with the fuse in (300 seeds): Deliveries 44%, Guarantee Romania 52%, Stand down or expand 45%.
+
 ## Neutrals on a lean and the Balkan crises as history (politics step P1, December 2026)
 
 Spain, Turkey, Yugoslavia and Greece now lean between the sides (`politics` in `v2-start-1939.json`, `rules.politics`).
@@ -51,7 +151,7 @@ never came up (France not beaten), Germany missed its industry and the Allies wo
 
 Germany's Major offensives into France and the Low Countries are auto-resolved from a table of real
 computer-played Battle of France games, instead of the dice (`src/v2/data/battle-outcomes-france.json`,
-4,050 battles: 135 starting situations x 30). Table run 4 (now) was built on main after the engine's Stage 1 batch
+4,050 battles: 135 starting situations x 30). Table run 4 was built on main after the engine's Stage 1 batch
 (supply through captured ground and linked depots, the Belgian surrender rule, Army Group C held back), in known
 results, the battle game's default since round 11.1 (`combat` in `theatres.json`). Runs 1 and 2 used dice. Runs 1-3
 were compared on the same 400 campaigns before the economy layer:
@@ -77,6 +177,20 @@ in summer or autumn 1940.
 | First German offensive in the west | win 43%, loss 48% (decisive loss 8%) | win 43%, loss 48% (decisive loss 2%) |
 | Germany asks for terms | 7% | 2% |
 
+**Run 5** (Actions run 47871464815, built after AI PR 97 and history PR 99) barely moves anything, on the same 400
+campaigns (main, before the politics layer):
+
+| Measure | Table run 4 | Table run 5 (now) |
+| --- | --- | --- |
+| Winner | Axis 33%, Allies 45%, draw 22% | Axis 32%, Allies 48%, draw 21% |
+| France falls in spring 1940 | 31% | 31% |
+| First German offensive in the west | win 43%, loss 48% | win 42%, loss 50% |
+| In the table: historical strength, Low Countries neutral | German win 40%, armistice 27% | German win 38%, armistice 27% |
+| In the table: even strength, Low Countries already German | German win 25% | German win 23% |
+
+Run 6 is building to take in engine PRs 112 and 114 (arrows re-trace supply; no German attacks next to Metz before
+turn 12), which the sims flag as newer than run 5.
+
 In the table itself, Germany at historical strength against neutral Low Countries now wins 39% of battles (run 3:
 34%) and almost never loses decisively (3%, was 12%), so the 1940 disasters that let France march into Germany are
 rarer. A second battle with the Low Countries already German got much harder: Germany wins 24% at even strength (was
@@ -101,7 +215,7 @@ Run 3's notes, kept for the comparison:
   army gone.
 
 Rebuilding the table: change `tools/v2/battle-table.json` (bump `run` to rebuild with no other change) and push on a
-branch, or run the "v2 battle outcome table" workflow by hand. It takes about 45 minutes on 12 GitHub machines. Then
+branch named `claude/v2-table-...` (other branches never start it), or run the "v2 battle outcome table" workflow by hand. It takes about 45 minutes on 12 GitHub machines. Then
 `node tools/v2/fetch-table.mjs <run id> src/v2/data/battle-outcomes-france.json`. The sims print a warning when the
 battle rules or France scenario changed since the table was built. Rebuild after any engine AI or rules change.
 

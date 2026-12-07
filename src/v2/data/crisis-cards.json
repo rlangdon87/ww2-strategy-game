@@ -1,0 +1,263 @@
+{
+  "_readme": "Crisis cards for the politics layer (design: https://claude.ai/artifact/AdYnih6rGqXZXc3ABHMAFL). Same shape and rules as data/economy-cards.json, with two more fields: `crisis` names the crisis a card is a lever on (each side may hold a lever on the same crisis, and when both pull, both apply) and `who` says who is who in one line. History is the default: a crisis plays as it did unless a side spends its one card of the season on it. Crisis cards are listed above economic cards (`priority` 10). The scenario's events read the flags these cards set (mussolini-reined, molotov-deal, molotov-refused, franco-paid, generals-courted, coup-backed, stalin-warned).",
+  "cards": [
+    {
+      "id": "dowding-fighters",
+      "name": "Dowding's fighters",
+      "crisis": "dowding",
+      "nation": "uk",
+      "repeat": "once",
+      "priority": 10,
+      "from": "1940-spring",
+      "to": "1940-summer",
+      "if": {"status": {"france": "active"}, "alignment": {"france": "allies"}},
+      "who": "Air Chief Marshal Hugh Dowding commands RAF Fighter Command, Britain's air defence.",
+      "question": "France begs for more RAF fighter squadrons as its front breaks. Send them?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Send the squadrons",
+          "text": "France's resolve +1. Britain loses 2 points of air strength over France, and goes into the Battle of Britain weaker.",
+          "effects": [
+            {"kind": "event", "id": "squadrons-to-france", "chance": 1, "delay": 0, "text": "More RAF fighter squadrons fly to France.", "then": {"will": {"france": 1}}},
+            {"kind": "demobilise", "nation": "uk", "unit": "air", "count": 2}
+          ]
+        },
+        "b": {
+          "label": "Keep them at home",
+          "text": "Fighter Command stays whole for the defence of Britain. France fights on with what it has.",
+          "effects": []
+        }
+      },
+      "ai": {"a": 0.2},
+      "history": "On 16 May 1940 Dowding wrote that draining Fighter Command for France would bring 'the final, complete and irremediable defeat of this country'. The Cabinet sent a few more squadrons, then kept the rest at home.",
+      "source": "Hugh Dowding (en.wikipedia.org/wiki/Hugh_Dowding,_1st_Baron_Dowding); Dowding's letter to the Air Ministry, 16 May 1940"
+    },
+    {
+      "id": "rein-in-mussolini",
+      "name": "Mussolini's parallel war",
+      "crisis": "mussolini-greece",
+      "nation": "italy",
+      "repeat": "once",
+      "priority": 10,
+      "from": "1940-autumn",
+      "to": "1941-spring",
+      "if": {"alignment": {"italy": "axis", "greece": "neutral"}, "status": {"greece": "active"}, "flags": {"mussolini-reined": false}},
+      "who": "Benito Mussolini, Italy's dictator, wants a 'parallel war' of his own, not one run from Berlin.",
+      "question": "Mussolini means to invade Greece from Albania without telling Hitler. Rein him in?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Rein him in",
+          "text": "Greece stays neutral, and out of Britain's reach. Mussolini loses face: Italy's resolve -1.",
+          "effects": [
+            {"kind": "event", "id": "mussolini-reined", "chance": 1, "delay": 0, "text": "Berlin talks Mussolini out of his Greek adventure.", "then": {"flags": {"mussolini-reined": true}, "will": {"italy": -1}}}
+          ]
+        },
+        "b": {
+          "label": "Let him go",
+          "text": "Mussolini may strike at Greece any season until spring 1941, about half the time each season. Greece would join the Allies, and British squadrons could fly from it toward Romania's oil.",
+          "effects": []
+        }
+      },
+      "ai": {"a": 0.15},
+      "history": "Italy invaded Greece from Albania on 28 October 1940; Hitler learned of it only that morning. The Greeks threw the Italians back into Albania, and British squadrons arrived in Greece in November.",
+      "source": "Greco-Italian War (en.wikipedia.org/wiki/Greco-Italian_War)"
+    },
+    {
+      "id": "molotov-berlin",
+      "name": "Molotov in Berlin",
+      "crisis": "molotov",
+      "nation": "germany",
+      "repeat": "once",
+      "priority": 10,
+      "from": "1940-autumn",
+      "to": "1940-winter",
+      "if": {"flags": {"pact": true}, "alignment": {"ussr": "neutral"}, "status": {"france": "surrendered"}},
+      "who": "Vyacheslav Molotov, Stalin's foreign minister, comes to Berlin to name Stalin's price for joining the Axis.",
+      "question": "Stalin will join the Axis if Finland and Bulgaria fall in his sphere. Accept his price?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Accept Stalin's price",
+          "text": "Stalin's trust +2, and Soviet goods worth 2 IP a season until the two go to war. German troops leave Finland and Bulgaria is off-limits: neither joins the Axis, and the road to Greece through Bulgaria closes.",
+          "effects": [
+            {"kind": "trust", "amount": 2, "why": "Germany accepts Stalin's price at Molotov's visit"},
+            {"kind": "event", "id": "molotov-deal", "chance": 1, "delay": 0, "text": "Germany accepts Stalin's terms: Finland and Bulgaria fall in the Soviet sphere.", "then": {"flags": {"molotov-deal": true}}},
+            {"kind": "agreement", "id": "molotov-goods", "buyer": "germany", "seller": "ussr", "imports": 2, "cost": 0, "sellerGain": 0, "seasons": 12, "suspendChance": 0, "shortage": 0}
+          ]
+        },
+        "b": {
+          "label": "Leave it unanswered",
+          "text": "Germany keeps its hands free in Finland and the Balkans. Stalin's trust -1.",
+          "effects": [
+            {"kind": "event", "id": "molotov-refused", "chance": 1, "delay": 0, "text": "Stalin's price goes unanswered, and German troops stay in Finland.", "then": {"flags": {"molotov-refused": true}}}
+          ]
+        }
+      },
+      "ai": {"a": 0.2},
+      "history": "Molotov's visit of 12-13 November 1940 ended without agreement. Stalin set out his terms on 25 November, Germany never answered, and on 18 December Hitler signed the directive for Barbarossa.",
+      "source": "German-Soviet Axis talks (en.wikipedia.org/wiki/German%E2%80%93Soviet_Axis_talks)"
+    },
+    {
+      "id": "spain-price",
+      "name": "Spain's price",
+      "crisis": "spain",
+      "nation": "germany",
+      "repeat": "once",
+      "priority": 10,
+      "from": "1940-summer",
+      "to": "1941-spring",
+      "if": {"status": {"france": "surrendered"}, "alignment": {"spain": "neutral"}, "leanAtLeast": {"spain": 2}, "flags": {"franco-paid": false}},
+      "who": "Francisco Franco, Spain's dictator, owes Hitler and Mussolini for the Civil War but cannot feed his country.",
+      "question": "Franco will join the war for Gibraltar, French Morocco and the grain and fuel Spain lacks. Pay his price?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Pay Franco's price",
+          "text": "Spain joins the Axis as long as it still leans fully your way, and Gibraltar is under threat: Britain's resolve -1. Spain's grain, fuel and arms cost 2 IP a season for six seasons.",
+          "effects": [
+            {"kind": "event", "id": "franco-paid", "chance": 1, "delay": 0, "text": "Germany agrees to Franco's price.", "then": {"flags": {"franco-paid": true}}},
+            {"kind": "income", "nation": "germany", "amount": -2, "seasons": 6}
+          ]
+        },
+        "b": {
+          "label": "Too high a price",
+          "text": "Spain stays out of the war, leaning your way.",
+          "effects": []
+        }
+      },
+      "ai": {"a": 0.1},
+      "history": "Hitler met Franco at Hendaye on 23 October 1940. Franco asked for Gibraltar, French Morocco, part of Algeria, and grain, fuel and arms Germany could not spare; Spain stayed out of the war.",
+      "source": "Meeting at Hendaye (en.wikipedia.org/wiki/Meeting_at_Hendaye)"
+    },
+    {
+      "id": "feed-spain",
+      "name": "Keep Spain fed",
+      "crisis": "spain",
+      "nation": "uk",
+      "repeat": "once",
+      "priority": 10,
+      "from": "1940-summer",
+      "to": "1941-spring",
+      "if": {"alignment": {"spain": "neutral"}, "leanAtLeast": {"spain": 1}},
+      "who": "Sir Samuel Hoare, Britain's ambassador in Madrid from June 1940, argues that a hungry Spain will sell itself to Germany.",
+      "question": "Spain is hungry and Franco leans to the Axis. Let more grain and oil through the blockade, and lend Spain the money to pay for it?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Keep Spain fed",
+          "text": "Spain leans one step toward the Allies, so Franco is harder to buy. Britain pays 1 IP a season for six seasons.",
+          "effects": [
+            {"kind": "event", "id": "spain-fed", "chance": 1, "delay": 0, "text": "British grain, oil and credit reach Spain.", "then": {"lean": {"spain": -1}}},
+            {"kind": "income", "nation": "uk", "amount": -1, "seasons": 6}
+          ]
+        },
+        "b": {
+          "label": "The usual navicerts",
+          "text": "Spain gets only what Britain's blockade passes allow, as before.",
+          "effects": []
+        }
+      },
+      "ai": {"a": 0.3},
+      "history": "Britain rationed Spain's oil and grain through blockade passes (navicerts), letting through enough to keep Franco out of the war but never enough to stock up for one.",
+      "source": "Spain in World War II (en.wikipedia.org/wiki/Spain_in_World_War_II); Samuel Hoare (en.wikipedia.org/wiki/Samuel_Hoare,_1st_Viscount_Templewood)"
+    },
+    {
+      "id": "court-generals",
+      "name": "The Belgrade pact",
+      "crisis": "belgrade",
+      "nation": "germany",
+      "repeat": "once",
+      "priority": 10,
+      "from": "1940-winter",
+      "to": "1941-spring",
+      "if": {"alignment": {"yugoslavia": "neutral"}, "status": {"yugoslavia": "active"}, "flags": {"generals-courted": false}},
+      "who": "Prince Paul, Yugoslavia's regent, leans to the pact; Serbian officers around General Simovic are against it.",
+      "question": "Yugoslavia is about to sign the Tripartite Pact, but Serbian officers are plotting against it. Buy the generals?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Court the generals",
+          "text": "A coup after the signing becomes unlikely: 20% instead of 60% (60% if Britain backs the plotters too). Costs 2 IP this season.",
+          "effects": [
+            {"kind": "event", "id": "generals-courted", "chance": 1, "delay": 0, "text": "German money and promises reach Yugoslavia's generals.", "then": {"flags": {"generals-courted": true}}},
+            {"kind": "income", "nation": "germany", "amount": -2, "seasons": 1}
+          ]
+        },
+        "b": {
+          "label": "Leave it to Prince Paul",
+          "text": "Prince Paul signs. With a 60% chance officers overthrow him, and Yugoslavia joins the Allies.",
+          "effects": []
+        }
+      },
+      "ai": {"a": 0.2},
+      "history": "Yugoslavia signed the Tripartite Pact on 25 March 1941. Two days later officers led by General Dusan Simovic overthrew the regency, and on 6 April Germany invaded.",
+      "source": "Yugoslav coup d'etat (en.wikipedia.org/wiki/Yugoslav_coup_d%27%C3%A9tat)"
+    },
+    {
+      "id": "back-coup",
+      "name": "Back the Belgrade coup",
+      "crisis": "belgrade",
+      "nation": "uk",
+      "repeat": "once",
+      "priority": 10,
+      "from": "1940-winter",
+      "to": "1941-spring",
+      "if": {"alignment": {"yugoslavia": "neutral"}, "status": {"yugoslavia": "active"}, "flags": {"coup-backed": false}},
+      "who": "Prince Paul, Yugoslavia's regent, leans to the pact; Serbian officers around General Simovic are against it.",
+      "question": "British agents are in touch with the officers who will overthrow the regent if he signs the pact. Back the coup?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Back the coup",
+          "text": "If Prince Paul signs, the coup is certain (60% if Germany courts the generals too), and Yugoslavia joins the Allies. Costs 1 IP this season.",
+          "effects": [
+            {"kind": "event", "id": "coup-backed", "chance": 1, "delay": 0, "text": "British agents back the Serbian officers' plot.", "then": {"flags": {"coup-backed": true}}},
+            {"kind": "income", "nation": "uk", "amount": -1, "seasons": 1}
+          ]
+        },
+        "b": {
+          "label": "Stay out of it",
+          "text": "The officers act on their own: a coup with a 60% chance if Prince Paul signs.",
+          "effects": []
+        }
+      },
+      "ai": {"a": 0.2},
+      "history": "Britain's Special Operations Executive was in touch with the plotters and welcomed the coup of 27 March 1941. How much it helped is still debated: the coup was the officers' own.",
+      "source": "Yugoslav coup d'etat (en.wikipedia.org/wiki/Yugoslav_coup_d%27%C3%A9tat)"
+    },
+    {
+      "id": "warn-stalin",
+      "name": "Warn Stalin",
+      "crisis": "warn-stalin",
+      "nation": "uk",
+      "repeat": "once",
+      "priority": 10,
+      "from": "1941-spring",
+      "to": "1941-summer",
+      "if": {"alignment": {"ussr": "neutral"}, "flags": {"pact": true}},
+      "who": "Winston Churchill, Britain's prime minister, reads German signals that Bletchley Park has broken.",
+      "question": "The code-breakers see German armour moving east. Press a warning on Stalin?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Press the warning",
+          "text": "If Stalin already doubts the pact (trust 1 or 0), the Red Army stands ready: full strength in the first season Germany attacks. If he still trusts it, he calls it a British provocation: trust +1.",
+          "effects": [
+            {"kind": "event", "id": "stalin-warned", "chance": 1, "delay": 0, "text": "Stalin heeds Britain's warning and readies the Red Army.", "if": {"trustAtMost": 1}, "then": {"flags": {"stalin-warned": true}}},
+            {"kind": "trust", "amount": 1, "why": "Stalin calls Britain's warning a provocation to drag him into the war", "if": {"trustAtLeast": 2}}
+          ]
+        },
+        "b": {
+          "label": "Through the embassy",
+          "text": "As in April 1941: the warning arrives late and Stalin dismisses it.",
+          "effects": []
+        }
+      },
+      "ai": {"a": 0.35},
+      "history": "Churchill sent Stalin a warning on 3 April 1941, drawn from broken German signals. Ambassador Cripps delivered it only on 19 April, and Stalin dismissed it as a British trick.",
+      "source": "Operation Barbarossa (en.wikipedia.org/wiki/Operation_Barbarossa); Stafford Cripps (en.wikipedia.org/wiki/Stafford_Cripps)"
+    }
+  ]
+}

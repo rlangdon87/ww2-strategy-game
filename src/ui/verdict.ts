@@ -31,6 +31,10 @@ export function turnSpan(world: World, turn: number): string {
   return sm === em ? `${start.getUTCDate()}–${end.getUTCDate()} ${em}` : `${start.getUTCDate()} ${sm}–${end.getUTCDate()} ${em}`;
 }
 
+// The last day of a turn: the date a deadline at the end of that turn falls on (round 13: deadlines showed the
+// turn's first day).
+export const lastDay = (world: World, turn: number): string => turnSpan(world, turn).split('–').pop()!.trim();
+
 export interface History {
   taken: Record<string, number>;
   front?: Record<string, string[]>;

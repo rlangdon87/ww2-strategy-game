@@ -11,6 +11,7 @@ import type { GameState, PlanDef, Side } from '../engine/types';
 import type { World } from '../engine/world';
 import { type UI, PAD, dateOf, geo, hexPoints, humanSide, isPhone } from './core';
 import { mapGlyph } from './glyphs';
+import { lastDay } from './verdict';
 
 export type SketchKind = 'axis' | 'route' | 'move';
 export interface SketchArrow { from: Hex[]; to: Hex; kind: SketchKind }
@@ -116,7 +117,7 @@ export function planSketch(world: World, game: GameState, plan: PlanDef, side: S
     if (e.kind !== 'dig') continue;
     for (const id of e.filter.ids ?? []) { const h = startOf(id); if (h && !digs.some((d) => hexKey(d) === hexKey(h))) digs.push(h); }
   }
-  const when = o.atEndOfTurn === 'end' ? 'at the end' : `by ${dateOf(world, o.atEndOfTurn)}`;
+  const when = o.atEndOfTurn === 'end' ? 'at the end' : `by ${lastDay(world, o.atEndOfTurn)}`;
   return { arrows, goals: goalList, digs, goal: o.label, when };
 }
 
