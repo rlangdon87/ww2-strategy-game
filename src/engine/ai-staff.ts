@@ -15,15 +15,18 @@ import { type World, enemyOf, liveUnits, riverBetween, unbridgedRiver } from './
 export type { OpJob, Operation, OpWhen, Push } from './types';
 
 // How hard to push, as changes to the commander's knobs (ai.ts styleOf). Steady is the computer as it plays today.
-// All-out drives harder for the objective (drive) and pursues and outruns supply more; it does not lower the odds bar,
-// which made units stop to fight and was slower (sims). Careful closes up, fights only at better odds and keeps supplied.
-// Campaign sims, 36 games each: careful first port T9, Germany lost 19 steps; all-out T7 and 39 steps; steady T6, 30.
+// All-out drives much harder for the objective (drive) and pursues more; it does not lower the odds bar, which made
+// units stop to fight and was slower, and it keeps supplied (round 14: walking into pockets as well as attacking more
+// and fearing less cost ~10 campaign points). Careful closes up, fights only at better odds and keeps well supplied.
+// Round 14 sims (Known, Hard Allies; 72 campaigns / 80 quick battles each): campaign first port careful T9 (by T6 13%,
+// Germany lost 18 steps, score 34), steady T7 (31%, 23 steps, 47), all-out T6 (40%, 25 steps, 45); quick battle
+// Montcornet by T2 careful 21%, steady 44%, all-out 56%.
 // Multipliers apply to aggression, caution, supplyRisk, riskReserve, advance, pursuit and drive; oddsShift is added to the
 // good results (of 6) an attack needs.
 export const PUSH_KNOBS: Record<Push, Partial<CommanderKnobs>> = {
   careful: { aggression: 0.8, caution: 1.4, oddsShift: 1, supplyRisk: 1.8, riskReserve: 1.4, advance: 1.5, pursuit: 1.5, drive: 0.7 },
   steady: {},
-  allout: { aggression: 1.2, caution: 0.75, supplyRisk: 0.5, riskReserve: 0.7, advance: 0.5, pursuit: 0.5, drive: 2.2 },
+  allout: { aggression: 1.2, caution: 0.75, riskReserve: 0.7, advance: 0.5, pursuit: 0.5, drive: 3 },
 };
 
 // A unit's knobs under an operation: its commander's knobs changed by the push. Hold always fights at the careful bar.
