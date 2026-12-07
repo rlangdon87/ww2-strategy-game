@@ -262,7 +262,61 @@
     "reserveRange": 1,
     "maxPenaltyShift": 3,
     "maxBonusShift": 4,
-    "_modifiers": "combinedArmsShift: attacks with armour plus infantry or motorised units get this many columns right. reserveShift: a defender with a friendly reserve unit within reserveRange hexes gets this many columns left; the reserve is then committed."
+    "_modifiers": "combinedArmsShift: attacks with armour plus infantry or motorised units get this many columns right. reserveShift: a defender with a friendly reserve unit within reserveRange hexes gets this many columns left; the reserve is then committed.",
+    "known": {
+      "_known": "Known results, hidden reserves (newGame options.combat 'known'). table: per odds column, the result in the lower and upper half of the band (no die). Attack bonuses past softCapFrom count half. A Broken result at known step pursuitFrom or more (column x 2 + half) gives one hex of pursuit. Each HQ in supply can hide one reserve: it backs up friends within reserveReach after reserveDelay enemy turns, joins only an attack that would otherwise succeed, costs the attacker reserveShift odds steps (bigReserveShift if its defence is bigReserveAt or more) and takes the first step lost.",
+      "table": [
+        [
+          "AL",
+          "AL"
+        ],
+        [
+          "AL",
+          "NE"
+        ],
+        [
+          "NE",
+          "DR"
+        ],
+        [
+          "DR",
+          "DR"
+        ],
+        [
+          "DR",
+          "DLR"
+        ],
+        [
+          "DLR",
+          "DLR"
+        ],
+        [
+          "DLR",
+          "DB"
+        ],
+        [
+          "DB",
+          "DB"
+        ],
+        [
+          "DB",
+          "DB"
+        ]
+      ],
+      "softCapFrom": 3,
+      "pursuitFrom": 15,
+      "reserveReach": {
+        "german": 2,
+        "allied": 1
+      },
+      "reserveDelay": {
+        "german": 0,
+        "allied": 1
+      },
+      "reserveShift": 1,
+      "bigReserveShift": 2,
+      "bigReserveAt": 7
+    }
   },
   "command": {
     "_readme": "Command points buy initiatives in the Orders phase. Unspent points carry over up to maxBanked.",
@@ -414,6 +468,19 @@
       "effect": "evacuate",
       "target": "ownUnit",
       "description": "Ships take off every Allied unit in or next to a port you hold and that is in supply. They leave the battle, but their strength is saved: no points to Germany for them, and 1 point to the Allies for every 2 strength evacuated."
+    },
+    {
+      "id": "recon",
+      "side": "german",
+      "name": "Air reconnaissance",
+      "cost": 1,
+      "effect": "recon",
+      "target": "hex",
+      "range": 3,
+      "modes": [
+        "known"
+      ],
+      "description": "Reconnaissance flights over one sector: every hidden Allied reserve within 3 hexes of the hex you pick is found and shown on the map until it moves."
     }
   ],
   "river": {

@@ -45,14 +45,29 @@ export interface Rules {
     enemyGroundCost?: number; // supply trace cost of one hex of enemy-held ground (default 2)
   };
   movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number; exploitZocBreakout?: boolean; moveZocBreakout?: boolean; zocBreakoutCost?: number };
-  combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; reserveShift?: number; reserveRange?: number; maxPenaltyShift?: number; maxBonusShift?: number };
+  combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; reserveShift?: number; reserveRange?: number; maxPenaltyShift?: number; maxBonusShift?: number; known?: KnownRules };
   command: { maxBanked: number };
   tactics?: Record<string, unknown>;
   river: { crossCost: number; attackShift: number; bridgedAttackShift: number; mechanizedNeedBridge: boolean; pontoonReach?: number };
   initiatives: Initiative[];
 }
 
-export type InitiativeEffect = 'airStrike' | 'focus' | 'forcedMarch' | 'paratroopers' | 'digIn' | 'rail' | 'buildBridge' | 'blowBridges' | 'fighterCover' | 'evacuate';
+export type InitiativeEffect = 'airStrike' | 'focus' | 'forcedMarch' | 'paratroopers' | 'digIn' | 'rail' | 'buildBridge' | 'blowBridges' | 'fighterCover' | 'evacuate' | 'recon';
+
+// Combat mode (newGame options.combat): 'dice' (default) rolls a d6 on the odds column; 'known' fixes the result.
+export type CombatMode = 'dice' | 'known';
+
+// Rules for "known results, hidden reserves" (options.combat 'known'). See combat.ts and reserves.ts.
+export interface KnownRules {
+  table: [CombatResult, CombatResult][]; // per odds column: the result in the lower and upper half of the band
+  softCapFrom: number; // attack bonuses (odds steps) past this many count half
+  pursuitFrom: number; // known step (column * 2 + half, before clamping) from which a Broken result adds a hex of pursuit
+  reserveReach: Record<Side, number>; // hexes from the reserve to the unit it backs up
+  reserveDelay: Record<Side, number>; // enemy turns after it is set before the reserve can join
+  reserveShift: number; // odds steps a reserve costs the attacker
+  bigReserveShift: number; // ... when the reserve's defence strength is at least bigReserveAt
+  bigReserveAt: number;
+}
 export type InitiativeTarget = 'enemyUnit' | 'ownUnit' | 'hex' | 'emptyHex' | 'none';
 
 export interface Initiative {
@@ -71,6 +86,7 @@ export interface Initiative {
   interceptChance?: number; // fighterCover: chance an enemy air strike in range is turned back
   turns?: [number, number]; // only playable on these turns
   zones?: { country: string; range: number }[]; // paratroopers: map countries it may drop in, each with its own range
+  modes?: CombatMode[]; // only in these combat modes (default: all)
 }
 
 // A lasting result of an initiative. Each effect ends when its owner's next turn starts.
@@ -151,8 +167,11 @@ export interface Scenario {
   bridgesBlown?: string[]; // edge keys of bridges already down when the battle starts
   script?: ScenarioScript; // a guided battle: the computer's turns as written, and fixed dice
   startEffects?: PlanEffect[]; // applied once at the start, after the opening plans (v2 bridge)
-  scoring: { germanPointsPerAlliedStep?: number; maxStepPoints?: number; pocketBonus?: number; germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number };
+  scoring: ScoringMarks & { germanPointsPerAlliedStep?: number; maxStepPoints?: number; pocketBonus?: number; known?: Partial<ScoringMarks> };
 }
+
+// Win marks. scoring.known overrides them in known-results games (game.ts scoringFor).
+export interface ScoringMarks { germanVictoryAt: number; germanDecisiveAt: number; alliedVictoryAt: number; alliedDecisiveAt: number }
 
 // ---------- round 11d: what-if dials and enemy commanders ----------
 // A what-if: a change to the opening situation, off by default. side: the side it helps (for the dial card).
@@ -205,6 +224,7 @@ export type PlanEffect =
   | { kind: 'placeVp'; place: string; delta: number }
   | { kind: 'objective'; objective: Objective }
   | { kind: 'reveal'; side: Side }
+  | { kind: 'aiAim'; places: string[]; turns: number } // the German computer drives on these places, in order, for this many turns
   | { kind: 'ifPlan'; side: Side; plans: string[]; then: PlanEffect[] }
   | { kind: 'later'; delay: number; effects: PlanEffect[] }; // applied at the start of that side's turn `delay` turns from now
 
@@ -329,13 +349,19 @@ export interface Unit {
   lostTurn?: number; // headquarters: turn it was found destroyed
   rebuilt?: boolean; // headquarters: already rebuilt once
   standFastLoss?: string; // "turn-side" of the enemy turn in which Stand fast last cost it a step (loss cap)
+  // Known-results mode: hidden reserve. reserveSet: the turn its owner put it in reserve (it holds still until
+  // released or committed). reserveSpotted: the enemy has found it (air recon, a probe).
+  reserveSet?: number;
+  reserveSpotted?: boolean;
 }
 
 export interface LogEntry {
   turn: number;
   side: Side;
   text: string;
-  tag?: 'signature'; // round 11d: the computer commander's signature move fired (text names it)
+  tag?: 'signature' | 'reserve'; // round 11d: the computer commander's signature move fired (text names it); 'reserve': a hidden reserve joined a defence
+  // With tag 'reserve': which reserve joined which defence, from where. hidden: the attacker had not spotted it.
+  reserve?: { unitId: string; defenderId: string; from: Hex; at: Hex; hidden: boolean };
   commander?: string; // with tag 'signature': the commander's id
 }
 
@@ -349,6 +375,7 @@ export interface GameOptions {
   steadyLuck?: boolean; // a side's attack at 4+ good results in 6 can't fail twice running (default: on for Easy)
   whatIfs?: string[]; // round 11d: ids of scenario.whatIfs in play (default none)
   commanders?: Partial<Record<Side, string>>; // round 11d: commander id per side (default scenario.sides[side].commander)
+  combat?: CombatMode; // 'known': known results and hidden reserves (default 'dice')
 }
 
 export interface GameState {
@@ -405,5 +432,7 @@ export interface GameState {
   ordersUsed?: Record<string, number>; // initiative id -> times played this game
   scriptRolls?: number[]; // indexes of scenario.script.rolls already used
   signatures?: { side: Side; commander: string; turn: number }[]; // round 11d: signature moves that fired (once per game each)
+  pursuit?: { hex: Hex; left: number; side: Side; turn: number }; // known mode: a Broken result's pursuit, from the vacated hex
+  aiAim?: { places: string[]; until: number }; // a card's order to the German computer (card effect aiAim)
   unitStats?: Record<string, UnitStats>; // unit id -> its service record (older saves: missing, read as {}) // one char per hex (row * cols + col): g german, a allied, - none
 }
