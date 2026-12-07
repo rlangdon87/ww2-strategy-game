@@ -27,6 +27,7 @@ import { drawFocus } from './focus';
 import { canPreview, previewKey } from './move-preview';
 import { forgetPlan, notePlans } from './plan-vs';
 import { endStudy, showStudy, startStudy, studyLine, studyStep } from './study';
+import { endFilm, filmPref, setFilmPref, startFilm } from './film';
 import { hqCanMove, isHq } from './hq';
 import { isMuted, moveCue, orderCue, play, playReveal, quietFrame, setBusVolume, setMuted, setVolume } from './sfx';
 import { canRestart, clearTurns, goBackTo, loadTurns, pinTurnStart, restartsAfterRecon, turnsBack } from './turns';
@@ -87,6 +88,7 @@ export function startApp(root: HTMLElement): void {
     if (ui.overlay === 'plan' && ui.planLook) { ui.planLook = null; ui.planFit = 'all'; }
     else if (ui.reading) { ui.reading = false; }
     else if (ui.cabinet) { ui.cabinet = false; }
+    else if (ui.film) endFilm(ui);
     else if (ui.replay) { stopReplay(ui); }
     else if (ui.studyView) endStudy(ui);
     else if (ui.moreOpen) ui.moreOpen = false;
@@ -171,7 +173,7 @@ export function hoverKey(ui: UI, el: Element): string | null {
   const hl = el.closest('[data-hl]')?.getAttribute('data-hl');
   if (hl) return hl;
   const game = ui.game, world = ui.world;
-  if (!game || !world || game.gameOver || game.side !== viewer(game) || ui.overlay || ui.replay) return null;
+  if (!game || !world || game.gameOver || game.side !== viewer(game) || ui.overlay || ui.replay || ui.film) return null;
   const hexEl = el.closest('[data-hex]');
   if (!hexEl) return null;
   const hex = hexEl.getAttribute('data-hex')!.split(',').map(Number) as Hex;
@@ -428,6 +430,7 @@ export function onClick(ui: UI, e: MouseEvent) {
   // Right after a turning-point choice, a second click of a double-click must not land on the map.
   if (ui.clickGuard && Date.now() < ui.clickGuard) return;
   if (ui.replay) return;
+  if (ui.film) { endFilm(ui); render(ui); return; } // a click on the map ends the film, and does nothing else
   const hex = hexEl.getAttribute('data-hex')!.split(',').map(Number) as Hex;
   // A double-click is two clicks on the same hex in quick succession (the map redraws between them,
   // so the browser's own dblclick event never arrives).
@@ -510,6 +513,8 @@ export function handleAction(ui: UI, action: string, el: Element) {
   if (action !== 'more') ui.moreOpen = false;
   // Anything but looking around ends the replay of the move that would have won, so it acts on the real game.
   if (ui.studyView && !/^(study-|menu$|mute$|more$|key|zoom-|fullscreen$|howto$|panels$)/.test(action)) endStudy(ui);
+  // The same for the enemy-turn film: it only shows what already happened, so acting ends it.
+  if (ui.film && !/^(film-|menu$|mute$|key|zoom-|fullscreen$|panels$)/.test(action)) endFilm(ui);
   const { world, game } = ui;
   switch (action) {
     case 'pick': {
@@ -704,6 +709,13 @@ export function handleAction(ui: UI, action: string, el: Element) {
       return;
     }
     case 'replay-end': stopReplay(ui); return;
+    case 'film-skip': endFilm(ui); return;
+    case 'film-again': {
+      const rep = report(ui);
+      if (rep && game && !ui.undo.length) startFilm(ui, rep, visibleIds(ui), () => render(ui));
+      return;
+    }
+    case 'film-toggle': setFilmPref(!filmPref()); if (!filmPref()) endFilm(ui); ui.menu = true; return;
     case 'focus-unit': {
       const u = game?.units.find((x) => x.id === attr('unit') && x.onMap);
       if (!u || !game) return;
@@ -1262,7 +1274,11 @@ export function queueAi(ui: UI) {
     rep.since = buildSince(world, game, snap, rep.after, score(world, game).total, rep.logFrom, rep.moves.filter((m) => seen.has(m.unitId)), (t) => dateOf(world, t));
     if (!game.gameOver) {
       if (rep.since.quiet) ui.toast = `A quiet enemy turn: no enemy moves seen, and the score did not change. Your turn: ${dateOf(world, game.turn)}.`;
-      else { ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'report'; ui.fullLog = false; }
+      else {
+        ui.dockFor = `${game.turn}-${game.side}-${game.phase}`; ui.dock = 'report'; ui.fullLog = false;
+        // Round 11.16: what you saw of the enemy turn plays on the map first; the Since card opens when it ends.
+        if (filmPref()) startFilm(ui, rep, seen, () => render(ui));
+      }
     }
     save(ui);
     render(ui);
