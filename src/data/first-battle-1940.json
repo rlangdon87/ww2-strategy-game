@@ -221,13 +221,11 @@
    },
    "wait": "next",
    "rails": true,
+   "btn": "Start",
    "card": {
-    "art": "map-arrow",
-    "from": [
-     24,
-     35
-    ],
-    "to": "Sedan"
+    "art": "ring-place",
+    "place": "Sedan",
+    "sub": "Your tanks reached the Meuse. The bridge is down."
    }
   },
   {
@@ -236,40 +234,47 @@
    "spot": {
     "ui": "aim"
    },
-   "wait": "tap:aim",
-   "rails": true
+   "wait": "next",
+   "rails": true,
+   "btn": "Next"
   },
   {
    "id": "aim-map",
-   "say": "Take Sedan. Hold it to 14 May.",
+   "say": "Take Sedan. Hold it to the end of 14 May.",
    "spot": {
     "place": "Sedan"
    },
-   "wait": "auto:2.5",
-   "rails": true
+   "wait": "next",
+   "rails": true,
+   "btn": "Next"
   },
   {
    "id": "blown",
-   "say": "The bridge is down. Tanks can't cross.",
+   "say": "Sedan's bridge is down. Orders fix that: tap Pontoon bridge.",
    "spot": {
     "ui": "order",
     "id": "pontoon"
    },
    "wait": "arm:pontoon",
-   "rails": true
+   "rails": true,
+   "mark": {
+    "bridge": "23,35|24,35"
+   },
+   "hint": "Tap the Pontoon bridge tile."
   },
   {
    "id": "bridge",
-   "say": "Tap your tanks.",
+   "say": "Now tap your tanks to bridge the river.",
    "spot": {
     "unit": "g-t-1pz"
    },
    "wait": "order:pontoon",
-   "rails": true
+   "rails": true,
+   "hint": "Tap 1st Panzer."
   },
   {
    "id": "to-move",
-   "say": "Bridges up. Next: Move.",
+   "say": "Bridge built. Next: Move.",
    "spot": {
     "ui": "next"
    },
@@ -283,11 +288,12 @@
     "unit": "g-t-gd"
    },
    "wait": "select:g-t-gd",
-   "rails": true
+   "rails": true,
+   "hint": "Tap Grossdeutschland."
   },
   {
    "id": "gd-go",
-   "say": "Onto the heights, beside Sedan.",
+   "say": "Onto the heights beside Sedan. Tap the ring.",
    "spot": {
     "hex": [
      24,
@@ -295,7 +301,8 @@
     ]
    },
    "wait": "move:g-t-gd",
-   "rails": true
+   "rails": true,
+   "hint": "Tap the ringed hex."
   },
   {
    "id": "rollcall",
@@ -308,7 +315,7 @@
   },
   {
    "id": "pz-go",
-   "say": "Beside Sedan, over your bridge.",
+   "say": "Tanks next to Sedan, over your bridge.",
    "spot": {
     "hex": [
      24,
@@ -316,11 +323,12 @@
     ]
    },
    "wait": "move:g-t-1pz",
-   "rails": true
+   "rails": true,
+   "hint": "Tap the ringed hex."
   },
   {
    "id": "to-attack",
-   "say": "Everyone's done. Next: Attack.",
+   "say": "Everyone's moved. Next: Attack.",
    "spot": {
     "ui": "next"
    },
@@ -334,11 +342,12 @@
     "unit": "a-t-55di"
    },
    "wait": "plan:a-t-55di",
-   "rails": true
+   "rails": true,
+   "hint": "Tap the French unit in Sedan."
   },
   {
    "id": "alone",
-   "say": "Try it without the infantry.",
+   "say": "Untick the infantry. Watch the odds.",
    "spot": {
     "ui": "attacker",
     "unit": "g-t-gd"
@@ -348,7 +357,7 @@
   },
   {
    "id": "together",
-   "say": "3:2. Risky. Add them back.",
+   "say": "3:2. Two rolls in six fail. Tick them back.",
    "spot": {
     "ui": "attacker",
     "unit": "g-t-gd"
@@ -358,7 +367,7 @@
   },
   {
    "id": "attack",
-   "say": "6:1. Every roll wins. Attack!",
+   "say": "6:1. All six rolls win. Attack!",
    "spot": {
     "ui": "attack"
    },
@@ -367,7 +376,7 @@
   },
   {
    "id": "advance",
-   "say": "Take the town.",
+   "say": "They broke. Move your tanks in.",
    "spot": {
     "ui": "advance",
     "unit": "g-t-1pz"
@@ -377,7 +386,7 @@
   },
   {
    "id": "to-exploit",
-   "say": "Next: Exploit.",
+   "say": "Next: Exploit, a bonus move.",
    "spot": {
     "ui": "next"
    },
@@ -386,7 +395,7 @@
   },
   {
    "id": "hold",
-   "say": "Tanks may move again. Stay: Hold.",
+   "say": "Keep your tanks in Sedan. Tap Hold.",
    "spot": {
     "ui": "hold",
     "unit": "g-t-1pz"
@@ -410,16 +419,19 @@
     "ui": "replay"
    },
    "wait": "replay:done",
-   "rails": true
+   "rails": true,
+   "during": "Watch the map.",
+   "after": "Back to your turn."
   },
   {
    "id": "since-read",
-   "say": "Green is good for you. Red is bad.",
+   "say": "Green helped you. Red hurt you.",
    "spot": {
     "ui": "since"
    },
    "wait": "since:ok",
-   "rails": true
+   "rails": true,
+   "btn": "Got it"
   },
   {
    "id": "aim-ok",
@@ -427,12 +439,13 @@
    "spot": {
     "ui": "aim"
    },
-   "wait": "auto:3",
-   "rails": true
+   "wait": "next",
+   "rails": true,
+   "btn": "Next"
   },
   {
    "id": "free",
-   "say": "Your call: Stuka and attack, or Hold.",
+   "say": "Your call. Hold: a sure win. Stuka, then attack: a bigger win.",
    "spot": {
     "ui": "none"
    },
