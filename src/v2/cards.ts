@@ -1,7 +1,8 @@
 // Economic cards: the war's economic turning points as dated two-way choices (design:
 // https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). Data in data/economy-cards.json. A card is dealt at the start of
-// a season, answered in that season's orders, and played after mobilisation and before income, so an income effect
-// counts from the same season. The computer answers with the same cards (planCards).
+// a season, answered in that season's orders (one card a side), and played after mobilisation and before the season's
+// events and income, so an income effect counts from the same season and a card can head off an event. The computer
+// answers with the same cards (planCards).
 import cardsJson from './data/economy-cards.json';
 import { turnOf } from './calendar';
 import { applyEventOutcome, conditionMet } from './events';
@@ -377,7 +378,6 @@ export function relocatedIndustry(map: StrategicMap, state: CampaignState, natio
     .reduce((t, e) => t + map.regions[e.region].industry * e.share, 0);
 }
 
-/** The computer's answers to the cards it is dealt: each card's own odds, drawn from the seed. */
 /**
  * The computer's card: for each card due, its own odds say which option it wants (drawn once a campaign for a once card,
  * every season for a seasonal one). It answers the first card, in the game's order, where that differs from what
