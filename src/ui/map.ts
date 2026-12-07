@@ -30,6 +30,7 @@ import { ghostBoxes, renderClarityLayer } from './overlay';
 import { exposedUnits, exposureOf } from './clarity';
 import { renderPlanLayer } from './plan-sketch';
 import { gridOutline, renderBeyond } from './europe-map';
+import { renderPlanVs } from './plan-vs';
 // Plain-words reason an enemy unit can't be attacked right now.
 export function whyCantAttack(world: World, game: GameState, target: Unit): string {
   const adj = liveUnits(game, game.side).filter((u) => distance(u.hex, target.hex) === 1);
@@ -206,9 +207,14 @@ export function renderMap(ui: UI): string {
     const [x, y] = g.center(e.hex);
     o.push(`<g class="focus" pointer-events="none"><circle cx="${x}" cy="${y}" r="${g.km * 1.6}"/></g>`);
   }
+  // Plan vs reality (round 11.13): in your Attack and Exploit, each arrow given this turn shows as planned beside
+  // where its units really went, instead of the live arrow.
+  const pvr = renderPlanVs(ui);
+  o.push(pvr);
+  const noted = new Set(pvr ? (ui.planVs?.arrows ?? []).map((p) => p.id) : []);
   // Your arrow orders: a broad violet arrow from the units to their destination, solid for Bold, dashed for Cautious.
   for (const a of game.arrows ?? []) {
-    if (a.side !== viewer(game)) continue;
+    if (a.side !== viewer(game) || noted.has(a.id)) continue;
     const units = a.unitIds.map((id) => game.units.find((u) => u.id === id && u.onMap)).filter((u): u is Unit => !!u);
     if (!units.length) continue;
     const pts = units.map((u) => g.center(u.hex));

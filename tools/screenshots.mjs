@@ -60,6 +60,14 @@ async function session(name, viewport, steps) {
 }
 
 const click = (sel) => async (page) => { await page.click(sel, { timeout: 5000 }); };
+// A bottom-bar button, on the bar or behind More when the bar is full (CI's fonts are wider, so either can happen).
+const barClick = async (page, sel) => {
+  if (!(await page.locator(`.actionbar ${sel}:visible`).count())) {
+    await page.click('.actionbar [data-action="more"]', { timeout: 3000 });
+    await page.waitForTimeout(150);
+  }
+  await page.locator(`.actionbar ${sel}:visible`).first().click({ timeout: 5000 });
+};
 const closeOverlays = async (page) => {
   // The enemy turn report can appear a moment after the map does.
   await page.waitForTimeout(1500);
@@ -75,6 +83,16 @@ const startBattle = (scn, side) => async (page) => {
   await page.click(`[data-side="${side}"]`, { timeout: 5000 });
   await page.click('[data-action="begin"]', { timeout: 5000 });
 };
+// The first of `hexes` whose middle is on screen and not under a panel, with where to click it.
+const openHex = (page, hexes) => page.evaluate((hexes) => {
+  for (const h of hexes) {
+    const el = document.querySelector(`polygon.hex[data-hex="${h}"]`);
+    if (!el) continue;
+    const r = el.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+    if (x > 0 && y > 0 && x < innerWidth && y < innerHeight && document.elementFromPoint(x, y) === el) return { hex: h, x, y };
+  }
+  return null;
+}, hexes);
 const pickPlan = async (page) => {
   // Round 11.11: a plan is reviewed on the map first; Start with this plan begins the battle.
   await page.locator('[data-action="pick-plan"]').first().click({ timeout: 5000 });
@@ -534,6 +552,59 @@ await session('move-preview', desktop, [
     await page.waitForTimeout(200);
     if (await page.locator('#hl-layer .mv-dest').count()) errors.push('move-preview: the preview stays after the pointer leaves the hex');
     if (await page.locator('svg.map.mv-previewing').count()) errors.push('move-preview: the supply line stays faded after the preview clears');
+  }],
+]);
+
+// Click check for plan vs reality (round 11.13): two tanks get arrow orders in Orders; in Attack each arrow shows as
+// given (dashed line, hollow ring, "N to go" or "there" or "stalled") beside where the tanks really went, and the
+// live arrow steps aside; it is still there in Exploit and gone once the turn is over.
+await session('plan-vs', desktop, [
+  ['01-orders', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to select the tanks by id
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    const tanks = await page.evaluate(() => { const { game, world } = window.__ww2.ui; return game.units.filter((u) => u.side === 'german' && u.onMap && world.rules.unitTypes[u.type].exploits).slice(0, 2).map((u) => ({ id: u.id, hex: u.hex })); });
+    for (const [i, t] of tanks.entries()) {
+      const intent = i ? 'cautious' : 'bold';
+      await page.evaluate((id) => { const w = window.__ww2; w.ui.selected = id; w.render(); }, t.id);
+      try { await barClick(page, `[data-action="arrow-mode"][data-intent="${intent}"]`); } catch { errors.push(`plan-vs: no ${intent} arrow button for ${t.id}, on the bar or behind More`); continue; }
+      // Aim 4-6 hexes west, at a hex no panel covers (fonts and panels differ between machines).
+      const [x, y] = t.hex, spot = await openHex(page, [[x - 6, y + 2 * i], [x - 5, y + 2 * i], [x - 6, y + 1], [x - 5, y], [x - 4, y + 2 * i], [x - 4, y]].map((h) => h.join(',')));
+      if (!spot) { errors.push(`plan-vs: no open hex west of ${t.id} to aim its arrow at`); continue; }
+      await page.mouse.click(spot.x, spot.y);
+      await page.waitForTimeout(150);
+    }
+    const n = await page.evaluate(() => (window.__ww2.ui.game.arrows ?? []).length);
+    if (n !== 2) errors.push(`plan-vs: expected 2 arrow orders, found ${n}`);
+  }],
+  ['02-attack', async (page) => {
+    await page.click('[data-action="next"]', { timeout: 5000 }); // Move: the arrows carry themselves out
+    await page.waitForTimeout(700);
+    await page.click('[data-action="next"]', { timeout: 5000 }); // Attack
+    await page.waitForTimeout(700);
+    await page.mouse.move(700, 880);
+    const r = await page.evaluate(() => ({ plan: document.querySelectorAll('svg.map .pvr-plan, svg.map .pvr-goal').length, tags: [...document.querySelectorAll('svg.map .pvr-tag text')].map((t) => t.textContent), live: document.querySelectorAll('svg.map path.intent').length }));
+    if (r.tags.length !== 2) errors.push(`plan-vs: in Attack, ${r.tags.length} of 2 arrow orders show plan vs reality (${r.tags.join(', ')})`);
+    if (!r.tags.every((t) => /^(there|stalled|\d+ to go)$/.test(t))) errors.push(`plan-vs: unexpected words at the targets (${r.tags.join(', ')})`);
+    if (r.live) errors.push('plan-vs: the live arrow still draws over plan vs reality');
+  }],
+  ['03-next-turn', async (page) => {
+    // Next, pressed again when it asks to confirm (Skip attacking, the end-of-turn check), until the step changes.
+    const step = async () => {
+      const at = await page.evaluate(() => `${window.__ww2.ui.game.turn}|${window.__ww2.ui.game.side}|${window.__ww2.ui.game.phase}`);
+      for (let i = 0; i < 3; i++) {
+        await page.locator('[data-action="next"]:visible, [data-action="end-anyway"]:visible').first().click({ timeout: 5000 }).catch(() => {});
+        await page.waitForTimeout(700);
+        if (await page.evaluate((at) => `${window.__ww2.ui.game.turn}|${window.__ww2.ui.game.side}|${window.__ww2.ui.game.phase}` !== at, at)) return;
+      }
+    };
+    await step(); // Exploit
+    if (await page.evaluate(() => window.__ww2.ui.game.phase) !== 'exploit') errors.push('plan-vs: could not reach Exploit');
+    if (!(await page.locator('svg.map .pvr-tag').count())) errors.push('plan-vs: plan vs reality is gone in Exploit');
+    await step(); // End turn: the computer moves
+    await page.waitForTimeout(3500);
+    await closeOverlays(page);
+    if (await page.locator('svg.map .pvr-tag').count()) errors.push('plan-vs: last turn\'s plan vs reality is still on the map');
   }],
 ]);
 

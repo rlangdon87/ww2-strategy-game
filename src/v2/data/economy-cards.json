@@ -1,5 +1,5 @@
 {
-  "_readme": "Economic cards for the wider war (design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). A card is dealt to `nation` in a season between `from` and `to` while `if` holds (same conditions as scenario events) and, if `seasons` is given, only in those seasons; at most one card per power per season (highest `priority` first, then the one whose window closes first). `repeat`: once, or every season it qualifies. The player picks option a or b; a card left unanswered takes `default`. Effects: income (IP each season for `seasons` seasons, this one first), reinforce (strength points of a unit kind joining the nation's army groups in or nearest the first held region of `near`, `delay` seasons from now), demobilise (strength points of a unit kind sent home from the biggest army groups away from the enemy, never below one), agreement (a trade agreement for `seasons` seasons: the buyer gets `imports` IP a season and pays `cost`, the seller gets `sellerGain`; with `suspendChance` the seller may suspend it each season after the first, and then the buyer loses `shortage` IP a season and its trade with the seller until it ends; it ends if the two go to war; a new one replaces the old), event (a scenario-style event, now when `delay` is 0, else `delay` seasons later with `chance`, if `if` still holds), occupation (the share of an occupied nation's industry its occupier draws, moving by `step` at the end of each season between min and max; the rules' occupiedIndustryShare otherwise). `ai.a` is the chance the computer picks option a. `history` is the one line on what really happened, with its `source`. Each card's two options are worth about the same in IP over the seasons they last, so the cards change the shape of a war, not its balance.",
+  "_readme": "Economic cards for the wider war (design: https://claude.ai/artifact/YNwHyP5mKXDM4AyCuuZ4pL). A card is dealt to `nation` in a season between `from` and `to` while `if` holds (same conditions as scenario events) and, if `seasons` is given, only in those seasons, and, with `requires`, only while a power still has gold before Lend-Lease or industry the enemy threatens; at most one card per power per season (highest `priority` first, then the one whose window closes first). `repeat`: once, or every season it qualifies. The player picks option a or b; a card left unanswered takes `default`. Effects: income (IP each season for `seasons` seasons, this one first), reinforce (strength points of a unit kind joining the nation's army groups in or nearest the first held region of `near`, `delay` seasons from now), demobilise (strength points of a unit kind sent home from the biggest army groups away from the enemy, never below one), agreement (a trade agreement for `seasons` seasons: the buyer gets `imports` IP a season and pays `cost`, the seller gets `sellerGain`; with `suspendChance` the seller may suspend it each season after the first, and then the buyer loses `shortage` IP a season and its trade with the seller until it ends; it ends if the two go to war; a new one replaces the old), event (a scenario-style event, now when `delay` is 0, else `delay` seasons later with `chance`, if `if` still holds), gold (up to `amount` IP from the power's gold reserve, this season), evacuate (the power's `regions` richest threatened regions move their factories east: nothing from them this season, `leftBehind` of their industry for whoever holds them after, and `share` of it paid to the power from the east from next season, wherever the front goes), occupation (the share of an occupied nation's industry its occupier draws, moving by `step` at the end of each season between min and max; the rules' occupiedIndustryShare otherwise). `ai.a` is the chance the computer picks option a. `history` is the one line on what really happened, with its `source`. Each card's two options are worth about the same in IP over the seasons they last, so the cards change the shape of a war, not its balance.",
   "cards": [
     {
       "id": "deliveries-to-stalin",
@@ -289,6 +289,81 @@
       },
       "history": "In early July 1940 Germany shifted output to the air and sea war on Britain. After 31 July Hitler reversed it and ordered 40 more divisions and twice the panzer divisions for the East.",
       "source": "Hitlers Entschluss zum Ostfeldzug, Aus Politik und Zeitgeschichte (bpb.de/shop/zeitschriften/apuz/archiv/525974/hitlers-entschluss-zum-ostfeldzug)"
+    },
+    {
+      "id": "britains-gold",
+      "name": "Britain's gold",
+      "nation": "uk",
+      "repeat": "seasonal",
+      "requires": {
+        "goldBeforeLendLease": "uk"
+      },
+      "question": "Britain pays gold for every shipload from America, and the reserve is running down. Spend some on the war now, or keep it for imports until America lends?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Spend gold",
+          "text": "+3 IP this season from the reserve. If the gold runs out before Lend-Lease begins, imports stop until it does.",
+          "effects": [
+            {
+              "kind": "gold",
+              "nation": "uk",
+              "amount": 3
+            }
+          ]
+        },
+        "b": {
+          "label": "Save it",
+          "text": "Keep the gold for imports. Nobody knows when America will start lending: winter 1940 at the earliest, summer 1941 at the latest.",
+          "effects": []
+        }
+      },
+      "ai": {
+        "a": 0.4
+      },
+      "history": "Britain's gold and dollar reserves fell from £492 million in September 1939 to £66 million by March 1941, nearly all of it spent on American goods. Lend-Lease began that month.",
+      "source": "Bank of England, 1939-1945, part II chapter IV (bankofengland.co.uk/-/media/boe/files/archive/ww/boe-1939-1945-partii-chapteriv.pdf); Cash and carry (en.wikipedia.org/wiki/Cash_and_carry_(World_War_II)); Lend-Lease (en.wikipedia.org/wiki/Lend-Lease)"
+    },
+    {
+      "id": "evacuate-factories",
+      "name": "Evacuate the factories",
+      "nation": "ussr",
+      "repeat": "seasonal",
+      "requires": {
+        "threatenedIndustry": "ussr"
+      },
+      "if": {
+        "alignment": {
+          "ussr": "allies"
+        }
+      },
+      "question": "The enemy is closing on Soviet industry. Load the factories onto trains for the Urals, or keep them working where they are?",
+      "default": "b",
+      "options": {
+        "a": {
+          "label": "Evacuate",
+          "text": "The two richest threatened regions stop work this season while their factories move east. From next season three quarters of their output comes back from the Urals, wherever the front goes; the enemy finds a quarter left.",
+          "effects": [
+            {
+              "kind": "evacuate",
+              "nation": "ussr",
+              "regions": 2,
+              "share": 0.75,
+              "leftBehind": 0.25
+            }
+          ]
+        },
+        "b": {
+          "label": "Hold production",
+          "text": "Full output while the regions hold. If one falls, its factories are lost to the Soviet Union and work for the enemy.",
+          "effects": []
+        }
+      },
+      "ai": {
+        "a": 0.75
+      },
+      "history": "From 24 June 1941 the Soviet Union moved 2,593 enterprises east, most of them between July and December. Output halved that winter and recovered from March 1942.",
+      "source": "Evacuation in the Soviet Union (en.wikipedia.org/wiki/Evacuation_in_the_Soviet_Union); Soviet industry in World War II (en.wikipedia.org/wiki/Soviet_industry_in_World_War_II)"
     }
   ]
 }
