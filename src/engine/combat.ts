@@ -375,7 +375,24 @@ function recordBattle(state: GameState, side: Side, style: AttackStyle, mods: Mo
   }
 }
 
+// Observers of every attack (sims and tests: forecast hit rates). They see the attack, change nothing, and cost
+// nothing when there are none. forecast: the most likely outcome as the attacker saw it before the attack.
+// actual: 'take' if the defender left its hex (retreated or destroyed), 'hurt' if it lost steps but stayed, else 'fail'.
+export interface CombatObservation { state: GameState; attackers: Unit[]; defender: Unit; seen: CombatPreview; outcome: CombatOutcome; forecast: AttackOutcome; actual: AttackOutcome }
+export const combatObservers: ((o: CombatObservation) => void)[] = [];
+
 export function resolveCombat(world: World, state: GameState, attackers: Unit[], defender: Unit, style0?: AttackStyle): CombatOutcome {
+  const watched = combatObservers.length ? previewCombat(world, attackers, defender, state, { style: style0, viewer: attackers[0].side }) : undefined;
+  const watchFrom = watched ? { hex: [...defender.hex] as Hex, steps: defender.steps, forecast: forecastFromPreview(watched, state, attackers[0].side, defender.steps).likelyOutcome } : undefined;
+  const out = resolveCombatInner(world, state, attackers, defender, style0);
+  if (watched && watchFrom) {
+    const actual: AttackOutcome = !defender.onMap || hexKey(defender.hex) !== hexKey(watchFrom.hex) ? 'take' : defender.steps < watchFrom.steps ? 'hurt' : 'fail';
+    for (const f of combatObservers) f({ state, attackers, defender, seen: watched, outcome: out, forecast: watchFrom.forecast, actual });
+  }
+  return out;
+}
+
+function resolveCombatInner(world: World, state: GameState, attackers: Unit[], defender: Unit, style0?: AttackStyle): CombatOutcome {
   const preview = previewCombat(world, attackers, defender, state, { style: style0 });
   const style = preview.style;
   const side = attackers[0].side;

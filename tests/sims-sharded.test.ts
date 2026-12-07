@@ -14,9 +14,10 @@ import rulesJson from '../src/data/rules.json';
 import campaignJson from '../src/data/france-1940.json';
 import quickJson from '../src/data/sedan-1940.json';
 import { playOut, runAiTurn } from '../src/engine/ai';
-import { newGame, score } from '../src/engine/game';
+import { combatObservers } from '../src/engine/combat';
+import { newGame, score, scoringFor } from '../src/engine/game';
 import { hexKey } from '../src/engine/hex';
-import type { MapData, Rules, Scenario } from '../src/engine/types';
+import type { CombatMode, GameState, MapData, Rules, Scenario } from '../src/engine/types';
 import { makeWorld } from '../src/engine/world';
 
 type Kind = 'matchups' | 'audit';
@@ -29,6 +30,7 @@ interface Rec extends Job {
   early?: string[];
   objectives?: { k: string; won: boolean }[];
   cards?: { id: string; turn: number }[];
+  fc?: number[]; // forecasts: [attacks, came true, hidden reserve possible, reserve joined, joined while hidden]
 }
 
 const env = process.env;
@@ -55,10 +57,27 @@ function jobs(): Job[] {
 function options() {
   const whatIfs = env.WHATIF ? env.WHATIF.split(',') : undefined;
   const commanders = env.CMD ? Object.fromEntries(env.CMD.split(',').map((x) => x.split(':'))) : undefined;
-  return whatIfs || commanders ? { whatIfs, commanders } : undefined;
+  const combat = env.COMBAT as CombatMode | undefined;
+  return whatIfs || commanders || combat ? { whatIfs, commanders, ...(combat ? { combat } : {}) } : undefined;
 }
+// COMBAT=known plays every game with known results and hidden reserves; the report then uses scoring.known marks.
+const marks = (w: ReturnType<typeof world>) => scoringFor(w, { options: { combat: env.COMBAT as CombatMode } } as GameState);
+const showForecasts = !!(env.COMBAT || env.FORECAST);
+let fc = [0, 0, 0, 0, 0];
+combatObservers.push((o) => {
+  fc[0]++;
+  if (o.forecast === o.actual) fc[1]++;
+  if (o.seen.known?.reserve === 'maybe') fc[2]++;
+  if (o.outcome.reserve?.joined) { fc[3]++; if (o.outcome.reserve.hidden) fc[4]++; }
+});
 
 function play(job: Job): Rec {
+  fc = [0, 0, 0, 0, 0];
+  const r = play0(job);
+  return showForecasts ? { ...r, fc } : r;
+}
+
+function play0(job: Job): Rec {
   const w = world(job.scn === 'quick' ? quickJson : campaignJson);
   const s = newGame(w, job.seed * seedBase, undefined, { german: job.g, allied: job.a }, options());
   if (kind === 'matchups') {
@@ -116,9 +135,10 @@ function reportMatchups(recs: Rec[]): string[] {
     all.sort((x, y) => x - y);
     out.push(`${scn} all: ${all.join(' ')}`);
     const n = all.length, avg = all.reduce((x, y) => x + y, 0) / Math.max(1, n);
-    const scoring = w.scenario.scoring;
+    const scoring = marks(w);
     const gw = all.filter((x) => x >= scoring.germanVictoryAt).length, aw = all.filter((x) => x <= scoring.alliedVictoryAt).length;
     out.push(`${scn} avg ${avg.toFixed(1)}; German ${gw}, draw ${n - gw - aw}, Allied ${aw} (at +${scoring.germanVictoryAt} / +${scoring.alliedVictoryAt})`);
+    if (showForecasts) out.push(forecastLine(scn, mine));
     for (const side of ['german', 'allied'] as const) for (const p of w.scenario.plans![side]) {
       const games = mine.filter((r) => (side === 'german' ? r.g : r.a) === p.id);
       if (!games.length) continue;
@@ -129,6 +149,13 @@ function reportMatchups(recs: Rec[]): string[] {
     }
   }
   return out;
+}
+
+function forecastLine(scn: string, mine: Rec[]): string {
+  const t = [0, 0, 0, 0, 0];
+  for (const r of mine) r.fc?.forEach((x, i) => { t[i] += x; });
+  const pct = (a: number, b: number) => `${b ? Math.round((a / b) * 1000) / 10 : 0}%`;
+  return `${scn} forecasts (${env.COMBAT ?? 'dice'}): ${t[0]} attacks, came true ${t[1]} (${pct(t[1], t[0])}); hidden reserve possible ${t[2]}; reserves joined ${t[3]} (${t[4]} hidden), ${(t[3] / Math.max(1, mine.length)).toFixed(1)} per game`;
 }
 
 function reportAudit(recs: Rec[]): string[] {

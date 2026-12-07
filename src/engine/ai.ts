@@ -2,7 +2,8 @@
 // the same fog of war as a person: it only reacts to enemy units it can see.
 // The approach is simple scoring: each order, move and attack is given a value and
 // the best ones are taken. Personalities come from the weights in AI_STYLE.
-import { attackStrength, defenseStrength, eligibleAttackers, previewCombat } from './combat';
+import { type CombatPreview, type StyleOpts, attackStrength, defenseStrength, eligibleAttackers, previewCombat as previewCombat0 } from './combat';
+import { isKnown, knownRules, possibleReserves, reserveBlock, reserveRisk, reserveShiftOf, reservesOf, setReserve } from './reserves';
 import { aiCardChoice, applyEffects, cardDef, placeHex, planOf, resolveCard } from './plans';
 import { type CommanderKnobs, NEUTRAL_KNOBS, commanderOf, fireSignature, knobsOf, signatureFired } from './commanders';
 import { advanceAfterCombat, attack, controlAt, endTurn, moveUnit, nextPhase, visibleEnemies } from './game';
@@ -116,6 +117,7 @@ function playAiTurn(world: World, state: GameState, difficulty: Difficulty): AiR
   let focusPlan: FocusPlan | undefined;
   let withdrawn: string[] = [];
   if (state.phase === 'command') {
+    if (isKnown(state)) releaseReserves(world, state);
     if (d.bonusCp) state.commandPoints[side] = Math.min(world.rules.command.maxBanked + d.bonusCp, state.commandPoints[side] + d.bonusCp);
     setDefenceOrders(world, state, rand);
     signatureBeforeOrders(world, state);
@@ -138,6 +140,8 @@ function playAiTurn(world: World, state: GameState, difficulty: Difficulty): AiR
     const paraIds = world.rules.initiatives.filter((i) => i.effect === 'paratroopers').map((i) => `${side}-${i.id}-${state.turn}`);
     withdrawn.push(...liveUnits(state, side).filter((u) => paraIds.includes(u.id)).map((u) => u.id));
     for (const id of withdrawn) { const u = state.units.find((x) => x.id === id); if (u) u.movesLeft = 0; }
+    // Known results: hide the reserves before moving, from units already standing behind the line.
+    if (isKnown(state)) placeReserves(world, state, rand, true);
     moveAll(world, state, report, d.noise, rand, false, undefined, undefined, d.careful, d.rearMoves);
     nextPhase(world, state);
   }
@@ -156,9 +160,53 @@ function playAiTurn(world: World, state: GameState, difficulty: Difficulty): AiR
     // Units pulled back to refit stay back.
     for (const id of withdrawn) { const u = state.units.find((x) => x.id === id); if (u) u.movesLeft = 0; }
     moveAll(world, state, report, d.noise, rand, true, undefined, undefined, d.careful, d.rearMoves);
+    if (isKnown(state)) placeReserves(world, state, rand);
     nextPhase(world, state); // ends the turn
   }
   return report;
+}
+
+// ---------- known results: hidden reserves ----------
+// As its turn starts the computer lets go of reserves that no longer do their job: touching the enemy, far from any
+// enemy, out of supply, or (tanks) with a cut-off or lone enemy close enough to pounce on. German reserves have no
+// delay, so they are all freed and chosen again at the end of the turn.
+function releaseReserves(world: World, state: GameState): void {
+  const side = state.side;
+  const enemies = liveUnits(state, enemyOf(side));
+  for (const u of reservesOf(state, side)) {
+    const d = Math.min(99, ...enemies.map((e) => distance(e.hex, u.hex)));
+    const prey = world.rules.unitTypes[u.type].armour && enemies.some((e) => distance(e.hex, u.hex) <= 3 && (!e.inSupply || isExposed(world, state, e)));
+    if (side === 'german' || d <= 1 || d > 6 || !u.inSupply || prey) setReserve(world, state, u.id, false);
+  }
+}
+
+// At the end of its turn: one reserve per headquarters in supply, from units that stood still. Each pick covers the
+// most front-line friends (and held objectives) not already covered, strong units and tanks preferred, with some
+// chance in it so a player can't read the placement off the map.
+function placeReserves(world: World, state: GameState, rand: () => number, early = false): void {
+  const side = state.side;
+  const enemies = liveUnits(state, enemyOf(side));
+  const reach = knownRules(world).reserveReach[side];
+  // The friends a reserve should back up: those an enemy is touching or could reach next turn.
+  const front = liveUnits(state, side).filter((u) => !world.rules.unitTypes[u.type].hq && enemies.some((e) => distance(e.hex, u.hex) <= 2));
+  const covered = new Set<string>();
+  for (const u of reservesOf(state, side)) for (const f of front) if (distance(f.hex, u.hex) <= reach) covered.add(f.id);
+  for (let guard = 0; guard < 8; guard++) {
+    let best: { u: Unit; v: number } | undefined;
+    for (const u of liveUnits(state, side)) {
+      if (reserveBlock(world, state, u)) continue;
+      // Before moving, German tanks are wanted for the drive and units on a prepared attack wait for it.
+      const t = world.rules.unitTypes[u.type];
+      if (early && (u.preparing || (side === 'german' && t.armour))) continue;
+      const cover = front.filter((f) => f.id !== u.id && distance(f.hex, u.hex) <= reach && !covered.has(f.id));
+      if (!cover.length) continue;
+      const vp = world.scenario.places.filter((p) => p.vp > 0 && state.owners[hexKey(p.hex!)] === side && cover.some((f) => distance(f.hex, p.hex!) <= 0)).reduce((t, p) => t + p.vp, 0);
+      const v = cover.length + vp * 0.3 + reserveShiftOf(world, u) * 0.5 + (t.exploits ? (side === 'german' ? -0.5 : 0.5) : 0) + rand() * 1.5;
+      if (!best || v > best.v) best = { u, v };
+    }
+    if (!best || !setReserve(world, state, best.u.id, true)) return;
+    for (const f of front) if (distance(f.hex, best.u.hex) <= reach) covered.add(f.id);
+  }
 }
 
 // ---------- round 11d: commanders' signature moves ----------
@@ -464,6 +512,19 @@ function playOrders(world: World, state: GameState, limit: number, firePlanAir =
             const p = placeAt(world, h);
             if (rdam && distance(h, rdam.hex!) === 1) consider(ini.id, 2 + rdam.vp + AI_TUNING.rotterdamDrop + (riverBetween(world, h, rdam.hex!) ? 1 : 0), h);
             else if (p && state.owners[hexKey(p.hex!)] !== side) consider(ini.id, 2 + p.vp, h);
+          }
+          break;
+        }
+        case 'recon': {
+          // Known results: fly over the sector where a hidden Allied reserve could spoil the most attacks.
+          const hidden = reservesOf(state, enemyOf(side)).filter((u) => !u.reserveSpotted).length;
+          if (!hidden) break;
+          const reach = knownRules(world).reserveReach[enemyOf(side)];
+          const maybe = possibleReserves(world, state, enemyOf(side)).filter((u) => !u.reserveSpotted
+            && adjacentPairs.some((p) => p.e.id !== u.id && distance(p.e.hex, u.hex) <= reach));
+          for (const h of targets) {
+            const n = maybe.filter((u) => distance(u.hex, h) <= (ini.range ?? 3)).length;
+            consider(ini.id, n ? 1.5 + Math.min(n, 4) * 0.6 + aimBonus(h) * 0.5 : 0, h);
           }
           break;
         }
@@ -1061,6 +1122,23 @@ function preparedPreview(world: World, state: GameState, u: Unit, group: Unit[],
   const p = previewCombat(world, group.map((a) => ({ ...a, hexesMoved: 0, hasAttacked: false })), e, { ...state, turn: state.turn + 1 }, { viewer: state.side, style: 'prepared' });
   if (had) u.preparing = had; else delete u.preparing;
   return p;
+}
+
+// Known results: the computer plans with the same fog as a player. Behind a "?" (a hidden reserve could join) it
+// blends the clean result with the result if the reserve joins, by its rough chance that one is there, so its count
+// of good results (out of 6) falls with the risk. Dice games: exactly previewCombat.
+function previewCombat(world: World, attackers: Unit[], defender: Unit, state: GameState, opts: StyleOpts = {}): CombatPreview {
+  const p = previewCombat0(world, attackers, defender, state, opts);
+  if (p.known?.reserve !== 'maybe' || !opts.viewer) return p;
+  const risk = reserveRisk(world, state, defender, opts.viewer);
+  if (risk.status !== 'maybe') return p;
+  const shift = Math.max(...risk.candidates.map((u) => reserveShiftOf(world, u)), knownRules(world).reserveShift);
+  const worst = previewCombat0(world, attackers, defender, state, { ...opts, assumeReserve: shift });
+  const k = Math.max(0, Math.min(6, Math.round(6 * risk.chance)));
+  const faces = [...worst.faces.slice(0, k), ...p.faces.slice(k)];
+  const counts = new Map<CombatResult, number>();
+  for (const f of faces) counts.set(f, (counts.get(f) ?? 0) + 1);
+  return { ...p, faces, outcomes: [...counts].map(([result, chance]) => ({ result, chance })) };
 }
 
 const goodFaces = (p: { outcomes: { result: CombatResult; chance: number }[] }) => p.outcomes.filter((o) => o.result !== 'AL' && o.result !== 'NE').reduce((s, o) => s + o.chance, 0);
