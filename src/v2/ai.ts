@@ -19,6 +19,7 @@ import { majorSlots, type World } from './season';
 import { hashRandom } from './random';
 import { cardsOnOffer, planCards } from './cards';
 import { quartermaster } from './quartermaster';
+import { surpriseDefence } from './politics';
 import type { Attack, CampaignState, Mobilisation, Move, Purchase, ResultBand, Side, SideOrders, Unit } from './types';
 
 const DEFAULT_KNOBS: AiKnobs = {
@@ -182,7 +183,7 @@ class Planner {
       map.regions[target].terrain, s.regions[target].fortLevel, rules,
     );
     const weather = weatherFactor(rules, seasonOf(s.turn).season, map.regions[target].nation, lead);
-    return { attack: attack * weather, defence: defence * (neutral ? rules.combat.surpriseDefence ?? 1 : 1) };
+    return { attack: attack * weather, defence: defence * (neutral ? surpriseDefence(this.world, s, this.state.regions[target].controller) : 1) };
   }
 
   /**
