@@ -27,7 +27,7 @@ ARMS = {"a-cc": ["tanks", "infantry"], "a-1dlm": ["tanks", "infantry"]}
 # Divisions inside each corps (path to 10, Stage 3), as on 10 May 1940 or on arrival. Only lists that the orders of battle
 # agree on are given; a corps whose make-up the sources dispute (German IV/IX/XI/XXVII/II/V/XIII/XL/XLIV, French I and
 # Colonial Corps) has no list rather than a guessed one. Sources: Ellis, The War in France and Flanders, App. I (BEF);
-# Frieser, The Blitzkrieg Legend; the 10 May 1940 orders of battle (Niehorster, Belgian and French army lists).
+# Frieser, The Blitzkrieg Legend; Gunsburg on Gembloux; published 10 May 1940 orders of battle, cross-checked.
 # Hover/plate text only: the engine does not read it, and newGame does not copy it into saves.
 DIVISIONS = {
     # German: Army Group B
@@ -1042,3 +1042,60 @@ for u in GEM_UNITS:
 with open("src/data/guided-gembloux-1940.json", "w") as f:
     json.dump(gembloux, f, indent=1)
 print("guided Allied battle", len(GEM_UNITS), "units")
+
+
+# ---------- Further reading: the bibliography page (path to 10, Stage 3) ----------
+# Text for a "Further reading" page (screens lane). Each note says, in plain words, what the game took from the book.
+# Only books and articles the history lane actually leans on; none is a source for the game's rules or numbers balance.
+def B(author, title, publisher, year, note, topic):
+    return {"author": author, "title": title, "publisher": publisher, "year": year, "note": note, "topic": topic}
+
+BIBLIOGRAPHY = {
+    "id": "bibliography-1940",
+    "title": "Further reading",
+    "intro": "The Battle of France is one of the most written-about campaigns of the war. These are the books this game leans on for its dates, units, places and events. Where historians disagree, the game follows the most recent research.",
+    "topics": [
+        {"id": "campaign", "name": "The whole campaign"},
+        {"id": "sedan", "name": "The Meuse and Sedan"},
+        {"id": "north", "name": "Belgium, the Netherlands and the Dyle"},
+        {"id": "dunkirk", "name": "The Channel and Dunkirk"},
+        {"id": "command", "name": "Commanders in their own words, and the high commands"},
+    ],
+    "entries": [
+        B("Karl-Heinz Frieser", "The Blitzkrieg Legend: The 1940 Campaign in the West", "Naval Institute Press", 2005,
+          "The modern standard account, from the German archives. The game's panzer timetable, the Sedan crossing and the halt order follow it. German edition: Blitzkrieg-Legende (1995).", "campaign"),
+        B("Julian Jackson", "The Fall of France: The Nazi Invasion of 1940", "Oxford University Press", 2003,
+          "A short, clear history of why France fell, from the battlefield to Paris and the armistice. The Paris open city card follows it.", "campaign"),
+        B("Ernest R. May", "Strange Victory: Hitler's Conquest of France", "Hill and Wang", 2000,
+          "How the Allies, who had more tanks and guns, were outguessed. Plan D, the Breda variant and the Allied intelligence picture follow it.", "campaign"),
+        B("Alistair Horne", "To Lose a Battle: France 1940", "Macmillan", 1969,
+          "The classic narrative, still the most readable. Good on Sedan, Monthermé and the mood in Paris.", "campaign"),
+        B("Robert A. Doughty", "The Breaking Point: Sedan and the Fall of France, 1940", "Archon Books", 1990,
+          "The battle at Sedan hour by hour: the 55e DI, X Corps, and Lafontaine's counterattack toward Bulson on 14 May. The quick battle and the first lesson are built on it.", "sedan"),
+        B("Jeffery A. Gunsburg", "The Battle of Gembloux, 14-15 May 1940: The 'Blitzkrieg' Checked", "The Journal of Military History, vol. 64, no. 1", 2000,
+          "How the French 1st Army and the Moroccan Division stopped the panzers on the Dyle line. The Allied lesson at Gembloux is built on it.", "north"),
+        B("Jeffery A. Gunsburg", "Divided and Conquered: The French High Command and the Defeat of the West, 1940", "Greenwood Press", 1979,
+          "The French side of the campaign in Belgium, and why the Allied armies could not work together.", "command"),
+        B("L. de Jong", "Het Koninkrijk der Nederlanden in de Tweede Wereldoorlog, deel 3: Mei '40", "Staatsuitgeverij", 1970,
+          "The Dutch official history of the five days in May: the paratroopers, the Moerdijk bridges, Rotterdam and the surrender. In Dutch.", "north"),
+        B("Brian Bond", "France and Belgium, 1939-1940", "Davis-Poynter", 1975,
+          "The Allied coalition, the Belgian army and King Leopold's surrender on 28 May.", "north"),
+        B("L. F. Ellis", "The War in France and Flanders, 1939-1940", "HMSO", 1953,
+          "The British official history. The BEF's corps and divisions, Arras, Calais and Dunkirk follow it.", "dunkirk"),
+        B("Walter Lord", "The Miracle of Dunkirk", "Viking", 1982,
+          "The evacuation from 26 May to 4 June, and the 338,226 men brought home.", "dunkirk"),
+        B("Hugh Sebag-Montefiore", "Dunkirk: Fight to the Last Man", "Viking", 2006,
+          "The fighting that kept the corridor to Dunkirk open, including Arras and the defence of Calais.", "dunkirk"),
+        B("Heinz Guderian", "Panzer Leader", "Michael Joseph", 1952,
+          "Guderian's own story of the drive from Sedan to the sea. Vivid, but written to make him look good; read it beside Frieser.", "command"),
+        B("B. H. Liddell Hart (ed.)", "The Rommel Papers", "Collins", 1953,
+          "Rommel's account of the 7th Panzer Division at Dinant, Arras and the Channel coast.", "command"),
+        B("Martin S. Alexander", "The Republic in Danger: General Maurice Gamelin and the Politics of French Defence, 1933-1940", "Cambridge University Press", 1992,
+          "Gamelin, the French high command, and the plans they made before the battle.", "command"),
+        B("Peter D. Cornwell", "The Battle of France Then and Now", "After the Battle", 2007,
+          "The air war day by day, with every loss listed. The game's air strikes, Dowding's fighters and Rotterdam card lean on it.", "campaign"),
+    ],
+}
+with open("src/data/bibliography-1940.json", "w") as f:
+    json.dump(BIBLIOGRAPHY, f, indent=1)
+print("bibliography", len(BIBLIOGRAPHY["entries"]), "entries")
