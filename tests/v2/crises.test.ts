@@ -49,13 +49,13 @@ describe.skipIf(!world)('crisis cards (politics P3b)', () => {
     expect(offers).toContain('stand-down-or-expand');
   });
 
-  it("Dowding's fighters: sending them stiffens France by 2 resolve and costs Britain a point of air strength", () => {
+  it("Dowding's fighters: sending them stiffens France by 1 resolve and costs Britain 2 points of air strength", () => {
     const s = initialState(w.map, w.scenario, w.rules, 1);
     s.turn = 3;
     const kept = runSeason(w, s, {});
     const sent = runSeason(w, s, { allies: { cards: { 'dowding-fighters': 'a' } } });
-    expect(sent.nations.france.will! - kept.nations.france.will!).toBe(2);
-    expect(airStrength(kept, 'uk') - airStrength(sent, 'uk')).toBe(1);
+    expect(sent.nations.france.will! - kept.nations.france.will!).toBe(1);
+    expect(airStrength(kept, 'uk') - airStrength(sent, 'uk')).toBe(2);
   });
 
   it("Mussolini's parallel war: reined in, he never invades Greece, and Italy loses face", () => {

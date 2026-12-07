@@ -103,7 +103,7 @@ REGIONS = {
     "albania": ("Albania", "italy", "mountain", "none", False, 0, "Tirana", "Italian since April 1939"),
     "libya": ("Libya", "italy", "desert", "none", True, 0, "Tripoli", "Tobruk fortress"),
     # Neutrals and minor powers
-    "spain": ("Spain", "spain", "hills", "none", False, 5, "Madrid", "British Gibraltar sits on its south coast"),
+    "spain": ("Spain", "spain", "hills", "none", False, 2, "Madrid", "British Gibraltar sits on its south coast; output still low after the Civil War"),
     "portugal": ("Portugal", "portugal", "hills", "none", False, 1, "Lisbon", ""),
     "ireland": ("Ireland", "ireland", "clear", "none", False, 1, "Dublin", ""),
     "belgium": ("Belgium", "belgium", "clear", "coal", True, 5, "Brussels", "Liege forts and Eben-Emael"),
