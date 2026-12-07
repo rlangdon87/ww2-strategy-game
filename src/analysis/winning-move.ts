@@ -765,16 +765,18 @@ function whyText(side: Side, places: PlaceDiff[], w: JobResult, wo: JobResult): 
   const lost = places.filter((p) => p.with !== side).map((p) => p.name);
   const list = (xs: string[]) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
   const foe = enemyOf(side);
+  // The two things that mattered most, in this order (the screens keep the line short).
   const parts: string[] = [];
-  if (won.length) parts.push(`you hold ${list(won.slice(0, 4))}`);
-  if (lost.length) parts.push(`you give up ${list(lost.slice(0, 3))}`);
-  const mine = wo.stepsLost[side] - w.stepsLost[side], theirs = w.stepsLost[foe] - wo.stepsLost[foe];
-  if (mine > 0) parts.push(`you lose ${mine} fewer step${mine === 1 ? '' : 's'}`);
-  if (theirs > 0) parts.push(`the enemy loses ${theirs} more step${theirs === 1 ? '' : 's'}`);
+  if (won.length) parts.push(`you hold ${list(won.slice(0, 3))}`);
   const pockets = w.pocketed[foe] - wo.pocketed[foe];
   if (pockets > 0) parts.push(`${pockets} enemy unit${pockets === 1 ? ' is' : 's are'} trapped`);
   if (w.bonus[side] > wo.bonus[side]) parts.push('you meet your plan\'s objective');
   if (w.bonus[foe] < wo.bonus[foe]) parts.push('the enemy misses its objective');
+  const mine = wo.stepsLost[side] - w.stepsLost[side], theirs = w.stepsLost[foe] - wo.stepsLost[foe];
+  if (mine > 0) parts.push(`you lose ${mine} fewer step${mine === 1 ? '' : 's'}`);
+  if (theirs > 0) parts.push(`the enemy loses ${theirs} more step${theirs === 1 ? '' : 's'}`);
+  if (!parts.length && lost.length) parts.push(`you give up ${list(lost.slice(0, 2))} but come out ahead`);
+  parts.splice(2);
   const pts = (w.outcome.score - wo.outcome.score) * sign(side);
   const head = parts.length ? `With it, ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]}.`
     : `With it, you finish ${pts} point${pts === 1 ? '' : 's'} better.`;
