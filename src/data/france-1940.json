@@ -6365,9 +6365,9 @@
      "places": [
       "Paris"
      ],
-     "radius": 8,
-     "mech": true
+     "radius": 4
     },
+    "turnFrom": 9,
     "alliedHolds": [
      "Paris"
     ]

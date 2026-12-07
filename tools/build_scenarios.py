@@ -1097,7 +1097,7 @@ CALL_DECK = [
          "On 25 May Gort called off the attack south on his own authority and sent two divisions to close the gap left by the Belgians.", card="gort", when={"germanNear": {"places": ["Abbeville", "Calais"], "radius": 3, "mech": True}, "alliedHolds": ["Lille"]}, whenText="The Allies in the north are cut off and still hold Lille"),
     CALL("call-paris", AL, "Weygand and the government", "11-13 June", 12, "Paris", "Declare it an open city",
          "Defend it street by street", "a",
-         "The government decided on 11 June and declared Paris an open city on 12-13 June.", card="paris", when={"germanNear": {"places": ["Paris"], "radius": 8, "mech": True}, "alliedHolds": ["Paris"]}, whenText="German tanks within reach of Paris"),
+         "The government decided on 11 June and declared Paris an open city on 12-13 June.", card="paris", when={"germanNear": {"places": ["Paris"], "radius": 4}, "turnFrom": 9, "alliedHolds": ["Paris"]}, whenText="German tanks within reach of Paris"),
 ]
 EVENTS_NOT_CALLS = ["Dutch surrender (Winkelman, 14-15 May)", "Belgian surrender (King Leopold, 28 May)",
                     "Bombing of Rotterdam (14 May: history only, never a support chip)"]
