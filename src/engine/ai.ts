@@ -42,11 +42,12 @@ export const DIFFICULTY: Record<Difficulty, Level> = {
   hard: { attackBonus: 0, noise: 0.5, ordersPerTurn: 6, firePlanAir: 2.5, probes: true, prepares: 3, exposedRelax: 2, massArms: true, careful: true, bonusCp: 1, rearMoves: 99, carefulOrders: true }, // a little noise so Hard isn't the same every reload
 };
 // Per side: a stronger Allied computer is a more selective one. Every Allied step lost scores for Germany, so on
-// Hard the Allies counterattack only on good odds and let the Germans come to them; on Easy they throw in
-// counterattacks and orders at poor odds.
+// Hard the Allies spend no orders on speculative strikes or counterattacks (carefulOrders) and don't chase exposed
+// panzers at poor odds; on Easy they throw in counterattacks and orders at poor odds. (AI-vs-AI sims: the extra
+// command point and the looser odds against exposed units made the Allies weaker, not stronger.)
 export const DIFFICULTY_SIDE: Partial<Record<Difficulty, Partial<Record<Side, Partial<Level>>>>> = {
   easy: { allied: { attackBonus: -1, ordersPerTurn: 3 } },
-  hard: { allied: { attackBonus: 1, exposedRelax: 1, bonusCp: 0 } },
+  hard: { allied: { exposedRelax: 1, bonusCp: 0 } },
 };
 
 // Tuning for the round 11 behaviour (several parts first tried in the AI lab, src/ai-lab).
