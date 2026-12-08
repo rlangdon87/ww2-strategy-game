@@ -50,7 +50,7 @@ export interface Rules {
     linkedDepotRange?: number; // how far a depot reached only through such a band hands supply on (default: the full range)
   };
   movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number; exploitZocBreakout?: boolean; moveZocBreakout?: boolean; zocBreakoutCost?: number };
-  combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; reserveShift?: number; reserveRange?: number; maxPenaltyShift?: number; maxBonusShift?: number; known?: KnownRules };
+  combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; supportShift?: number; supportOnlyInCities?: boolean; reserveShift?: number; reserveRange?: number; maxPenaltyShift?: number; maxBonusShift?: number; known?: KnownRules };
   command: { maxBanked: number };
   tactics?: Record<string, unknown>;
   river: { crossCost: number; attackShift: number; bridgedAttackShift: number; mechanizedNeedBridge: boolean; pontoonReach?: number };
@@ -176,6 +176,7 @@ export interface Scenario {
   cards?: CardDef[]; // turning-point cards
   bridgesBlown?: string[]; // edge keys of bridges already down when the battle starts
   script?: ScenarioScript; // a guided battle: the computer's turns as written, and fixed dice
+  guided?: boolean; // a guided (tutorial) battle
   combat?: CombatMode; // the battle's own combat setting (guided battles); newGame uses it when options set none
   startEffects?: PlanEffect[]; // applied once at the start, after the opening plans (v2 bridge)
   scoring: ScoringMarks & { germanPointsPerAlliedStep?: number; maxStepPoints?: number; pocketBonus?: number; known?: Partial<ScoringMarks> };

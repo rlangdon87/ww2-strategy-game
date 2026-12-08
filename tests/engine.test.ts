@@ -651,3 +651,31 @@ describe('a surrender hands over the ground', () => {
     expect(s.owners[`${ams[0]},${ams[1]}`]).toBe(owner);
   });
 });
+
+describe('support from a friend next door', () => {
+  it('a defender with a friendly fighting unit beside it is 1 step harder to shift; alone it is not', async () => {
+    const { supportFor } = await import('../src/engine/combat');
+    const only = campaign.rules.combat.supportOnlyInCities;
+    campaign.rules.combat.supportOnlyInCities = false;
+    const s = newGame(campaign, 1);
+    const d = s.units.find((x) => x.id === 'a-2-x')!;
+    const g = s.units.filter((x) => x.side === 'german' && x.onMap && (x.type === 'infantry' || x.type === 'armor')).slice(0, 3);
+    for (const u of s.units) if (u.side === 'allied' && u.onMap && u.id !== d.id && distance(u.hex, d.hex) <= 1) u.onMap = false;
+    const ring = neighbors(d.hex, campaign.cols, campaign.rows);
+    g.forEach((u, i) => { u.hex = ring[i]; });
+    const alone = previewCombat(campaign, g, d, s);
+    expect(supportFor(campaign, s, d)).toBeUndefined();
+    const friend = s.units.find((x) => x.side === 'allied' && x.onMap && x.type === 'infantry' && x.id !== d.id)!;
+    friend.hex = ring[3];
+    friend.inSupply = true;
+    expect(supportFor(campaign, s, d)?.id).toBe(friend.id);
+    const backed = previewCombat(campaign, g, d, s);
+    expect(backed.modifiers.some((m) => m.kind === 'support')).toBe(true);
+    expect(backed.modifiers.find((m) => m.kind === 'support')!.shift).toBe(-(campaign.rules.combat.supportShift ?? 0));
+    expect(backed.column).toBeLessThan(alone.column);
+    // With supportOnlyInCities, only a defender in a city or town gets it.
+    campaign.rules.combat.supportOnlyInCities = true;
+    expect(supportFor(campaign, s, d)).toBeUndefined();
+    campaign.rules.combat.supportOnlyInCities = only;
+  });
+});
