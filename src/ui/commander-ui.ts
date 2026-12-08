@@ -9,7 +9,7 @@ import { type StaffCrisis, type StaffNoteKind, type StaffReport, opActive, runSt
 import { score } from '../engine/game';
 import { type Hex, distance, hexKey } from '../engine/hex';
 import { cardDef } from '../engine/plans';
-import type { GameState, OpJob, Push, Side } from '../engine/types';
+import type { GameState, OpJob, Push, Side, Unit } from '../engine/types';
 import { type World, enemyOf, liveUnits, placeAt } from '../engine/world';
 import type { SinceSnap } from './clarity';
 import { type CmdOp, JOBS, JOB_WORDS, PUSHES, PUSH_WORDS, advanceStages, armyLabel, commanderGame, opsOf } from './commander';
@@ -402,8 +402,19 @@ export function renderCmdCard(ui: UI): string {
     <div class="card-h">Forces</div><div class="cc-forces small">${units.map((u) => `<span class="cc-unit">${esc(u.name.replace(/\s*\(.*$/, ''))} <i>${u.steps}</i></span>`).join('')}${later.length ? `<span class="muted">Coming: ${later.map((u) => `${esc(u.name.replace(/\s*\(.*$/, ''))} (${dateOf(world, u.arrivesTurn)})`).join(', ')}</span>` : ''}</div>
     ${note ? `<div class="cc-note tone-${TONE[note.kind]}">${esc(note.text)}</div>` : ''}
     <div class="cc-row"><button class="ghost-btn${op.main ? ' on' : ''}" data-action="cmd-main" data-op="${op.id}" title="One operation is the main effort">${op.main ? '★ Main effort' : '☆ Make it the main effort'}</button><button class="ghost-btn${isRes ? ' on' : ''}" data-action="cmd-reserve" data-op="${op.id}" title="The reserve waits. If a crisis comes in reach, your staff stops and asks you whether to throw it in.">${isRes ? 'Reserve: release it' : 'Hold back as reserve'}</button></div>
+    ${isRes ? reserveTip(world, units) : ''}
     <button class="primary cc-done" data-action="cmd-close">Done</button>
   </div>`;
+}
+
+// What this reserve can answer (AI PR 145): foot soldiers only reach a river crisis in time; tanks and motorised troops
+// can also meet a hidden counter-attack. And a big reserve costs the attack a lot.
+function reserveTip(world: World, units: Unit[]): string {
+  const fighting = units.filter((u) => !world.rules.unitTypes[u.type].hq);
+  const fast = fighting.filter((u) => world.rules.unitTypes[u.type].exploits);
+  const tip = !fast.length ? 'Foot soldiers can only help at a river crossing. Tanks or motorised troops can also meet a counter-attack.'
+    : fighting.length > 3 ? 'A big reserve slows the attack. A small army with tanks is usually enough.' : '';
+  return tip ? `<div class="small cc-tip cc-res-tip">${tip}</div>` : '';
 }
 
 // The bottom bar while commanding. Null: the normal bar (hands-on, or no commander play).

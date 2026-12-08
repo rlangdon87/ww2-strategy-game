@@ -8,7 +8,7 @@ import * as commanderLib from '../engine/commanders';
 const { commanderOf } = commanderLib;
 import type { World } from '../engine/world';
 import { scenarioData } from './scenarios';
-import { commanderAvailable } from './commander';
+import { commanderAvailable, commanderPlans } from './commander';
 import { type UI, steadyPick } from './core';
 import { ic } from './glyphs';
 
@@ -80,8 +80,17 @@ export function renderSetupExtras(ui: UI): string {
   // Commander play (Round 11.25): offered where the battle has armies and a 1940 plan drawn as operations.
   const cmd = commanderAvailable(scn, p.side) ? `<div class="setup-row cmd-pick"><div class="card-h">How you command</div><div class="seg">
       ${([[true, 'Command the front (new)', 'You set a few operations (an army, a place, how hard to push); your staff moves the units. A turn is Plan, Watch, Debrief.'], [false, 'Unit by unit', 'You move and attack with every corps yourself.']] as const).map(([v, l, tip]) => `<button class="${!!p.command === v ? 'on' : ''}" data-action="pick-command" data-command="${v ? 'on' : 'off'}" title="${tip}">${l}</button>`).join('')}
-    </div>${p.command ? '<div class="setup-note small muted">Your staff starts on the 1940 plan, already drawn. Press Go to watch it run, or change an arrow first.</div>' : ''}</div>` : '';
+    </div>${p.command ? cmdPlanPick(scn, p) : ''}</div>` : '';
   return `${cmd}${mode}${luck}${modeLine}${opp}${whatIfs}`;
+}
+
+// Commander play: which plan the staff starts on (the 1940 plan first; only plans it plays about as well as the computer).
+function cmdPlanPick(scn: Scenario, p: UI['pick']): string {
+  const plans = commanderPlans(scn, p.side);
+  const cur = plans.find((x) => x.id === p.cmdPlan) ?? plans[0];
+  if (!cur) return '';
+  const seg = plans.length > 1 ? `<div class="card-h">Your plan</div><div class="seg">${plans.map((x) => `<button class="${x.id === cur.id ? 'on' : ''}" data-action="pick-cmdplan" data-plan="${x.id}" title="${(x.plainName ?? x.blurb ?? '').replace(/"/g, '&quot;')}">${x.name}${x.historical ? ' (1940)' : ''}</button>`).join('')}</div>` : '';
+  return `${seg}<div class="setup-note small muted">${cur.plainName ? `${cur.plainName}. ` : ''}Your staff starts on this plan, already drawn as arrows. Press Go to watch it run, or change an arrow first.</div>`;
 }
 
 // A commander's badge: initials in a ring, with the style's glyph (no portraits: the game has no pictures of them).

@@ -1366,8 +1366,37 @@ await session('front-door', desktop, [
     await page.waitForTimeout(200);
     if (await page.locator('.start').count()) errors.push('front-door: Back to my game leaves the start screen open');
   }],
-  ['03-new-build', async (page) => {
+  // Round 11.29: the setup offers the staff's plans (1940 first, then Gelb I and Two thrusts); a foot-soldier reserve gets a tip.
+  ['03-plans', async (page) => {
+    await page.goto(url, { waitUntil: 'networkidle' });
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('ww2-film', 'off'); });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.click('.start [data-action="pick-commander"]');
+    const plans = page.locator('[data-action="pick-cmdplan"]');
+    if ((await plans.count()) < 3) { errors.push(`front-door: the commander setup offers ${await plans.count()} plans, expected all three German plans`); return; }
+    if (!/1940/.test(await plans.first().innerText())) errors.push('front-door: the 1940 plan is not offered first');
+    const two = page.locator('[data-action="pick-cmdplan"]', { hasText: 'Two thrusts' });
+    if (!(await two.count())) { errors.push('front-door: Two thrusts is not offered'); return; }
+    await two.click();
+    await page.click('[data-action="begin"]', { timeout: 5000 });
+    await page.waitForTimeout(800);
+    if (!/Two thrusts/.test(await page.locator('.cmd-bar').innerText().catch(() => ''))) errors.push('front-door: starting on Two thrusts does not say so on the plan bar');
+    const arrows = await page.locator('svg.map .op-arrow').count();
+    if (arrows < 3) errors.push(`front-door: Two thrusts shows ${arrows} operation arrows, expected at least 3`);
+    // An army of foot soldiers held back as the reserve: the card says what it can answer.
+    const opened = await page.evaluate(() => { const el = document.querySelector('[data-action="cmd-op"][data-op="op-de-12a"], [data-action="cmd-op"][data-op="op-rest"]'); el?.dispatchEvent(new MouseEvent('click', { bubbles: true })); return !!el; });
+    if (!opened) { errors.push('front-door: no operation to open on the plan'); return; }
+    await page.waitForTimeout(200);
+    const res = page.locator('.cmd-card [data-action="cmd-reserve"]');
+    if (!(await res.count())) { errors.push('front-door: the operation card has no Hold back as reserve'); return; }
+    await res.click();
+    await page.waitForTimeout(200);
+    if (!(await page.locator('.cmd-card .cc-res-tip').count())) errors.push('front-door: a reserve card says nothing about what the reserve can answer');
+  }],
+  ['04-new-build', async (page) => {
     await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    // A game in progress, to see it come back after Reload.
+    if (!(await page.locator('[data-action="menu"]').count())) { await startBattle('sedan-1940', 'german')(page); await pickPlan(page); }
     if (await page.evaluate(() => window.__ww2.checkForUpdate(true))) errors.push('front-door: the same build is reported as a newer version');
     await page.route('**/index.html?check=*', (r) => r.fulfill({ contentType: 'text/html', body: '<script type="module" src="./assets/index-N3wBu1ld.js"></script>' }));
     if (!(await page.evaluate(() => window.__ww2.checkForUpdate(true)))) errors.push('front-door: a newer build is not noticed');

@@ -8,7 +8,7 @@
 // place falls, the words for jobs and pushes. Drawing and the cards live in commander-ui.ts.
 import { hexKey } from '../engine/hex';
 import { planOf } from '../engine/plans';
-import type { GameState, OpJob, Operation, Push, Scenario, Side } from '../engine/types';
+import type { GameState, OpJob, Operation, PlanDef, Push, Scenario, Side } from '../engine/types';
 import type { World } from '../engine/world';
 
 // A later stage of the same army's plan ("Break through at Sedan", then "Race to the sea"): it takes over once the
@@ -38,6 +38,14 @@ export const commanderGame = (game: GameState | null | undefined, me: Side): boo
 export const commanderAvailable = (scn: Pick<Scenario, 'formations' | 'plans'> | null | undefined, side: Side | 'both'): boolean =>
   side === 'german' && !!scn?.formations?.length && !!scn.plans?.german?.some((p) => p.historical && p.operations?.length);
 
+// The plans the staff is offered for, the historical one first. All three German plans, as written: the staff plays
+// each about as well as the computer (AI PR 145; Gelb I after history PR 147 put Holland before Antwerp: 53.3 vs 52.2).
+export function commanderPlans(scn: Pick<Scenario, 'formations' | 'plans'> | null | undefined, side: Side | 'both'): PlanDef[] {
+  if (!commanderAvailable(scn, side)) return [];
+  const list = (scn!.plans!.german ?? []).filter((p) => p.operations?.length);
+  return [...list.filter((p) => p.historical), ...list.filter((p) => !p.historical)];
+}
+
 export const opsOf = (game: GameState, side: Side): CmdOp[] => (game.ops ?? []).filter((o) => o.side === side) as CmdOp[];
 
 // The opening plan as operations: one per army the plan names (an army named twice gets the later stage as `next`),
@@ -47,18 +55,15 @@ export function opsFromPlan(world: World, game: GameState, side: Side): CmdOp[] 
   const unitsOf = (army: string) => world.scenario.units.filter((u) => u.side === side && u.army === army).map((u) => u.id);
   const ops: CmdOp[] = [];
   for (const po of plan?.operations ?? []) {
+    // The plan as written (AI PR 145: hold marches to its place and guards it; pin takes towns on the way but not
+    // the one it pins). GitHub sims, Known, Hard Allies, 144 campaigns: as written 46.4, the old mapping (hold armies
+    // follow up, pins take) 44.9, the computer without its bonus point 49.1.
     const job = (JOBS as string[]).includes(po.job) ? (po.job as OpJob) : 'take';
-    // The staff's hold and pin are too passive for the attacker's opening (sims, Known, Hard Allies, 16 campaigns on
-    // Sichelschnitt: the plan as written scored 28 against the computer's 55; with 16th Army following up and 6th
-    // Army taking Brussels instead of pinning it, 54). So the plan's hold armies follow up and its pins attack; the
-    // player can still set Hold or Pin on any army and see what it costs.
-    if (job === 'hold' && side === 'german') continue;
-    const asTake = job === 'pin' && side === 'german';
     const prev = ops.find((o) => o.army === po.army);
     if (prev) { (prev.next ??= []).push({ job, target: po.place, name: po.name }); continue; }
     const ids = unitsOf(po.army);
     if (!ids.length) continue;
-    ops.push({ id: `op-${po.army}`, side, job: asTake ? 'take' : job, target: po.place, unitIds: ids, push: 'steady', name: po.name, army: po.army });
+    ops.push({ id: `op-${po.army}`, side, job, target: po.place, unitIds: ids, push: 'steady', name: po.name, army: po.army });
   }
   const used = new Set(ops.flatMap((o) => o.unitIds));
   const rest = world.scenario.units.filter((u) => u.side === side && !used.has(u.id));
