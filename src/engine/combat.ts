@@ -8,7 +8,7 @@ import { distance } from './hex';
 import { isKnown, knownReserveFor, knownRules, reserveRisk, reserveShiftOf, spotReserves } from './reserves';
 import { type World, placeAt, edgeKey, enemyOf, enemyZone, hasEffect, isSupplyEdge, liveUnits, riverBetween, terrainAt, unbridgedRiver, unitAt } from './world';
 
-export type ModKind = 'terrain' | 'river' | 'supply' | 'air' | 'order' | 'plan' | 'arms' | 'reserve' | 'trait' | 'doctrine' | 'style' | 'cap' | 'note';
+export type ModKind = 'terrain' | 'river' | 'supply' | 'air' | 'order' | 'plan' | 'arms' | 'reserve' | 'support' | 'trait' | 'doctrine' | 'style' | 'cap' | 'note';
 
 // One reason the odds moved. shift is in odds steps (columns): + helps the attacker.
 // chosen: something a player decided (an order, a style, which units joined), not the ground.
@@ -69,6 +69,17 @@ export function attackStrength(world: World, u: Unit, state?: GameState): number
 export function defenseStrength(world: World, u: Unit): number {
   const type = world.rules.unitTypes[u.type];
   return Math.round(type.defensePerStep * u.steps * (world.rules.quality[u.quality] ?? 1) * 10) / 10;
+}
+
+// The friendly unit backing up a defender, when rules.combat.supportShift is on: an in-supply fighting unit next to it
+// (not a headquarters, a garrison or a unit held as a hidden reserve, which has its own rule). Strongest first.
+export function supportFor(world: World, state: GameState, defender: Unit): Unit | undefined {
+  // Guided battles are scripted lessons written without it.
+  if (!world.rules.combat.supportShift || world.scenario.guided) return undefined;
+  return liveUnits(state, defender.side)
+    .filter((u) => u.id !== defender.id && areAdjacent(u.hex, defender.hex) && u.inSupply && !u.garrison && u.reserveSet === undefined
+      && world.rules.unitTypes[u.type].attackPerStep > 0 && !world.rules.unitTypes[u.type].hq)
+    .sort((a, b) => b.steps - a.steps)[0];
 }
 
 export function eligibleAttackers(world: World, state: GameState, target: Unit): Unit[] {
@@ -170,6 +181,9 @@ export function previewCombat(world: World, attackers: Unit[], defender: Unit, s
   if (ca && slots0.tanks && slots0.infantry) {
     add(`Combined arms (tanks with infantry): odds ${steps(ca)}`, ca, 'arms', true);
   }
+  // Support (Rob, 2026-12-08: easier to defend): a defender with a friendly fighting unit beside it is harder to shift.
+  const sup = state ? supportFor(world, state, defender) : undefined;
+  if (sup) add(`${sup.name} stands beside ${defender.name} in support: odds ${steps(-(world.rules.combat.supportShift ?? 0))} (attack a unit standing alone to avoid this)`, -(world.rules.combat.supportShift ?? 0), 'support', true);
   const known = isKnown(state);
   const reserve = state && !known ? reserveFor(world, state, defender) : undefined;
   if (reserve && style !== 'probe') {
