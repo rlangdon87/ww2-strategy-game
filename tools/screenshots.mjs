@@ -1330,6 +1330,48 @@ await session('commander', desktop, [
     if (!(await page.locator('.actionbar [data-action="next"]').count())) errors.push('commander: Hands-on gives no Next button for unit-by-unit play');
   }],
 ]);
+// "They'll strike back" (Round 11.26): a city taken this turn that the seen enemy can attack next turn gets a line by
+// it, until a second unit stands beside the one in it.
+await session('strikeback', desktop, [
+  ['01-warn', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    const r = await page.evaluate(() => {
+      const w = window.__ww2, g = w.ui.game, rules = w.ui.world.rules;
+      const q = (h) => { const x = h[0] - (h[1] - (h[1] & 1)) / 2; return [x, h[1], -x - h[1]]; };
+      const d = (a, b) => { const [a1, a2, a3] = q(a), [b1, b2, b3] = q(b); return Math.max(Math.abs(a1 - b1), Math.abs(a2 - b2), Math.abs(a3 - b3)); };
+      const at = (h) => g.units.find((u) => u.onMap && u.hex[0] === h[0] && u.hex[1] === h[1]);
+      const fighting = (s) => g.units.filter((u) => u.onMap && u.side === s && !rules.unitTypes[u.type].hq && rules.unitTypes[u.type].attackPerStep > 0);
+      // An Allied city with another Allied unit within 2 of it: its own garrison is beaten (taken off the map), a
+      // German unit moves in, and no other German fighting unit stands beside it.
+      const p = w.ui.world.scenario.places.find((x) => x.hex && g.owners[`${x.hex[0]},${x.hex[1]}`] === 'allied'
+        && fighting('allied').some((a) => d(a.hex, x.hex) <= 2 && d(a.hex, x.hex) > 0));
+      if (!p) return null;
+      const held = at(p.hex);
+      if (held) held.onMap = false;
+      const [a, b] = fighting('german').filter((u) => d(u.hex, p.hex) > 1);
+      for (const u of fighting('german')) if (u !== a && u !== b && d(u.hex, p.hex) <= 1) u.onMap = false;
+      g.phase = 'move';
+      a.hex = [...p.hex]; g.owners[`${p.hex[0]},${p.hex[1]}`] = 'german';
+      w.ui.centerOn = p.hex; w.render();
+      return { name: p.name, hex: p.hex, b: b.id };
+    });
+    if (!r) { errors.push('strikeback: no Allied city to test with'); return; }
+    await page.waitForTimeout(300);
+    const tag = await page.locator('svg.map .sb-tag').count();
+    if (!tag) errors.push(`strikeback: taking ${r.name} with the enemy in reach shows no warning by the city`);
+    // A second unit beside it: the line goes.
+    await page.evaluate((r) => {
+      const w = window.__ww2, g = w.ui.game, [c, row] = r.hex;
+      const odd = row & 1, ds = odd ? [[1, 0], [-1, 0], [0, -1], [1, -1], [0, 1], [1, 1]] : [[1, 0], [-1, 0], [-1, -1], [0, -1], [-1, 1], [0, 1]];
+      const free = ds.map(([dc, dr]) => [c + dc, row + dr]).find((h) => !g.units.some((u) => u.onMap && u.hex[0] === h[0] && u.hex[1] === h[1]));
+      g.units.find((u) => u.id === r.b).hex = free; w.render();
+    }, r);
+    await page.waitForTimeout(300);
+    if (await page.locator('svg.map .sb-tag').count()) errors.push('strikeback: the warning stays after a second unit moves beside the city');
+  }],
+]);
 await browser.close();
 console.log(`screenshots saved to ${out}`);
 // The word-budget table: on the run's summary page when run in GitHub Actions, and in words.md beside the shots.
