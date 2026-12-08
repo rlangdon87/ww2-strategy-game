@@ -8,6 +8,7 @@ import * as commanderLib from '../engine/commanders';
 const { commanderOf } = commanderLib;
 import type { World } from '../engine/world';
 import { scenarioData } from './scenarios';
+import { commanderAvailable } from './commander';
 import { type UI, steadyPick } from './core';
 import { ic } from './glyphs';
 
@@ -76,7 +77,11 @@ export function renderSetupExtras(ui: UI): string {
   const helps = (s?: Side) => !s ? '' : p.side === 'both' ? (s === 'german' ? 'helps Germany' : 'helps the Allies') : s === p.side ? 'helps you' : 'helps the enemy';
   const whatIfs = wi.length ? `<details class="setup-row whatifs" ${on.size ? 'open' : ''}><summary class="card-h">What-ifs${on.size ? ` · ${on.size} on` : ' · history as it was'}</summary>
       <div class="wi-grid">${wi.map((w) => `<button class="wi ${on.has(w.id) ? 'on' : ''}" data-action="pick-whatif" data-whatif="${w.id}" aria-pressed="${on.has(w.id)}"><span class="wi-sw" aria-hidden="true"></span><span><b>${w.name}</b>${w.side ? `<i class="${w.side === p.side ? 'me' : 'them'}">${helps(w.side)}</i>` : ''}<span class="small">${w.text}</span></span></button>`).join('')}</div></details>` : '';
-  return `${mode}${luck}${modeLine}${opp}${whatIfs}`;
+  // Commander play (Round 11.25): offered where the battle has armies and a 1940 plan drawn as operations.
+  const cmd = commanderAvailable(scn, p.side) ? `<div class="setup-row cmd-pick"><div class="card-h">How you command</div><div class="seg">
+      ${([[true, 'Command the front (new)', 'You set a few operations (an army, a place, how hard to push); your staff moves the units. A turn is Plan, Watch, Debrief.'], [false, 'Unit by unit', 'You move and attack with every corps yourself.']] as const).map(([v, l, tip]) => `<button class="${!!p.command === v ? 'on' : ''}" data-action="pick-command" data-command="${v ? 'on' : 'off'}" title="${tip}">${l}</button>`).join('')}
+    </div>${p.command ? '<div class="setup-note small muted">Your staff starts on the 1940 plan, already drawn. Press Go to watch it run, or change an arrow first.</div>' : ''}</div>` : '';
+  return `${cmd}${mode}${luck}${modeLine}${opp}${whatIfs}`;
 }
 
 // A commander's badge: initials in a ring, with the style's glyph (no portraits: the game has no pictures of them).

@@ -1,3 +1,4 @@
+import { cmdStage, cmdStepper, cmdTick, renderCmdBar, renderCmdCard, renderDebrief, renderPause } from './commander-ui';
 import { type CombatOutcome, type Modifier, RESULT_TEXT, attackStrength, canProbe, shortMod, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import { TRAIT_TEXT, canDetach, rejoinTarget, wornOut, canPrepare, canStandFast, orderKnown, preparedBy, traitsKnown } from '../engine/tactics';
 import {
@@ -111,6 +112,7 @@ export function render(ui: UI) {
     return;
   }
   const { world, game } = ui;
+  cmdTick(ui); // commander play: once your staff's film is over, the enemy moves
   if (game.gameOver && !ui.overlay && !ui.reviewing) maybeAutoStudy(ui); // a quick battle's study starts with the end screen
   advanceCoach(ui);
   advanceGuide(ui);
@@ -127,14 +129,14 @@ export function render(ui: UI) {
       <div class="mapwrap${ui.boxMode ? ' boxing' : ''}">${mapSvg}</div>
       ${renderAimStrip(ui)}
       ${reservePill(ui)}
-      <div class="left-col dock${dockOpen(ui) && !ui.replay && !ui.film ? ' has-open' : ''}${ui.sheetBig ? ' big' : ''}">${ui.film ? '' : renderDock(ui)}</div>
-      <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen ? 'busy' : ''}">${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderResult(ui) : ui.pursuer ? pursueCard(ui) : ''}${ui.target ? renderPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
+      <div class="left-col dock${(dockOpen(ui) && !ui.replay && !ui.film && !cmdStage(ui)) || (cmdStage(ui) === 'debrief' && !ui.film) ? ' has-open' : ''}${ui.sheetBig ? ' big' : ''}">${ui.film ? '' : cmdStage(ui) ? renderDebrief(ui) : renderDock(ui)}</div>
+      <div class="right-col ${ui.lastOutcome || ui.target || ui.tutorial !== null || ui.scoreOpen || ui.cmd?.card || ui.cmd?.pause ? 'busy' : ''}">${renderCmdCard(ui)}${renderPause(ui)}${ui.scoreOpen ? renderScore(ui) : ''}${renderCoach(ui)}${ui.lastOutcome ? renderResult(ui) : ui.pursuer ? pursueCard(ui) : ''}${ui.target ? renderPlanner(ui) : ''}${ui.log ? renderLog(ui) : ''}</div>
       <div class="zoom">${boxable(ui) ? `<button data-action="box-mode" class="box-btn${ui.boxMode ? ' on' : ''}" aria-pressed="${ui.boxMode ? 'true' : 'false'}" title="Select several units: drag a box around them. Shortcut: hold Shift and drag. On a tablet: press and hold, then drag." aria-label="Box select">${ic('boxSelect', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="supply" class="sup-btn${ui.showSupply ? ' on' : ''}" aria-pressed="${ui.showSupply ? 'true' : 'false'}" title="${ui.showSupply ? 'Hide supply' : 'Supply: where yours reaches, and where you could cut the enemy\'s'}" aria-label="Supply">${ic('supply', 20)}</button>` : ''}${ui.game && !ui.reviewing ? `<button data-action="danger" class="sup-btn dz-btn${ui.showDanger ? ' on' : ''}" aria-pressed="${ui.showDanger ? 'true' : 'false'}" title="${ui.showDanger ? 'Hide danger' : 'Danger: where the enemy units you can see could attack next turn'}" aria-label="Danger">${ic('warn', 20)}</button>` : ''}<button data-action="zoom-in" aria-label="Zoom in">+</button><button data-action="zoom-out" aria-label="Zoom out">&minus;</button>${frontAvailable(world) && !ui.reviewing ? `<button data-action="front" class="sup-btn front-btn${frontOn(ui) ? ' on' : ''}" aria-pressed="${frontOn(ui) ? 'true' : 'false'}" title="${frontOn(ui) ? 'Back to the corps' : 'Front view: your armies, not each corps'}" aria-label="Front view">${ic('flag', 20)}</button>` : ''}<button data-action="europe" class="panels-btn" title="See all of Europe" aria-label="Europe view">🌍</button><button data-action="panels" class="panels-btn" title="${ui.panels ? 'Hide the side panels to see more map' : 'Show the side panels'}" aria-label="${ui.panels ? 'Hide panels' : 'Show panels'}">${ui.panels ? '⇤⇥' : '☰'}</button></div>
       ${ui.key ? renderKey(ui, mapSvg) : '<button class="key-toggle" data-action="key">Key</button>'}
       <div class="status" id="status"></div>
       ${ui.toast ? `<div class="toast">${ui.toast}</div>` : ''}
-      ${renderActionBar(ui)}
-      ${ui.unitCard ? `<div class="ucard">${ui.unitCard}</div>` : ''}
+      ${renderCmdBar(ui) ?? renderActionBar(ui)}
+      ${ui.unitCard && !cmdStage(ui) ? `<div class="ucard">${ui.unitCard}</div>` : ''}
       ${ui.endCheck ? renderEndCheck(ui) : ''}
       ${ui.replay ? renderReplayBar(ui) : ''}
       ${renderFilmBar(ui)}
@@ -142,12 +144,13 @@ export function render(ui: UI) {
     ${ui.overlay === 'start' ? renderStart(ui, true) : ''}
     ${ui.overlay === 'plan' ? renderPlanPick(ui) : ''}
     ${ui.overlay === 'briefing' ? renderBriefing(ui) : ''}
-    ${!ui.overlay && !ui.film && game.pendingCard && game.side === viewer(game) && cardDef(world, game.pendingCard)?.side === viewer(game) && !game.gameOver && !cardHeld(ui) ? renderCard(ui) : ''}
+    ${!ui.overlay && !ui.film && (!cmdStage(ui) || cmdStage(ui) === 'plan') && game.pendingCard && game.side === viewer(game) && cardDef(world, game.pendingCard)?.side === viewer(game) && !game.gameOver && !cardHeld(ui) ? renderCard(ui) : ''}
     ${ui.overlay === 'howto' ? renderHowTo(ui) : ''}
     ${ui.cabinet ? cabinetHtml() : ''}
     ${showReading(ui)}
     ${ui.overlay === 'handoff' ? renderHandoff(ui) : ''}
     ${ui.aiQueued ? `<div class="overlay"><div class="dialog thinking"><span class="spinner"></span> The ${sideName(world, game.side)} are moving...</div></div>` : ''}
+    ${ui.cmd?.running ? '<div class="overlay"><div class="dialog thinking"><span class="spinner"></span> Your staff is moving your armies...</div></div>' : ''}
     ${ui.europe ? renderEurope(ui) : ''}
     ${game.gameOver && !ui.overlay && !ui.reviewing ? (isGuided(ui) ? renderGuideEnd(ui) : renderGameOver(ui)) : ''}
     <div class="gd-layer"></div>
@@ -290,8 +293,8 @@ export function renderTopBar(ui: UI): string {
     <div class="tb-left">
       <h1>${world.scenario.name}</h1>
       <div class="track">${track}<span class="turn-of"><span class="tl">turn </span>${game.turn}/${turns}</span></div>
-      <span class="phase-pill" title="${PHASES[idx].help}">${idx + 1}/4 ${PHASES[idx].label}</span>
-      <ol class="stepper">${PHASES.map((p, i) => `<li class="${i < idx ? 'done' : i === idx ? 'now' : ''}" title="${p.help}"><span>${i + 1}</span>${p.label}</li>`).join('')}</ol>
+      ${cmdStepper(ui) ?? `<span class="phase-pill" title="${PHASES[idx].help}">${idx + 1}/4 ${PHASES[idx].label}</span>
+      <ol class="stepper">${PHASES.map((p, i) => `<li class="${i < idx ? 'done' : i === idx ? 'now' : ''}" title="${p.help}"><span>${i + 1}</span>${p.label}</li>`).join('')}</ol>`}
     </div>
     <div class="tb-mid">${renderTug(ui, tug.from, tug.moved || tug.flipped)}</div>
     <div class="tb-right">

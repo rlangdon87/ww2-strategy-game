@@ -1,5 +1,6 @@
 import { HELD_AT_SUPPLY } from '../engine/arrows';
 import { frontOn, renderFrontLayer } from './front';
+import { renderCmdLayer } from './commander-ui';
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cutOffLimits, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
@@ -394,6 +395,7 @@ export function renderMap(ui: UI): string {
     if ([...taken.map((t) => t.box), ...tagBoxes].some((t) => overlaps(t, box))) continue;
     o.push(`<text class="fu-map" x="${bx.toFixed(2)}" y="${by.toFixed(2)}" style="font-size:${fs.toFixed(2)}px" pointer-events="none">${bridgeWord}</text>`);
   }
+  o.push(renderCmdLayer(ui)); // commander play: your operations as arrows (labels on top of the army tokens)
   o.push(renderFrontLayer(ui));
   // The clarity layer (pins, ghosts, danger rings, replay) sits on top as its own layer.
   o.push(renderClarityLayer(ui));
