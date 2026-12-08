@@ -141,7 +141,7 @@ export const NOT_MARKS: Record<string, string> = Object.fromEntries(Object.entri
   'labels and art': 'atlas-border hex deco city ctag tag tag-b tag-bt tag-strike tag-ptr ptr-in ptr-up ptr-down ptr-left ptr-right when ctx-city ctx-frame ctx-label eu-city eu-front eu-here eu-label fu-map hq-label cut-fu cut-n art unit plates uplate ua-body ua-name ua-num ua-edge ua-badge pchip pfull gb-o gb-i gb-n gb-tick',
   'layer groups': 'danger-layer supply-layer hq-layer kn-top plan-layer plan-sketch mv-preview pvr-layer study-layer film-layer',
   'hover, replay and pointers': 'hl-arrow hl-cover hl-dim hl-edge hl-glow hl-link hl-mark hl-ring hl-step hl-target hl-target-c odds-badge known-pill luck-pill slice replay-from replay-move replay-ring show-hex vacated pin study-move study-atk study-place film-mv film-gone film-atk film-take',
-  'words on the map': 'hq-tick hq-warn op-auto',
+  'words on the map': 'hq-tick hq-warn op-auto sb-layer sb-tag sb-bg sb-t',
 }).flatMap(([why, list]) => list.split(' ').map((c) => [c, why])));
 
 export const keyOn = (row: KeyRow, mapSvg: string): boolean => row.on.test(mapSvg);

@@ -1591,3 +1591,8 @@ svg.map.mv-previewing > .supline, svg.map.mv-previewing > .supsrc, svg.map.mv-pr
 .cmd-bar .cmd-go { min-width: 84px; }
 .stepper.cmd-steps li.now span { background: #7c3aed; }
 .cmd-pick .seg button.on { background: #7c3aed; color: #fff; }
+
+/* ---------- "They'll strike back" (Round 11.26): a city you just took that the enemy can attack next turn ---------- */
+.sb-tag .sb-bg { fill: rgba(28, 12, 12, .92); stroke: #c62828; }
+.sb-tag .sb-t { fill: #fde2e2; }
+.sb-tag .sb-t.b { fill: #fff; font-weight: 700; }

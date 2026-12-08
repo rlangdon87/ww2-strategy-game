@@ -1,6 +1,7 @@
 import { HELD_AT_SUPPLY } from '../engine/arrows';
 import { frontOn, renderFrontLayer } from './front';
 import { renderCmdLayer } from './commander-ui';
+import { renderStrikeBack } from './strike-back';
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import {
   advanceAfterCombat, attack, availableInitiatives, cutOffLimits, cloneState, initiativeTargets, moveUnit, newGame, nextPhase,
@@ -397,6 +398,7 @@ export function renderMap(ui: UI): string {
   }
   o.push(renderCmdLayer(ui)); // commander play: your operations as arrows (labels on top of the army tokens)
   o.push(renderFrontLayer(ui));
+  o.push(renderStrikeBack(ui)); // round 11.26: a city you just took that the enemy can strike back at
   // The clarity layer (pins, ghosts, danger rings, replay) sits on top as its own layer.
   o.push(renderClarityLayer(ui));
   o.push(renderKnownTop(ui, knownCands)); // over labels: reserve "?" tags and pursuit
