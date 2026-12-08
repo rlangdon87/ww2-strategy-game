@@ -12,5 +12,5 @@ export default defineConfig({
   base: './',
   define: { __BUILD__: JSON.stringify(stamp) },
   // Two pages: the main game, and the Spearheads battle-feel prototype.
-  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), spearheads: resolve(__dirname, 'spearheads.html') } } },
+  build: { rollupOptions: { input: { index: resolve(__dirname, 'index.html'), spearheads: resolve(__dirname, 'spearheads.html') } } },
 });
