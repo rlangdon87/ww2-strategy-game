@@ -1815,15 +1815,15 @@
       "army": "de-6a"
      },
      {
-      "name": "Take Antwerp",
-      "job": "take",
-      "place": "Antwerp",
-      "army": "de-18a"
-     },
-     {
       "name": "Take Holland",
       "job": "take",
       "place": "Rotterdam",
+      "army": "de-18a"
+     },
+     {
+      "name": "Take Antwerp",
+      "job": "take",
+      "place": "Antwerp",
       "army": "de-18a"
      },
      {

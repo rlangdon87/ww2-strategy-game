@@ -1132,8 +1132,8 @@ PLAN_NAMES = {
            "goals": [{"text": "Break the Dyle line", "place": "Brussels"}, {"text": "Take Antwerp", "place": "Antwerp"},
                      {"text": "Knock Belgium out", "place": None}],
            "operations": [OP("Smash through Gembloux", "breakthrough", "Brussels", "de-6a"),
+                          OP("Take Holland", "take", "Rotterdam", "de-18a"),  # Rotterdam fell 14 May, Antwerp 18 May
                           OP("Take Antwerp", "take", "Antwerp", "de-18a"),
-                          OP("Take Holland", "take", "Rotterdam", "de-18a"),
                           OP("Hold the Ardennes", "hold", "Sedan", "de-12a")]},
     "g3": {"plainName": "Two thrusts: Sedan and Brussels", "codename": None,
            "goals": [{"text": "Cross the Meuse", "place": "Sedan"}, {"text": "Take Brussels", "place": "Brussels"},
