@@ -268,6 +268,7 @@
     ],
     "combinedArmsShift": 1,
     "supportShift": 1,
+    "supportOnlyInCities": true,
     "_supportShift": "A defender with a friendly fighting unit (in supply, not a headquarters, garrison or hidden reserve) next to it: attacks on it are this many steps worse. Rob 2026-12-08: holding ground should be easier to plan.",
     "reserveShift": 1,
     "reserveRange": 1,

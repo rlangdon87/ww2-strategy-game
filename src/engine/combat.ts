@@ -76,6 +76,8 @@ export function defenseStrength(world: World, u: Unit): number {
 export function supportFor(world: World, state: GameState, defender: Unit): Unit | undefined {
   // Guided battles are scripted lessons written without it.
   if (!world.rules.combat.supportShift || world.scenario.guided) return undefined;
+  // supportOnlyInCities: only a defender holding a city or town gets it (holding what you took, without slowing every front).
+  if (world.rules.combat.supportOnlyInCities && !placeAt(world, defender.hex)) return undefined;
   return liveUnits(state, defender.side)
     .filter((u) => u.id !== defender.id && areAdjacent(u.hex, defender.hex) && u.inSupply && !u.garrison && u.reserveSet === undefined
       && world.rules.unitTypes[u.type].attackPerStep > 0 && !world.rules.unitTypes[u.type].hq)

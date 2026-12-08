@@ -50,7 +50,7 @@ export interface Rules {
     linkedDepotRange?: number; // how far a depot reached only through such a band hands supply on (default: the full range)
   };
   movement: { exploitMovementMultiplier: number; leaveEnemyZoneExtraCost: number; exploitZocBreakout?: boolean; moveZocBreakout?: boolean; zocBreakoutCost?: number };
-  combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; supportShift?: number; reserveShift?: number; reserveRange?: number; maxPenaltyShift?: number; maxBonusShift?: number; known?: KnownRules };
+  combat: { columns: { label: string; minRatio: number }[]; table: CombatResult[][]; combinedArmsShift?: number; supportShift?: number; supportOnlyInCities?: boolean; reserveShift?: number; reserveRange?: number; maxPenaltyShift?: number; maxBonusShift?: number; known?: KnownRules };
   command: { maxBanked: number };
   tactics?: Record<string, unknown>;
   river: { crossCost: number; attackShift: number; bridgedAttackShift: number; mechanizedNeedBridge: boolean; pontoonReach?: number };

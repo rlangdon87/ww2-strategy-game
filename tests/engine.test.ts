@@ -655,6 +655,8 @@ describe('a surrender hands over the ground', () => {
 describe('support from a friend next door', () => {
   it('a defender with a friendly fighting unit beside it is 1 step harder to shift; alone it is not', async () => {
     const { supportFor } = await import('../src/engine/combat');
+    const only = campaign.rules.combat.supportOnlyInCities;
+    campaign.rules.combat.supportOnlyInCities = false;
     const s = newGame(campaign, 1);
     const d = s.units.find((x) => x.id === 'a-2-x')!;
     const g = s.units.filter((x) => x.side === 'german' && x.onMap && (x.type === 'infantry' || x.type === 'armor')).slice(0, 3);
@@ -671,5 +673,9 @@ describe('support from a friend next door', () => {
     expect(backed.modifiers.some((m) => m.kind === 'support')).toBe(true);
     expect(backed.modifiers.find((m) => m.kind === 'support')!.shift).toBe(-(campaign.rules.combat.supportShift ?? 0));
     expect(backed.column).toBeLessThan(alone.column);
+    // With supportOnlyInCities, only a defender in a city or town gets it.
+    campaign.rules.combat.supportOnlyInCities = true;
+    expect(supportFor(campaign, s, d)).toBeUndefined();
+    campaign.rules.combat.supportOnlyInCities = only;
   });
 });
