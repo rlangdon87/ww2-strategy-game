@@ -15,7 +15,7 @@ import { cardDef, keptOut, planOf, resolveCard } from '../engine/plans';
 import {
   type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
 } from '../engine/world';
-import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
+import { type AiReport, autoMoveQuiet, moveGroup, playerLevel, quietUnits, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
 import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } from '../engine/arrows';
 import { GUIDED_ALLIES_ID, GUIDED_ID, SCENARIOS, hasGuided, hasGuidedAllies } from './scenarios';
@@ -1254,7 +1254,8 @@ export function queueAi(ui: UI) {
     // Where your units stood before the enemy moved, for the Since card and its "was here" ghosts.
     const snap = snapSince(world, game, me, before, totalBefore);
     // The engine notes when each move and attack happened (at: log lines so far; n: order), for the film and replay.
-    const rep = runAiTurn(world, game, game.ai.difficulty) as Report;
+    // Against a person the computer plays its level's settings for people (ai.ts VS_PLAYER: Easy Allies go easier).
+    const rep = runAiTurn(world, game, game.ai.difficulty, playerLevel(game.ai.difficulty, game.side)) as Report;
     rep.after = scoreRows(world, game);
     rep.recap = { mine: scoreDiff(prevAfter, before), enemy: scoreDiff(before, rep.after), prev: prev?.recap?.to ?? 0,
       from: totalBefore, mid: totalBefore, to: score(world, game).total };

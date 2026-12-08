@@ -39,7 +39,11 @@ const AI_STYLE: Record<Side, Style> = {
 // carefulOrders: spends command points where they pay most. Allied: air strikes only on enemies next to a city it
 // holds, and a Counterattack only for an attack that is all but sure. German: Stuka and Schwerpunkt come before
 // pontoons, which it buys with what is left.
-export interface Level { decoys?: boolean; carefulOrders?: boolean; attackBonus: number; noise: number; ordersPerTurn: number; firePlanAir: number; probes: boolean; prepares: number; exposedRelax: number; massArms: boolean; careful: boolean; bonusCp: number; rearMoves: number }
+// retakes: plans massed strikes to take back cities it lost since its last turn, and attacks units in its lost cities at
+// easier odds (default yes); false: it leaves units in its lost cities alone (no orders, no strikes) unless an attack
+// would hurt badly. strikes: at most this many strikes at over-extended spearheads a turn (default: as its
+// commander's knobs say). strikeBar: added to the least result such a strike must reach (known results).
+export interface Level { retakes?: boolean; strikes?: number; strikeBar?: number; decoys?: boolean; carefulOrders?: boolean; attackBonus: number; noise: number; ordersPerTurn: number; firePlanAir: number; probes: boolean; prepares: number; exposedRelax: number; massArms: boolean; careful: boolean; bonusCp: number; rearMoves: number }
 export const DIFFICULTY: Record<Difficulty, Level> = {
   easy: { attackBonus: 1, noise: 7, ordersPerTurn: 1, firePlanAir: 0, probes: false, prepares: 0, exposedRelax: 1, massArms: false, careful: false, bonusCp: 0, rearMoves: 4 },
   normal: { attackBonus: 0, noise: 2, ordersPerTurn: 3, firePlanAir: 1.5, probes: true, prepares: 2, exposedRelax: 1, massArms: false, careful: false, bonusCp: 0, rearMoves: 99 },
@@ -53,6 +57,16 @@ export const DIFFICULTY_SIDE: Partial<Record<Difficulty, Partial<Record<Side, Pa
   easy: { allied: { attackBonus: -1, ordersPerTurn: 3 } },
   hard: { allied: { exposedRelax: 1, bonusCp: 0 } },
 };
+// Against a person, not another computer (the game passes playerLevel(difficulty, side) to runAiTurn). Easy Allies
+// forgive a newcomer: Rob, playing Germany on Easy, saw the Allies take Sedan back every time. Without this, Easy
+// Allies mass three orders a turn on the city just lost and attack at poor odds, which loses them the AI-vs-AI games
+// the sims (and the wider-war outcome tables) play, but beats a lone unit a new player leaves in Sedan.
+export const VS_PLAYER: Partial<Record<Difficulty, Partial<Record<Side, Partial<Level>>>>> = {
+  easy: { allied: { attackBonus: 1, ordersPerTurn: 1, retakes: false, strikes: 1, strikeBar: 1 } },
+};
+export function playerLevel(difficulty: Difficulty, side: Side): Partial<Level> | undefined {
+  return VS_PLAYER[difficulty]?.[side];
+}
 
 // Tuning for the round 11 behaviour (several parts first tried in the AI lab, src/ai-lab).
 export const AI_TUNING = {
@@ -278,6 +292,8 @@ function opTarget(world: World, op: Operation | undefined): Hex | undefined {
 // traits will join here.) Side-wide choices (how many strikes, Prepared marks, GQG's doubt) still read K.
 let STYLE_CACHE: { k: CommanderKnobs; ops: typeof OPS; by: Map<string, CommanderKnobs> } | undefined;
 let WORLD: World | undefined, STATE: GameState | undefined;
+// This turn's difficulty settings (set by playAiTurn).
+let LV: Partial<Level> = {};
 function styleOf(u: Unit): CommanderKnobs {
   if (!OPS || !WORLD || !STATE) return K;
   if (STYLE_CACHE?.k !== K || STYLE_CACHE.ops !== OPS) STYLE_CACHE = { k: K, ops: OPS, by: new Map() };
@@ -297,13 +313,13 @@ export function runAiTurn(world: World, state: GameState, difficulty: Difficulty
   const steps = scriptFor(world, state);
   if (steps) return runScriptedTurn(world, state, steps);
   // Saved and put back, so a forecast or staff turn may run inside another computer turn.
-  const outer = { K, WORLD, STATE, STYLE_CACHE, LINE };
+  const outer = { K, WORLD, STATE, STYLE_CACHE, LINE, LV };
   K = knobsOf(world, state, state.side);
   WORLD = world; STATE = state; STYLE_CACHE = undefined; LINE = { from: lineSnapshot(world, state) };
   try {
     return playAiTurn(world, state, difficulty, level);
   } finally {
-    ({ K, WORLD, STATE, STYLE_CACHE, LINE } = outer);
+    ({ K, WORLD, STATE, STYLE_CACHE, LINE, LV } = outer);
   }
 }
 
@@ -312,6 +328,7 @@ function playAiTurn(world: World, state: GameState, difficulty: Difficulty, leve
   if (state.pendingCard && cardDef(world, state.pendingCard)?.side === state.side) resolveCard(world, state, aiCardChoice(world, state));
   const report: AiReport = { moves: [], logFrom: state.log.length, attacks: [] };
   const d = { ...DIFFICULTY[difficulty], ...DIFFICULTY_SIDE[difficulty]?.[side], ...level };
+  LV = d;
   // The computer's own choices (noise) come from its side's 'ai' stream, one seed per turn (older saves: rngSeed).
   let rng = (state.seed === undefined ? state.rngSeed : streamSeed(state.seed, side, 'ai', state.turn)) ^ 0x5bd1e995;
   const rand = () => { rng = (Math.imul(rng ^ (rng >>> 15), 2246822507) + 0x9e3779b9) | 0; return ((rng >>> 0) % 10000) / 10000; };
@@ -329,7 +346,7 @@ function playAiTurn(world: World, state: GameState, difficulty: Difficulty, leve
     // Round 12 AI: the Allies strike at an over-extended panzer spearhead when the units in reach can break it.
     let used = 0;
     if (side === 'allied' && AI_TUNING.counterstroke) {
-      for (let i = 0; i < K.strikes; i++) {
+      for (let i = 0; i < Math.min(K.strikes, d.strikes ?? 99); i++) {
         const st = planCounterstroke(world, state, minSuccess - d.exposedRelax, strikes);
         if (!st) break;
         used += openCounterstroke(world, state, st);
@@ -706,6 +723,14 @@ export function isExposed(world: World, state: GameState, u: Unit): boolean {
   return enemyHeld || liveUnits(state, enemyOf(u.side)).some((e) => distance(e.hex, u.hex) <= 2);
 }
 // One of this side's own cities (it started the battle holding it) that the enemy now holds.
+// Easy against a person (Level.retakes false): the computer leaves the enemy alone in cities it has lost, unless an
+// attack there would hurt badly (known results: loses two steps or breaks; dice: 5 good results of 6).
+function spares(world: World, state: GameState, e: Unit): boolean {
+  return LV.retakes === false && lostCity(world, state, state.side, e.hex);
+}
+function hurtsBadly(p: CombatPreview): boolean {
+  return p.known ? RESULT_VALUE[p.known.result] >= RESULT_VALUE.DL2 : goodFaces(p) >= 5;
+}
 function lostCity(world: World, state: GameState, side: Side, hex: Hex): boolean {
   const p = placeAt(world, hex);
   return !!p && p.vp > 0 && p.owner === side && state.owners[hexKey(hex)] !== side;
@@ -748,6 +773,7 @@ function playOrders(world: World, state: GameState, limit: number, firePlanAir =
           // Hit the strongest enemy that is next to our units, preferring armour.
           for (const h of targets) {
             const e = unitAt(state, h)!;
+            if (spares(world, state, e)) continue;
             if (careful && side === 'allied' && !world.scenario.places.some((p) => p.vp > 0 && state.owners[hexKey(p.hex!)] === side && distance(p.hex!, e.hex) <= 1)) continue;
             const near = adjacentPairs.filter((p) => p.e.id === e.id).length;
             // Round 10: German air strikes also cancel fire plans and shake Brittle reservists.
@@ -765,7 +791,7 @@ function playOrders(world: World, state: GameState, limit: number, firePlanAir =
           // Supply is traced again when the turn moves on: a unit cut off now will attack at half strength.
           const supplied = suppliedHexes(world, state, side);
           for (const h of targets) {
-            const victims = seen.filter((e) => distance(e.hex, h) <= 1 && !(world.rules.unitTypes[e.type].movement === 0 && e.inSupply));
+            const victims = seen.filter((e) => distance(e.hex, h) <= 1 && !(world.rules.unitTypes[e.type].movement === 0 && e.inSupply) && !spares(world, state, e));
             const fx = { kind: 'focus' as const, owner: side, name: ini.name, hex: h };
             state.effects.push(fx);
             let best = 0;
@@ -1543,7 +1569,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
       const exposed = !e.inSupply || exposedAsSeen(world, state, e, known) || state.effects.some((x) => x.kind === 'disrupt' && x.unitId === e.id) || strikes.some((x) => x.prey === e.id);
       const onAim = aims.some((h) => hexKey(h) === hexKey(e.hex));
       // Round 13: a deliberate counterattack to take back one of our own cities.
-      const retake = lostCity(world, state, side, e.hex) ? AI_TUNING.retakeRelax : 0;
+      const retake = LV.retakes !== false && lostCity(world, state, side, e.hex) ? AI_TUNING.retakeRelax : 0;
       const inFocus = !!focus && distance(focus, e.hex) <= 1;
       for (const g of groups) {
         const p = previewCombat(world, g, e, state, { viewer: side });
@@ -1557,6 +1583,7 @@ function fight(world: World, state: GameState, report: AiReport, minSuccess: num
         // A rushed attack (command delay) needs one more good result: better to wait a turn and prepare it.
         const rushed = e.inSupply && !!delayedAttacker(world, g) ? AI_TUNING.commandDelayExtra : 0;
         if (good < minSuccess - (exposed ? exposedRelax : 0) + pricey + rushed - (onAim ? AI_TUNING.aimOddsRelax : 0) - (inFocus ? 1 : 0) - retake + pushShift(g)) continue;
+        if (spares(world, state, e) && !hurtsBadly(p)) continue;
         // A methodical commander's tanks attack only at the point of main effort in the opening turns.
         if (!exposed && aims.length && g.some((a) => world.rules.unitTypes[a.type].armour && state.turn <= styleOf(a).focusTurns) && !aims.some((h) => distance(h, e.hex) <= 2)) continue;
         // Forts: never chip away at one below 3:1 unless it is cut off; they don't retreat and rarely break.
@@ -1727,11 +1754,11 @@ function planCounterstroke(world: World, state: GameState, need: number, planned
   const picture = enemyPicture(world, state);
   // Round 13: also a deliberate counterattack on an enemy standing in one of our own cities it took since our last
   // turn, massed with orders.
-  const retake = (e: Unit) => AI_TUNING.retakeStrikes && freshLoss(world, state, side, e.hex);
+  const retake = (e: Unit) => AI_TUNING.retakeStrikes && LV.retakes !== false && freshLoss(world, state, side, e.hex);
   // The enemy is past its win mark on today's score.
   let losing: boolean | undefined;
   const desperate = () => (losing ??= (() => { const s = score(world, state).total, m = scoringFor(world, state); return side === 'allied' ? s >= m.germanVictoryAt : s <= m.alliedVictoryAt; })());
-  const prey = seenEnemyUnits(world, state).filter((e) => (overExtended(world, state, e, picture) || retake(e)) && !planned.some((p) => p.prey === e.id));
+  const prey = seenEnemyUnits(world, state).filter((e) => (overExtended(world, state, e, picture) || retake(e)) && !spares(world, state, e) && !planned.some((p) => p.prey === e.id));
   if (!prey.length) return undefined;
   const known = isKnown(state);
   const view: GameState = { ...state, phase: 'move' };
@@ -1790,8 +1817,8 @@ function planCounterstroke(world: World, state: GameState, need: number, planned
       const r = pv.known?.result;
       // A retake must also hurt (a strike that only pushes the enemy back a hex isn't worth the orders), unless the
       // enemy is winning: then driving it out of the city will do.
-      const bar = K.strike - (retake(p) && desperate() ? AI_TUNING.retakeBar : 0);
-      const ok = known ? !!r && RESULT_VALUE[r] >= bar && goodFaces(pv) >= AI_TUNING.strikeKnownFaces : goodFaces(pv) >= Math.max(need, AI_TUNING.strikeDiceFaces);
+      const bar = K.strike + (LV.strikeBar ?? 0) - (retake(p) && desperate() ? AI_TUNING.retakeBar : 0);
+      const ok = known ? !!r && RESULT_VALUE[r] >= bar && goodFaces(pv) >= AI_TUNING.strikeKnownFaces : goodFaces(pv) >= Math.max(need, AI_TUNING.strikeDiceFaces + (LV.strikeBar ?? 0));
       if (!ok) continue;
       const ev = pv.outcomes.reduce((acc, o) => acc + o.chance * RESULT_VALUE[o.result], 0) / 6;
       const value = ev * (1 + p.steps * 0.25) + (p.inSupply ? 0 : 0.5) - (t.air ? 0.6 : 0) - (t.counter ? 0.3 : 0) - moves.length * 0.05 + (retake(p) ? (placeAt(world, p.hex)?.vp ?? 0) * 0.3 : 0);
