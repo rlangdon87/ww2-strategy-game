@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
 // The build stamp shown in the game: the short commit id and the build date.
@@ -10,4 +11,6 @@ const stamp = `${commit} · ${new Date().toISOString().slice(0, 10)}`;
 export default defineConfig({
   base: './',
   define: { __BUILD__: JSON.stringify(stamp) },
+  // Two pages: the main game, and the Spearheads battle-feel prototype.
+  build: { rollupOptions: { input: { main: resolve(__dirname, 'index.html'), spearheads: resolve(__dirname, 'spearheads.html') } } },
 });
