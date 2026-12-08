@@ -27,11 +27,15 @@ describe('strike back warning', () => {
     g.owners[hexKey(p.hex!)] = 'german';
     const w1 = strikeBack(world, g, 'german', start, seen);
     expect(w1.map((x) => x.name)).toContain(p.name);
-    expect(w1.find((x) => x.name === p.name)!.lines.join(' ')).toMatch(/second unit beside it/);
+    expect(w1.find((x) => x.name === p.name)!.lines.join(' ')).toMatch(/a unit beside it: 1 step harder to shift/);
+    // Without the support rule the line says only what to do.
+    const plain = makeWorld({ ...world.rules, combat: { ...world.rules.combat, supportShift: 0 } }, world.scenario, mapJson as unknown as MapData);
+    expect(strikeBack(plain, g, 'german', start, seen).find((x) => x.name === p.name)!.lines.join(' ')).toMatch(/second unit beside it\.$/);
     // Not for a city you held when the turn began.
     expect(strikeBack(world, g, 'german', { ...start, [hexKey(p.hex!)]: 'german' }, seen).map((x) => x.name)).not.toContain(p.name);
     // A second fighting unit beside it: no warning.
     b.hex = neighbors(p.hex!, world.cols, world.rows).find((n) => !unitAt(g, n) && !terrainAt(world, n).impassable) as [number, number];
+    b.inSupply = true;
     expect(strikeBack(world, g, 'german', start, seen).map((x) => x.name)).not.toContain(p.name);
     // Taken and left empty: keep a unit in it.
     a.hex = [0, 0]; b.hex = [1, 0];

@@ -946,6 +946,7 @@ const MOD_HELP: Record<string, string> = {
   plan: 'From your secret plan or a turning-point card.',
   arms: 'Tanks and infantry attacking together do better; tanks alone in towns, forests and hills do worse.',
   reserve: 'A reserve beside the defender joins an attack that would succeed and takes the first loss. Air reconnaissance or a probe finds it.',
+  support: 'A defender holding a city or town with a friendly fighting unit beside it is harder to shift. Attack a unit standing alone.',
   trait: 'Something about this unit: its armour or morale.',
   doctrine: 'How the armies fought in 1940: German radios against Allied command delay and fire plans.',
   style: 'A Prepared attack is declared a turn ahead and hits harder.',
