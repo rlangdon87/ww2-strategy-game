@@ -1,4 +1,6 @@
-import { cmdStage, cmdStepper, cmdTick, renderCmdBar, renderCmdCard, renderDebrief, renderPause } from './commander-ui';
+import { cmdOn, cmdStage, cmdStepper, cmdTick, renderCmdBar, renderCmdCard, renderDebrief, renderPause } from './commander-ui';
+import { commanderAvailable } from './commander';
+import { renderNewBuild } from './update-check';
 import { type CombatOutcome, type Modifier, RESULT_TEXT, attackStrength, canProbe, shortMod, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
 import { TRAIT_TEXT, canDetach, rejoinTarget, wornOut, canPrepare, canStandFast, orderKnown, preparedBy, traitsKnown } from '../engine/tactics';
 import {
@@ -15,7 +17,7 @@ import {
 } from '../engine/world';
 import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
-import { SCENARIOS, hasGuided, hasGuidedAllies } from './scenarios';
+import { SCENARIOS, hasGuided, hasGuidedAllies, scenarioData } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
 import { PAD, PHASES, UI, clampPan, VERSION_LABEL, feedbackUrl, dateOf, geo, half, mapMargins, nextLabel, report, save, sideColor, sideName, supplied0, unitNums, marks, marksNote, viewer, visibleIds, isPhone, isKnownGame, minZoom } from './core';
@@ -106,7 +108,7 @@ export function render(ui: UI) {
   const wrapBefore = ui.root.querySelector('.mapwrap') as HTMLElement | null;
   if (wrapBefore && !ui.scroll) ui.scroll = { left: wrapBefore.scrollLeft, top: wrapBefore.scrollTop };
   if (!ui.world || !ui.game) {
-    ui.root.innerHTML = renderStart(ui, false) + (ui.cabinet ? cabinetHtml() : '') + showReading(ui);
+    ui.root.innerHTML = renderStart(ui, false) + (ui.cabinet ? cabinetHtml() : '') + showReading(ui) + renderNewBuild();
     ui.root.classList.remove('guided', 'planning');
     cueFrame(null, null, null, true, false);
     return;
@@ -154,7 +156,7 @@ export function render(ui: UI) {
     ${ui.europe ? renderEurope(ui) : ''}
     ${game.gameOver && !ui.overlay && !ui.reviewing ? (isGuided(ui) ? renderGuideEnd(ui) : renderGameOver(ui)) : ''}
     <div class="gd-layer"></div>
-    <input type="file" id="import-file" accept=".json" hidden />`;
+    <input type="file" id="import-file" accept=".json" hidden />${renderNewBuild()}`;
   const wrap = ui.root.querySelector('.mapwrap') as HTMLElement;
   if (ui.centerOn && !ui.overlay) {
     const m = mapMargins(ui);
@@ -304,6 +306,7 @@ export function renderTopBar(ui: UI): string {
       <button class="ghost menu-btn ${ui.menu ? 'on' : ''}" data-action="menu" aria-label="Menu" aria-expanded="${ui.menu ? 'true' : 'false'}">${ic('menu', 16)}<span>Menu</span></button>
       ${ui.menu ? `<div class="menu">
         ${turnsMenu(ui)}
+        ${commanderAvailable(scenarioData('france-1940'), 'german') && !cmdOn(ui) ? '<button class="menu-cmd" data-action="menu-commander">New: command the front</button>' : ''}
         <button data-action="howto">How to play</button>
         ${hasGuided() ? '<button data-action="tutorial">Play the guided battle</button>' : ''}
         ${hasGuidedAllies() ? '<button data-action="tutorial-allies">Guided battle: the Allies</button>' : ''}

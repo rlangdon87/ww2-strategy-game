@@ -14,7 +14,7 @@ import {
 } from '../engine/world';
 import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
-import { SCENARIOS, hasGuidedAllies } from './scenarios';
+import { SCENARIOS, hasGuidedAllies, scenarioData } from './scenarios';
 import europeJson from '../data/europe-context.json';
 
 import { PHASES, UI, VERSION_LABEL, feedbackUrl, dateOf, half, humanSide, sideColor, sideName, marks, marksNote, goalOf, isKnownGame, viewer, visibleIds } from './core';
@@ -26,9 +26,18 @@ import { renderStudyCard } from './study';
 import { renderMedalsEnd } from './medals';
 import { renderBestUnit } from './service';
 import { commanderCard, optionsLine, renderSetupExtras } from './options';
+import { commanderAvailable } from './commander';
 import { planSketch, sketchLegend } from './plan-sketch';
 import { challengeBrief, challengeButton, challengeLinkRow, renderChallengeEnd, renderInvite } from './challenge';
 // ---------- overlays ----------
+// Commander play's front door (Round 11.27, Rob: "I don't see the commander play"): a card on the start screen that
+// picks the France campaign as Germany with Command the front, so the setup below is ready to start.
+const CMD_SCN = 'france-1940';
+function commanderDoor(ui: UI): string {
+  if (!commanderAvailable(scenarioData(CMD_SCN), 'german')) return '';
+  const on = ui.pick.scn === CMD_SCN && ui.pick.side === 'german' && !!ui.pick.command;
+  return `<button class="cmd-start ${on ? 'on' : ''}" data-action="pick-commander"><b>New: command the front</b><span>The 1940 campaign as Germany, at army level. Draw a few arrows (which army, where, how hard) and your staff moves the units. Each turn: plan, watch, debrief.</span></button>`;
+}
 export function renderStart(ui: UI, overlay: boolean): string {
   const resume = overlay && ui.game && !ui.game.gameOver;
   return `<div class="overlay ${overlay ? '' : 'solid'}"><div class="dialog start">
@@ -37,6 +46,7 @@ export function renderStart(ui: UI, overlay: boolean): string {
     ${renderInvite(ui)}
     <button class="tut" data-action="tutorial"><b>New here? Play the guided first battle</b><span>A coach walks you through your first turn at Sedan, as Germany against an easy computer. About 5 minutes.</span></button>
     ${hasGuidedAllies() ? '<button class="link tut-2" data-action="tutorial-allies">Second lesson: hold Gembloux as the Allies (5 minutes) ▸</button>' : ''}
+    ${commanderDoor(ui)}
     <div class="scn-grid">${SCENARIOS.filter((s) => !s.hidden).map((s) => `<button class="scn ${ui.pick.scn === s.id ? 'on' : ''}" data-action="pick" data-scn="${s.id}"><b>${s.title}</b><span>${s.blurb}</span><span class="muted">${s.length}</span></button>`).join('')}</div>
     ${ui.pick.scn ? `<div class="setup">
       <div><div class="card-h">Your side</div><div class="seg">
