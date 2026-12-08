@@ -4,13 +4,14 @@ import rulesJson from '../src/data/rules.json';
 import mapJson from '../src/data/france-1940-map.json';
 import quickJson from '../src/data/sedan-1940.json';
 import campaignJson from '../src/data/france-1940.json';
-import { runAiTurn } from '../src/engine/ai';
+import { AI_TUNING, runAiTurn } from '../src/engine/ai';
 import { type Operation, STAFF_LEVEL, defaultOps, runStaffTurn, staffNotes } from '../src/engine/ai-staff';
 import { newGame } from '../src/engine/game';
 import { distance, hexKey } from '../src/engine/hex';
 import { reserveType } from '../src/engine/reserves';
 import type { GameState, MapData, Rules, Scenario, Unit } from '../src/engine/types';
 import { liveUnits, makeWorld } from '../src/engine/world';
+import { advanceStages, opsFromPlan } from '../src/ui/commander';
 
 const world = makeWorld(rulesJson as unknown as Rules, quickJson as unknown as Scenario, mapJson as unknown as MapData);
 const game = (seed: number) => newGame(world, seed, undefined, undefined, { combat: 'known' });
@@ -133,6 +134,75 @@ describe('commander play: the staff', () => {
     const steady = held('steady');
     expect(held('allout')).toBeGreaterThanOrEqual(steady);
     expect(held('careful')).toBeLessThan(steady);
+  }, 120000);
+
+  // Round 14 (screens' first playable): the plan's army operations as the game builds them (src/ui/commander.ts).
+  const camp = makeWorld(rulesJson as unknown as Rules, campaignJson as unknown as Scenario, mapJson as unknown as MapData);
+  const planGame = (seed: number) => {
+    const s = newGame(camp, seed * 7919 + 13, undefined, { german: 'g1', allied: 'a1' }, { combat: 'known' });
+    s.ops = opsFromPlan(camp, s, 'german');
+    return s;
+  };
+  const withTuning = <T>(k: Partial<typeof AI_TUNING>, f: () => T): T => {
+    const was = { ...AI_TUNING };
+    Object.assign(AI_TUNING, k);
+    try { return f(); } finally { Object.assign(AI_TUNING, was); }
+  };
+
+  it('marches an army sent to hold a place there first, and it gives no ground once there', () => {
+    // Sichelschnitt's "Guard the southern flank": 16th Army holds at Sedan. Before round 14 a hold held wherever it
+    // stood, 11-15 hexes off on the Luxembourg border (closest unit at the end of 8 turns: 12-13 in these games); now
+    // the corps that can get free of the Maginot line marches there (closest 1-5, 2.25 on average against 12.25). Once within a hex of Sedan, none steps back.
+    const sedan = camp.scenario.places.find((p) => p.name === 'Sedan')!.hex!;
+    const ids = camp.scenario.units.filter((u) => u.army === 'de-16a').map((u) => u.id);
+    const run = () => {
+      let closest = 0, back = 0;
+      for (const seed of [1, 2, 3, 4]) {
+        const s = planGame(seed);
+        for (const o of s.ops!) o.unitIds = o.unitIds.filter((id) => !ids.includes(id));
+        s.ops!.push({ id: 'op-16a', side: 'german', job: 'hold', target: 'Sedan', unitIds: ids, push: 'steady' });
+        for (let k = 0; k < 16 && !s.gameOver; k++) {
+          if (s.side === 'allied') { runAiTurn(camp, s, 'hard'); continue; }
+          if (s.turn > 1) advanceStages(camp, s, 'german');
+          const there = liveUnits(s, 'german').filter((u) => ids.includes(u.id) && distance(u.hex, sedan) <= 1).map((u) => u.id);
+          runStaffTurn(camp, s, 'german', s.ops!);
+          back += liveUnits(s, 'german').filter((u) => there.includes(u.id) && distance(u.hex, sedan) > 1).length;
+        }
+        closest += Math.min(...liveUnits(s, 'german').filter((u) => ids.includes(u.id)).map((u) => distance(u.hex, sedan))) / 4;
+      }
+      return { closest, back };
+    };
+    const now = run();
+    const before = withTuning({ holdGoes: false, opMarch: 0 }, run);
+    expect(now.closest).toBeLessThanOrEqual(before.closest - 6);
+    expect(now.back).toBe(0);
+  }, 120000);
+
+  it('brings the held reserve up behind the fighting, without attacking', () => {
+    // 4th Army held back as the commander's reserve on Sichelschnitt. Left where it started, it soon fell out of reach
+    // of every crisis, so the "your call" pause hardly ever came up. It now follows the attack in contact (the main
+    // effort's first): at the end of 6 turns about 3 hexes from the nearest Allied unit, against 8 left where it stood.
+    const ids = camp.scenario.units.filter((u) => u.army === 'de-4a' && !camp.rules.unitTypes[u.type].hq).map((u) => u.id);
+    const run = () => {
+      let gap = 0, attacks = 0;
+      for (const seed of [1, 2]) {
+        const s = planGame(seed);
+        for (let k = 0; k < 12 && !s.gameOver; k++) {
+          if (s.side === 'allied') { runAiTurn(camp, s, 'hard'); continue; }
+          if (s.turn > 1) advanceStages(camp, s, 'german');
+          const reserve = ids.filter((id) => s.units.some((u) => u.id === id && u.onMap && u.steps > 0));
+          const r = runStaffTurn(camp, s, 'german', s.ops!, { reserve, crisis: 'carryOn' });
+          attacks += r.attacks.filter((a) => a.attackers.some((id) => reserve.includes(id))).length;
+        }
+        const res = liveUnits(s, 'german').filter((u) => ids.includes(u.id));
+        gap += res.reduce((t, u) => t + Math.min(...liveUnits(s, 'allied').map((e) => distance(e.hex, u.hex))), 0) / res.length / 2;
+      }
+      return { gap, attacks };
+    };
+    const now = run();
+    const still = withTuning({ reserveFollows: false }, run);
+    expect(now.attacks).toBe(0);
+    expect(now.gap).toBeLessThanOrEqual(still.gap - 2);
   }, 120000);
 
   it('refuses to play the side that is not to move', () => {
