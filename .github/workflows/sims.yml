@@ -141,6 +141,14 @@ jobs:
           npx --yes wait-on@8 -t 60000 http://localhost:4174/
           URL=http://localhost:4174/ node tools/guide-walk.mjs screenshots/guide-first
           URL=http://localhost:4174/ LESSON=allies node tools/guide-walk.mjs screenshots/guide-allies
+      # Spearheads prototype page (spearheads.html): drag to the coast makes a ring, attack card, night card.
+      - name: Click-check the Spearheads prototype
+        if: always()
+        run: |
+          mkdir -p screenshots
+          npx vite preview --port 4175 --strictPort &
+          npx --yes wait-on@8 -t 60000 http://localhost:4175/spearheads.html
+          node tools/spearheads/shots.mjs http://localhost:4175/ screenshots/spear
       - uses: actions/upload-artifact@v4
         if: always()
         with:
