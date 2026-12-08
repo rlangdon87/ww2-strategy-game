@@ -644,7 +644,7 @@ await session('ghost-1940', desktop, [
 // the plan pick when imported.
 // Click check for the UX reviewer's "8" list (round 13): city names stay at their city at full size, the move
 // warning shows beside the pointer, zoom keeps the middle of the screen still (also at full zoom), the wheel
-// zooms, picking a unit you can see leaves the map still, and a long bar message wraps instead of being cut.
+// scrolls and a pinch (Ctrl + wheel) zooms, picking a unit you can see leaves the map still, and a long bar message wraps instead of being cut.
 await session('ux8', desktop, [
   ['01-labels', async (page) => {
     await page.goto(`${url}?debug`, { waitUntil: 'networkidle' }); // ?debug: to read the map and the zoom
@@ -700,12 +700,20 @@ await session('ux8', desktop, [
       const b = await at(), k = b.z / a.z;
       if (Math.abs(b.dx - a.dx * k) > 4 || Math.abs(b.dy - a.dy * k) > 4) errors.push(`ux8: ${act} at zoom ${a.z.toFixed(2)} moves the middle of the map (${Math.round(b.dx - a.dx * k)}, ${Math.round(b.dy - a.dy * k)} px)`);
     }
-    // A mouse wheel notch zooms about the pointer.
+    // The wheel scrolls the map (Rob: zooming on the wheel spoiled browsing); Ctrl + wheel (a pinch) zooms.
     const z0 = (await at()).z;
+    const sc = () => page.evaluate(() => { const w = document.querySelector('.mapwrap'); return w.scrollTop; });
     await page.mouse.move(720, 450);
+    const t0 = await sc();
+    for (const dy of [100, 120, 54]) { await page.mouse.wheel(0, dy); await page.waitForTimeout(150); }
+    const z1 = (await at()).z, t1 = await sc();
+    if (z1 !== z0) errors.push(`ux8: the mouse wheel zooms (${z0.toFixed(2)} to ${z1.toFixed(2)}) instead of scrolling the map`);
+    if (!(t1 > t0)) errors.push('ux8: the mouse wheel does not scroll the map down');
+    await page.keyboard.down('Control');
     await page.mouse.wheel(0, 100);
+    await page.keyboard.up('Control');
     await page.waitForTimeout(300);
-    if (!((await at()).z < z0)) errors.push('ux8: a mouse wheel notch does not zoom out');
+    if (!((await at()).z < z1)) errors.push('ux8: Ctrl + wheel (pinch) does not zoom out');
     // Picking a unit in the middle of the screen leaves the map where it is.
     const unit = await page.evaluate(() => {
       const w = document.querySelector('.mapwrap').getBoundingClientRect();
