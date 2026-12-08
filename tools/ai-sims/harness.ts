@@ -5,7 +5,7 @@ import mapJson from '../../src/data/france-1940-map.json';
 import rulesJson from '../../src/data/rules.json';
 import campaignJson from '../../src/data/france-1940.json';
 import quickJson from '../../src/data/sedan-1940.json';
-import { AI_TUNING, type AiAttackEvent, type Difficulty, aiObservers, isExposed, runAiTurn } from '../../src/engine/ai';
+import { AI_TUNING, type AiAttackEvent, type Difficulty, aiObservers, isExposed, playerLevel, runAiTurn } from '../../src/engine/ai';
 import { PUSH_KNOBS, type Push, STAFF_LEVEL, defaultOps, runStaffTurn } from '../../src/engine/ai-staff';
 import { combatObservers } from '../../src/engine/combat';
 import { COMMANDER_STYLES } from '../../src/engine/commanders';
@@ -19,7 +19,7 @@ import { type World, liveUnits, makeWorld, placeAt } from '../../src/engine/worl
 // allied 'static': a person holding a still line (the reviewer's recon test). The Allied side never moves or
 // attacks; at the end of each turn it hides one reserve per headquarters right behind the line, half the time
 // covering the most front units, half the time on a random unit behind the line.
-export interface Job { scn: 'quick' | 'campaign'; combat: CombatMode; diff: Difficulty; diffG?: Difficulty; diffA?: Difficulty; g: string; a: string; cmdG?: string; cmdA?: string; allied?: 'ai' | 'static'; seed: number; label: string; tune?: string; knobs?: string; pushG?: Push; pushA?: Push; targetG?: string; pushKnobs?: string; cpG?: string; cpA?: string }
+export interface Job { scn: 'quick' | 'campaign'; combat: CombatMode; diff: Difficulty; diffG?: Difficulty; diffA?: Difficulty; g: string; a: string; cmdG?: string; cmdA?: string; allied?: 'ai' | 'static'; seed: number; label: string; tune?: string; knobs?: string; pushG?: Push; pushA?: Push; targetG?: string; pushKnobs?: string; cpG?: string; cpA?: string; playerG?: string; playerA?: string }
 
 type PerSide<T> = Record<Side, T>;
 export interface Rec {
@@ -42,6 +42,8 @@ export interface Rec {
   taken: Record<string, number>; // first turn Germany holds each Allied place at the end of its turn
   sig: PerSide<number | undefined>;
   pocketed: PerSide<number>;
+  sedan: Record<number, boolean>; // quick battle: Germany holds Sedan at the end of the Allied turn of that number
+  sedanLost: boolean; // ...and lost it again at least once after taking it
 }
 
 const world = (scn: Job['scn']) => makeWorld(rulesJson as unknown as Rules, (scn === 'quick' ? quickJson : campaignJson) as unknown as Scenario, mapJson as unknown as MapData);
@@ -90,7 +92,7 @@ function play1(job: Job): Rec {
     recon: blankSide(() => ({ flown: 0, found: 0 })), attacks: blankSide(() => 0), mainAttacks: blankSide(() => 0), soaks: blankSide(() => 0), probes: blankSide(() => 0),
     stepsLost: blankSide(() => 0), exposedHits: 0, exposedChances: 0, exposedTaken: 0,
     pursuit: blankSide(() => ({ offered: 0, taken: 0 })), reserves: blankSide(() => ({ joined: 0, joinedMain: 0, joinedSoak: 0 })),
-    frontDist: blankSide(() => 0), sig: { german: undefined, allied: undefined }, pocketed: blankSide(() => 0), taken: {},
+    frontDist: blankSide(() => 0), sig: { german: undefined, allied: undefined }, pocketed: blankSide(() => 0), taken: {}, sedan: {}, sedanLost: false,
   };
   let lastPurpose: AiAttackEvent['purpose'] | undefined;
   const onAi = (e: AiAttackEvent) => {
@@ -139,10 +141,19 @@ function play1(job: Job): Rec {
         } else {
           // cpG/cpA: the computer's extra command points per turn, in place of the level's (Hard gives the Germans 1).
           const cp = side === 'german' ? job.cpG : job.cpA;
-          runAiTurn(w, s, diff, cp === undefined ? undefined : { bonusCp: Number(cp) });
+          // playerG/playerA: that side's computer plays as it does against a person (ai.ts playerLevel).
+          const vsPlayer = (side === 'german' ? job.playerG : job.playerA) ? playerLevel(diff, side) : undefined;
+          const level = { ...vsPlayer, ...(cp === undefined ? {} : { bonusCp: Number(cp) }) };
+          runAiTurn(w, s, diff, Object.keys(level).length ? level : undefined);
         }
       }
       if (chance) { rec.exposedChances++; if (rec.exposedHits > hits) rec.exposedTaken++; }
+      const sedan = w.scenario.places.find((p) => p.name === 'Sedan');
+      if (side === 'allied' && sedan && job.scn === 'quick') {
+        const held = s.owners[hexKey(sedan.hex!)] === 'german';
+        rec.sedan[turn] = held;
+        if (!held && rec.taken.Sedan !== undefined) rec.sedanLost = true;
+      }
       if (side === 'allied' && !s.gameOver) {
         const r = hqInReach(w, s);
         if (++alliedTurns === 1) rec.hqReachT1 = r;

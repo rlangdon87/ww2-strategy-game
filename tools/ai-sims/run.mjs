@@ -9,6 +9,7 @@
 //   pushG=, pushA=careful|steady|allout (commander play: that side's default operations run by the staff at this push)
 //   targetG=<place> (commander play: the German main operation drives for this place instead of the computer's pick)
 //   pushKnobs=<push>.<knob>:<value>;... (commander play: what a push level changes, e.g. allout.oddsShift:-2)
+//   playerG=1, playerA=1: that side's computer plays as it does against a person (ai.ts VS_PLAYER: Easy Allies go easier)
 //   cpG=, cpA=<n> extra command points a turn for that side, in place of its level's (Hard Germany gets 1, so cpG=0
 //     compares the computer fairly with the staff; the staff gets none, cpG=1 gives it Hard's point)
 //   allied=ai|static (static: the Allies hold a still line and hide reserves, like a careful person)  label=<name>
@@ -97,6 +98,7 @@ for (const c of configs) {
   const takenLine = (names) => names.map((p) => `${p} T${median(rs.map((r) => r.taken?.[p]))} (${pct(rs.filter((r) => r.taken?.[p] !== undefined).length, N)})`).join('  ');
   if (c.targetG) out.push(`target (German main operation): ${takenLine([c.targetG])}`);
   if (c.scn === 'quick') out.push(`taken: ${takenLine(['Montcornet', 'Laon', 'Reims'])}`);
+  if (c.scn === 'quick') out.push(`Sedan German after the Allied turn: ${[2, 3, 4].map((t) => `T${t} ${pct(rs.filter((r) => r.sedan?.[t]).length, rs.filter((r) => r.sedan?.[t] !== undefined).length)}`).join('  ')}; taken back by the Allies at least once in ${pct(rs.filter((r) => r.sedanLost).length, rs.filter((r) => r.taken?.Sedan !== undefined).length)} of games where Germany took it`);
   if (c.scn === 'campaign') {
     out.push(`coast (first port) median T${median(rs.map((r) => r.coast))}, by T6 ${pct(rs.filter((r) => r.coast !== undefined && r.coast <= 6).length, N)}, ever ${pct(rs.filter((r) => r.coast !== undefined).length, N)}  Abbeville T${median(rs.map((r) => r.abbeville))} Boulogne T${median(rs.map((r) => r.boulogne))} Calais T${median(rs.map((r) => r.calais))} (${pct(rs.filter((r) => r.calais !== undefined).length, N)}) Dunkirk T${median(rs.map((r) => r.dunkirk))} (${pct(rs.filter((r) => r.dunkirk !== undefined).length, N)})`);
   }
