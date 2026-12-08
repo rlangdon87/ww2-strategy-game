@@ -1,4 +1,8 @@
-# Easy against a person (playerA=1, ai.ts VS_PLAYER): Easy Allies leave units in cities they lost alone (no orders, no
-# strikes, attacks only if they hurt badly), one order a turn. AI-vs-AI (no playerA) is unchanged.
-20 scn=quick,diffG=normal,diffA=easy,label=q-Gn-Ae scn=quick,diffG=normal,diffA=easy,playerA=1,label=q-Gn-Ae-person scn=quick,diffG=easy,diffA=easy,label=q-Ge-Ae scn=quick,diffG=easy,diffA=easy,playerA=1,label=q-Ge-Ae-person
-6 scn=campaign,diffG=normal,diffA=easy,label=c-Gn-Ae scn=campaign,diffG=normal,diffA=easy,playerA=1,label=c-Gn-Ae-person
+# Commander play, round 14 (screens' first playable): the German plan's army operations run by the staff.
+# computer = the computer's own play without Hard's bonus command point (= the staff on its default operations).
+# plan = the plan as written (hold marches to its place and holds, pin presses on the way); mapped = as the game
+# builds it today (hold armies follow up, pins take); plan-old = as written with round 13's hold and pin.
+16 scn=campaign,cpG=0,label=c-computer scn=campaign,opsG=plan,label=c-plan scn=campaign,opsG=plan-mapped,label=c-mapped scn=campaign,opsG=plan,tune=holdGoes:false;pinPresses:false;opMarch:0,label=c-plan-old
+# The commander's reserve on Sichelschnitt (SS-Totenkopf alone, or 4th Army): how often the "your call" pause comes up,
+# and what throwing it in is worth. still = the reserve left where it stands (round 13).
+12 scn=campaign,g=g1,opsG=plan,resG=op-tanks,label=r-tanks scn=campaign,g=g1,opsG=plan,resG=op-de-4a,label=r-4a scn=campaign,g=g1,opsG=plan,resG=op-de-4a,resMode=commit,label=r-4a-commit scn=campaign,g=g1,opsG=plan,resG=op-de-4a,tune=reserveFollows:false;crisisReach:1,label=r-4a-still

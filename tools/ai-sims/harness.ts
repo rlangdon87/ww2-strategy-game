@@ -15,11 +15,14 @@ import { reachableHexes, unitMaxMoves } from '../../src/engine/movement';
 import { isKnown, knownRules, reserveBlock, reservesOf, setReserve } from '../../src/engine/reserves';
 import type { CombatMode, GameState, MapData, Rules, Scenario, Side, Unit } from '../../src/engine/types';
 import { type World, liveUnits, makeWorld, placeAt } from '../../src/engine/world';
+import { planOf } from '../../src/engine/plans';
+import type { OpJob } from '../../src/engine/types';
+import { type CmdOp, advanceStages, opsFromPlan } from '../../src/ui/commander';
 
 // allied 'static': a person holding a still line (the reviewer's recon test). The Allied side never moves or
 // attacks; at the end of each turn it hides one reserve per headquarters right behind the line, half the time
 // covering the most front units, half the time on a random unit behind the line.
-export interface Job { scn: 'quick' | 'campaign'; combat: CombatMode; diff: Difficulty; diffG?: Difficulty; diffA?: Difficulty; g: string; a: string; cmdG?: string; cmdA?: string; allied?: 'ai' | 'static'; seed: number; label: string; tune?: string; knobs?: string; pushG?: Push; pushA?: Push; targetG?: string; pushKnobs?: string; cpG?: string; cpA?: string; playerG?: string; playerA?: string }
+export interface Job { scn: 'quick' | 'campaign'; combat: CombatMode; diff: Difficulty; diffG?: Difficulty; diffA?: Difficulty; g: string; a: string; cmdG?: string; cmdA?: string; allied?: 'ai' | 'static'; seed: number; label: string; tune?: string; knobs?: string; pushG?: Push; pushA?: Push; targetG?: string; pushKnobs?: string; cpG?: string; cpA?: string; playerG?: string; playerA?: string; opsG?: 'plan' | 'plan-mapped'; resG?: string; resMode?: 'carryOn' | 'commit' }
 
 type PerSide<T> = Record<Side, T>;
 export interface Rec {
@@ -44,11 +47,35 @@ export interface Rec {
   pocketed: PerSide<number>;
   sedan: Record<number, boolean>; // quick battle: Germany holds Sedan at the end of the Allied turn of that number
   sedanLost: boolean; // ...and lost it again at least once after taking it
+  crises: { river: number; reserve: number; turns: number }; // commander play with a reserve (resG): German turns with a crisis pause, of German staff turns
 }
 
 const world = (scn: Job['scn']) => makeWorld(rulesJson as unknown as Rules, (scn === 'quick' ? quickJson : campaignJson) as unknown as Scenario, mapJson as unknown as MapData);
 
 const blankSide = <T>(f: () => T): PerSide<T> => ({ german: f(), allied: f() });
+
+// Commander play, opsG=plan-mapped: the German plan's own army operations as the game builds them (src/ui/commander.ts
+// opsFromPlan: one operation per army, later stages taking over once its place falls, the plan's hold armies following
+// up and its pins taking their place). opsG=plan: the plan as written (hold holds, pin pins).
+function opsAsWritten(w: World, s: GameState): CmdOp[] {
+  const side = 'german';
+  const ops: CmdOp[] = [];
+  for (const po of planOf(w, s, side)?.operations ?? []) {
+    const job = (['breakthrough', 'take', 'pin', 'hold', 'fallBack'].includes(po.job) ? po.job : 'take') as OpJob;
+    const prev = ops.find((o) => o.army === po.army);
+    if (prev) { (prev.next ??= []).push({ job, target: po.place, name: po.name }); continue; }
+    const ids = w.scenario.units.filter((u) => u.side === side && u.army === po.army).map((u) => u.id);
+    if (ids.length) ops.push({ id: `op-${po.army}`, side, job, target: po.place, unitIds: ids, push: 'steady', name: po.name, army: po.army });
+  }
+  const used = new Set(ops.flatMap((o) => o.unitIds));
+  const rest = w.scenario.units.filter((u) => u.side === side && !used.has(u.id));
+  const tanks = rest.filter((u) => w.rules.unitTypes[u.type].exploits && !w.rules.unitTypes[u.type].hq).map((u) => u.id);
+  const others = rest.filter((u) => !tanks.includes(u.id)).map((u) => u.id);
+  if (tanks.length) ops.push({ id: 'op-tanks', side, job: 'breakthrough', target: 'auto', unitIds: tanks, push: 'steady' });
+  if (others.length) ops.push({ id: 'op-rest', side, job: 'take', target: 'auto', unitIds: others, push: 'steady' });
+  (ops.find((o) => o.job === 'breakthrough') ?? ops[0]).main = true;
+  return ops;
+}
 
 const DEFAULT_TUNING = { ...AI_TUNING };
 const DEFAULT_STYLES = JSON.parse(JSON.stringify(COMMANDER_STYLES));
@@ -92,7 +119,7 @@ function play1(job: Job): Rec {
     recon: blankSide(() => ({ flown: 0, found: 0 })), attacks: blankSide(() => 0), mainAttacks: blankSide(() => 0), soaks: blankSide(() => 0), probes: blankSide(() => 0),
     stepsLost: blankSide(() => 0), exposedHits: 0, exposedChances: 0, exposedTaken: 0,
     pursuit: blankSide(() => ({ offered: 0, taken: 0 })), reserves: blankSide(() => ({ joined: 0, joinedMain: 0, joinedSoak: 0 })),
-    frontDist: blankSide(() => 0), sig: { german: undefined, allied: undefined }, pocketed: blankSide(() => 0), taken: {}, sedan: {}, sedanLost: false,
+    frontDist: blankSide(() => 0), sig: { german: undefined, allied: undefined }, pocketed: blankSide(() => 0), taken: {}, sedan: {}, sedanLost: false, crises: { river: 0, reserve: 0, turns: 0 },
   };
   let lastPurpose: AiAttackEvent['purpose'] | undefined;
   const onAi = (e: AiAttackEvent) => {
@@ -121,6 +148,10 @@ function play1(job: Job): Rec {
     const coast = ['Abbeville', 'Boulogne', 'Calais', 'Dunkirk'];
     const front: PerSide<number[]> = { german: [], allied: [] };
     let alliedTurns = 0, guard = 0;
+    let planned = false;
+    // resG: the army (de-12a) or operation (op-tanks, with opsG) held as the commander's reserve, its units bar
+    // headquarters, until thrown in at a crisis.
+    let reserve: string[] = [];
     const gHqGone = new Set(s.units.filter((u) => u.side === 'german' && w.rules.unitTypes[u.type].hq && (!u.onMap || u.steps <= 0)).map((u) => u.id));
     while (!s.gameOver && guard++ < 200) {
       const side = s.side, turn = s.turn;
@@ -132,7 +163,29 @@ function play1(job: Job): Rec {
         // Commander play: the side's default operations run by the staff, at the push asked for (and the German main
         // operation's target, if one is given).
         const push = side === 'german' ? job.pushG : job.pushA;
-        if (push || (side === 'german' && job.targetG)) {
+        if (side === 'german' && job.opsG) {
+          if (!planned) {
+            s.ops = job.opsG === 'plan' ? opsAsWritten(w, s) : opsFromPlan(w, s, side);
+            planned = true;
+            const op = s.ops.find((o) => o.id === job.resG);
+            const ids = op ? op.unitIds : w.scenario.units.filter((u) => u.side === 'german' && u.army === job.resG).map((u) => u.id);
+            reserve = job.resG ? ids.filter((id) => { const u = s.units.find((x) => x.id === id); return !!u && !w.rules.unitTypes[u.type].hq; }) : [];
+          } else advanceStages(w, s, side);
+          const held = reserve.filter((id) => s.units.some((u) => u.id === id && u.onMap && u.steps > 0)); // arrived, alive
+          const ops = (s.ops ?? []).map((o) => ({ ...o, push: push ?? o.push }));
+          const rep = runStaffTurn(w, s, side, ops, held.length ? { reserve: held, crisis: job.resMode ?? 'carryOn' } : {});
+          if (held.length) rec.crises.turns++;
+          const cr = rep.pauses[0];
+          if (cr) {
+            rec.crises[cr.kind]++;
+            // Thrown in: those units join the operation they helped and stop being the reserve (as the game does).
+            if (job.resMode === 'commit') {
+              const ids = new Set(cr.reserve.map((r) => r.id));
+              reserve = reserve.filter((id) => !ids.has(id));
+              for (const o of s.ops ?? []) o.unitIds = o.id === cr.opId ? [...new Set([...o.unitIds, ...ids])] : o.unitIds.filter((id) => !ids.has(id));
+            }
+          }
+        } else if (push || (side === 'german' && job.targetG)) {
           const ops = defaultOps(w, s, side).map((o) => ({ ...o, push: push ?? o.push, ...(o.main && side === 'german' && job.targetG ? { target: job.targetG } : {}) }));
           // cpG/cpA: the staff's extra command points per turn (default none, as the player gets).
           const cp = side === 'german' ? job.cpG : job.cpA;

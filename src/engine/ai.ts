@@ -79,6 +79,10 @@ export const AI_TUNING = {
   refitHoldBonus: 8, // how much a worn-out unit in supply prefers to stay put and refit
   driveFlankValue: 0.35, // how much German armour on the drive values touching enemy units that are not in its way
   driveRange: 5, // the drive is on while the objective is further than this
+  crisisReach: 2, // commander play: a reserve unit can help at a crisis if it can get this close to it this phase
+  reserveFollows: true, // commander play: the held reserve follows behind the fighting (the main effort's lead first), no attacks
+  holdGoes: true, // commander play: a hold with a place goes there first, then holds (off: holds where it stands)
+  pinPresses: true, // commander play: a pin still takes enemy cities on the way, all but the one it pins
   driveInExploit: false, // commander play: an operation's push (drive) also counts in the exploitation move after the fighting
   // (off since round 14: on all-out, XIX ran on past Sedan before the town was held, and the Allies took it back behind him)
   aimOrderBonus: 3, // value added to a German air strike (and half to a Schwerpunkt) on the defender of the plan's objective
@@ -96,6 +100,7 @@ export const AI_TUNING = {
   cutValue: 0,
   cutCap: 8, // at most this much
   cutTries: 40, // hexes tried for that each phase
+  opMarch: 1, // commander play: hold, pin and fall back lose this much per hex they stand away from their place (past 1)
   opPull: 30, // commander play: how hard an operation's target place pulls its units (a 10-point city pulls 30)
   garrisonRange: 3, // round 13: our cities this close to enemy ground keep a garrison even with no enemy in sight...
   garrisonValue: 3, // ...worth this much per point of the city to the unit standing in it
@@ -207,7 +212,66 @@ function holdStaffReserve(state: GameState): void {
     u.movesLeft = 0;
   }
 }
-// Reserve units that could reach a hex this phase (within one hex of it): all of them in the move phase, the mobile
+// After the moves: the reserve follows the fighting (screens' first playable: a reserve left where it started was soon
+// out of reach of every crisis, so the pause never came up). It goes behind the main effort's lead while that is still
+// in contact, else behind the lead of the operation with the most enemies around it. Far off, it uses its whole move to
+// catch up; close by, at most half, keeping the rest for a commitment. It never steps next to a known enemy, stays
+// where the side's supply reaches, and makes no attacks.
+function followReserve(world: World, state: GameState, report: AiReport): void {
+  if (!OPS || !OPS.reserve.size || !AI_TUNING.reserveFollows) return;
+  const side = state.side;
+  const res = [...OPS.reserve].map((id) => state.units.find((x) => x.id === id && x.onMap && x.steps > 0)).filter((u): u is Unit => !!u);
+  if (!res.length) return;
+  const enemies = enemyPicture(world, state);
+  const enemyPlaces = world.scenario.places.filter((p) => p.hex && p.vp > 0 && state.owners[hexKey(p.hex)] !== side).map((p) => p.hex!);
+  // Each attacking operation's lead (its unit nearest its place) and how hot it is there (known enemies within 2).
+  type Spot = { lead: Unit; toGoal: (h: Hex) => number; v: number };
+  let spot: Spot | undefined;
+  for (const op of new Set(OPS.byUnit.values())) {
+    if (!opActive(world, state, op) || (op.job !== 'breakthrough' && op.job !== 'take' && op.job !== 'pin')) continue;
+    const tgt = opTarget(world, op);
+    const goals = tgt ? [tgt] : enemyPlaces;
+    if (!goals.length) continue;
+    const toGoal = (h: Hex) => Math.min(...goals.map((g) => distance(h, g)));
+    const units = op.unitIds.map((id) => state.units.find((u) => u.id === id)).filter((u): u is Unit => !!u && u.onMap && u.steps > 0 && !world.rules.unitTypes[u.type].hq && !OPS!.reserve.has(u.id));
+    if (!units.length) continue;
+    const lead = [...units].sort((x, y) => toGoal(x.hex) - toGoal(y.hex))[0];
+    const heat = enemies.filter((e) => distance(e.hex, lead.hex) <= 2).length;
+    if (!heat) continue; // nothing to fight there: no crisis will come up
+    const far = Math.min(...res.map((u) => distance(u.hex, lead.hex)));
+    const v = heat + (op.main ? 3 : 0) - far / 6;
+    if (!spot || v > spot.v) spot = { lead, toGoal, v };
+  }
+  if (!spot) return;
+  const { lead, toGoal } = spot;
+  const supplied = suppliedHexes(world, state, side);
+  const leadGap = toGoal(lead.hex);
+  // Best spot: two or three hexes behind the lead, not ahead of it, clear of the enemy, in supply.
+  const cost = (h: Hex) => {
+    const near = Math.min(99, ...enemies.map((e) => distance(e.hex, h)));
+    if (near <= 1) return Infinity;
+    return Math.abs(distance(h, lead.hex) - 2.5) + Math.max(0, leadGap + 2 - toGoal(h)) * 0.5 + (near === 2 ? 1 : 0) + (supplied.has(hexKey(h)) ? 0 : 4);
+  };
+  for (const u of res) {
+    const kept = OPS.moves.get(u.id) ?? 0;
+    const budget = distance(u.hex, lead.hex) > unitMaxMoves(world, u, state) + 3 ? kept : Math.floor(kept / 2);
+    if (budget <= 0) continue;
+    u.movesLeft = budget;
+    let best: { hex: Hex; c: number } = { hex: u.hex, c: cost(u.hex) - 0.5 }; // staying put wins ties
+    for (const r of reachableHexes(world, state, u).values()) {
+      if (unitAt(state, r.hex)) continue;
+      const c = cost(r.hex);
+      if (c < best.c) best = { hex: r.hex, c };
+    }
+    const from: Hex = [...u.hex] as Hex;
+    if (hexKey(best.hex) !== hexKey(u.hex) && moveUnit(world, state, u.id, best.hex)) {
+      recMove(report, state, { unitId: u.id, from, to: [...best.hex] as Hex });
+      OPS.moves.set(u.id, kept - budget + u.movesLeft);
+    }
+    u.movesLeft = 0;
+  }
+}
+// Reserve units that could reach a hex this phase (within crisisReach of it): all of them in the move phase, the mobile
 // ones (with their full move) in the exploitation.
 function reserveInReach(world: World, state: GameState, hex: Hex, exploit: boolean): Unit[] {
   if (!OPS) return [];
@@ -217,7 +281,8 @@ function reserveInReach(world: World, state: GameState, hex: Hex, exploit: boole
     if (!u || (exploit && !world.rules.unitTypes[u.type].exploits)) continue;
     const keep = u.movesLeft;
     u.movesLeft = exploit ? unitMaxMoves(world, u, state) : OPS.moves.get(id) ?? 0;
-    const near = distance(u.hex, hex) <= 1 || [...reachableHexes(world, state, u).values()].some((r) => distance(r.hex, hex) <= 1);
+    const reach = AI_TUNING.crisisReach;
+    const near = distance(u.hex, hex) <= reach || [...reachableHexes(world, state, u).values()].some((r) => distance(r.hex, hex) <= reach);
     u.movesLeft = keep;
     if (near) out.push(u);
   }
@@ -284,7 +349,7 @@ function opOf(world: World, state: GameState, u: Unit): Operation | undefined {
 }
 // The hex an operation aims at, unless the staff picks it ('auto').
 function opTarget(world: World, op: Operation | undefined): Hex | undefined {
-  if (!op || op.target === 'auto' || op.job === 'hold') return undefined;
+  if (!op || op.target === 'auto' || (op.job === 'hold' && !AI_TUNING.holdGoes)) return undefined;
   return typeof op.target === 'string' ? world.scenario.places.find((p) => p.name === op.target)?.hex : op.target;
 }
 
@@ -381,6 +446,7 @@ function playAiTurn(world: World, state: GameState, difficulty: Difficulty, leve
     if (isKnown(state) && d.decoys && side === 'allied') for (const id of chooseDecoys(world, state, rand)) { const u = state.units.find((x) => x.id === id); if (u) u.movesLeft = 0; }
     holdStaffReserve(state);
     moveAll(world, state, report, d.noise, rand, false, undefined, undefined, d.careful, d.rearMoves);
+    followReserve(world, state, report);
     // Commander play: a river with no bridge in front of an operation (once a turn, if the reserve could help).
     if (crisisAfterMoves(world, state, report, (only) => moveAll(world, state, report, d.noise, rand, false, only, undefined, d.careful, d.rearMoves))) return report;
     nextPhase(world, state);
@@ -1389,7 +1455,10 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         // On the drive to the plan's objective, panzers leave side cities to the infantry behind them.
         const aimHex = opHex ?? (planPlace && side === 'german' && (state.turn <= 8 || aimOn(state)) ? planPlace.hex : undefined);
         const sideShow = aimHex && type.exploits && hexKey(g.hex) !== hexKey(aimHex) ? 0.4 : 1;
-        if (!g.ours) { if (!keepOff) v += ((g.vp * 3 * style.aggression * g.lure) / (1 + dist) + (dist === 0 ? g.vp * 4 : 0)) * sideShow; }
+        const pinnedHere = op?.job === 'pin' && opHex && hexKey(opHex) === hexKey(g.hex);
+        const lured = !keepOff || (op?.job === 'pin' && AI_TUNING.pinPresses && !pinnedHere);
+        if (!g.ours) { if (lured) v += ((g.vp * 3 * style.aggression * g.lure) / (1 + dist) + (dist === 0 ? g.vp * 4 : 0)) * sideShow; }
+        else if (keepOff && opHex && AI_TUNING.holdGoes && hexKey(g.hex) !== hexKey(opHex)) continue; // sent to hold, pin or fall back at a place: it guards that one
         else {
           const near = goalNear[gi][type.exploits ? 1 : 0];
           if (!near.length && g.hold && dist === 0 && !type.hq && !type.armour && type.attackPerStep > 0) v += g.vp * AI_TUNING.garrisonValue;
@@ -1411,6 +1480,9 @@ function moveAll(world: World, state: GameState, report: AiReport, noise: number
         const pin = op?.job === 'pin';
         const dist = pin ? Math.abs(distance(hex, opHex) - 1) : distance(hex, opHex);
         v += (AI_TUNING.opPull * (keepOff ? 1 : style.aggression * knobs.drive)) / (1 + dist) + (dist === 0 && !pin ? AI_TUNING.opPull : 0);
+        // Hold, pin and fall back far from their place march there first (the pull above fades with distance, and
+        // a careful push would rather stay in the woods it stands in).
+        if (keepOff) v -= Math.max(0, dist - 1) * AI_TUNING.opMarch;
       }
       // Enemies: the attacker wants to touch weak ones; everyone fears strong stacks next to them.
       const adj = seen.filter((e) => distance(e.hex, hex) === 1);
