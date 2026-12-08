@@ -272,10 +272,12 @@ export function setupPan(ui: UI) {
   ui.root.addEventListener('wheel', (e) => {
     const wrap = (e.target as Element).closest('.mapwrap') as HTMLElement | null;
     if (!wrap || !ui.game || ui.overlay) return;
-    const notch = e.deltaMode === 1 || (e.deltaX === 0 && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50);
-    if (!e.ctrlKey && !notch) return;
+    // The wheel and two-finger swipes scroll the map, as they always did (Rob: zooming on the wheel spoiled browsing
+    // the map, and fast trackpad swipes looked like wheel notches). Pinch (ctrl+wheel, also Ctrl or Cmd with the wheel)
+    // zooms about the pointer; so do the + and - buttons, about the centre.
+    if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
-    const f = e.ctrlKey && !notch ? Math.exp(-e.deltaY * 0.01) : e.deltaY < 0 ? 1.25 : 1 / 1.25;
+    const f = e.deltaMode === 1 ? (e.deltaY < 0 ? 1.25 : 1 / 1.25) : Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.01);
     const r = wrap.getBoundingClientRect();
     const queued = !!wheelZoom; // a frame is already queued: it takes the combined zoom
     wheelZoom = { f: (wheelZoom?.f ?? 1) * f, x: e.clientX - r.left, y: e.clientY - r.top };
