@@ -1330,6 +1330,62 @@ await session('commander', desktop, [
     if (!(await page.locator('.actionbar [data-action="next"]').count())) errors.push('commander: Hands-on gives no Next button for unit-by-unit play');
   }],
 ]);
+// Commander play's front door (Round 11.27, Rob couldn't find it): the start screen card sets up the France
+// campaign as Germany with Command the front; the Menu entry opens that setup over a game in progress (Back to my
+// game keeps it); and an open tab learns of a newer build (Reload, Later).
+await session('front-door', desktop, [
+  ['01-card', async (page) => {
+    const card = page.locator('.start [data-action="pick-commander"]');
+    if (!(await card.count())) { errors.push('front-door: no "command the front" card on the start screen'); return; }
+    await card.click();
+    await page.waitForTimeout(200);
+    if (!(await page.locator('.scn.on[data-scn="france-1940"]').count())) errors.push('front-door: the card does not pick the France campaign');
+    if (!(await page.locator('[data-action="pick-side"][data-side="german"].on').count())) errors.push('front-door: the card does not pick Germany');
+    if (!(await page.locator('[data-action="pick-command"][data-command="on"].on').count())) errors.push('front-door: the card does not pick Command the front');
+    await page.click('[data-action="begin"]', { timeout: 5000 });
+    await page.waitForTimeout(800);
+    if (!(await page.locator('.cmd-bar [data-action="cmd-go"]').count())) errors.push('front-door: starting from the card does not open the commander plan (no Go)');
+    await page.click('[data-action="menu"]');
+    if (await page.locator('.menu [data-action="menu-commander"]').count()) errors.push('front-door: the Menu offers command the front during a commander game');
+    await page.click('[data-action="menu"]');
+  }],
+  ['02-menu', async (page) => {
+    await page.evaluate(() => { localStorage.clear(); localStorage.setItem('ww2-film', 'off'); });
+    await page.reload({ waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    await page.click('[data-action="menu"]');
+    const item = page.locator('.menu [data-action="menu-commander"]');
+    if (!(await item.count())) { errors.push('front-door: no "command the front" entry in the Menu'); return; }
+    await item.click();
+    await page.waitForTimeout(200);
+    if (!(await page.locator('.start [data-action="pick-command"][data-command="on"].on').count())) errors.push('front-door: the Menu entry does not open the setup with Command the front picked');
+    const back = page.locator('.start [data-action="close-overlay"]');
+    if (!(await back.count())) { errors.push('front-door: no Back to my game over a game in progress'); return; }
+    await back.click();
+    await page.waitForTimeout(200);
+    if (await page.locator('.start').count()) errors.push('front-door: Back to my game leaves the start screen open');
+  }],
+  ['03-new-build', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    if (await page.evaluate(() => window.__ww2.checkForUpdate(true))) errors.push('front-door: the same build is reported as a newer version');
+    await page.route('**/index.html?check=*', (r) => r.fulfill({ contentType: 'text/html', body: '<script type="module" src="./assets/index-N3wBu1ld.js"></script>' }));
+    if (!(await page.evaluate(() => window.__ww2.checkForUpdate(true)))) errors.push('front-door: a newer build is not noticed');
+    await page.evaluate(() => window.__ww2.render());
+    if (!(await page.locator('.new-build [data-action="reload-build"]').count())) { errors.push('front-door: no Reload notice for a newer build'); return; }
+    // Reload: the page loads again and the game in progress comes back.
+    await Promise.all([page.waitForEvent('load', { timeout: 8000 }), page.click('.new-build [data-action="reload-build"]')]);
+    await page.waitForTimeout(500);
+    if (!(await page.locator('[data-action="menu"]').count())) errors.push('front-door: after Reload the game in progress does not come back');
+    // Later: the notice goes for this visit.
+    await page.evaluate(async () => { await window.__ww2.checkForUpdate(true); window.__ww2.render(); });
+    if (!(await page.locator('.new-build').count())) { errors.push('front-door: no Reload notice after reloading (route still serves a newer build)'); return; }
+    await page.click('.new-build [data-action="later-build"]');
+    await page.waitForTimeout(200);
+    if (await page.locator('.new-build').count()) errors.push('front-door: Later does not hide the notice');
+    await page.unroute('**/index.html?check=*');
+  }],
+]);
 // "They'll strike back" (Round 11.26): a city taken this turn that the seen enemy can attack next turn gets a line by
 // it, until a second unit stands beside the one in it.
 await session('strikeback', desktop, [

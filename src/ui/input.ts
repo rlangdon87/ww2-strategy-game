@@ -1,5 +1,6 @@
 import { cmdAction, cmdClickHex, cmdOpenArmy, cmdStage, go, setCmdHooks } from './commander-ui';
 import { commanderAvailable, opsFromPlan } from './commander';
+import { checkForUpdate, dismissNewBuild, startUpdateChecks } from './update-check';
 import { hqNotes } from './hq-note';
 import { frontOn, openArmy, setFrontPref } from './front';
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
@@ -157,7 +158,8 @@ export function startApp(root: HTMLElement): void {
   render(ui);
   if (ui.game?.ai?.side === ui.game?.side && !ui.game?.gameOver && !ui.overlay) queueAi(ui);
   // For scripted checks only: ?debug in the address exposes the screen state.
-  if (location.search.includes('debug')) (window as any).__ww2 = { ui, render: () => render(ui), moveUnit, attack, nextPhase, advanceAfterCombat, cloneState };
+  if (location.search.includes('debug')) (window as any).__ww2 = { ui, render: () => render(ui), moveUnit, attack, nextPhase, advanceAfterCombat, cloneState, checkForUpdate };
+  startUpdateChecks(() => render(ui));
 }
 
 // Selects the next unit still to act (units near the enemy and in danger first) and centres the map on it.
@@ -534,6 +536,15 @@ export function handleAction(ui: UI, action: string, el: Element) {
       return;
     }
     case 'pick-side': ui.pick.side = attr('side') as Side | 'both'; ui.pick.cmdr = undefined; return;
+    // Commander play's front door (start screen card, or Menu over a game in progress): France campaign, Germany,
+    // Command the front, ready to start. The start screen keeps "Back to my game".
+    case 'reload-build': save(ui); location.reload(); return;
+    case 'later-build': dismissNewBuild(); return;
+    case 'pick-commander': case 'menu-commander':
+      if (ui.pick.scn !== 'france-1940') { ui.pick.whatIfs = []; ui.pick.cmdr = undefined; }
+      ui.pick.scn = 'france-1940'; ui.pick.side = 'german'; ui.pick.command = true;
+      if (action === 'menu-commander') { ui.menu = false; ui.confirmNew = false; ui.overlay = 'start'; }
+      return;
     case 'pick-command': ui.pick.command = attr('command') === 'on'; return;
     case 'pick-diff': ui.pick.difficulty = attr('diff') as 'easy' | 'normal' | 'hard'; return;
     case 'pick-luck': ui.pick.steady = attr('luck') === 'steady'; return;
