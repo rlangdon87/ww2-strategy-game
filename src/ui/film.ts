@@ -26,7 +26,8 @@ export interface FilmSeg { start: number; dur: number; dx: number; dy: number } 
 export interface FilmMark { kind: 'atk' | 'take'; hex: Hex; start: number; dur: number }
 export interface FilmGone { id: string; hex: Hex; start: number; dur: number }
 export interface FilmBeat { start: number; end: number; hexes: Hex[]; title: string; text: string }
-export interface Film { t0: number; total: number; date: string; beats: FilmBeat[]; segs: Record<string, FilmSeg[]>; marks: FilmMark[]; gone: FilmGone[]; shown: number }
+// own: the film of the watcher's own turn (commander play: what the staff did), not the enemy's.
+export interface Film { t0: number; total: number; date: string; beats: FilmBeat[]; segs: Record<string, FilmSeg[]>; marks: FilmMark[]; gone: FilmGone[]; shown: number; own?: boolean }
 
 // ---------- on or off ----------
 
@@ -50,7 +51,9 @@ type Ev =
 
 // Built from the computer's report and the game after its turn. me: the side watching. seen: enemy units it can see
 // now (moves of units out of sight are not shown). Null when there is nothing to watch.
-export function buildFilm(world: World, game: GameState, rep: Report, me: Side, seen: Set<string>): Film | null {
+// own (commander play): the report is the watcher's own turn, played by the staff: its moves, its attacks on the
+// enemy, the places it took. rep.snap then holds the enemy's units and the owners as they were before the turn.
+export function buildFilm(world: World, game: GameState, rep: Report, me: Side, seen: Set<string>, own = false): Film | null {
   const g = geo(world);
   const snap = rep.snap;
   const was = new Map((snap?.units ?? []).map((u) => [u.id, u]));
@@ -68,10 +71,10 @@ export function buildFilm(world: World, game: GameState, rep: Report, me: Side, 
   const hits = new Map<string, number>();
   for (const a of rep.attacks ?? []) {
     const d = game.units.find((u) => u.id === a.defender);
-    if (!d || d.side !== me) continue;
+    if (!d || (own ? d.side === me : d.side !== me)) continue;
     let at = a.n ?? 0;
     if (!byN) {
-      const i = log.findIndex((l, k) => !used.has(k) && l.side !== me && l.text.includes(d.name));
+      const i = log.findIndex((l, k) => !used.has(k) && (own ? l.side === me : l.side !== me) && l.text.includes(d.name));
       if (i >= 0) used.add(i);
       const after = Math.max(-1, ...evs.filter((e) => e.kind === 'move' && a.attackers.includes(e.id)).map((e) => e.at));
       at = i >= 0 ? i : after + 0.25;
@@ -84,8 +87,8 @@ export function buildFilm(world: World, game: GameState, rep: Report, me: Side, 
   const seenHits = new Map<string, number>();
   for (const e of evs) if (e.kind === 'atk') { const n = (seenHits.get(e.defender) ?? 0) + 1; seenHits.set(e.defender, n); e.last = n === hits.get(e.defender); }
 
-  // Places you held before the turn that the enemy holds now.
-  const lost = Object.entries(snap?.owners ?? {}).filter(([k, s]) => s === me && game.owners[k] && game.owners[k] !== me)
+  // Places you held before the turn that the enemy holds now (your own turn: places you took from the enemy).
+  const lost = Object.entries(snap?.owners ?? {}).filter(([k, s]) => own ? s !== me && game.owners[k] === me : s === me && game.owners[k] && game.owners[k] !== me)
     .map(([k]) => k.split(',').map(Number) as Hex).filter((h) => placeAt(world, h));
 
   // Sectors: events within NEAR hexes of each other, and every move of one unit, go together.
@@ -98,7 +101,8 @@ export function buildFilm(world: World, game: GameState, rep: Report, me: Side, 
   }
   const groups = new Map<number, Ev[]>();
   evs.forEach((e, i) => { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r)!.push(e); });
-  const mineNow = game.units.filter((u) => u.onMap && u.side === me);
+  // A sector is loud when it fights, takes a place, or comes up against the other side (your own turn: the enemy you see).
+  const mineNow = game.units.filter((u) => u.onMap && (own ? u.side !== me && seen.has(u.id) : u.side === me));
   const loud = (es: Ev[]) => es.some((e) => e.kind === 'atk' || lost.some((h) => distance(h, e.hex) === 0) || mineNow.some((u) => distance(u.hex, e.hex) <= 1));
   const sectors = [...groups.values()].sort((a, b) => a[0].at - b[0].at);
   const quiet = sectors.filter((s) => !loud(s)).flat().sort((a, b) => a.at - b.at);
@@ -115,7 +119,7 @@ export function buildFilm(world: World, game: GameState, rep: Report, me: Side, 
     (segs[id] ??= []).push({ start, dur, dx: x1 - x2, dy: y1 - y2 });
   };
   const nUnits = (es: Ev[]) => new Set(es.filter((e) => e.kind === 'move').map((e) => (e as { id: string }).id)).size;
-  const moved = (n: number) => (n ? `${n} enemy unit${n > 1 ? 's' : ''} move${n > 1 ? '' : 's'}` : '');
+  const moved = (n: number) => (n ? own ? `${n} of your units move${n > 1 ? '' : 's'}` : `${n} enemy unit${n > 1 ? 's' : ''} move${n > 1 ? '' : 's'}` : '');
   let t = OPEN;
 
   // Moves away from any fight: all at once, where they are, no camera move.
@@ -128,7 +132,7 @@ export function buildFilm(world: World, game: GameState, rep: Report, me: Side, 
       free.set(e.id, s + MOVE);
       end = Math.max(end, s + MOVE);
     });
-    beats.push({ start: t, end: end + TAIL, hexes: [], title: busy.length ? 'Away from the fighting' : 'Enemy moves', text: moved(nUnits(quiet)) });
+    beats.push({ start: t, end: end + TAIL, hexes: [], title: busy.length ? 'Away from the fighting' : own ? 'Your moves' : 'Enemy moves', text: moved(nUnits(quiet)) });
     t = end + TAIL;
   }
 
@@ -171,7 +175,7 @@ export function buildFilm(world: World, game: GameState, rep: Report, me: Side, 
       marks.push({ kind: 'take', hex: h, start: end, dur: TAKE });
       end += TAKE * 0.6;
     }
-    const took = here.map((h) => `${placeAt(world, h)!.name} lost`);
+    const took = here.map((h) => `${placeAt(world, h)!.name} ${own ? 'taken' : 'lost'}`);
     const all = [...took, ...words, moved(nUnits(es))].filter(Boolean); // what it cost you first
     const where = atTown(world, (es.find((e) => e.kind === 'atk') ?? es[es.length - 1]).hex); // named for its first fight
     beats.push({ start, end: end + TAIL, hexes, title: where[0].toUpperCase() + where.slice(1), text: all.length > 3 ? `${all.slice(0, 3).join(' · ')} · +${all.length - 3} more` : all.join(' · ') });
@@ -188,7 +192,8 @@ export function buildFilm(world: World, game: GameState, rep: Report, me: Side, 
     for (const b of beats) { b.start *= f; b.end *= f; }
     total = FILM_MAX;
   }
-  return { t0: 0, total, date: dateOf(world, game.turn), beats, segs, marks, gone, shown: -1 };
+  // Your own turn is over by the time it plays (the enemy is to move), so its date is the turn just played.
+  return { t0: 0, total, date: dateOf(world, own && game.side !== me ? game.turn - (world.scenario.firstSide === me ? 0 : 1) : game.turn), beats, segs, marks, gone, shown: -1, ...(own ? { own: true } : {}) };
 }
 
 // ---------- playing it ----------
@@ -198,12 +203,12 @@ const stopTimer = () => { if (timer) clearInterval(timer); timer = null; };
 export const filmElapsed = (f: Film) => Date.now() - f.t0;
 
 // Starts the film of the last enemy turn. onEnd redraws the screen when it finishes by itself.
-export function startFilm(ui: UI, rep: Report, seen: Set<string>, onEnd: () => void): boolean {
+export function startFilm(ui: UI, rep: Report, seen: Set<string>, onEnd: () => void, own = false): boolean {
   stopTimer();
   ui.film = null;
   const world = ui.world, game = ui.game;
   if (!world || !game || !filmAllowed(ui)) return false;
-  const f = buildFilm(world, game, rep, viewer(game), seen);
+  const f = buildFilm(world, game, rep, viewer(game), seen, own);
   if (!f) return false;
   f.t0 = Date.now();
   ui.film = f;
@@ -256,7 +261,7 @@ export function renderFilmBar(ui: UI): string {
   const i = Math.max(0, f.shown), b = f.beats[i], e = filmElapsed(f);
   const dots = f.beats.length > 1 ? `<span class="fm-dots" aria-hidden="true">${f.beats.map((_, k) => `<i class="fm-dot${k <= i ? ' on' : ''}"></i>`).join('')}</span>` : '';
   return `<div class="film-bar card" role="status" aria-live="polite">
-    <div class="fm-cap"><div class="card-h">Enemy turn · ${f.date}</div><b class="fm-title">${b?.title ?? ''}</b> <span class="fm-text">${b?.text ?? ''}</span></div>
+    <div class="fm-cap"><div class="card-h">${f.own ? "Your staff's turn" : 'Enemy turn'} · ${f.date}</div><b class="fm-title">${b?.title ?? ''}</b> <span class="fm-text">${b?.text ?? ''}</span></div>
     ${dots}<button data-action="film-skip">Skip ▸▸</button>
     <div class="fm-prog" style="animation-duration:${Math.round(f.total)}ms;animation-delay:${-Math.round(e)}ms"></div>
   </div>`;
@@ -287,7 +292,7 @@ export function renderFilmLayer(ui: UI): string {
   const f = ui.film, world = ui.world, game = ui.game;
   if (!f || !world || !game) return '';
   const g = geo(world), e = filmElapsed(f);
-  const foe = sideColor(world, enemyOf(viewer(game)));
+  const foe = sideColor(world, f.own ? viewer(game) : enemyOf(viewer(game))); // who took the place
   const out = f.marks.map((m) => {
     const [x, y] = g.center(m.hex);
     if (m.kind === 'atk') return `<g class="film-atk" style="${timing(m.start, m.dur, e)}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(g.R * 0.95).toFixed(1)}"/><text x="${x.toFixed(1)}" y="${(y - g.R * 0.15).toFixed(1)}">⚔</text></g>`;

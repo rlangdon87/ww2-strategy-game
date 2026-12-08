@@ -343,7 +343,7 @@ QUICK_PLANS = {
 def A(f, t, text): return {"from": f, "to": t, "text": text}
 ADVICE = {
     "g1": ("General Heinz Guderian, XIX Panzer Corps", [
-        A(1, 1, "Play the free Blitz advance first, then drive XIX Panzer down the Ardennes roads to within two hexes of Sedan. It is a long way: every move counts."),
+        A(1, 1, "Play the free Blitz advance first, then drive XIX Panzer down the Ardennes roads to within two hexes of Sedan. It is a long way: every move counts. Your 3 points buy the Paratroopers (turn 1 only): drop them on Rotterdam and the Netherlands surrender at once."),
         A(2, 2, "Cross at Sedan on 13 May: Pontoon bridge on XIX Panzer, Stuka strike on the Sedan defender, then attack and advance in. Holding Sedan at the end of this turn pays +2."),
         A(3, 4, "Don't wait for the infantry. Drive west for Abbeville by 24 May (tempo bonus) and leave infantry to hold the flank at Stonne."),
         A(5, 7, "Reach the sea by 2 June: hold Abbeville, Boulogne, Calais or Dunkirk at the end of any turn up to then and the goal is yours. Then look north: the Allied armies in Belgium are cut off. Close the ring and they surrender."),
@@ -351,13 +351,13 @@ ADVICE = {
         A(10, 15, "Turn south over the Somme. Paris by 14 June is worth a big tempo bonus, and it may end the war."),
     ]),
     "g2": ("General Franz Halder, Chief of the General Staff", [
-        A(1, 2, "Mass the panzers north of Namur. Schwerpunkt is free there: put it where the Belgians are weakest."),
+        A(1, 2, "Mass the panzers north of Namur. Schwerpunkt is free there: put it where the Belgians are weakest. Your 3 points buy the Paratroopers (turn 1 only): drop them on Rotterdam and the Netherlands surrender at once."),
         A(3, 6, "Brussels or Antwerp by 30 May: either one opens Belgium. Hit them before the French dig in on the Dyle."),
         A(7, 8, "With Brussels or Antwerp taken, swing west on Lille and the coast at Dunkirk: the Channel coast was always this plan's goal. Keep a corps watching your southern flank."),
         A(9, 15, "Now drive on Paris. The Somme and the Aisne are the last lines."),
     ]),
     "g3": ("General Gerd von Rundstedt, Army Group A", [
-        A(1, 1, "Two blows: XIX Panzer at Sedan, the rest in Belgium. Use the free Schwerpunkt where the line looks thinnest."),
+        A(1, 1, "Two blows: XIX Panzer at Sedan, the rest in Belgium. Use the free Schwerpunkt where the line looks thinnest. Your 3 points buy the Paratroopers (turn 1 only): drop them on Rotterdam and the Netherlands surrender at once."),
         A(2, 7, "Hold Sedan and Brussels together at the end of any turn by 30 May. Whichever door opens wider, send the reserves through it."),
         A(8, 9, "Join the two thrusts. Any Allied units caught between them can be cut off and made to surrender."),
         A(10, 15, "Finish the north, then go for Paris by 14 June."),

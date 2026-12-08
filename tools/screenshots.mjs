@@ -1225,6 +1225,153 @@ await session('bugs9-phone', { device: 'iPhone 13' }, [
     if (await page.locator('.ucard:visible').count()) errors.push('bugs9-phone: the unit plate shows under the attack sheet');
   }],
 ]);
+// Commander play (Round 11.25): the France campaign as Germany, commanded. The 1940 plan is drawn as arrows; an
+// arrow's card changes how hard it pushes and, with a click on a city, where it goes; Go plays your staff's turn as a
+// film and then the enemy's; the debrief says what each operation did; a crisis pause asks before the reserve goes in;
+// Hands-on gives the turn back to unit-by-unit play.
+const cmdState = (page) => page.evaluate(() => { const u = window.__ww2.ui; return { film: !!u.film, own: !!u.film?.own, q: u.aiQueued, run: !!u.cmd?.running, deb: !!u.cmd?.debrief, pause: !!u.cmd?.pause, side: u.game.side, turn: u.game.turn }; });
+const waitDebrief = async (page, skip) => {
+  for (let i = 0; i < 160; i++) {
+    const st = await cmdState(page);
+    if (st.deb && !st.film && !st.q && !st.run) return true;
+    if (skip && st.film) await page.click('[data-action="film-skip"]', { timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(250);
+  }
+  return false;
+};
+await session('commander', desktop, [
+  ['01-plan', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await page.click('[data-scn="france-1940"]', { timeout: 5000 });
+    await page.click('[data-side="german"]', { timeout: 5000 });
+    if (!(await page.locator('[data-action="pick-command"][data-command="on"]').count())) { errors.push('commander: the start screen does not offer Command the front for the France campaign'); return; }
+    await page.click('[data-action="pick-command"][data-command="on"]');
+    await page.click('[data-action="begin"]', { timeout: 5000 });
+    await page.waitForTimeout(800);
+    await page.click('[data-action="zoom-out"]');
+    await page.waitForTimeout(300);
+    const arrows = await page.locator('svg.map .op-arrow').count();
+    if (arrows < 3) errors.push(`commander: the 1940 plan shows ${arrows} operation arrows, expected at least 3`);
+    if (!(await page.locator('.cmd-bar [data-action="cmd-go"]').count())) errors.push('commander: no Go button on the plan bar');
+    if (!/Plan/.test(await page.locator('.stepper.cmd-steps li.now').innerText().catch(() => ''))) errors.push('commander: the top bar does not show the Plan step');
+  }],
+  ['02-card', async (page) => {
+    await page.locator('svg.map .op-label').first().click({ force: true, timeout: 5000 });
+    await page.waitForTimeout(250);
+    const id = await page.locator('.cmd-card').getAttribute('data-op', { timeout: 3000 }).catch(() => null);
+    if (!id) { errors.push('commander: clicking an operation label opens no card'); return; }
+    await page.click('.cmd-card [data-action="cmd-push"][data-push="allout"]');
+    await page.waitForTimeout(200);
+    const push = await page.evaluate((id) => window.__ww2.ui.game.ops.find((o) => o.id === id)?.push, id);
+    if (push !== 'allout') errors.push(`commander: All-out on the card left the operation at "${push}"`);
+    if (!(await page.locator(`svg.map .op-arrow.allout[data-op="${id}"]`).count())) errors.push('commander: the arrow does not show All-out');
+    // A click on a city (or beside it) sends the army there.
+    const hexes = await page.evaluate(() => {
+      const w = window.__ww2, laon = w.ui.world.scenario.places.find((p) => p.name === 'Laon').hex;
+      const q = (h) => { const x = h[0] - (h[1] - (h[1] & 1)) / 2; return [x, h[1], -x - h[1]]; };
+      const d = (a, b) => { const [a1, a2, a3] = q(a), [b1, b2, b3] = q(b); return Math.max(Math.abs(a1 - b1), Math.abs(a2 - b2), Math.abs(a3 - b3)); };
+      return [...document.querySelectorAll('polygon.hex[data-hex]')].map((e) => e.getAttribute('data-hex')).filter((k) => d(k.split(',').map(Number), laon) <= 1);
+    });
+    const at = await openHex(page, hexes);
+    if (!at) { errors.push('commander: no clickable hex at or beside Laon'); return; }
+    await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(300);
+    const tgt = await page.evaluate((id) => window.__ww2.ui.game.ops.find((o) => o.id === id)?.target, id);
+    if (tgt !== 'Laon') errors.push(`commander: clicking beside Laon with the card open aimed the operation at "${tgt}"`);
+    await page.click('.cmd-card [data-action="cmd-close"]');
+  }],
+  ['03-film', async (page) => {
+    await page.evaluate(() => localStorage.setItem('ww2-film', 'on'));
+    await page.click('[data-action="cmd-go"]', { timeout: 5000 });
+    let own = false;
+    for (let i = 0; i < 40 && !own; i++) { await page.waitForTimeout(250); own = (await cmdState(page)).own; }
+    if (!own) { errors.push("commander: Go plays no film of your staff's turn"); return; }
+    const cap = await page.locator('.film-bar .card-h').innerText().catch(() => '');
+    if (!/your staff/i.test(cap)) errors.push(`commander: the film of your turn is captioned "${cap}"`);
+  }],
+  ['04-debrief', async (page) => {
+    if (!(await waitDebrief(page, true))) { errors.push('commander: no debrief after your turn and the enemy turn'); return; }
+    const st = await cmdState(page);
+    if (st.side !== 'german' || st.turn !== 2) errors.push(`commander: after the debrief it is ${st.side}'s turn ${st.turn}, expected German turn 2`);
+    const lines = await page.locator('.cmd-debrief .db-line').count();
+    if (lines < 3) errors.push(`commander: the debrief has ${lines} lines, expected one per operation`);
+    if (!(await page.locator('.cmd-debrief .db-sum').count())) errors.push('commander: the debrief has no losses and score line');
+    if (!/Debrief/.test(await page.locator('.stepper.cmd-steps li.now').innerText().catch(() => ''))) errors.push('commander: the top bar does not show the Debrief step');
+  }],
+  ['05-plan-again', async (page) => {
+    await page.click('[data-action="cmd-plan"]', { timeout: 5000 });
+    await page.waitForTimeout(300);
+    for (let k = 0; k < 3; k++) { const c = page.locator('[data-action="card-pick"]').first(); if (!(await c.count())) break; await c.click(); await page.waitForTimeout(800); }
+    if (!(await page.locator('.cmd-bar [data-action="cmd-go"]').count())) errors.push('commander: Plan after the debrief does not bring back the plan bar');
+  }],
+  ['06-pause', async (page) => {
+    // A crisis pause as the staff hands it over (the engine side is tested by the AI lane): the card asks, Carry on
+    // plays the rest of the turn.
+    await page.evaluate(() => localStorage.setItem('ww2-film', 'off'));
+    await page.evaluate(() => {
+      const w = window.__ww2, g = w.ui.game, u = g.units.find((x) => x.onMap && x.side === 'german' && !w.ui.world.rules.unitTypes[x.type].hq);
+      w.ui.cmd.before = { turn: g.turn, steps: { german: 0, allied: 0 }, owners: { ...g.owners }, total: 0 };
+      w.ui.cmd.snap = { side: 'allied', turn: g.turn, total: 0, rows: [], owners: { ...g.owners }, units: [] };
+      w.ui.cmd.pause = { crisis: { kind: 'river', opId: g.ops[0].id, hex: u.hex, unitId: u.id, attackers: [], reserve: [{ id: u.id, hex: u.hex }], text: `${u.name} is stopped by the Meuse: there is no bridge.`, at: 0, n: 0, turn: g.turn }, first: { moves: [], attacks: [], logFrom: g.log.length, actions: [], pauses: [], paused: true } };
+      w.render();
+    });
+    await page.waitForTimeout(300);
+    if (!(await page.locator('.cmd-pause [data-action="cmd-commit"]').count()) || !(await page.locator('.cmd-pause [data-action="cmd-carry"]').count())) { errors.push('commander: the crisis pause card has no Carry on and Throw in the reserve'); return; }
+    await page.click('.cmd-pause [data-action="cmd-carry"]');
+    if (!(await waitDebrief(page, true))) errors.push('commander: Carry on at the pause does not play the turn on to the debrief');
+    else if (await page.locator('.cmd-pause').count()) errors.push('commander: the pause card stays after Carry on');
+  }],
+  ['07-hands-on', async (page) => {
+    await page.click('[data-action="cmd-plan"]', { timeout: 5000 });
+    for (let k = 0; k < 3; k++) { const c = page.locator('[data-action="card-pick"]').first(); if (!(await c.count())) break; await c.click(); await page.waitForTimeout(800); }
+    await page.locator('.cmd-bar [data-action="cmd-hands-on"]').click({ timeout: 5000 }).catch(async () => { await page.click('.cmd-bar [data-action="more"]'); await page.click('[data-action="cmd-hands-on"]'); });
+    await page.waitForTimeout(300);
+    if (await page.locator('.cmd-bar').count()) errors.push('commander: Hands-on keeps the plan bar');
+    if (!(await page.locator('.actionbar [data-action="next"]').count())) errors.push('commander: Hands-on gives no Next button for unit-by-unit play');
+  }],
+]);
+// "They'll strike back" (Round 11.26): a city taken this turn that the seen enemy can attack next turn gets a line by
+// it, until a second unit stands beside the one in it.
+await session('strikeback', desktop, [
+  ['01-warn', async (page) => {
+    await page.goto(`${url}?debug`, { waitUntil: 'networkidle' });
+    await startBattle('sedan-1940', 'german')(page);
+    await pickPlan(page);
+    const r = await page.evaluate(() => {
+      const w = window.__ww2, g = w.ui.game, rules = w.ui.world.rules;
+      const q = (h) => { const x = h[0] - (h[1] - (h[1] & 1)) / 2; return [x, h[1], -x - h[1]]; };
+      const d = (a, b) => { const [a1, a2, a3] = q(a), [b1, b2, b3] = q(b); return Math.max(Math.abs(a1 - b1), Math.abs(a2 - b2), Math.abs(a3 - b3)); };
+      const at = (h) => g.units.find((u) => u.onMap && u.hex[0] === h[0] && u.hex[1] === h[1]);
+      const fighting = (s) => g.units.filter((u) => u.onMap && u.side === s && !rules.unitTypes[u.type].hq && rules.unitTypes[u.type].attackPerStep > 0);
+      // An Allied city with another Allied unit within 2 of it: its own garrison is beaten (taken off the map), a
+      // German unit moves in, and no other German fighting unit stands beside it.
+      const p = w.ui.world.scenario.places.find((x) => x.hex && g.owners[`${x.hex[0]},${x.hex[1]}`] === 'allied'
+        && fighting('allied').some((a) => d(a.hex, x.hex) <= 2 && d(a.hex, x.hex) > 0));
+      if (!p) return null;
+      const held = at(p.hex);
+      if (held) held.onMap = false;
+      const [a, b] = fighting('german').filter((u) => d(u.hex, p.hex) > 1);
+      for (const u of fighting('german')) if (u !== a && u !== b && d(u.hex, p.hex) <= 1) u.onMap = false;
+      g.phase = 'move';
+      a.hex = [...p.hex]; g.owners[`${p.hex[0]},${p.hex[1]}`] = 'german';
+      w.ui.centerOn = p.hex; w.render();
+      return { name: p.name, hex: p.hex, b: b.id };
+    });
+    if (!r) { errors.push('strikeback: no Allied city to test with'); return; }
+    await page.waitForTimeout(300);
+    const tag = await page.locator('svg.map .sb-tag').count();
+    if (!tag) errors.push(`strikeback: taking ${r.name} with the enemy in reach shows no warning by the city`);
+    // A second unit beside it: the line goes.
+    await page.evaluate((r) => {
+      const w = window.__ww2, g = w.ui.game, [c, row] = r.hex;
+      const odd = row & 1, ds = odd ? [[1, 0], [-1, 0], [0, -1], [1, -1], [0, 1], [1, 1]] : [[1, 0], [-1, 0], [-1, -1], [0, -1], [-1, 1], [0, 1]];
+      const free = ds.map(([dc, dr]) => [c + dc, row + dr]).find((h) => !g.units.some((u) => u.onMap && u.hex[0] === h[0] && u.hex[1] === h[1]));
+      g.units.find((u) => u.id === r.b).hex = free; w.render();
+    }, r);
+    await page.waitForTimeout(300);
+    if (await page.locator('svg.map .sb-tag').count()) errors.push('strikeback: the warning stays after a second unit moves beside the city');
+  }],
+]);
 await browser.close();
 console.log(`screenshots saved to ${out}`);
 // The word-budget table: on the run's summary page when run in GitHub Actions, and in words.md beside the shots.

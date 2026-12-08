@@ -82,11 +82,14 @@ export function keyFamilies(ui: Pick<UI, 'world'>): KeyFamily[] {
       { id: 'res-maybe', label: 'Might be a hidden reserve', marks: ['kn-q-tag'], on: /class="kn-ring maybe"|class="kn-q-tag"/, swatch: ground + `<g class="kn-ring maybe"><circle cx="0" cy="0" r="${(R * 0.92).toFixed(2)}"/></g><g class="kn-q-tag"><circle cx="0" cy="0" r="2.1"/><text x="0" y=".1">?</text></g>` },
       { id: 'reveal', label: 'A hidden reserve came in', marks: ['kn-reveal-map', 'kr-line', 'kr-halo', 'kr-front', 'kr-back'], on: /class="kn-reveal-map/, swatch: ground + '<line class="kr-line" x1="-4.5" y1="3.2" x2="3.2" y2="-2.6" marker-end="url(#k-blue)"/>' },
       { id: 'res-dot', label: 'In reserve', marks: [], on: badgeOn(BADGES.reserve), swatch: ground + dot(BADGES.reserve) },
+      { id: 'op-res', label: 'Army held in reserve', marks: ['op-reserve'], on: /class="op-reserve/, swatch: ground + '<g class="op-reserve"><rect x="-4.5" y="-1.6" width="9" height="3.2" rx=".8"/></g>' },
       { id: 'study-reserve', label: 'Hidden enemy reserve then', marks: ['study-reserve'], on: /class="study-reserve"/, swatch: ground + '<circle class="study-reserve" cx="0" cy="0" r="4.2"/>' },
       { id: 'ghost', label: 'Enemy last seen here', marks: ['ghost-unit'], on: /class="ghost-unit"/, swatch: ground + `<g class="ghost-unit"><rect x="-3.7" y="-3.7" width="7.4" height="7.4" rx="1.4" stroke="#6b7280"/><text x="0" y="1">?</text></g>` },
     ] },
     { id: 'violet', name: 'Purple', rule: 'your orders', color: '#7c3aed', rows: [
       { id: 'tgt', label: 'Where an order can go', marks: ['tgt'], on: /class="tgt"/, swatch: ground + hex('tgt') },
+      { id: 'op', label: 'Your operation', marks: ['op-arrow', 'op-shaft', 'op-head', 'op-chev', 'op-layer', 'op-label', 'op-lbl-bg', 'op-lbl-t', 'op-lbl-s'], on: /class="op-arrow/, swatch: ground + '<g class="op-arrow steady"><path class="op-shaft" d="M-5 3.2 Q-1.5 -0.5 1.2 -1.6" style="stroke-width:1.3px"/><polygon class="op-head" points="4.6,-2.9 0.5,-3.4 1.9,0.2"/></g>' },
+      { id: 'op-hold', label: 'Army holding the line', marks: ['op-hold', 'op-teeth'], on: /class="op-hold/, swatch: ground + '<g class="op-hold"><line x1="-4.5" y1="0" x2="4.5" y2="0" style="stroke-width:1.2px"/><path class="op-teeth" d="M-3.4 0L-2.6 1.6L-1.8 0ZM-.8 0L0 1.6L.8 0ZM1.8 0L2.6 1.6L3.4 0Z"/></g>' },
       { id: 'bold', label: 'Bold arrow order', marks: ['intent', 'intent-dest', 'intent-flag'], on: /class="intent bold"|class="intent-dest bold/, swatch: ground + '<path class="intent bold" d="M-5 3.5 Q-1 -1 3 -2.5" marker-end="url(#k-vb)"/>' },
       { id: 'cautious', label: 'Cautious arrow order', marks: [], on: /class="intent cautious"|class="intent-dest cautious/, swatch: ground + '<path class="intent cautious" d="M-5 3.5 Q-1 -1 3 -2.5" marker-end="url(#k-vc)"/>' },
       { id: 'preparing', label: 'Preparing an attack', marks: [], on: badgeOn(BADGES.preparing), swatch: ground + dot(BADGES.preparing) },
@@ -138,7 +141,7 @@ export const NOT_MARKS: Record<string, string> = Object.fromEntries(Object.entri
   'labels and art': 'atlas-border hex deco city ctag tag tag-b tag-bt tag-strike tag-ptr ptr-in ptr-up ptr-down ptr-left ptr-right when ctx-city ctx-frame ctx-label eu-city eu-front eu-here eu-label fu-map hq-label cut-fu cut-n art unit plates uplate ua-body ua-name ua-num ua-edge ua-badge pchip pfull gb-o gb-i gb-n gb-tick',
   'layer groups': 'danger-layer supply-layer hq-layer kn-top plan-layer plan-sketch mv-preview pvr-layer study-layer film-layer',
   'hover, replay and pointers': 'hl-arrow hl-cover hl-dim hl-edge hl-glow hl-link hl-mark hl-ring hl-step hl-target hl-target-c odds-badge known-pill luck-pill slice replay-from replay-move replay-ring show-hex vacated pin study-move study-atk study-place film-mv film-gone film-atk film-take',
-  'words on the map': 'hq-tick hq-warn',
+  'words on the map': 'hq-tick hq-warn op-auto sb-layer sb-tag sb-bg sb-t',
 }).flatMap(([why, list]) => list.split(' ').map((c) => [c, why])));
 
 export const keyOn = (row: KeyRow, mapSvg: string): boolean => row.on.test(mapSvg);

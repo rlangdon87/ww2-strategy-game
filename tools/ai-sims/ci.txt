@@ -1,5 +1,4 @@
-# Round 14 commander play: careful / steady / all-out pushes run by the staff (all-out now keeps supplied, drive 3, and
-# its drive skips the exploitation move). cpG=0: the Hard computer without its extra command point, which plays the
-# same games as the staff on steady.
-8 scn=campaign,pushG=steady,label=c-steady scn=campaign,pushG=careful,label=c-careful scn=campaign,pushG=allout,label=c-allout scn=campaign,label=c-computer scn=campaign,cpG=0,label=c-computer-nocp
-20 scn=quick,pushG=steady,label=q-steady scn=quick,pushG=careful,label=q-careful scn=quick,pushG=allout,label=q-allout scn=quick,label=q-computer
+# Easy against a person (playerA=1, ai.ts VS_PLAYER): Easy Allies leave units in cities they lost alone (no orders, no
+# strikes, attacks only if they hurt badly), one order a turn. AI-vs-AI (no playerA) is unchanged.
+20 scn=quick,diffG=normal,diffA=easy,label=q-Gn-Ae scn=quick,diffG=normal,diffA=easy,playerA=1,label=q-Gn-Ae-person scn=quick,diffG=easy,diffA=easy,label=q-Ge-Ae scn=quick,diffG=easy,diffA=easy,playerA=1,label=q-Ge-Ae-person
+6 scn=campaign,diffG=normal,diffA=easy,label=c-Gn-Ae scn=campaign,diffG=normal,diffA=easy,playerA=1,label=c-Gn-Ae-person

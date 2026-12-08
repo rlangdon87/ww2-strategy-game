@@ -1,3 +1,5 @@
+import { cmdAction, cmdClickHex, cmdOpenArmy, cmdStage, go, setCmdHooks } from './commander-ui';
+import { commanderAvailable, opsFromPlan } from './commander';
 import { hqNotes } from './hq-note';
 import { frontOn, openArmy, setFrontPref } from './front';
 import { type CombatOutcome, RESULT_TEXT, attackStrength, defenseStrength, eligibleAttackers, knownForecast, previewCombat } from '../engine/combat';
@@ -15,7 +17,7 @@ import { cardDef, keptOut, planOf, resolveCard } from '../engine/plans';
 import {
   type World, edgeKey, enemyOf, hasEffect, liveUnits, lonLatToHex, placeAt, riverBetween, terrainAt, unbridgedRiver, unitAt,
 } from '../engine/world';
-import { type AiReport, autoMoveQuiet, moveGroup, quietUnits, runAiTurn } from '../engine/ai';
+import { type AiReport, autoMoveQuiet, moveGroup, playerLevel, quietUnits, runAiTurn } from '../engine/ai';
 import { UNIT_ICONS } from './icons';
 import { addArrow, cancelArrow, runArrowAttacks, runArrowMoves, tidyArrows } from '../engine/arrows';
 import { GUIDED_ALLIES_ID, GUIDED_ID, SCENARIOS, hasGuided, hasGuidedAllies } from './scenarios';
@@ -54,6 +56,8 @@ export function startApp(root: HTMLElement): void {
     planFit: saved?.planPick ? 'all' : null,
     pick: { scn: null, side: 'german', difficulty: 'normal' }, aiReport: saved?.aiReport ?? null, aiQueued: false, reviewing: false, tutorial: saved?.tutorial ?? null, confirmSkip: false, ghosts: new Map(), panels: localStorage.getItem('ww2-panels') !== 'off', scoreOpen: false, cards: {}, europe: false, group: new Set(), arrowMode: null,
   };
+  // Commander play hands the enemy turn and the redraw back here.
+  setCmdHooks({ queueAi, render });
   // A pursuit left open when the page closed comes back (the engine keeps state.pursuit; round 11 bug report).
   const pg = ui.game;
   if (pg?.pursuit && pg.phase === 'combat' && pg.side === viewer(pg)) {
@@ -521,6 +525,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
   // The same for the enemy-turn film: it only shows what already happened, so acting ends it.
   if (ui.film && !/^(film-|menu$|mute$|key|zoom-|fullscreen$|panels$)/.test(action)) endFilm(ui);
   const { world, game } = ui;
+  if (action.startsWith('cmd-')) { cmdAction(ui, action, el); return; }
   switch (action) {
     case 'pick': {
       const scn = el.closest('[data-scn]')!.getAttribute('data-scn')!;
@@ -529,6 +534,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
       return;
     }
     case 'pick-side': ui.pick.side = attr('side') as Side | 'both'; ui.pick.cmdr = undefined; return;
+    case 'pick-command': ui.pick.command = attr('command') === 'on'; return;
     case 'pick-diff': ui.pick.difficulty = attr('diff') as 'easy' | 'normal' | 'hard'; return;
     case 'pick-luck': ui.pick.steady = attr('luck') === 'steady'; return;
     case 'pick-combat': ui.pick.combat = attr('combat') === 'known' ? 'known' : 'dice'; return;
@@ -557,6 +563,20 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'challenge': shareChallenge(ui).then(() => render(ui)); return;
     case 'begin':
       if (ui.pick.scn) {
+        // Commander play starts on the 1940 plan, already drawn as operations (round-2 panel: the first game starts on
+        // the historical plan; sims: the staff plays it as well as the computer).
+        const entry = SCENARIOS.find((s) => s.id === ui.pick.scn);
+        const scn = entry?.make().scenario;
+        if (ui.pick.command && scn && commanderAvailable(scn, ui.pick.side)) {
+          const plan = scn.plans!.german!.find((p) => p.historical && p.operations?.length)!;
+          startScenario(ui, ui.pick.scn, undefined, plan.id);
+          ui.game!.ops = opsFromPlan(ui.world!, ui.game!, 'german');
+          ui.cmd = {};
+          ui.front = true;
+          ui.notice = `Your staff has drawn ${plan.name} (${plan.plainName ?? plan.blurb}) as operations. Press Go to watch it run, or click an arrow to change it.`;
+          if (ui.game?.ai?.side === ui.game?.side && !ui.aiQueued) queueAi(ui);
+          return;
+        }
         startScenario(ui, ui.pick.scn);
         if (ui.world?.scenario.plans && ui.pick.side !== 'both') { ui.overlay = 'plan'; ui.planLook = null; ui.planFit = 'all'; }
       }
@@ -795,7 +815,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'dock': { const k = attr('card')!; ui.dock = cardOpen(ui, k) ? null : k; break; }
     case 'panels': ui.panels = !ui.panels; try { localStorage.setItem('ww2-panels', ui.panels ? 'on' : 'off'); } catch { /* blocked */ } break;
     case 'front': ui.front = !frontOn(ui); setFrontPref(ui.front); return;
-    case 'front-army': { if (dragged) return; const id = attr('army'); if (id) openArmy(ui, id); return; }
+    case 'front-army': { if (dragged) return; const id = attr('army'); if (id && !cmdOpenArmy(ui, id)) openArmy(ui, id); return; }
     case 'zoom-in': { const z = Math.min(7, ui.zoom * 1.25); keepCenter(ui, z / ui.zoom); ui.zoom = z; return; } // round 13: at the cap the factor is less than 1.25
     case 'zoom-out': { const z = Math.max(minZoom(ui), ui.zoom / 1.25); keepCenter(ui, z / ui.zoom); ui.zoom = z; return; }
     case 'new':
@@ -840,6 +860,9 @@ export function handleAction(ui: UI, action: string, el: Element) {
   if (action !== 'show-move') ui.showHex = null;
   switch (action) {
     case 'next':
+      // Commander play: the plan's button is Go (a shortcut for Next lands here too).
+      if (cmdStage(ui) === 'plan') { go(ui); return; }
+      if (cmdStage(ui)) return;
       // A double-click must not answer a "press again" warning it never let you read.
       if (Date.now() - (ui.nextAt ?? 0) < 600) return;
       ui.nextAt = Date.now();
@@ -1086,6 +1109,9 @@ export function clickHex(ui: UI, hex: Hex) {
   ui.notice = null;
   ui.moreOpen = false;
   const world = ui.world!, game = ui.game!;
+  // Commander play: while planning, a click picks a city for the open card or opens a unit's operation.
+  if (cmdClickHex(ui, hex)) return;
+  if (cmdStage(ui)) return;
   // Phones: a tap on the map first closes the panel sheet, so the map is never hidden behind it.
   if (isPhone() && ui.dock) { ui.dock = null; ui.sheetBig = false; return; }
   const clicked = unitAt(game, hex);
@@ -1240,7 +1266,8 @@ function noteLessonsAvoided(ui: UI) {
 }
 
 // The computer takes its turn after the screen has shown that it is thinking.
-export function queueAi(ui: UI) {
+// after: commander play's debrief, once the enemy turn is in (before its film plays).
+export function queueAi(ui: UI, after?: (rep: Report) => void) {
   ui.aiQueued = true;
   play('radio');
   setTimeout(() => {
@@ -1254,7 +1281,8 @@ export function queueAi(ui: UI) {
     // Where your units stood before the enemy moved, for the Since card and its "was here" ghosts.
     const snap = snapSince(world, game, me, before, totalBefore);
     // The engine notes when each move and attack happened (at: log lines so far; n: order), for the film and replay.
-    const rep = runAiTurn(world, game, game.ai.difficulty) as Report;
+    // Against a person the computer plays its level's settings for people (ai.ts VS_PLAYER: Easy Allies go easier).
+    const rep = runAiTurn(world, game, game.ai.difficulty, playerLevel(game.ai.difficulty, game.side)) as Report;
     rep.after = scoreRows(world, game);
     rep.recap = { mine: scoreDiff(prevAfter, before), enemy: scoreDiff(before, rep.after), prev: prev?.recap?.to ?? 0,
       from: totalBefore, mid: totalBefore, to: score(world, game).total };
@@ -1278,6 +1306,7 @@ export function queueAi(ui: UI) {
         if (filmPref()) startFilm(ui, rep, seen, () => render(ui));
       }
     }
+    after?.(rep);
     save(ui);
     render(ui);
   }, 60);

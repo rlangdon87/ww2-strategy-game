@@ -1534,3 +1534,65 @@ svg.map.mv-previewing > .supline, svg.map.mv-previewing > .supsrc, svg.map.mv-pr
 /* Phone: the attack sheet covers the bottom of the screen, so the unit plate behind it hides instead of showing
    through under the sheet's buttons (round 13 bug tester). */
 @media (max-width: 600px) { body:has(.card.planner) .ucard { display: none; } }
+
+/* ---------- commander play (Round 11.25): operations, their card, the pause and the debrief ---------- */
+.op-layer { cursor: pointer; }
+.op-arrow .op-shaft { fill: none; stroke: #7c3aed; stroke-linecap: round; opacity: .9; }
+.op-arrow.allout .op-shaft { stroke: #6d28d9; }
+.op-arrow.careful .op-shaft { opacity: .78; }
+.op-arrow .op-head { fill: #7c3aed; stroke: #7c3aed; stroke-linejoin: round; }
+.op-arrow.allout .op-head { fill: #6d28d9; stroke: #6d28d9; }
+.op-arrow .op-chev { fill: none; stroke: #f5f3ff; stroke-linecap: round; stroke-linejoin: round; }
+.op-arrow.later { opacity: .7; }
+.op-arrow:hover .op-shaft, .op-arrow.sel .op-shaft { filter: drop-shadow(0 0 1.2px #fde68a); }
+.op-arrow.sel .op-shaft, .op-arrow.sel .op-head { stroke: #8b5cf6; }
+.op-hold line { stroke: #7c3aed; stroke-linecap: round; }
+.op-hold .op-teeth { fill: #7c3aed; }
+.op-hold.sel line { filter: drop-shadow(0 0 1.2px #fde68a); }
+.op-label .op-lbl-bg { fill: rgba(46, 16, 101, .93); stroke: #a78bfa; stroke-width: .25px; }
+.op-label.sel .op-lbl-bg, .op-label:hover .op-lbl-bg { stroke: #fde68a; stroke-width: .4px; }
+.op-label .op-lbl-t { fill: #fff; font-weight: 700; }
+.op-label .op-lbl-s { fill: #ddd6fe; }
+.op-reserve rect { fill: #0c4a6e; stroke: #5bc0eb; stroke-width: .25px; }
+.op-reserve text { fill: #e0f2fe; font-weight: 700; }
+.op-auto text { fill: #ddd6fe; font-style: italic; text-anchor: middle; paint-order: stroke; stroke: rgba(20, 26, 33, .85); stroke-width: .6px; }
+
+.cmd-card { border-color: #7c3aed; display: flex; flex-direction: column; gap: 5px; }
+.cmd-card .cc-h { font-size: 15px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cmd-card .badge { background: #7c3aed; color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 11px; }
+.cmd-card .card-h { margin-top: 4px; }
+.cmd-card .seg { flex-wrap: wrap; }
+.cmd-card .seg button { padding: 5px 9px; font-size: 12.5px; }
+.cmd-card .seg button.on { background: #7c3aed; color: #fff; }
+.cmd-card .cc-tip { color: var(--muted); }
+.cmd-card .cc-forces { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.cmd-card .cc-unit i { color: var(--muted); font-style: normal; }
+.cmd-card .cc-note { border-radius: 8px; padding: 6px 8px; font-size: 12.5px; background: rgba(255, 255, 255, .05); border-left: 3px solid #9aa8b6; }
+.tone-good.cc-note, .db-line.tone-good .db-dot { border-color: #22c55e; background-color: #22c55e; }
+.tone-bad.cc-note, .db-line.tone-bad .db-dot { border-color: #ef4444; background-color: #ef4444; }
+.tone-watch.cc-note, .db-line.tone-watch .db-dot { border-color: #f59e0b; background-color: #f59e0b; }
+.tone-info.cc-note, .db-line.tone-info .db-dot { border-color: #9aa8b6; background-color: #9aa8b6; }
+.cc-note.tone-good, .cc-note.tone-bad, .cc-note.tone-watch, .cc-note.tone-info { background-color: rgba(255, 255, 255, .05); }
+.cmd-card .cc-row, .cmd-pause .cc-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.cmd-card .ghost-btn.on { border-color: #a78bfa; color: #fff; }
+.cmd-card .cc-done { margin-top: 6px; }
+.cmd-pause { border-color: #f59e0b; }
+.cmd-pause p { margin: 4px 0; }
+.cmd-debrief { display: flex; flex-direction: column; gap: 4px; }
+.cmd-debrief .db-line { display: flex; gap: 7px; align-items: flex-start; text-align: left; background: none; border: 0; padding: 3px 0; color: inherit; font-size: 13px; cursor: pointer; }
+.cmd-debrief .db-line.stage { color: #ddd6fe; cursor: default; }
+.cmd-debrief .db-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; }
+.cmd-debrief .db-sum { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.cmd-debrief .db-sum span { border-radius: 7px; padding: 2px 8px; font-size: 12.5px; font-weight: 700; background: rgba(255, 255, 255, .08); }
+.cmd-debrief .db-them { background: rgba(34, 197, 94, .22) !important; }
+.cmd-debrief .db-you { background: rgba(239, 68, 68, .22) !important; }
+.cmd-bar .op-chip { border-color: #7c3aed; }
+.cmd-bar .op-chip.on { background: #7c3aed; color: #fff; }
+.cmd-bar .cmd-go { min-width: 84px; }
+.stepper.cmd-steps li.now span { background: #7c3aed; }
+.cmd-pick .seg button.on { background: #7c3aed; color: #fff; }
+
+/* ---------- "They'll strike back" (Round 11.26): a city you just took that the enemy can attack next turn ---------- */
+.sb-tag .sb-bg { fill: rgba(28, 12, 12, .92); stroke: #c62828; }
+.sb-tag .sb-t { fill: #fde2e2; }
+.sb-tag .sb-t.b { fill: #fff; font-weight: 700; }
