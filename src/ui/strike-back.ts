@@ -2,6 +2,7 @@
 // with nothing to warn him). When your unit has taken a city this turn and the enemy you can see could attack it next
 // turn, one line by the city says so and what helps: a second unit beside it (or, if the city is empty, a unit in it).
 // The line goes as soon as that is done, and at the end of your turn. Engine-lane ask, 2026-12-08.
+import { supportFor } from '../engine/combat';
 import { type Hex, hexKey, neighbors } from '../engine/hex';
 import type { GameState, Side } from '../engine/types';
 import { type World, unitAt } from '../engine/world';
@@ -17,6 +18,7 @@ export interface StrikeBack { hex: Hex; name: string; lines: [string, string] }
 export function strikeBack(world: World, game: GameState, me: Side, start: Record<string, Side>, seen: Set<string>): StrikeBack[] {
   const danger = dangerMap(world, game, me, seen);
   const fighting = (h: Hex) => { const u = unitAt(game, h); const t = u && world.rules.unitTypes[u.type]; return !!u && u.side === me && !!t && !t.hq && t.attackPerStep > 0; };
+  const support = world.scenario.guided ? 0 : world.rules.combat.supportShift ?? 0;
   const out: StrikeBack[] = [];
   for (const p of world.scenario.places) {
     if (!p.hex) continue;
@@ -24,8 +26,10 @@ export function strikeBack(world: World, game: GameState, me: Side, start: Recor
     if (start[k] === me || game.owners[k] !== me || !danger.get(k)) continue;
     const inIt = unitAt(game, p.hex);
     if (inIt && inIt.side === me) {
-      if (neighbors(p.hex, world.cols, world.rows).some(fighting)) continue;
-      out.push({ hex: p.hex, name: p.name, lines: ["They'll strike back here next turn:", 'put a second unit beside it.'] });
+      // With the support rule (rules.combat.supportShift, engine PR 146) the line goes exactly when the engine counts a
+      // supporter, and says what it is worth; without it, any fighting friend beside it will do.
+      if (support ? supportFor(world, game, inIt) : neighbors(p.hex, world.cols, world.rows).some(fighting)) continue;
+      out.push({ hex: p.hex, name: p.name, lines: ["They'll strike back here next turn:", support ? `put a unit beside it: ${support} step${support > 1 ? 's' : ''} harder to shift.` : 'put a second unit beside it.'] });
     } else out.push({ hex: p.hex, name: p.name, lines: ["They'll take it back next turn:", 'leave a unit in it.'] });
   }
   return out.slice(0, 3);

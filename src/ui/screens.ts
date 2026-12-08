@@ -227,6 +227,7 @@ export function renderHowTo(ui: UI): string {
       <li><b>Reserves:</b> a tank or motorised unit that stays still, in supply and away from the enemy, gets a light blue dot. Friendly units right next to it then defend at better odds.</li>
       <li><b>Out on a limb:</b> an orange dot means a unit has no friend within 2 hexes. Lone tanks deep in enemy ground are easy to surround, so bring infantry behind them.</li>
       <li><b>Combined arms:</b> attacks mixing tanks with infantry get better odds.</li>
+      <li><b>Support:</b> a unit holding a city or town with a friendly fighting unit beside it is 1 step harder to shift. That goes for the enemy too, so attack the one standing alone.</li>
       <li><b>Air power:</b> fighter cover turns back half of the enemy air strikes within 3 hexes.</li>
       <li><b>Surrender:</b> the Netherlands and Belgium give up when enough of their cities fall. The Allies can evacuate units by sea from a port they hold.</li>
       <li><b>Terrain:</b> forests, hills, cities, polders and forts slow movement and protect defenders.</li>
@@ -251,7 +252,7 @@ export function recapHtml(world: World, game: GameState, rep: AiReport): string 
 
 const KIND_NAME: Record<string, string> = {
   terrain: 'terrain', river: 'rivers', supply: 'enemy supply', air: 'air strikes', order: 'orders', plan: 'plans and cards',
-  arms: 'combined arms', reserve: 'enemy reserves', trait: 'traits (armour, panic)', doctrine: 'doctrine (command delay, fire plans)', style: 'prepared attacks',
+  arms: 'combined arms', reserve: 'enemy reserves', support: 'units beside each other', trait: 'traits (armour, panic)', doctrine: 'doctrine (command delay, fire plans)', style: 'prepared attacks',
 };
 const luckWord = (luck: number, n: number) => !n ? '' : luck / n > 0.6 ? 'good' : luck / n < -0.6 ? 'bad' : 'about average';
 

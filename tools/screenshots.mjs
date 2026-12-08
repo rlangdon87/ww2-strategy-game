@@ -1411,12 +1411,14 @@ await session('strikeback', desktop, [
       g.phase = 'move';
       a.hex = [...p.hex]; g.owners[`${p.hex[0]},${p.hex[1]}`] = 'german';
       w.ui.centerOn = p.hex; w.render();
-      return { name: p.name, hex: p.hex, b: b.id };
+      return { name: p.name, hex: p.hex, b: b.id, support: rules.combat.supportShift ?? 0 };
     });
     if (!r) { errors.push('strikeback: no Allied city to test with'); return; }
     await page.waitForTimeout(300);
     const tag = await page.locator('svg.map .sb-tag').count();
     if (!tag) errors.push(`strikeback: taking ${r.name} with the enemy in reach shows no warning by the city`);
+    // With the support rule on (rules.combat.supportShift), the line says what a second unit is worth.
+    else if (r.support && !/harder to shift/.test(await page.locator('svg.map .sb-tag').first().textContent())) errors.push('strikeback: the warning does not say a second unit makes the city harder to shift');
     // A second unit beside it: the line goes.
     await page.evaluate((r) => {
       const w = window.__ww2, g = w.ui.game, [c, row] = r.hex;
