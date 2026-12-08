@@ -11,7 +11,7 @@ import { newGame } from '../src/engine/game';
 import { hexKey } from '../src/engine/hex';
 import type { MapData, Rules, Scenario } from '../src/engine/types';
 import { liveUnits, makeWorld } from '../src/engine/world';
-import { advanceStages, commanderAvailable, commanderGame, opsFromPlan, opsOf } from '../src/ui/commander';
+import { advanceStages, commanderAvailable, commanderGame, opsFromPlan, opsOf, commanderPlans } from '../src/ui/commander';
 import { buildDebrief, opForArmy } from '../src/ui/commander-ui';
 import { buildFilm } from '../src/ui/film';
 import type { Report } from '../src/ui/core';
@@ -25,6 +25,13 @@ const start = (seed = 1) => {
 const placeHex = (n: string) => world.scenario.places.find((p) => p.name === n)!.hex!;
 
 describe('commander play: the plan as operations', () => {
+  it('offers the 1940 plan first, then Gelb I and Two thrusts', () => {
+    const plans = commanderPlans(world.scenario, 'german');
+    expect(plans[0].historical).toBe(true);
+    expect(plans.map((p) => p.name)).toEqual(expect.arrayContaining(['Sichelschnitt', 'Gelb I', 'Two thrusts']));
+    expect(commanderPlans(world.scenario, 'allied')).toEqual([]);
+  });
+
   it('is offered for the France campaign as Germany only', () => {
     expect(commanderAvailable(campaignJson as unknown as Scenario, 'german')).toBe(true);
     expect(commanderAvailable(campaignJson as unknown as Scenario, 'allied')).toBe(false);
@@ -39,9 +46,9 @@ describe('commander play: the plan as operations', () => {
     expect(kleist).toMatchObject({ job: 'breakthrough', target: 'Sedan', main: true });
     expect(kleist.next?.[0]).toMatchObject({ target: 'Abbeville' });
     expect(ops.filter((o) => o.main)).toHaveLength(1);
-    // The plan's pin attacks and its hold follows up (sims: both cost the opening about 30 points as written).
-    expect(ops.find((o) => o.army === 'de-6a')).toMatchObject({ job: 'take', target: 'Brussels' });
-    expect(ops.some((o) => o.army === 'de-16a')).toBe(false);
+    // The plan as written (AI PR 145 made hold and pin do what they say): 6th Army pins Brussels, 16th Army holds.
+    expect(ops.find((o) => o.army === 'de-6a')).toMatchObject({ job: 'pin', target: 'Brussels' });
+    expect(ops.find((o) => o.army === 'de-16a')).toMatchObject({ job: 'hold' });
     const ids = ops.flatMap((o) => o.unitIds);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(ids)).toEqual(new Set(world.scenario.units.filter((u) => u.side === 'german').map((u) => u.id)));
@@ -63,11 +70,13 @@ describe('commander play: the plan as operations', () => {
 
   it('gives an army inside "everyone else" its own operation when you pick it', () => {
     const g = start();
-    const op = opForArmy(world, g, 'german', 'de-16a')!;
-    expect(op).toMatchObject({ id: 'op-de-16a', target: 'auto', army: 'de-16a' });
+    // 12th Army is in no Sichelschnitt operation, so it starts in "everyone else".
+    expect(opsOf(g, 'german').find((o) => o.id === 'op-rest')!.unitIds).toContain('g-iii');
+    const op = opForArmy(world, g, 'german', 'de-12a')!;
+    expect(op).toMatchObject({ id: 'op-de-12a', target: 'auto', army: 'de-12a' });
     const ids = opsOf(g, 'german').flatMap((o) => o.unitIds);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(opsOf(g, 'german').find((o) => o.id === 'op-rest')!.unitIds).not.toContain('g-vii');
+    expect(opsOf(g, 'german').find((o) => o.id === 'op-rest')!.unitIds).not.toContain('g-iii');
   });
 });
 
@@ -97,7 +106,9 @@ describe('commander play: a turn', () => {
     expect(f.beats.length).toBeGreaterThan(0);
     expect(f.beats.map((b) => `${b.title} ${b.text}`).join(' ')).toMatch(/of your units move/);
     expect(f.beats.map((b) => b.text).join(' ')).not.toMatch(/enemy unit/);
-    expect(Object.keys(f.segs).every((id) => g.units.find((u) => u.id === id)!.side === 'german')).toBe(true);
+    // Only your units move, and enemy units your attacks pushed back.
+    const before = new Map(snap.units.map((u) => [u.id, hexKey(u.hex)]));
+    expect(Object.keys(f.segs).every((id) => { const u = g.units.find((x) => x.id === id)!; return u.side === 'german' || before.get(id) !== hexKey(u.hex); })).toBe(true);
     expect(f.date).toBe(world.scenario.dates![0]);
   }, 30000);
 });

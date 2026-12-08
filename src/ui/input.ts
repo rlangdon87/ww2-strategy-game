@@ -1,5 +1,5 @@
 import { cmdAction, cmdClickHex, cmdOpenArmy, cmdStage, go, setCmdHooks } from './commander-ui';
-import { commanderAvailable, opsFromPlan } from './commander';
+import { commanderAvailable, commanderPlans, opsFromPlan } from './commander';
 import { checkForUpdate, dismissNewBuild, startUpdateChecks } from './update-check';
 import { hqNotes } from './hq-note';
 import { frontOn, openArmy, setFrontPref } from './front';
@@ -540,6 +540,7 @@ export function handleAction(ui: UI, action: string, el: Element) {
     // Command the front, ready to start. The start screen keeps "Back to my game".
     case 'reload-build': save(ui); location.reload(); return;
     case 'later-build': dismissNewBuild(); return;
+    case 'pick-cmdplan': ui.pick.cmdPlan = attr('plan') ?? undefined; return;
     case 'pick-commander': case 'menu-commander':
       if (ui.pick.scn !== 'france-1940') { ui.pick.whatIfs = []; ui.pick.cmdr = undefined; }
       ui.pick.scn = 'france-1940'; ui.pick.side = 'german'; ui.pick.command = true;
@@ -574,12 +575,13 @@ export function handleAction(ui: UI, action: string, el: Element) {
     case 'challenge': shareChallenge(ui).then(() => render(ui)); return;
     case 'begin':
       if (ui.pick.scn) {
-        // Commander play starts on the 1940 plan, already drawn as operations (round-2 panel: the first game starts on
-        // the historical plan; sims: the staff plays it as well as the computer).
+        // Commander play starts on the plan picked in the setup (the 1940 plan by default, as the round-2 panel asked),
+        // already drawn as operations. Only plans the staff plays about as well as the computer are offered.
         const entry = SCENARIOS.find((s) => s.id === ui.pick.scn);
         const scn = entry?.make().scenario;
         if (ui.pick.command && scn && commanderAvailable(scn, ui.pick.side)) {
-          const plan = scn.plans!.german!.find((p) => p.historical && p.operations?.length)!;
+          const offered = commanderPlans(scn, ui.pick.side);
+          const plan = offered.find((p) => p.id === ui.pick.cmdPlan) ?? offered[0];
           startScenario(ui, ui.pick.scn, undefined, plan.id);
           ui.game!.ops = opsFromPlan(ui.world!, ui.game!, 'german');
           ui.cmd = {};

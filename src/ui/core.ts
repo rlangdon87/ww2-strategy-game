@@ -44,7 +44,7 @@ export function goalOf(world: World, game: GameState | null | undefined, side: '
 }
 // Bump SAVE_VERSION when the shape of GameState changes; add a step to migrateGame for older saves.
 export const SAVE_VERSION = 3;
-export const GAME_VERSION = 'Round 11.28';
+export const GAME_VERSION = 'Round 11.29';
 // Shown on the start screen, in the menu and in feedback: the round plus the build's commit and date.
 export const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 export const VERSION_LABEL = `${GAME_VERSION} · build ${BUILD}`;
@@ -116,7 +116,7 @@ export interface UI {
   // steady: undefined = the difficulty's default (on for Easy). combat: 'known' (default from Round 11.1) or 'dice'. whatIfs: ids on.
   // cmdr: the computer's commander id (default: the scenario's first).
   // command: play as commander (the staff fights your plan; commander-ui.ts), where the battle offers it.
-  pick: { scn: string | null; side: Side | 'both'; difficulty: 'easy' | 'normal' | 'hard'; steady?: boolean; combat?: 'dice' | 'known'; whatIfs?: string[]; cmdr?: string; command?: boolean };
+  pick: { scn: string | null; side: Side | 'both'; difficulty: 'easy' | 'normal' | 'hard'; steady?: boolean; combat?: 'dice' | 'known'; whatIfs?: string[]; cmdr?: string; command?: boolean; cmdPlan?: string };
   aiReport: AiReport | null;
   aiQueued: boolean;
   reviewing: boolean;
