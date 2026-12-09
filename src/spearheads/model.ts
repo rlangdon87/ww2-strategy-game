@@ -59,6 +59,7 @@ export interface Battle {
   tips?: string[];
   alliesActive?: boolean; // false = Allied armies don't counter-strike (battle 1)
   noSea?: boolean; // rings on the coast don't leak (battle 1)
+  noCities?: boolean; // lessons: cities don't score
 }
 
 export interface State {
@@ -248,11 +249,20 @@ export function reservesFor(s: State, a: Army, w = wall(s)): Reserve[] {
 export function finishKind(s: State, a: Army, from: Cell, g: Group): 'surrender' | 'destroyed' {
   const w = wall(s);
   if (safeDist(s, w)[a.cell] === Infinity) return 'surrender';
-  w[from] = false; w[g.cell] = false;
-  const d = safeDist(s, w);
-  return d[from] < d[a.cell] ? 'surrender' : 'destroyed';
+  // Judge "behind" as if the attacking group and its own road weren't there, so it matches the way home you saw.
+  return safeDist(s, wallWithout(s, g))[from] < safeDist(s, wallWithout(s, g))[a.cell] ? 'surrender' : 'destroyed';
 }
 
+/** Walls with one group (and its road) taken away. */
+export function wallWithout(s: State, g: Group): boolean[] {
+  const w = s.control.slice();
+  for (const o of s.groups) {
+    if (o === g) continue;
+    w[o.cell] = true;
+    o.trail.forEach((k, i) => { if (o.cut === null || i !== o.cut) w[k] = true; });
+  }
+  return w;
+}
 export function attackStrength(s: State, g: Group) {
   return g.str + (supplied(g) ? 0 : -CUT_PENALTY) + (s.air.mode === 'support' && !s.air.used ? AIR_BONUS : 0);
 }
@@ -379,15 +389,15 @@ function breakArmy(s: State, a: Army, g: Group) {
     at = opts[0];
   }
   a.cell = at;
-  log(s, 'break', `${g.name} broke the ${a.name}. It is falling back. Hit it again today to finish it.`, 'de', at);
+  log(s, 'break', `${g.name} broke the ${a.name}. It is running home. Block its way home and hit it again today.`, 'de', at);
 }
 
 function finishArmy(s: State, a: Army, how: 'surrender' | 'destroyed') {
   const pts = how === 'surrender' ? POINTS.surrender : POINTS.destroyed;
   if (how === 'surrender') s.score.surrendered += pts; else s.score.destroyed += pts;
   log(s, how, how === 'surrender'
-    ? `The ${a.name} surrendered: you got behind it. +${pts}.`
-    : `The ${a.name} was destroyed head-on. +${pts} (from behind it would have surrendered: +${POINTS.surrender}).`, 'de', a.cell);
+    ? `The ${a.name} surrendered: you blocked its way home. +${pts}.`
+    : `The ${a.name} was destroyed head-on. +${pts} (blocking its way home first would have made it surrender: +${POINTS.surrender}).`, 'de', a.cell);
   a.str = 0;
   if (a.guard) takeCity(s, a.guard);
 }
@@ -418,17 +428,15 @@ export function passDay(s: State, side: 'de' | 'al') {
 /** Whose move is it: the side that has spent fewer hours (Germany on a tie). */
 export function whoNext(s: State): 'de' | 'al' | null {
   if (s.over) return null;
-  const deOpen = !s.passed.de && s.hours.de < DAY_HOURS, alOpen = !s.passed.al && s.hours.al < DAY_HOURS;
+  // Your day only ends when you press End day, even with no hours left.
+  const deOpen = !s.passed.de, alOpen = !s.passed.al && s.hours.al < DAY_HOURS;
   if (!deOpen && !alOpen) return null;
   if (!alOpen) return 'de';
-  if (!deOpen) return 'al';
+  if (!deOpen || s.hours.de >= DAY_HOURS) return 'al';
   return s.hours.de <= s.hours.al ? 'de' : 'al';
 }
 
-function afterAction(s: State) {
-  // Germans auto-pass when no group can afford anything.
-  if (!s.passed.de && s.groups.every((g) => g.spent || reachable(s, g).length === 0) && s.hours.de + DIG_HOURS > DAY_HOURS) s.passed.de = true;
-}
+function afterAction(_s: State) { /* the day ends only on End day */ }
 
 // ---------- Allied AI ----------
 export interface AiAct { kind: 'cut' | 'retreat' | 'reserve' | 'pass'; hours: number; text?: string }
@@ -443,6 +451,7 @@ function threatOf(s: State, g: Group): number {
 export function alliedTurn(s: State): AiAct {
   const w = wall(s), d = safeDist(s, w);
   const active = s.battle.alliesActive !== false;
+  if (!active) { passDay(s, 'al'); return { kind: 'pass', hours: 0 }; }
   // 1. Counter-strike a stretched trail.
   if (active && s.hours.al + 4 <= DAY_HOURS) {
     let best: { a: Army; g: Group; i: number; score: number; stand: Cell } | null = null;
@@ -559,6 +568,7 @@ export function endDay(s: State): Ev[] {
 
 /** Cities that score at the end: taken by you and linked by a safe trail (or standing on your start ground). */
 export function linkedCities(s: State): string[] {
+  if (s.battle.noCities) return [];
   const safe = new Set<Cell>();
   for (const g of s.groups) for (let i = 0; i < g.trail.length; i++) if (safeAt(g, i)) safe.add(g.trail[i]);
   return [...s.held].filter((n) => !s.startHeld.has(n)).filter((n) => {
